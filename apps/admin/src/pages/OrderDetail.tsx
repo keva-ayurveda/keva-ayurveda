@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useOrder, useOrderAction } from '../lib/queries';
-import { api, placementLabel } from '../lib/api';
+import { api } from '../lib/api';
 import { payBadge } from './Orders';
 import { DetailSkeleton } from '../components/Skeleton';
 import OrderNotifications from '../components/OrderNotifications';
@@ -259,21 +259,9 @@ export default function OrderDetail() {
                   <tr key={i.id}>
                     <td>
                       <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
-                        {i.designPreviewUrl && (
-                          <a href={i.designPreviewUrl} target="_blank" rel="noreferrer">
-                            <img
-                              src={i.designPreviewUrl}
-                              alt="Custom design"
-                              width={40}
-                              height={40}
-                              style={{ objectFit: 'cover', borderRadius: 6, border: '1px solid var(--border)' }}
-                            />
-                          </a>
-                        )}
                         <div>
                           {i.productTitle}
                           <div className="muted">{i.variantTitle}</div>
-                          {i.placement && <div className="muted">{placementLabel(i.placement)}</div>}
                         </div>
                       </div>
                     </td>

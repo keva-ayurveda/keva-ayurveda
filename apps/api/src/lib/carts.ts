@@ -8,10 +8,9 @@ import crypto from 'node:crypto';
 import type { FastifyRequest } from 'fastify';
 import { db, schema } from '@store/db';
 import { eq, inArray } from 'drizzle-orm';
-import type { PaymentMethod, PrintPlacement } from '@store/core';
-import { computeQuote, loadStoreConfig } from './pricing';
+import type { PaymentMethod } from '@store/core';
+import { computeQuote } from './pricing';
 import { getUserId } from './auth';
-import { CART_PREVIEW_TTL_SECONDS, signDesignUrl } from './design-assets';
 
 export function newSessionToken(): string {
   return crypto.randomBytes(24).toString('base64url');
@@ -52,9 +51,6 @@ export interface SerializedLine {
   imagePath: string | null;
   available: number;
   inStock: boolean;
-  designAssetId: string | null;
-  placement: PrintPlacement | null;
-  designPreviewUrl: string | null;
 }
 
 export interface SerializedCart {
@@ -109,31 +105,12 @@ export async function serializeCart(
   const productIds = Array.from(
     new Set(rows.map((r) => r.product?.id).filter((id): id is string => !!id)),
   );
-  const designAssetIds = Array.from(
-    new Set(items.map((i) => i.designAssetId).filter((id): id is string => !!id)),
-  );
-  // Media, stock, any attached designs and the current surcharge all hang off the ids resolved
-  // above (or nothing at all, for the config) — none depend on each other.
-  const [media, inventory, designs, storeConfig] = await Promise.all([
+  const [media, inventory] = await Promise.all([
     productIds.length
       ? db.select().from(schema.productMedia).where(inArray(schema.productMedia.productId, productIds))
       : Promise.resolve([]),
     db.select().from(schema.inventoryLevels).where(inArray(schema.inventoryLevels.variantId, variantIds)),
-    designAssetIds.length
-      ? db.select().from(schema.designAssets).where(inArray(schema.designAssets.id, designAssetIds))
-      : Promise.resolve([]),
-    loadStoreConfig(),
   ]);
-  // Signing is a Supabase Storage API call per path (cached — see design-assets.ts), so mint them
-  // all in parallel rather than once per line sequentially.
-  const designUrlByPath = new Map(
-    await Promise.all(
-      designs.map(
-        async (d) => [d.storagePath, await signDesignUrl(d.storagePath, CART_PREVIEW_TTL_SECONDS)] as const,
-      ),
-    ),
-  );
-  const designById = new Map(designs.map((d) => [d.id, d]));
 
   const variantById = new Map(rows.filter((r) => r.variant).map((r) => [r.variant!.id, r.variant!]));
   const productById = new Map(rows.filter((r) => r.product).map((r) => [r.product!.id, r.product!]));
@@ -151,17 +128,9 @@ export async function serializeCart(
     const v = variantById.get(it.variantId);
     const p = v ? productById.get(v.productId) : undefined;
     const active = !!v && v.isActive && !!p && p.status === 'active';
-    // Reprice from the current variant, plus the current custom-print surcharge for a
-    // customized line — both can change after the line was added, and the cart always shows
-    // today's price, not the one charged when it was first added. 'both' carries its own
-    // (normally higher) surcharge; 'front' and 'back' share the single-side amount.
-    const base = v ? v.priceAmount : it.unitPriceAmount;
-    const surcharge = !it.designAssetId
-      ? 0
-      : it.placement === 'both'
-        ? storeConfig.customPrintBothSidesSurchargeAmount
-        : storeConfig.customPrintSingleSideSurchargeAmount;
-    const unitPriceAmount = base + surcharge;
+    // Reprice from the current variant: the cart always shows today's price, not the one it had
+    // when the line was added.
+    const unitPriceAmount = v ? v.priceAmount : it.unitPriceAmount;
     const available = availableByVariant.get(it.variantId) ?? 0;
     lines.push({
       id: it.id,
@@ -177,11 +146,6 @@ export async function serializeCart(
       imagePath: p ? firstMediaByProduct.get(p.id) ?? null : null,
       available,
       inStock: active && available >= it.quantity,
-      designAssetId: it.designAssetId,
-      placement: it.placement,
-      designPreviewUrl: it.designAssetId
-        ? designUrlByPath.get(designById.get(it.designAssetId)?.storagePath ?? '') ?? null
-        : null,
     });
   }
 

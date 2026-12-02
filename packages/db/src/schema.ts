@@ -16,6 +16,7 @@ import {
   primaryKey,
   unique,
   index,
+  check,
 } from 'drizzle-orm/pg-core';
 
 // ---------- enums ----------
@@ -77,8 +78,6 @@ export const discountType = pgEnum('discount_type', [
 ]);
 export const appliesTo = pgEnum('applies_to', ['all', 'products', 'collections']);
 export const reviewStatus = pgEnum('review_status', ['pending', 'approved', 'rejected']);
-export const designAssetStatus = pgEnum('design_asset_status', ['pending', 'approved', 'rejected']);
-export const printPlacement = pgEnum('print_placement', ['front', 'back', 'both']);
 export const notificationChannel = pgEnum('notification_channel', ['whatsapp', 'email', 'sms']);
 export const notificationStatus = pgEnum('notification_status', [
   'queued',
@@ -182,8 +181,6 @@ export const products = pgTable('products', {
   seoTitle: text('seo_title'),
   seoDescription: text('seo_description'),
   publishedAt: timestamp('published_at', { withTimezone: true }),
-  /** Offered in the "Design Your Own" custom-print flow (Backend §16) — staff-flagged per shirt. */
-  customPrintEligible: boolean('custom_print_eligible').notNull().default(false),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
@@ -308,42 +305,6 @@ export const inventoryLevels = pgTable(
   (t) => ({ uq: unique().on(t.variantId, t.locationId) }),
 );
 
-// ---------- custom print (Backend §16) ----------
-/**
- * A customer-uploaded sticker/artwork file for the "Design Your Own" flow. One row per upload,
- * independent of any cart/order — a design is attached to a line item by id (cartItems/orderItems
- * below) rather than embedding its metadata there, so the review queue, the stored dimensions and
- * the rights-confirmation timestamp all have one home regardless of how many times the same
- * upload gets re-added to a cart.
- *
- * `storagePath` points into the private `custom-designs` Supabase bucket — there is no public URL
- * for this bucket; every read goes through the API, which mints a short-lived signed URL.
- */
-export const designAssets = pgTable(
-  'design_assets',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    storagePath: text('storage_path').notNull(),
-    originalFilename: text('original_filename'),
-    sizeBytes: integer('size_bytes').notNull(),
-    width: integer('width').notNull(),
-    height: integer('height').notNull(),
-    status: designAssetStatus('status').notNull().default('pending'),
-    /** Customer ticked "I own the rights to this artwork" at upload time. */
-    rightsConfirmedAt: timestamp('rights_confirmed_at', { withTimezone: true }).notNull(),
-    reviewedBy: uuid('reviewed_by'),
-    reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => ({
-    // The admin review queue's one query: "pending designs, oldest first." Partial because the
-    // overwhelming majority of rows settle into approved/rejected and never need to be scanned.
-    pendingIdx: index('design_assets_pending_idx')
-      .on(t.createdAt)
-      .where(sql`${t.status} = 'pending'`),
-  }),
-);
-
 // ---------- cart & checkout ----------
 export const carts = pgTable('carts', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -367,18 +328,8 @@ export const cartItems = pgTable(
       .references(() => variants.id),
     quantity: integer('quantity').notNull(),
     unitPriceAmount: integer('unit_price_amount').notNull(),
-    /** Set only for a customPrintEligible variant's line — the uploaded sticker for this line. */
-    designAssetId: uuid('design_asset_id').references(() => designAssets.id),
-    placement: printPlacement('placement'),
   },
-  (t) => ({
-    // `nullsNotDistinct` (Postgres 15+) is the point: a plain (non-custom) line has NULL
-    // design_asset_id/placement on every row, and without it Postgres would treat each of those
-    // NULLs as distinct, breaking the existing dedupe-by-variant upsert for every non-custom
-    // product. With it, two plain adds of the same variant still collide into one row exactly as
-    // before, while two *different* designs on the same variant get separate rows (Backend §16).
-    uq: unique().on(t.cartId, t.variantId, t.designAssetId, t.placement).nullsNotDistinct(),
-  }),
+  (t) => ({ uq: unique().on(t.cartId, t.variantId) }),
 );
 
 // ---------- orders ----------
@@ -446,8 +397,6 @@ export const orderItems = pgTable('order_items', {
   unitPriceAmount: integer('unit_price_amount').notNull(),
   totalAmount: integer('total_amount').notNull(),
   imageUrl: text('image_url'),
-  designAssetId: uuid('design_asset_id').references(() => designAssets.id),
-  placement: printPlacement('placement'),
 });
 
 export const fulfillments = pgTable('fulfillments', {
@@ -765,6 +714,7 @@ export const productReviews = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => ({
+    ratingRange: check('product_reviews_rating_range', sql`${t.rating} >= 1 AND ${t.rating} <= 5`),
     customerProductUnique: unique('product_reviews_customer_product_unique').on(
       t.customerId,
       t.productId,

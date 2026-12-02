@@ -13,7 +13,6 @@ import { sendOrderConfirmation } from './emails/order-confirmation';
 import { notifyOrderEventDetached } from './notifications';
 import { sendPurchaseEventDetached } from './meta-capi';
 import { captureOrderConfirmedDetached } from './posthog';
-import { CART_PREVIEW_TTL_SECONDS, signDesignUrl } from './design-assets';
 
 export const addressSchema = z.object({
   name: z.string().min(1).max(120),
@@ -167,30 +166,10 @@ export async function serializeOrder(orderId: string, opts: SerializeOrderOpts =
     .where(eq(schema.orders.id, orderId))
     .limit(1);
   if (!order) return null;
-  const rawItems = await db
+  const items = await db
     .select()
     .from(schema.orderItems)
     .where(eq(schema.orderItems.orderId, order.id));
-  const designAssetIds = Array.from(
-    new Set(rawItems.map((i) => i.designAssetId).filter((id): id is string => !!id)),
-  );
-  const designAssetRows = designAssetIds.length
-    ? await db.select().from(schema.designAssets).where(inArray(schema.designAssets.id, designAssetIds))
-    : [];
-  const designById = new Map(designAssetRows.map((d) => [d.id, d]));
-  const previewByPath = new Map(
-    await Promise.all(
-      designAssetRows.map(
-        async (d) => [d.storagePath, await signDesignUrl(d.storagePath, CART_PREVIEW_TTL_SECONDS)] as const,
-      ),
-    ),
-  );
-  const items = rawItems.map((i) => ({
-    ...i,
-    designPreviewUrl: i.designAssetId
-      ? previewByPath.get(designById.get(i.designAssetId)?.storagePath ?? '') ?? null
-      : null,
-  }));
   const fulfillments = await db
     .select()
     .from(schema.fulfillments)

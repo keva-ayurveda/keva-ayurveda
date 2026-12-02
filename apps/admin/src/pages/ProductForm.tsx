@@ -186,7 +186,6 @@ export default function ProductForm() {
   const [category, setCategory] = useState('');
   const [description, setDescription] = useState('');
   const [status, setStatus] = useState<Status>('draft');
-  const [customPrintEligible, setCustomPrintEligible] = useState(false);
   const [groups, setGroups] = useState<VGroup[]>([firstGroup()]);
   const [metafields, setMetafields] = useState<Record<string, string[]>>({});
   const [media, setMedia] = useState<MediaItem[]>([]);
@@ -216,7 +215,6 @@ export default function ProductForm() {
     setCategory('');
     setDescription('');
     setStatus('draft');
-    setCustomPrintEligible(false);
     setGroups([firstGroup()]);
     setMetafields({});
     setMedia([]);
@@ -253,7 +251,6 @@ export default function ProductForm() {
     setDescription(product.description || '');
     // A copy is never ready to go live as-is, so it always starts as a draft.
     setStatus(copy ? 'draft' : product.status);
-    setCustomPrintEligible(product.customPrintEligible);
     setGroups(toGroups(product.variants, copy));
     const first = product.variants[0];
     if (first) {
@@ -433,7 +430,6 @@ export default function ProductForm() {
         media,
         tags,
         collectionIds,
-        customPrintEligible,
         variants: toPayloadVariants(),
       });
       nav('/');
@@ -549,17 +545,6 @@ export default function ProductForm() {
                   <option value="active">Active</option>
                   <option value="archived">Archived</option>
                 </select>
-              </div>
-              <div className="field">
-                <label>Custom printing</label>
-                <label className="vcheck">
-                  <input
-                    type="checkbox"
-                    checked={customPrintEligible}
-                    onChange={(e) => setCustomPrintEligible(e.target.checked)}
-                  />
-                  Available in the "Design Your Own" sticker picker
-                </label>
               </div>
             </div>
             <div className="row">

@@ -1,1 +1,0 @@
-ALTER TABLE "orders" ADD COLUMN "whatsapp_opt_in" boolean DEFAULT true NOT NULL;

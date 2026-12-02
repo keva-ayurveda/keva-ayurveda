@@ -3,11 +3,10 @@
  * tracking link) and the same early-outs (no database, no order, no email address), so they live
  * here rather than being re-implemented five times with five slightly different bugs.
  */
-import { eq, inArray } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { db, schema } from '@store/db';
 import type { Logger, SendEmailResult } from '../email';
 import type { Line } from './layout';
-import { EMAIL_PREVIEW_TTL_SECONDS, signDesignUrl } from '../design-assets';
 
 export type { Logger };
 
@@ -43,19 +42,6 @@ export async function loadOrderEmailContext(
     .from(schema.orderItems)
     .where(eq(schema.orderItems.orderId, order.id));
 
-  // A long-lived signed URL: unlike a cart preview, this one is embedded in a static email that
-  // may sit unopened in an inbox for weeks (Backend §16).
-  const designAssetIds = Array.from(new Set(rows.map((i) => i.designAssetId).filter((id): id is string => !!id)));
-  const designs = designAssetIds.length
-    ? await db.select().from(schema.designAssets).where(inArray(schema.designAssets.id, designAssetIds))
-    : [];
-  const designById = new Map(designs.map((d) => [d.id, d]));
-  const previewByPath = new Map(
-    await Promise.all(
-      designs.map(async (d) => [d.storagePath, await signDesignUrl(d.storagePath, EMAIL_PREVIEW_TTL_SECONDS)] as const),
-    ),
-  );
-
   const base = (process.env.APP_BASE_URL ?? 'http://localhost:3000').replace(/\/$/, '');
   const contact = order.email ?? order.phone ?? '';
   const trackUrl = `${base}/track?number=${encodeURIComponent(order.orderNumber)}&contact=${encodeURIComponent(contact)}`;
@@ -67,10 +53,6 @@ export async function loadOrderEmailContext(
       variantTitle: i.variantTitle,
       quantity: i.quantity,
       totalAmount: i.totalAmount,
-      placement: i.placement,
-      designPreviewUrl: i.designAssetId
-        ? previewByPath.get(designById.get(i.designAssetId)?.storagePath ?? '') ?? null
-        : null,
     })),
     trackUrl,
   };

@@ -11,7 +11,6 @@ import {
   type AdminContentBlock,
   type AdminCustomer,
   type AdminCustomerDetail,
-  type AdminDesignAsset,
   type AdminNotificationFeed,
   type AdminPage,
   type AdminProduct,
@@ -21,7 +20,6 @@ import {
   type AdminReview,
   type AdminSettings,
   type AdminStaffMember,
-  type DesignAssetStatus,
   type MediaItem,
   type ProductOptions,
   type ReviewCounts,
@@ -50,7 +48,6 @@ export const queryKeys = {
   return: (id: string) => ['returns', 'detail', id] as const,
   reviews: (filter: string) => ['reviews', filter] as const,
   reviewCounts: ['reviews', 'counts'] as const,
-  designAssets: (status: string) => ['design-assets', status] as const,
   notifications: (scope: string) => ['notifications', scope] as const,
 };
 
@@ -103,7 +100,6 @@ export interface SaveProductInput {
   tags: string[];
   collectionIds: string[];
   variants: SaveProductVariantInput[];
-  customPrintEligible: boolean;
 }
 
 /** Mirrors the two-call save (product fields, then variants) for edits; a single call for create. */
@@ -548,27 +544,6 @@ export function useUpdateReview() {
     // The row can leave the current filter entirely, so refresh the list and the badges.
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['reviews'] });
-    },
-  });
-}
-
-// ---------- custom-print design review queue ----------
-
-export function useDesignAssets(status: string) {
-  return useQuery({
-    queryKey: queryKeys.designAssets(status),
-    queryFn: () => api.get<AdminDesignAsset[]>(`/v1/admin/design-assets?status=${encodeURIComponent(status)}`),
-  });
-}
-
-export function useUpdateDesignAsset() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, status }: { id: string; status: DesignAssetStatus }) =>
-      api.patch(`/v1/admin/design-assets/${id}`, { status }),
-    // A decided design leaves the pending filter entirely, so refresh every tab's list.
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['design-assets'] });
     },
   });
 }

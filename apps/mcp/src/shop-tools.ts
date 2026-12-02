@@ -112,7 +112,6 @@ interface CatalogProduct {
   productType: string | null;
   tags: string[];
   description: string | null;
-  customPrintEligible: boolean;
   imagePath: string | null;
   collections: string[];
   variants: CatalogVariant[];
@@ -308,7 +307,6 @@ export function buildShopServer(user: ShopUser | null, bucket: string): McpServe
       return {
         ...summary(p),
         description: plain(p.description),
-        customPrintAvailable: p.customPrintEligible,
         variants: p.variants.map((v) => ({
           size: v.size,
           colour: v.colour,

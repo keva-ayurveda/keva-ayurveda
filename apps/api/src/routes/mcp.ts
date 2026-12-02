@@ -216,7 +216,6 @@ export async function mcpRoutes(app: FastifyInstance) {
         productType: p.productType,
         tags: p.tags,
         description: p.description,
-        customPrintEligible: p.customPrintEligible,
         imagePath: media.find((m) => m.productId === p.id)?.path ?? null,
         collections: links.filter((l) => l.productId === p.id).map((l) => l.handle),
         variants: variants

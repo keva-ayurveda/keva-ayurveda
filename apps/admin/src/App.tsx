@@ -21,7 +21,6 @@ import Settings from './pages/Settings';
 import Content from './pages/Content';
 import PageForm from './pages/PageForm';
 import Notifications from './pages/Notifications';
-import CustomDesigns from './pages/CustomDesigns';
 import { BRAND_NAME } from './lib/brand';
 
 /** Branded boot state — the auth check runs before any shell exists to skeleton. */
@@ -189,14 +188,6 @@ export default function App() {
               element={
                 <Protected>
                   <PageForm />
-                </Protected>
-              }
-            />
-            <Route
-              path="/custom-designs"
-              element={
-                <Protected>
-                  <CustomDesigns />
                 </Protected>
               }
             />

@@ -1,1 +1,0 @@
-ALTER TYPE "public"."print_placement" ADD VALUE 'both';

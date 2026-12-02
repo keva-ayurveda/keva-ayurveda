@@ -2,54 +2,25 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { db, schema } from '@store/db';
-import { PRINT_PLACEMENT, type PaymentMethod, type PrintPlacement } from '@store/core';
+import type { PaymentMethod } from '@store/core';
 import { loadAuthorizedCart, newSessionToken, serializeCart } from '../lib/carts';
 import { getUserId } from '../lib/auth';
-import { getDesignAsset } from '../lib/design-assets';
 
 function methodOf(v: unknown): PaymentMethod {
   return v === 'cod' ? 'cod' : 'prepaid';
 }
 
-/**
- * Load an active variant of an active product, or null. One join — the product check and the
- * custom-print eligibility flag (needed to validate designAssetId/placement below) ride along
- * rather than costing a second round trip.
- */
+/** Load an active variant of an active product, or null. One join, so the product check costs no extra round trip. */
 async function loadSellableVariant(variantId: string) {
   if (!db) return null;
   const [row] = await db
-    .select({
-      variant: schema.variants,
-      productStatus: schema.products.status,
-      customPrintEligible: schema.products.customPrintEligible,
-    })
+    .select({ variant: schema.variants, productStatus: schema.products.status })
     .from(schema.variants)
     .innerJoin(schema.products, eq(schema.products.id, schema.variants.productId))
     .where(eq(schema.variants.id, variantId))
     .limit(1);
   if (!row || !row.variant.isActive || row.productStatus !== 'active') return null;
-  return { ...row.variant, customPrintEligible: row.customPrintEligible };
-}
-
-/**
- * A customPrintEligible variant requires a design on every line (mandatory, not optional
- * customization); a plain variant must not carry one. Also confirms the referenced design
- * actually exists, so a stale/garbage id can't silently attach to a line.
- */
-async function validateCustomization(
-  variant: { customPrintEligible: boolean },
-  designAssetId: string | undefined,
-  placement: PrintPlacement | undefined,
-): Promise<string | null> {
-  if (variant.customPrintEligible) {
-    if (!designAssetId || !placement) return 'design_required';
-    const asset = await getDesignAsset(designAssetId);
-    if (!asset) return 'design_not_found';
-  } else if (designAssetId || placement) {
-    return 'design_not_allowed';
-  }
-  return null;
+  return row.variant;
 }
 
 /**
@@ -65,7 +36,7 @@ async function availableStock(variantId: string): Promise<number> {
   return row?.total ?? 0;
 }
 
-/** How many of a variant the cart already holds, across all of its lines (designs/placements). */
+/** How many of a variant the cart already holds, across all of its lines. */
 async function quantityInCart(cartId: string, variantId: string, exceptItemId?: string): Promise<number> {
   const rows = await db!
     .select({ id: schema.cartItems.id, quantity: schema.cartItems.quantity })
@@ -86,10 +57,6 @@ export async function cartRoutes(app: FastifyInstance) {
   const addItemBody = z.object({
     variantId: z.string().uuid(),
     quantity: z.number().int().min(1).max(20).default(1),
-    // Only valid together, and only for a customPrintEligible variant (checked server-side below
-    // via validateCustomization) — never trust the client's say on whether a product requires one.
-    designAssetId: z.string().uuid().optional(),
-    placement: z.enum(PRINT_PLACEMENT).optional(),
   });
 
   // Create a cart (optionally seeded with a first line). Returns the session token once.
@@ -105,8 +72,6 @@ export async function cartRoutes(app: FastifyInstance) {
       seed.success ? loadSellableVariant(seed.data.variantId) : Promise.resolve(null),
     ]);
     if (seed.success && seedVariant) {
-      const err = await validateCustomization(seedVariant, seed.data.designAssetId, seed.data.placement);
-      if (err) return reply.code(409).send({ error: err });
       // Before the cart row exists, so a refused add leaves no empty cart behind.
       const available = await availableStock(seedVariant.id);
       if (seed.data.quantity > available) return reply.code(409).send(stockShortfall(available, 0));
@@ -123,8 +88,6 @@ export async function cartRoutes(app: FastifyInstance) {
         variantId: seedVariant.id,
         quantity: seed.data.quantity,
         unitPriceAmount: seedVariant.priceAmount,
-        designAssetId: seed.data.designAssetId ?? null,
-        placement: seed.data.placement ?? null,
       });
     }
     const out = await serializeCart(cart.id, { token });
@@ -156,8 +119,6 @@ export async function cartRoutes(app: FastifyInstance) {
     ]);
     if (!cart) return reply.code(404).send({ error: 'not found' });
     if (!variant) return reply.code(409).send({ error: 'variant unavailable' });
-    const customErr = await validateCustomization(variant, parsed.data.designAssetId, parsed.data.placement);
-    if (customErr) return reply.code(409).send({ error: customErr });
 
     // Refuse to put more of a variant in the cart than can be sold, counting what is already
     // there. (The upsert below is capped at 20 per line, separately.)
@@ -169,8 +130,7 @@ export async function cartRoutes(app: FastifyInstance) {
       return reply.code(409).send(stockShortfall(available, held));
     }
 
-    // One statement instead of read-then-write: the (cart_id, variant_id, design_asset_id,
-    // placement) unique index (NULLS NOT DISTINCT — see schema.ts) does the upsert, so the
+    // One statement instead of read-then-write: the (cart_id, variant_id) unique index does the upsert, so the
     // shopper waits on a single round trip and two taps in flight together can no longer both
     // miss the read and clobber each other's quantity.
     await db!
@@ -180,16 +140,9 @@ export async function cartRoutes(app: FastifyInstance) {
         variantId: variant.id,
         quantity: parsed.data.quantity,
         unitPriceAmount: variant.priceAmount,
-        designAssetId: parsed.data.designAssetId ?? null,
-        placement: parsed.data.placement ?? null,
       })
       .onConflictDoUpdate({
-        target: [
-          schema.cartItems.cartId,
-          schema.cartItems.variantId,
-          schema.cartItems.designAssetId,
-          schema.cartItems.placement,
-        ],
+        target: [schema.cartItems.cartId, schema.cartItems.variantId],
         set: {
           quantity: sql`LEAST(${schema.cartItems.quantity} + ${parsed.data.quantity}, 20)`,
           unitPriceAmount: variant.priceAmount,

@@ -23,13 +23,6 @@ export interface StoreConfig {
   codAdvanceAmount: number;
   shippingBaseAmount: number;
   freeShippingOnPrepaid: boolean;
-  /**
-   * Added to a line's unit price when it carries a custom-print design (Backend §16); 0 = no
-   * upcharge. Single-side covers 'front' or 'back' — both charge the same — and a separate
-   * amount applies when 'both' sides are printed.
-   */
-  customPrintSingleSideSurchargeAmount: number;
-  customPrintBothSidesSurchargeAmount: number;
 }
 
 const DEFAULT_CONFIG: StoreConfig = {
@@ -41,8 +34,6 @@ const DEFAULT_CONFIG: StoreConfig = {
   codAdvanceAmount: 20000, // ₹200
   shippingBaseAmount: 19900, // ₹199
   freeShippingOnPrepaid: true,
-  customPrintSingleSideSurchargeAmount: 0,
-  customPrintBothSidesSurchargeAmount: 0,
 };
 
 type DiscountRow = typeof schema.discounts.$inferSelect;
@@ -88,7 +79,6 @@ export async function loadStoreConfig(): Promise<StoreConfig> {
     const map = Object.fromEntries(rows.map((r) => [r.key, r.value as any]));
     const tax = map.tax ?? {};
     const cod = map.cod ?? {};
-    const customPrint = map.customPrint ?? {};
     const [rate] = rates;
     const value: StoreConfig = {
       gstRateBps: Math.round((tax.gstRate ?? 5) * 100),
@@ -99,10 +89,6 @@ export async function loadStoreConfig(): Promise<StoreConfig> {
       codAdvanceAmount: cod.advanceAmount ?? DEFAULT_CONFIG.codAdvanceAmount,
       shippingBaseAmount: rate?.rateAmount ?? DEFAULT_CONFIG.shippingBaseAmount,
       freeShippingOnPrepaid: rate?.freePrepaid ?? true,
-      customPrintSingleSideSurchargeAmount:
-        customPrint.singleSideSurchargeAmount ?? DEFAULT_CONFIG.customPrintSingleSideSurchargeAmount,
-      customPrintBothSidesSurchargeAmount:
-        customPrint.bothSidesSurchargeAmount ?? DEFAULT_CONFIG.customPrintBothSidesSurchargeAmount,
     };
     configCache = { at: Date.now(), value };
     return value;

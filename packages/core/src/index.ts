@@ -33,13 +33,6 @@ export type FulfillmentStatus = (typeof FULFILLMENT_STATUS)[number];
 export const PAYMENT_METHOD = ['prepaid', 'cod'] as const;
 export type PaymentMethod = (typeof PAYMENT_METHOD)[number];
 
-/** Custom-print placement (Backend §16) — one shared label so admin/storefront/email never drift. */
-export const PRINT_PLACEMENT = ['front', 'back', 'both'] as const;
-export type PrintPlacement = (typeof PRINT_PLACEMENT)[number];
-export function placementLabel(p: PrintPlacement): string {
-  return p === 'both' ? 'Front & back print' : p === 'front' ? 'Front print' : 'Back print';
-}
-
 // ---- Pure logic ----
 export interface CartLine {
   variantId: UUID;

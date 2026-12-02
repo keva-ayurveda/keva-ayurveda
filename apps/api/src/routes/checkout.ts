@@ -305,8 +305,6 @@ export async function checkoutRoutes(app: FastifyInstance) {
             unitPriceAmount: l.unitPriceAmount,
             totalAmount: l.lineTotal,
             imageUrl: l.imagePath,
-            designAssetId: l.designAssetId,
-            placement: l.placement,
           })),
         );
 

@@ -40,7 +40,6 @@ import {
 } from '../lib/shipment';
 import { supabaseAdmin } from '../lib/supabase';
 import { brand } from '../lib/brand';
-import { ADMIN_PREVIEW_TTL_SECONDS, setDesignAssetStatus, signDesignUrl } from '../lib/design-assets';
 
 /** Orders with a Delhivery booking mid-flight — blocks a double-click from minting two waybills. */
 const bookingInFlight = new Set<string>();
@@ -118,8 +117,6 @@ const productInput = z.object({
   metafields: metafieldsInput.optional(),
   media: mediaInput.optional(),
   variants: z.array(variantInput).min(1),
-  /** Offered in the storefront's "Design Your Own" custom-print picker (Backend §16). */
-  customPrintEligible: z.boolean().default(false),
 });
 
 /**
@@ -281,8 +278,6 @@ const DEFAULT_SETTINGS = {
   shipping: { rateAmount: 19900, freePrepaid: true },
   seller: DEFAULT_SELLER,
   returns: { windowDays: 7, enabled: true },
-  /** Added to a line's price when it carries a custom-print design (Backend §16). */
-  customPrint: { singleSideSurchargeAmount: 0, bothSidesSurchargeAmount: 0 },
 };
 
 /** Count active owners, optionally excluding one — guards the last-owner from being locked out. */
@@ -491,7 +486,6 @@ export async function adminRoutes(app: FastifyInstance) {
           tags: cleanTags(input.tags) ?? [],
           status: input.status,
           publishedAt: input.status === 'active' ? new Date() : null,
-          customPrintEligible: input.customPrintEligible,
         })
         .returning();
       if (!product) return reply.code(500).send({ error: 'insert failed' });
@@ -555,7 +549,6 @@ export async function adminRoutes(app: FastifyInstance) {
         status: z.enum(['draft', 'active', 'archived']).optional(),
         metafields: metafieldsInput.optional(),
         media: mediaInput.optional(),
-        customPrintEligible: z.boolean().optional(),
       })
       .safeParse(req.body);
     if (!body.success) return reply.code(400).send({ error: 'invalid' });
@@ -1810,7 +1803,6 @@ export async function adminRoutes(app: FastifyInstance) {
       },
       seller: { ...DEFAULT_SETTINGS.seller, ...(map.seller as object) },
       returns: { ...DEFAULT_SETTINGS.returns, ...(map.returns as object) },
-      customPrint: { ...DEFAULT_SETTINGS.customPrint, ...(map.customPrint as object) },
       // Surfaces the carrier wiring in the UI so staff can see why auto-booking is unavailable.
       delhivery: { configured: delhiveryConfigured, pickupLocation: delhiveryPickupLocation ?? null },
     };
@@ -1859,18 +1851,11 @@ export async function adminRoutes(app: FastifyInstance) {
           .object({ windowDays: z.number().int().min(0).max(90), enabled: z.boolean() })
           .partial()
           .optional(),
-        customPrint: z
-          .object({
-            singleSideSurchargeAmount: z.number().int().nonnegative(),
-            bothSidesSurchargeAmount: z.number().int().nonnegative(),
-          })
-          .partial()
-          .optional(),
       })
       .safeParse(req.body);
     if (!body.success) return reply.code(400).send({ error: 'invalid', details: body.error.flatten() });
 
-    for (const key of ['tax', 'cod', 'seller', 'returns', 'customPrint'] as const) {
+    for (const key of ['tax', 'cod', 'seller', 'returns'] as const) {
       const patch = body.data[key];
       if (!patch) continue;
       const [existing] = await db.select().from(schema.settings).where(eq(schema.settings.key, key)).limit(1);
@@ -2182,53 +2167,5 @@ export async function adminRoutes(app: FastifyInstance) {
   app.post('/v1/admin/notifications/read-all', async (req) => {
     const seenAt = await markAllNotificationsRead(staffOf(req).userId);
     return { seenAt };
-  });
-
-  // --- Custom-print design review queue (Backend §16) ---
-
-  /** Pending (default)/approved/rejected designs, oldest first, with whatever order they ended up on. */
-  app.get<{ Querystring: { status?: string } }>('/v1/admin/design-assets', async (req, reply) => {
-    if (!db) return reply.code(503).send({ error: 'database not configured' });
-    const status = (['pending', 'approved', 'rejected'] as const).includes(
-      req.query.status as 'pending' | 'approved' | 'rejected',
-    )
-      ? (req.query.status as 'pending' | 'approved' | 'rejected')
-      : 'pending';
-
-    const rows = await db
-      .select({ asset: schema.designAssets, orderItem: schema.orderItems, order: schema.orders })
-      .from(schema.designAssets)
-      .leftJoin(schema.orderItems, eq(schema.orderItems.designAssetId, schema.designAssets.id))
-      .leftJoin(schema.orders, eq(schema.orders.id, schema.orderItems.orderId))
-      .where(eq(schema.designAssets.status, status))
-      .orderBy(schema.designAssets.createdAt);
-
-    // One signed URL per row, in parallel — this is a staff-only, low-traffic page, but there's
-    // no reason to serialize Storage API calls that don't depend on each other.
-    const previewUrls = await Promise.all(
-      rows.map((r) => signDesignUrl(r.asset.storagePath, ADMIN_PREVIEW_TTL_SECONDS)),
-    );
-    return rows.map((r, i) => ({
-      id: r.asset.id,
-      status: r.asset.status,
-      width: r.asset.width,
-      height: r.asset.height,
-      originalFilename: r.asset.originalFilename,
-      createdAt: r.asset.createdAt,
-      previewUrl: previewUrls[i],
-      orderId: r.order?.id ?? null,
-      orderNumber: r.order?.orderNumber ?? null,
-      variantTitle: r.orderItem?.variantTitle ?? null,
-      placement: r.orderItem?.placement ?? null,
-    }));
-  });
-
-  /** Approve/reject a design before it goes to print. */
-  app.patch<{ Params: { id: string } }>('/v1/admin/design-assets/:id', async (req, reply) => {
-    const body = z.object({ status: z.enum(['approved', 'rejected']) }).safeParse(req.body);
-    if (!body.success) return reply.code(400).send({ error: 'invalid' });
-    const row = await setDesignAssetStatus(req.params.id, body.data.status, staffOf(req).userId);
-    if (!row) return reply.code(404).send({ error: 'not found' });
-    return row;
   });
 }

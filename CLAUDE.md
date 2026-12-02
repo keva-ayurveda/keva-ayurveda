@@ -7,8 +7,10 @@ Rules for working in this repo and in any client repo created from it.
 - Never hard-code a store name, domain, colour, price, policy number or copy in `apps/api`, `apps/admin`,
   `apps/mcp` or `packages/*`. Read it from the environment (`apps/api/src/lib/brand.ts`,
   `apps/admin/src/lib/brand.ts`, `apps/mcp/src/env.ts`) or from the `settings` table.
-- Vertical-specific behaviour (apparel sizing, custom print) is behind a flag, default off.
-- New behaviour a client wants goes behind config or a flag, or into that client's `apps/storefront`.
+- Client-preference features (for example custom print / design-your-own) do **not** belong in the engine at all:
+  they live in that client's own repo. Apparel size advice is the one vertical exception and is behind
+  `FEATURE_SIZE_ADVISOR`, default off.
+- New behaviour a client wants goes into that client's repo, or behind config if every client could use it.
 
 ## In a client repo
 

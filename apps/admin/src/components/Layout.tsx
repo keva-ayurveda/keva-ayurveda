@@ -46,9 +46,6 @@ export default function Layout({ children }: { children: ReactNode }) {
           <NavLink to="/reviews" className={active}>
             Reviews
           </NavLink>
-          <NavLink to="/custom-designs" className={active}>
-            Custom designs
-          </NavLink>
           <NavLink to="/customers" className={active}>
             Customers
           </NavLink>

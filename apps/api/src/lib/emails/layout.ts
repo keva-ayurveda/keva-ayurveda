@@ -8,7 +8,6 @@
  * One shell, not one per template — otherwise a brand change means editing five near-identical
  * files and the fifth one gets missed.
  */
-import { placementLabel, type PrintPlacement } from '@store/core';
 import { brand, siteHost } from '../brand';
 
 export const BRAND = {
@@ -55,8 +54,6 @@ export interface Line {
   variantTitle: string | null;
   quantity: number;
   totalAmount: number;
-  placement?: PrintPlacement | null;
-  designPreviewUrl?: string | null;
 }
 
 /** Section wrapper. Every block in the shell is its own table row so Outlook keeps the spacing. */
@@ -124,11 +121,9 @@ export function itemsTable(items: Line[], money: (paise: number) => string): str
       <tr>
         <td style="padding:12px 0;border-bottom:1px solid ${BRAND.line};font-size:14px;color:${BRAND.ink}">
           <table role="presentation" cellpadding="0" cellspacing="0"><tr>
-            ${i.designPreviewUrl ? `<td style="padding-right:10px"><img src="${esc(i.designPreviewUrl)}" width="44" height="44" alt="Custom design" style="display:block;border-radius:6px;border:1px solid ${BRAND.line};object-fit:cover"></td>` : ''}
             <td>
               ${esc(i.productTitle)}
               ${i.variantTitle ? `<div style="color:${BRAND.faint};font-size:12.5px;margin-top:2px">${esc(i.variantTitle)}</div>` : ''}
-              ${i.placement ? `<div style="color:${BRAND.faint};font-size:12.5px;margin-top:2px">${esc(placementLabel(i.placement))}</div>` : ''}
             </td>
           </tr></table>
         </td>

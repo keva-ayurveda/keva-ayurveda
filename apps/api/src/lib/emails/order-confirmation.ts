@@ -2,7 +2,7 @@
  * Order confirmation email (Backend §11). Sent once per order: at placement for COD, and on
  * confirmed payment for prepaid — never on an unpaid prepaid order that may still be abandoned.
  */
-import { formatINR, placementLabel } from '@store/core';
+import { formatINR } from '@store/core';
 import { sendEmail, type SendEmailResult } from '../email';
 import {
   BRAND,
@@ -94,7 +94,7 @@ export function renderOrderConfirmation(d: OrderConfirmationData): {
     ``,
     ...d.items.map(
       (i) =>
-        `  ${i.quantity}× ${i.productTitle}${i.variantTitle ? ` (${i.variantTitle})` : ''}${i.placement ? ` [${placementLabel(i.placement)}]` : ''} — ${formatINR(i.totalAmount)}`,
+        `  ${i.quantity}× ${i.productTitle}${i.variantTitle ? ` (${i.variantTitle})` : ''} — ${formatINR(i.totalAmount)}`,
     ),
     ``,
     `Subtotal: ${formatINR(d.subtotalAmount)}`,

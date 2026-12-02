@@ -43,8 +43,6 @@ export default function Settings() {
   const [seller, setSeller] = useState<SellerIdentity>(EMPTY_SELLER);
   const [returnsEnabled, setReturnsEnabled] = useState(true);
   const [returnWindow, setReturnWindow] = useState('7');
-  const [customPrintSingle, setCustomPrintSingle] = useState('0');
-  const [customPrintBoth, setCustomPrintBoth] = useState('0');
 
   const setSellerField = (k: keyof SellerIdentity) => (v: string) =>
     setSeller((prev) => ({ ...prev, [k]: v }));
@@ -65,8 +63,6 @@ export default function Settings() {
     setSeller({ ...EMPTY_SELLER, ...settings.seller });
     setReturnsEnabled(settings.returns?.enabled ?? true);
     setReturnWindow(String(settings.returns?.windowDays ?? 7));
-    setCustomPrintSingle(String(Math.round((settings.customPrint?.singleSideSurchargeAmount ?? 0) / 100)));
-    setCustomPrintBoth(String(Math.round((settings.customPrint?.bothSidesSurchargeAmount ?? 0) / 100)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [!!settings]);
 
@@ -94,10 +90,6 @@ export default function Settings() {
         shipping: { rateAmount: Math.round(Number(shipRate) * 100), freePrepaid },
         seller: { ...seller, gstin: seller.gstin.toUpperCase() },
         returns: { enabled: returnsEnabled, windowDays: Number(returnWindow) },
-        customPrint: {
-          singleSideSurchargeAmount: Math.round(Number(customPrintSingle) * 100),
-          bothSidesSurchargeAmount: Math.round(Number(customPrintBoth) * 100),
-        },
       });
       setOk('Settings saved.');
     } catch (e2) {
@@ -220,38 +212,6 @@ export default function Settings() {
                   Charged via Razorpay before a COD order is confirmed; the courier only collects
                   the remainder. Set to 0 to accept COD on trust with no upfront payment.
                 </span>
-              </div>
-            </div>
-          </div>
-
-          <div className="card" style={{ padding: 24, marginBottom: 16 }}>
-            <h3 style={{ marginTop: 0 }}>Custom print</h3>
-            <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>
-              Added on top of the shirt's price for any line with an uploaded design. Set either
-              to 0 to charge nothing extra for that option.
-            </p>
-            <div className="row">
-              <div className="field">
-                <label>Front or back (single side) ₹</label>
-                <input
-                  className="input"
-                  type="number"
-                  min="0"
-                  value={customPrintSingle}
-                  onChange={(e) => setCustomPrintSingle(e.target.value)}
-                  required
-                />
-              </div>
-              <div className="field">
-                <label>Both sides ₹</label>
-                <input
-                  className="input"
-                  type="number"
-                  min="0"
-                  value={customPrintBoth}
-                  onChange={(e) => setCustomPrintBoth(e.target.value)}
-                  required
-                />
               </div>
             </div>
           </div>

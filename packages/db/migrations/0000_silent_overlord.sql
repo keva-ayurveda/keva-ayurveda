@@ -6,12 +6,15 @@ CREATE TYPE "public"."delivery_status" AS ENUM('not_shipped', 'in_transit', 'out
 CREATE TYPE "public"."discount_method" AS ENUM('automatic', 'code');--> statement-breakpoint
 CREATE TYPE "public"."discount_type" AS ENUM('percentage', 'fixed_amount', 'free_shipping', 'buy_x_get_y');--> statement-breakpoint
 CREATE TYPE "public"."fulfillment_status" AS ENUM('unfulfilled', 'partially_fulfilled', 'fulfilled', 'restocked');--> statement-breakpoint
+CREATE TYPE "public"."notification_channel" AS ENUM('whatsapp', 'email', 'sms');--> statement-breakpoint
+CREATE TYPE "public"."notification_status" AS ENUM('queued', 'sent', 'delivered', 'read', 'failed', 'skipped');--> statement-breakpoint
 CREATE TYPE "public"."order_status" AS ENUM('open', 'completed', 'cancelled');--> statement-breakpoint
 CREATE TYPE "public"."payment_method" AS ENUM('prepaid', 'cod');--> statement-breakpoint
 CREATE TYPE "public"."payment_status" AS ENUM('pending', 'cod_pending', 'paid', 'partially_refunded', 'refunded', 'failed', 'voided');--> statement-breakpoint
 CREATE TYPE "public"."product_status" AS ENUM('draft', 'active', 'archived');--> statement-breakpoint
 CREATE TYPE "public"."provider_status" AS ENUM('created', 'authorized', 'captured', 'failed', 'refunded');--> statement-breakpoint
 CREATE TYPE "public"."recovery_status" AS ENUM('none', 'scheduled', 'sent', 'recovered');--> statement-breakpoint
+CREATE TYPE "public"."return_status" AS ENUM('requested', 'approved', 'pickup_scheduled', 'in_transit', 'received', 'refunded', 'rejected', 'cancelled');--> statement-breakpoint
 CREATE TYPE "public"."review_status" AS ENUM('pending', 'approved', 'rejected');--> statement-breakpoint
 CREATE TYPE "public"."staff_role" AS ENUM('owner', 'manager', 'staff');--> statement-breakpoint
 CREATE TABLE "addresses" (
@@ -28,6 +31,13 @@ CREATE TABLE "addresses" (
 	"country" text DEFAULT 'IN' NOT NULL,
 	"is_default" boolean DEFAULT false NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "admin_notification_reads" (
+	"staff_id" uuid NOT NULL,
+	"key" text NOT NULL,
+	"read_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "admin_notification_reads_staff_id_key_pk" PRIMARY KEY("staff_id","key")
 );
 --> statement-breakpoint
 CREATE TABLE "audit_log" (
@@ -145,6 +155,24 @@ CREATE TABLE "locations" (
 	"is_default" boolean DEFAULT false NOT NULL
 );
 --> statement-breakpoint
+CREATE TABLE "mcp_grants" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"subject_id" uuid NOT NULL,
+	"audience" text NOT NULL,
+	"client_name" text NOT NULL,
+	"scopes" text[] DEFAULT '{}' NOT NULL,
+	"refresh_jti" uuid NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"last_used_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"revoked_at" timestamp with time zone,
+	"revoked_reason" text
+);
+--> statement-breakpoint
+CREATE TABLE "mcp_used_codes" (
+	"jti" uuid PRIMARY KEY NOT NULL,
+	"expires_at" timestamp with time zone NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE "newsletter_subscribers" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"email" text NOT NULL,
@@ -152,6 +180,27 @@ CREATE TABLE "newsletter_subscribers" (
 	"source" text,
 	"created_at" timestamp with time zone DEFAULT now(),
 	CONSTRAINT "newsletter_subscribers_email_unique" UNIQUE("email")
+);
+--> statement-breakpoint
+CREATE TABLE "notification_log" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"order_id" uuid,
+	"customer_id" uuid,
+	"channel" "notification_channel" NOT NULL,
+	"template" text NOT NULL,
+	"recipient" text NOT NULL,
+	"status" "notification_status" DEFAULT 'queued' NOT NULL,
+	"provider_message_id" text,
+	"error_code" text,
+	"error_message" text,
+	"payload" jsonb,
+	"dedupe_key" text NOT NULL,
+	"sent_at" timestamp with time zone,
+	"delivered_at" timestamp with time zone,
+	"read_at" timestamp with time zone,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "notification_log_dedupe_key_unique" UNIQUE("dedupe_key")
 );
 --> statement-breakpoint
 CREATE TABLE "order_events" (
@@ -180,6 +229,7 @@ CREATE TABLE "order_items" (
 CREATE TABLE "orders" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"order_number" text NOT NULL,
+	"cart_id" uuid,
 	"customer_id" uuid,
 	"email" text,
 	"phone" text,
@@ -198,6 +248,9 @@ CREATE TABLE "orders" (
 	"shipping_address" jsonb NOT NULL,
 	"billing_address" jsonb,
 	"channel" text DEFAULT 'online_store',
+	"fbp" text,
+	"fbc" text,
+	"whatsapp_opt_in" boolean DEFAULT true NOT NULL,
 	"notes" text,
 	"placed_at" timestamp with time zone,
 	"cancelled_at" timestamp with time zone,
@@ -214,6 +267,10 @@ CREATE TABLE "pages" (
 	"seo_title" text,
 	"seo_description" text,
 	"status" text DEFAULT 'draft' NOT NULL,
+	"type" text DEFAULT 'page' NOT NULL,
+	"excerpt" text,
+	"cover_image" text,
+	"published_at" timestamp with time zone,
 	"updated_at" timestamp with time zone DEFAULT now(),
 	CONSTRAINT "pages_slug_unique" UNIQUE("slug")
 );
@@ -237,6 +294,7 @@ CREATE TABLE "product_media" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"product_id" uuid NOT NULL,
 	"variant_id" uuid,
+	"color" text,
 	"storage_path" text NOT NULL,
 	"alt" text,
 	"width" integer,
@@ -260,14 +318,33 @@ CREATE TABLE "product_options" (
 	"position" integer DEFAULT 0 NOT NULL
 );
 --> statement-breakpoint
+CREATE TABLE "product_reviews" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"product_id" uuid NOT NULL,
+	"customer_id" uuid NOT NULL,
+	"rating" integer NOT NULL,
+	"title" text,
+	"body" text,
+	"author_name" text,
+	"is_verified_purchase" boolean DEFAULT false NOT NULL,
+	"status" "review_status" DEFAULT 'pending' NOT NULL,
+	"staff_reply" text,
+	"staff_reply_at" timestamp with time zone,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "product_reviews_customer_product_unique" UNIQUE("customer_id","product_id"),
+	CONSTRAINT "product_reviews_rating_range" CHECK ("product_reviews"."rating" >= 1 AND "product_reviews"."rating" <= 5)
+);
+--> statement-breakpoint
 CREATE TABLE "products" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"title" text NOT NULL,
 	"handle" text NOT NULL,
 	"description" text,
 	"product_type" text,
-	"vendor" text DEFAULT 'CARIBOUELK',
+	"vendor" text,
 	"category" text,
+	"tags" text[] DEFAULT '{}' NOT NULL,
 	"status" "product_status" DEFAULT 'draft' NOT NULL,
 	"seo_title" text,
 	"seo_description" text,
@@ -283,6 +360,8 @@ CREATE TABLE "profiles" (
 	"phone" text,
 	"email" text,
 	"marketing_opt_in" boolean DEFAULT false NOT NULL,
+	"whatsapp_opt_in" boolean DEFAULT true NOT NULL,
+	"whatsapp_opt_out_at" timestamp with time zone,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
@@ -296,6 +375,37 @@ CREATE TABLE "refunds" (
 	"reason" text,
 	"created_by" uuid,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "return_items" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"return_id" uuid NOT NULL,
+	"order_item_id" uuid NOT NULL,
+	"variant_id" uuid,
+	"quantity" integer NOT NULL,
+	"refund_amount" integer DEFAULT 0 NOT NULL,
+	"restocked" boolean DEFAULT false NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "return_requests" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"order_id" uuid NOT NULL,
+	"customer_id" uuid,
+	"status" "return_status" DEFAULT 'requested' NOT NULL,
+	"reason" text NOT NULL,
+	"comment" text,
+	"refund_amount" integer DEFAULT 0 NOT NULL,
+	"carrier" text,
+	"waybill" text,
+	"tracking_url" text,
+	"pickup_address" jsonb,
+	"staff_note" text,
+	"requested_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"approved_at" timestamp with time zone,
+	"picked_up_at" timestamp with time zone,
+	"received_at" timestamp with time zone,
+	"closed_at" timestamp with time zone,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "settings" (
@@ -317,6 +427,7 @@ CREATE TABLE "staff_members" (
 	"user_id" uuid PRIMARY KEY NOT NULL,
 	"role" "staff_role" DEFAULT 'staff' NOT NULL,
 	"is_active" boolean DEFAULT true NOT NULL,
+	"notifications_seen_at" timestamp with time zone,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
@@ -330,6 +441,10 @@ CREATE TABLE "variants" (
 	"option2" text,
 	"option3" text,
 	"weight_grams" integer DEFAULT 250,
+	"length_cm" integer DEFAULT 30,
+	"breadth_cm" integer DEFAULT 24,
+	"height_cm" integer DEFAULT 3,
+	"hsn_code" text,
 	"requires_shipping" boolean DEFAULT true NOT NULL,
 	"is_active" boolean DEFAULT true NOT NULL,
 	"position" integer DEFAULT 0 NOT NULL,
@@ -348,7 +463,16 @@ CREATE TABLE "webhook_events" (
 	CONSTRAINT "webhook_events_provider_event_id_unique" UNIQUE("provider","event_id")
 );
 --> statement-breakpoint
+CREATE TABLE "wishlist_items" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"customer_id" uuid NOT NULL,
+	"product_id" uuid NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "wishlist_items_customer_product_unique" UNIQUE("customer_id","product_id")
+);
+--> statement-breakpoint
 ALTER TABLE "addresses" ADD CONSTRAINT "addresses_customer_id_profiles_id_fk" FOREIGN KEY ("customer_id") REFERENCES "public"."profiles"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "admin_notification_reads" ADD CONSTRAINT "admin_notification_reads_staff_id_staff_members_user_id_fk" FOREIGN KEY ("staff_id") REFERENCES "public"."staff_members"("user_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "cart_items" ADD CONSTRAINT "cart_items_cart_id_carts_id_fk" FOREIGN KEY ("cart_id") REFERENCES "public"."carts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "cart_items" ADD CONSTRAINT "cart_items_variant_id_variants_id_fk" FOREIGN KEY ("variant_id") REFERENCES "public"."variants"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "carts" ADD CONSTRAINT "carts_customer_id_profiles_id_fk" FOREIGN KEY ("customer_id") REFERENCES "public"."profiles"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
@@ -357,15 +481,31 @@ ALTER TABLE "collection_products" ADD CONSTRAINT "collection_products_product_id
 ALTER TABLE "fulfillments" ADD CONSTRAINT "fulfillments_order_id_orders_id_fk" FOREIGN KEY ("order_id") REFERENCES "public"."orders"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "inventory_levels" ADD CONSTRAINT "inventory_levels_variant_id_variants_id_fk" FOREIGN KEY ("variant_id") REFERENCES "public"."variants"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "inventory_levels" ADD CONSTRAINT "inventory_levels_location_id_locations_id_fk" FOREIGN KEY ("location_id") REFERENCES "public"."locations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "notification_log" ADD CONSTRAINT "notification_log_order_id_orders_id_fk" FOREIGN KEY ("order_id") REFERENCES "public"."orders"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "notification_log" ADD CONSTRAINT "notification_log_customer_id_profiles_id_fk" FOREIGN KEY ("customer_id") REFERENCES "public"."profiles"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "order_events" ADD CONSTRAINT "order_events_order_id_orders_id_fk" FOREIGN KEY ("order_id") REFERENCES "public"."orders"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "order_items" ADD CONSTRAINT "order_items_order_id_orders_id_fk" FOREIGN KEY ("order_id") REFERENCES "public"."orders"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "order_items" ADD CONSTRAINT "order_items_variant_id_variants_id_fk" FOREIGN KEY ("variant_id") REFERENCES "public"."variants"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "orders" ADD CONSTRAINT "orders_cart_id_carts_id_fk" FOREIGN KEY ("cart_id") REFERENCES "public"."carts"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "orders" ADD CONSTRAINT "orders_customer_id_profiles_id_fk" FOREIGN KEY ("customer_id") REFERENCES "public"."profiles"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "payments" ADD CONSTRAINT "payments_order_id_orders_id_fk" FOREIGN KEY ("order_id") REFERENCES "public"."orders"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "product_media" ADD CONSTRAINT "product_media_product_id_products_id_fk" FOREIGN KEY ("product_id") REFERENCES "public"."products"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "product_media" ADD CONSTRAINT "product_media_variant_id_variants_id_fk" FOREIGN KEY ("variant_id") REFERENCES "public"."variants"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "product_metafields" ADD CONSTRAINT "product_metafields_product_id_products_id_fk" FOREIGN KEY ("product_id") REFERENCES "public"."products"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "product_options" ADD CONSTRAINT "product_options_product_id_products_id_fk" FOREIGN KEY ("product_id") REFERENCES "public"."products"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "product_reviews" ADD CONSTRAINT "product_reviews_product_id_products_id_fk" FOREIGN KEY ("product_id") REFERENCES "public"."products"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "product_reviews" ADD CONSTRAINT "product_reviews_customer_id_profiles_id_fk" FOREIGN KEY ("customer_id") REFERENCES "public"."profiles"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "refunds" ADD CONSTRAINT "refunds_payment_id_payments_id_fk" FOREIGN KEY ("payment_id") REFERENCES "public"."payments"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "refunds" ADD CONSTRAINT "refunds_order_id_orders_id_fk" FOREIGN KEY ("order_id") REFERENCES "public"."orders"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "variants" ADD CONSTRAINT "variants_product_id_products_id_fk" FOREIGN KEY ("product_id") REFERENCES "public"."products"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "return_items" ADD CONSTRAINT "return_items_return_id_return_requests_id_fk" FOREIGN KEY ("return_id") REFERENCES "public"."return_requests"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "return_items" ADD CONSTRAINT "return_items_order_item_id_order_items_id_fk" FOREIGN KEY ("order_item_id") REFERENCES "public"."order_items"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "return_items" ADD CONSTRAINT "return_items_variant_id_variants_id_fk" FOREIGN KEY ("variant_id") REFERENCES "public"."variants"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "return_requests" ADD CONSTRAINT "return_requests_order_id_orders_id_fk" FOREIGN KEY ("order_id") REFERENCES "public"."orders"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "return_requests" ADD CONSTRAINT "return_requests_customer_id_profiles_id_fk" FOREIGN KEY ("customer_id") REFERENCES "public"."profiles"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "variants" ADD CONSTRAINT "variants_product_id_products_id_fk" FOREIGN KEY ("product_id") REFERENCES "public"."products"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "wishlist_items" ADD CONSTRAINT "wishlist_items_customer_id_profiles_id_fk" FOREIGN KEY ("customer_id") REFERENCES "public"."profiles"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "wishlist_items" ADD CONSTRAINT "wishlist_items_product_id_products_id_fk" FOREIGN KEY ("product_id") REFERENCES "public"."products"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "mcp_grants_subject_idx" ON "mcp_grants" USING btree ("subject_id","audience");--> statement-breakpoint
+CREATE INDEX "notification_log_provider_message_idx" ON "notification_log" USING btree ("provider_message_id");--> statement-breakpoint
+CREATE INDEX "notification_log_order_idx" ON "notification_log" USING btree ("order_id","created_at");--> statement-breakpoint
+CREATE INDEX "product_reviews_product_status_idx" ON "product_reviews" USING btree ("product_id","status","created_at");

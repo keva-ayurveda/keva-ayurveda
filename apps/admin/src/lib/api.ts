@@ -149,8 +149,6 @@ export interface AdminSettings {
   shipping: { rateAmount: number; freePrepaid: boolean };
   seller: SellerIdentity;
   returns: { enabled: boolean; windowDays: number };
-  /** Added to a line's price when it carries a custom-print design; 0 = no upcharge. */
-  customPrint: { singleSideSurchargeAmount: number; bothSidesSurchargeAmount: number };
   /** Read-only: reflects the server's Delhivery env wiring. */
   delhivery?: { configured: boolean; pickupLocation: string | null };
 }
@@ -253,8 +251,6 @@ export interface AdminProductDetail {
   metafields?: Record<string, string[]>;
   /** Product images grouped by colour. */
   media?: MediaItem[];
-  /** Offered in the storefront's "Design Your Own" custom-print picker. */
-  customPrintEligible: boolean;
 }
 
 export type ReviewStatus = 'pending' | 'approved' | 'rejected';
@@ -282,27 +278,6 @@ export interface ReviewCounts {
   pending: number;
   approved: number;
   rejected: number;
-}
-
-export type DesignAssetStatus = 'pending' | 'approved' | 'rejected';
-
-/** A customer-uploaded sticker/design, pending (or decided) review before it goes to print. */
-export interface AdminDesignAsset {
-  id: string;
-  status: DesignAssetStatus;
-  width: number;
-  height: number;
-  originalFilename: string | null;
-  createdAt: string;
-  previewUrl: string | null;
-  orderId: string | null;
-  orderNumber: string | null;
-  variantTitle: string | null;
-  placement: 'front' | 'back' | 'both' | null;
-}
-
-export function placementLabel(p: 'front' | 'back' | 'both'): string {
-  return p === 'both' ? 'Front & back print' : p === 'front' ? 'Front print' : 'Back print';
 }
 
 export type ActivityType =

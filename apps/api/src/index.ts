@@ -4,16 +4,13 @@ import { brand } from './lib/brand';
 import Fastify, { type FastifyError } from 'fastify';
 import cors from '@fastify/cors';
 import rateLimit from '@fastify/rate-limit';
-import multipart from '@fastify/multipart';
 import { parseServerEnv } from '@store/config/env';
 import { supabaseAdmin } from './lib/supabase';
-import { MAX_UPLOAD_BYTES } from './lib/design-assets';
 import { catalogRoutes } from './routes/catalog';
 import { contentRoutes } from './routes/content';
 import { adminRoutes } from './routes/admin';
 import { cartRoutes } from './routes/cart';
 import { checkoutRoutes } from './routes/checkout';
-import { designAssetRoutes } from './routes/design-assets';
 import { webhookRoutes, whatsappWebhookRoutes } from './routes/webhooks';
 import { authHookRoutes } from './routes/auth-hooks';
 import { orderRoutes } from './routes/orders';
@@ -91,11 +88,6 @@ await app.register(cors, {
 // a per-IP cap here would throttle all of them together. It enforces its own per-shopper,
 // per-admin and per-IP limits before calling (apps/mcp).
 await app.register(rateLimit, { max: 100, timeWindow: '1 minute', allowList: (req) => hasServiceKey(req) });
-// `files: 1` so a multi-file multipart body can't be used to multiply decode/upload work per
-// request; the size cap aborts the stream early rather than buffering an oversized file in full
-// (Backend §16 — the one route in this API that does real file I/O/CPU work).
-await app.register(multipart, { limits: { fileSize: MAX_UPLOAD_BYTES, files: 1, fields: 5 } });
-
 // Drops the storefront's cached catalogue pages after an admin write. Registered before the
 // routes so its onResponse hook is in place for all of them; it is a no-op for everything
 // that is not a successful catalogue mutation. See lib/storefront-cache.ts.
@@ -136,8 +128,6 @@ await app.register(contentRoutes);
 await app.register(cartRoutes);
 // Checkout / payments.
 await app.register(checkoutRoutes);
-// Custom-print design uploads + the "Design Your Own" shirt picker (public).
-await app.register(designAssetRoutes);
 // Provider webhooks (Razorpay).
 await app.register(webhookRoutes);
 // WhatsApp Cloud API: delivery receipts + inbound customer messages.
