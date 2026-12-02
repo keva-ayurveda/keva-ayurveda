@@ -1,11 +1,11 @@
-# CARIBOUELK API — Fastify.
+# Store API — Fastify.
 #
 # Build context is the REPO ROOT, not apps/api. The API imports @store/config,
 # @store/core and @store/db, and those packages export raw TypeScript
 # (`"exports": { ".": "./src/index.ts" }`) with no build step — so the whole pnpm
 # workspace has to be present, and `tsx` executes the sources at runtime.
 #
-#   docker build -f apps/api/Dockerfile -t caribouelk-api .
+#   docker build -f apps/api/Dockerfile -t store-api .
 #
 # Node 22+ is REQUIRED, not just preferred, even though package.json says ">=20".
 # @supabase/realtime-js calls WebSocketFactory.getWebSocketConstructor(), which

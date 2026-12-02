@@ -5,7 +5,7 @@ export function cn(...classes: ClassValue[]): string {
   return classes.filter(Boolean).join(' ');
 }
 
-/** Design tokens mirrored from design-system/caribouelk/MASTER.md. */
+/** Default design tokens (a client theme overrides them). */
 export const tokens = {
   colors: {
     primary: '#1C1917',

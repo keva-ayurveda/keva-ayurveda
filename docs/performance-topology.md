@@ -78,8 +78,8 @@ Captured before the change set, so regressions are visible:
 Re-measure with:
 
 ```sh
-curl -s -o /dev/null -w "ttfb=%{time_starttransfer}s\n" https://caribouelk.com/
-curl -sI https://caribouelk.com/ | grep -iE 'cache-control|x-vercel-cache|x-vercel-id'
+curl -s -o /dev/null -w "ttfb=%{time_starttransfer}s\n" https://example.com/
+curl -sI https://example.com/ | grep -iE 'cache-control|x-vercel-cache|x-vercel-id'
 ```
 
 `x-vercel-id` should read `bom1::bom1::…` once the region change is live. If the second field

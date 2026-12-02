@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { env, isAllowedRedirect } from './env';
+import { env, isAllowedRedirect, publicHost, storefrontHost } from './env';
 import { pkceMatches, sign, verify, type Audience, type Claims } from './tokens';
 import { ApiError, api, apiGet } from './api';
 import { CHECK_ICON, LOCK_ICON, connectHeader } from './brand';
@@ -41,7 +41,7 @@ const ADMIN: Flavour = {
   audience: 'admin',
   base: '',
   resourcePath: '/mcp',
-  resourceName: 'CARIBOUELK admin',
+  resourceName: `${env.brandName} admin`,
   scopesSupported: ['admin:read'],
   accessTtl: 60 * 60,
 };
@@ -50,7 +50,7 @@ const ACCOUNT: Flavour = {
   audience: 'account',
   base: '/account',
   resourcePath: '/account/mcp',
-  resourceName: 'CARIBOUELK shopping account',
+  resourceName: `${env.brandName} shopping account`,
   scopesSupported: Object.keys(ACCOUNT_SCOPES),
   // Short, so a connection the shopper revokes from their account page stops within minutes:
   // revocation is enforced at refresh.
@@ -126,7 +126,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 @media (max-width:420px){main{padding:28px 20px 22px;border-radius:16px}.link{width:72px}h1{font-size:21px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body><main>${body}</main>
-<p class="foot">${LOCK_ICON}<span>Secure sign-in by <b>CARIBOUELK</b> · mcp.caribouelk.com</span></p></body></html>`);
+<p class="foot">${LOCK_ICON}<span>Secure sign-in by <b>${esc(env.brandName)}</b> · ${esc(publicHost)}</span></p></body></html>`);
 }
 
 const invalidRequest = (reply: FastifyReply) =>
@@ -334,12 +334,12 @@ function adminSignIn(app: FastifyInstance) {
     return page(
       reply,
       error ? 401 : 200,
-      'Connect to CARIBOUELK',
+      `Connect to ${env.brandName}`,
       `${(() => {
         const h = connectHeader(clientName, redirectUri);
         return `${h.pair}
 <p class="eyebrow">Store admin connector</p>
-<h1>Connect ${h.client} to CARIBOUELK</h1>
+<h1>Connect ${h.client} to ${esc(env.brandName)}</h1>
 <p class="lede">Sign in with your admin account to let ${h.client} work with your store.</p>
 <ul class="caps"><li class="caps-title">${h.client} will be able to</li>
 <li>${CHECK_ICON}<span>View orders, returns, products and customers</span></li>
@@ -355,7 +355,7 @@ ${error ? `<div class="err" role="alert">${esc(error)}</div>` : ''}
 <input id="password" name="password" type="password" required autocomplete="current-password">
 <button type="submit">Sign in and allow</button>
 </form>
-<p class="fine">Only active CARIBOUELK staff can connect. Remove the connector in your assistant at any time to revoke access.</p>`,
+<p class="fine">Only active ${esc(env.brandName)} staff can connect. Remove the connector in your assistant at any time to revoke access.</p>`,
       redirectUri,
     );
   }
@@ -394,7 +394,7 @@ ${error ? `<div class="err" role="alert">${esc(error)}</div>` : ''}
       }
     }
     // One message for wrong password and not-staff, so it cannot be used to probe which emails are staff.
-    if (!userId) return fail('Wrong email or password, or this account is not active CARIBOUELK staff.');
+    if (!userId) return fail(`Wrong email or password, or this account is not active ${env.brandName} staff.`);
     return issueCode(f, reply, txn, userId, f.scopesSupported);
   });
 }
@@ -416,20 +416,20 @@ function accountSignIn(app: FastifyInstance) {
   function intro(txn: Claims, clientName: string) {
     const h = connectHeader(clientName, txn.redirect_uri);
     return `${h.pair}
-<h1>Connect ${h.client} to your CARIBOUELK account</h1>
-<p class="lede">${h.client} <span style="white-space:nowrap">(${esc(hostOf(txn.redirect_uri))})</span> is asking to connect. Sign in with the email you use on caribouelk.com.</p>`;
+<h1>Connect ${h.client} to your ${esc(env.brandName)} account</h1>
+<p class="lede">${h.client} <span style="white-space:nowrap">(${esc(hostOf(txn.redirect_uri))})</span> is asking to connect. Sign in with the email you use on ${esc(storefrontHost)}.</p>`;
   }
 
   function emailPage(reply: FastifyReply, txnToken: string, txn: Claims, clientName: string, error?: string, email = '') {
     return page(
       reply,
       error ? 400 : 200,
-      'Connect to CARIBOUELK',
+      `Connect to ${env.brandName}`,
       `${intro(txn, clientName)}
 ${error ? `<div class="err" role="alert">${esc(error)}</div>` : ''}
 <form method="post" action="/account/authorize/email">
 <input type="hidden" name="txn" value="${esc(txnToken)}">
-<label for="email">Email for your CARIBOUELK account</label>
+<label for="email">Email for your ${esc(env.brandName)} account</label>
 <input id="email" name="email" type="email" required autocomplete="email" value="${esc(email)}">
 <button type="submit">Email me a sign-in code</button>
 </form>
@@ -437,7 +437,7 @@ ${error ? `<div class="err" role="alert">${esc(error)}</div>` : ''}
 <input type="hidden" name="txn" value="${esc(txnToken)}">
 <button type="submit" class="ghost">Cancel</button>
 </form>
-<p class="fine">Browsing products needs no sign-in. You can disconnect this assistant at any time from your account page on caribouelk.com.</p>`,
+<p class="fine">Browsing products needs no sign-in. You can disconnect this assistant at any time from your account page on ${esc(storefrontHost)}.</p>`,
 
       txn.redirect_uri,
     );
@@ -461,7 +461,7 @@ ${error ? `<div class="err" role="alert">${esc(error)}</div>` : ''}
 <label for="code">Code sent to ${esc(String(txn.email))}</label>
 <input id="code" name="code" type="text" inputmode="numeric" pattern="[0-9]{6,10}" maxlength="10" required autocomplete="one-time-code">
 <fieldset><legend>Allow this assistant to</legend>${perms}</fieldset>
-<p class="note">It can never pay, place an order, or change your address. Checkout always happens on caribouelk.com.</p>
+<p class="note">It can never pay, place an order, or change your address. Checkout always happens on ${esc(storefrontHost)}.</p>
 <button type="submit">Approve and connect</button>
 </form>
 <form method="post" action="/account/authorize/deny">

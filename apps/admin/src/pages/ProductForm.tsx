@@ -18,6 +18,7 @@ import TagInput from '../components/TagInput';
 import CollectionPicker from '../components/CollectionPicker';
 import { CATEGORY_METAFIELDS } from '../lib/metafields';
 import { BlockSkeleton } from '../components/Skeleton';
+import { BRAND_NAME } from '../lib/brand';
 
 /** Distinct, non-empty variant option values in first-seen order (for derived Colour/Size/Fabric). */
 const distinct = (xs: string[]) => Array.from(new Set(xs.map((x) => x.trim()).filter(Boolean)));
@@ -148,7 +149,7 @@ const slug = (s: string) =>
 /** Defaults for a blank product — shared by the initial state and the reset back to /products/new. */
 const BLANK = {
   type: 'T-Shirt',
-  vendor: 'CARIBOUELK',
+  vendor: BRAND_NAME,
   weightGrams: '250',
   lengthCm: '30',
   breadthCm: '24',

@@ -21,7 +21,7 @@ const keys = new Map<Audience, Buffer>();
 function keyFor(aud: Audience): Buffer {
   let k = keys.get(aud);
   if (!k) {
-    k = createHmac('sha256', env.signingSecret).update(`caribouelk-mcp:${aud}`).digest();
+    k = createHmac('sha256', env.signingSecret).update(`mcp:${aud}`).digest();
     keys.set(aud, k);
   }
   return k;

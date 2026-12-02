@@ -9,6 +9,7 @@ import {
   useSaveCollection,
 } from '../lib/queries';
 import { BlockSkeleton } from '../components/Skeleton';
+import { SITE_HOST } from '../lib/brand';
 
 interface CollectionDetail {
   id: string;
@@ -340,7 +341,7 @@ export default function CollectionForm() {
                 Preview
               </div>
               <div style={{ fontSize: 12, color: 'var(--muted)' }}>
-                caribouelk.com › collections › {editing ? handle : newHandle}
+                {SITE_HOST} › collections › {editing ? handle : newHandle}
               </div>
               <div style={{ fontSize: 16, color: '#1a0dab', margin: '2px 0 3px' }}>
                 {seoTitle || title}

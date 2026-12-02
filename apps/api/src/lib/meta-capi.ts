@@ -17,6 +17,7 @@
  */
 import { createHash } from 'node:crypto';
 import { db, schema } from '@store/db';
+import { brand } from './brand';
 import { eq, inArray } from 'drizzle-orm';
 
 const GRAPH_VERSION = 'v21.0';
@@ -29,7 +30,7 @@ const GRAPH_VERSION = 'v21.0';
  * beacon sent without one) fall back to the canonical page the event belongs to, which is
  * still a truthful, attributable URL rather than nothing at all.
  */
-const SITE_URL = (process.env.BRAND_SITE_URL ?? 'https://caribouelk.com').replace(/\/$/, '');
+const SITE_URL = brand.siteUrl;
 
 /**
  * The page a Purchase happens on: the order confirmation the shopper lands on after paying.

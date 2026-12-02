@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
+import { BRAND_NAME } from '../lib/brand';
 
 interface SearchResults {
   products: { id: string; title: string; handle: string; status: string }[];
@@ -164,7 +165,7 @@ export default function GlobalSearch() {
               {!q.trim() ? (
                 <div className="gsearch-hint">
                   <div className="gsearch-bigicon">{SearchIcon}</div>
-                  Find anything in CARIBOUELK
+                  Find anything in {BRAND_NAME}
                 </div>
               ) : flat.length === 0 && !loading ? (
                 <div className="gsearch-hint">No results for “{q.trim()}”</div>

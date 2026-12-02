@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { db, schema } from '@store/db';
 import { eq, inArray, sql } from 'drizzle-orm';
 import { formatOrderNumber } from '@store/core';
+import { brand } from './brand';
 import { commitStock } from './inventory';
 import { sendOrderConfirmation } from './emails/order-confirmation';
 import { notifyOrderEventDetached } from './notifications';
@@ -30,10 +31,10 @@ export type AddressInput = z.infer<typeof addressSchema>;
 // (Delhivery) rather than a format check, and needs caching + fail-open handling.
 
 let sequenceReady = false;
-/** Lazily create the order-number sequence (idempotent). "CE-1012" style (Backend §4.5). */
+/** Lazily create the order-number sequence (idempotent). "ORD-1001" style (Backend §4.5). */
 export async function ensureOrderSequence(): Promise<void> {
   if (sequenceReady || !db) return;
-  await db.execute(sql`create sequence if not exists caribouelk_order_seq start 1012`);
+  await db.execute(sql`create sequence if not exists order_seq start ${brand.orderStart}`);
   sequenceReady = true;
 }
 
@@ -41,10 +42,10 @@ export async function ensureOrderSequence(): Promise<void> {
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 export async function nextOrderNumber(tx: Tx): Promise<string> {
-  const rows = (await tx.execute(sql`select nextval('caribouelk_order_seq') as n`)) as unknown as {
+  const rows = (await tx.execute(sql`select nextval('order_seq') as n`)) as unknown as {
     n: number | string;
   }[];
-  return formatOrderNumber(Number(rows[0]!.n));
+  return formatOrderNumber(Number(rows[0]!.n), brand.orderPrefix);
 }
 
 /**

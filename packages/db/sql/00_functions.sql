@@ -1,4 +1,4 @@
--- CARIBOUELK — auth helpers & triggers (Backend §5–6)
+-- Store engine — auth helpers & triggers (Backend §5–6)
 -- Run AFTER drizzle migrations have created the tables.
 
 -- Identifies whether the current JWT belongs to active staff.

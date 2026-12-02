@@ -28,7 +28,7 @@ interface RequestOptions {
 }
 
 /**
- * One request to the CARIBOUELK API. Every call carries the service key, which exempts this
+ * One request to the store API. Every call carries the service key, which exempts this
  * service from the API's per-IP limit (it applies its own) and is what the internal grant routes
  * require. Staff calls add a staff assertion: the API re-checks the staff row and its MCP route
  * allowlist on every call. Customer calls add a customer assertion: the API only honours it on the

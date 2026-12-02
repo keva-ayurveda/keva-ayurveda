@@ -6,8 +6,10 @@
  * Sending must never break an order. Callers use `sendEmail` fire-and-forget; failures are logged
  * and swallowed, because a bounced confirmation is not a reason to fail a paid checkout.
  */
+import { brand, siteHost } from './brand';
+
 const apiKey = process.env.RESEND_API_KEY;
-const from = process.env.EMAIL_FROM ?? 'CARIBOUELK <orders@caribouelk.com>';
+const from = process.env.EMAIL_FROM ?? `${brand.name} <orders@${siteHost}>`;
 const replyTo = process.env.EMAIL_REPLY_TO || undefined;
 
 export const emailConfigured = !!apiKey;

@@ -196,9 +196,9 @@ export function computeTotals(input: TotalsInput): Totals {
   };
 }
 
-/** Format a sequential number as an order number, e.g. 1012 → "CE-1012" (Backend §4.5). */
-export function formatOrderNumber(seq: number): string {
-  return `CE-${seq}`;
+/** Format a sequential number as an order number, e.g. 1001 → "ORD-1001" (Backend §4.5). The prefix is per store. */
+export function formatOrderNumber(seq: number, prefix = 'ORD'): string {
+  return `${prefix}-${seq}`;
 }
 
 // ---- Indian states & UTs ----

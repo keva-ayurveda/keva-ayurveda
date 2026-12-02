@@ -22,13 +22,14 @@ import Content from './pages/Content';
 import PageForm from './pages/PageForm';
 import Notifications from './pages/Notifications';
 import CustomDesigns from './pages/CustomDesigns';
+import { BRAND_NAME } from './lib/brand';
 
 /** Branded boot state — the auth check runs before any shell exists to skeleton. */
 function BootSplash() {
   return (
     <div className="boot">
       <div className="boot-mark" aria-hidden="true" />
-      <span className="boot-word">CARIBOUELK</span>
+      <span className="boot-word">{BRAND_NAME.toUpperCase()}</span>
     </div>
   );
 }

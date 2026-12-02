@@ -1,7 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { ApiError, api, type Caller } from './api';
-import { env } from './env';
+import { brandSlug, env, storefrontHost } from './env';
 import { recommendSize, resolveFit, chartRows, type Fit } from './sizes';
 
 /**
@@ -13,7 +13,7 @@ import { recommendSize, resolveFit, chartRows, type Fit } from './sizes';
  *                  permissions they ticked at the consent screen.
  *
  * Nothing here can pay, place an order, apply a discount or change an address. The furthest an
- * assistant gets is a cart link the shopper opens and pays for on caribouelk.com.
+ * assistant gets is a cart link the shopper opens and pays for on the storefront.
  */
 
 export interface ShopUser {
@@ -22,12 +22,12 @@ export interface ShopUser {
 }
 
 const INSTRUCTIONS = [
-  'CARIBOUELK is an Indian streetwear brand: oversized, regular fit and polo t-shirts for men, made in India.',
-  'Prices are in Indian rupees and include GST. Shipping is free across India; COD is available on serviceable PIN codes.',
-  'Always use these tools for prices, stock, sizes and delivery instead of guessing; quote the product link so the shopper can check.',
-  'To buy, call create_cart_link and give the shopper the link: they review the cart and pay on caribouelk.com (UPI, cards, net banking or COD). You cannot pay or place orders.',
+  `${env.brandName} online store.`,
+  env.shopBlurb,
+  'Prices are in Indian rupees. Use get_policies for shipping, returns and payment terms, and the other tools for prices, stock and delivery instead of guessing; quote the product link so the shopper can check.',
+  `To buy, call create_cart_link and give the shopper the link: they review the cart and pay on ${storefrontHost}. You cannot pay or place orders.`,
   'Stock is not held by a cart link; availability and price are confirmed at checkout.',
-].join(' ');
+].filter(Boolean).join(' ');
 
 const MAX_CHARS = 40_000;
 const CALLS_PER_MINUTE = 60;
@@ -200,7 +200,7 @@ const POLICY_SLUGS = {
  */
 export function buildShopServer(user: ShopUser | null, bucket: string): McpServer {
   const server = new McpServer(
-    { name: user ? 'caribouelk-account' : 'caribouelk-shop', version: '0.3.0' },
+    { name: user ? `${brandSlug}-account` : `${brandSlug}-shop`, version: '0.3.0' },
     { instructions: INSTRUCTIONS },
   );
   const campaign = user ? 'account-connector' : 'shop-connector';
@@ -258,7 +258,7 @@ export function buildShopServer(user: ShopUser | null, bucket: string): McpServe
   tool(
     'search_products',
     'Search products',
-    'Search CARIBOUELK t-shirts by words (e.g. "black anime oversized", "half zip polo"), fit, size, colour and maximum price. Returns up to `limit` products with price, colours, sizes in stock, link and image.',
+    'Search the catalogue by words, fit, size, colour and maximum price. Returns up to `limit` products with price, colours, sizes in stock, link and image.',
     {
       query: z.string().max(100).optional().describe('Words to match against name, tags, collection and description'),
       fit: z.enum(['oversized', 'regular', 'polo']).optional(),
@@ -299,7 +299,7 @@ export function buildShopServer(user: ShopUser | null, bucket: string): McpServe
   tool(
     'get_product',
     'Product details',
-    'Full details for one product by handle (from search_products or a caribouelk.com/products/… link): description with fabric and GSM, every size and colour with price and stock, the size chart, rating summary and link.',
+    'Full details for one product by handle (from search_products or a product link on the storefront): description, every size and colour with price and stock, rating summary and link, plus the size chart where the store provides one.',
     { handle: z.string().min(1).max(200) },
     async ({ handle }) => {
       const p = await findProduct(handle);
@@ -316,7 +316,7 @@ export function buildShopServer(user: ShopUser | null, bucket: string): McpServe
           ...(v.compareAtAmount && v.compareAtAmount > v.priceAmount ? { compareAtPrice: rupees(v.compareAtAmount) } : {}),
           inStock: v.inStock,
         })),
-        sizeChart: { fit, measurements: 'garment, flat', rows: chartRows(fit) },
+        ...(env.featureSizeAdvisor ? { sizeChart: { fit, measurements: 'garment, flat', rows: chartRows(fit) } } : {}),
         ...(rating && rating.count ? { rating: { average: rating.average, reviews: rating.count } } : {}),
       };
     },
@@ -364,27 +364,29 @@ export function buildShopServer(user: ShopUser | null, bucket: string): McpServe
     },
   );
 
-  tool(
-    'recommend_size',
-    'Size advice',
-    'Recommend a size for a product (or a fit) from the shopper\'s body chest measurement or the size they usually wear, with the reason and the full size chart.',
-    {
-      handle: z.string().max(200).optional().describe('Product handle; or give fit instead'),
-      fit: z.enum(['oversized', 'regular', 'polo']).optional(),
-      chestInches: z.number().min(25).max(70).optional().describe('Body chest measurement in inches'),
-      chestCm: z.number().min(60).max(180).optional(),
-      usualSize: z.string().max(5).optional().describe('Size they usually wear, e.g. M or XL'),
-      preferLoose: z.boolean().default(false),
-    },
-    async ({ handle, fit, chestInches, chestCm, usualSize, preferLoose }) => {
-      const p = handle ? await findProduct(handle) : null;
-      const f = p ? fitOf(p) : fit;
-      if (!f) throw new ToolError('Give a product handle or a fit (oversized, regular or polo).');
-      const advice = recommendSize(f, { chestInches, chestCm, usualSize, preferLoose });
-      const stock = p && advice.size ? matchVariant(p, advice.size).some((v) => v.inStock) : null;
-      return { ...(p ? { product: p.title, url: productUrl(p.handle) } : {}), ...advice, ...(stock === null ? {} : { recommendedSizeInStock: stock }) };
-    },
-  );
+  if (env.featureSizeAdvisor) {
+    tool(
+      'recommend_size',
+      'Size advice',
+      'Recommend a size for a product (or a fit) from the shopper\'s body chest measurement or the size they usually wear, with the reason and the full size chart.',
+      {
+        handle: z.string().max(200).optional().describe('Product handle; or give fit instead'),
+        fit: z.enum(['oversized', 'regular', 'polo']).optional(),
+        chestInches: z.number().min(25).max(70).optional().describe('Body chest measurement in inches'),
+        chestCm: z.number().min(60).max(180).optional(),
+        usualSize: z.string().max(5).optional().describe('Size they usually wear, e.g. M or XL'),
+        preferLoose: z.boolean().default(false),
+      },
+      async ({ handle, fit, chestInches, chestCm, usualSize, preferLoose }) => {
+        const p = handle ? await findProduct(handle) : null;
+        const f = p ? fitOf(p) : fit;
+        if (!f) throw new ToolError('Give a product handle or a fit (oversized, regular or polo).');
+        const advice = recommendSize(f, { chestInches, chestCm, usualSize, preferLoose });
+        const stock = p && advice.size ? matchVariant(p, advice.size).some((v) => v.inStock) : null;
+        return { ...(p ? { product: p.title, url: productUrl(p.handle) } : {}), ...advice, ...(stock === null ? {} : { recommendedSizeInStock: stock }) };
+      },
+    );
+  }
 
   tool(
     'get_policies',
@@ -402,7 +404,7 @@ export function buildShopServer(user: ShopUser | null, bucket: string): McpServe
   tool(
     'create_cart_link',
     'Create cart link',
-    'Put products in a new cart and get a link the shopper opens to review and pay on caribouelk.com (UPI, cards, net banking, or COD where available). Returns the quoted total. Does not hold stock or place an order. Ask the shopper to confirm size and colour first.',
+    'Put products in a new cart and get a link the shopper opens to review and pay on the storefront (online payment, or COD where available). Returns the quoted total. Does not hold stock or place an order. Ask the shopper to confirm size and colour first.',
     {
       items: z
         .array(
@@ -462,7 +464,7 @@ export function buildShopServer(user: ShopUser | null, bucket: string): McpServe
   tool(
     'track_order',
     'Track an order',
-    'Status and courier tracking for an order, given its order number and the email or phone number used at checkout (the same check as caribouelk.com/track).',
+    'Status and courier tracking for an order, given its order number and the email or phone number used at checkout (the same check as the order tracking page on the storefront).',
     {
       orderNumber: z.string().min(3).max(30),
       emailOrPhone: z.string().min(5).max(254),

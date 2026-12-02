@@ -1,4 +1,4 @@
-# CARIBOUELK MCP server (remote connector for the store admin's Claude).
+# Store MCP server (remote connector for the store admin's Claude).
 # Build context is the repo root, same as the API: `docker build -f apps/mcp/Dockerfile .`
 # Node 22 to match the API image. tsx is the runtime, so devDependencies stay installed.
 FROM node:22-slim

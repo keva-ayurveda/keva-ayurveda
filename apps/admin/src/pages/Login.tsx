@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
+import { BRAND_LOGO, BRAND_NAME } from '../lib/brand';
 
 export default function Login() {
   const { signIn, session } = useAuth();
@@ -33,8 +34,8 @@ export default function Login() {
       <form className="box" onSubmit={submit}>
         <div className="brand-lockup">
           {/* Same mark as the shell sidebar, so sign-in shares the brand lockup. */}
-          <img className="brand-mark" src="/brand-logo.webp" alt="" aria-hidden="true" />
-          <span className="brand">CARIBOUELK</span>
+          <img className="brand-mark" src={BRAND_LOGO} alt="" aria-hidden="true" />
+          <span className="brand">{BRAND_NAME.toUpperCase()}</span>
         </div>
         <div className="sub">Admin sign in</div>
         {err && <div className="err">{err}</div>}

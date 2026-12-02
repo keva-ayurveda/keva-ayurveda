@@ -102,7 +102,7 @@ function addDays(from: Date, days: number): Date {
 /**
  * "1 item" / "3 items", for the "We'll start getting {{4}} ready to ship" slot.
  *
- * Product titles can't go here: one CARIBOUELK title alone is already over the 30-character
+ * Product titles can't go here: one long brand-prefixed title alone is already over the 30-character
  * parameter limit, and a mid-word truncation reads worse than a count. The customer knows what
  * they ordered — the Track button carries the detail.
  */

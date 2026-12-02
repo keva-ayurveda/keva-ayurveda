@@ -29,14 +29,14 @@ const COLLECTIONS = [
 
 // price in paise (₹949 = 94900). colour + collections drive variants/membership.
 const PRODUCTS = [
-  { title: 'CARIBOUELK Hanuman Printed Oversized T-Shirt', handle: 'hanuman-oversized', type: 'T-Shirt', price: 94900, compareAt: 129900, colour: 'Beige', collections: ['men', 'oversize', 'sale'] },
-  { title: 'CARIBOUELK Anime Printed Oversized T-Shirt', handle: 'anime-oversized', type: 'T-Shirt', price: 94900, colour: 'Grey', collections: ['men', 'oversize'] },
-  { title: "CARIBOUELK Men's Reality Check Regular Fit T-Shirt", handle: 'reality-check-regular', type: 'T-Shirt', price: 84900, colour: 'Black', collections: ['men', 'regular-fit'] },
-  { title: "CARIBOUELK Men's Never Give-Up Regular Fit T-Shirt", handle: 'never-give-up-regular', type: 'T-Shirt', price: 84900, compareAt: 109900, colour: 'White', collections: ['men', 'regular-fit', 'sale'] },
-  { title: "CARIBOUELK Men's Premium Cotton Polo T-Shirt", handle: 'premium-polo', type: 'Polo', price: 109900, colour: 'Navy', collections: ['men', 'polo'] },
-  { title: 'CARIBOUELK Devil Mask Printed Oversized T-Shirt', handle: 'devil-mask-oversized', type: 'T-Shirt', price: 94900, colour: 'Black', collections: ['men', 'oversize'] },
-  { title: 'CARIBOUELK Dragon Printed Oversized T-Shirt', handle: 'dragon-oversized', type: 'T-Shirt', price: 94900, colour: 'Beige', collections: ['men', 'oversize'] },
-  { title: "CARIBOUELK Men's Focus Regular Fit T-Shirt", handle: 'focus-regular', type: 'T-Shirt', price: 84900, colour: 'Grey', collections: ['men', 'regular-fit'] },
+  { title: 'Demo Graphic Oversized T-Shirt 1', handle: 'demo-hanuman-oversized', type: 'T-Shirt', price: 94900, compareAt: 129900, colour: 'Beige', collections: ['men', 'oversize', 'sale'] },
+  { title: 'Demo Graphic Oversized T-Shirt 2', handle: 'demo-anime-oversized', type: 'T-Shirt', price: 94900, colour: 'Grey', collections: ['men', 'oversize'] },
+  { title: 'Demo Slogan Regular Fit T-Shirt 1', handle: 'demo-reality-check-regular', type: 'T-Shirt', price: 84900, colour: 'Black', collections: ['men', 'regular-fit'] },
+  { title: 'Demo Slogan Regular Fit T-Shirt 2', handle: 'demo-never-give-up-regular', type: 'T-Shirt', price: 84900, compareAt: 109900, colour: 'White', collections: ['men', 'regular-fit', 'sale'] },
+  { title: 'Demo Cotton Polo T-Shirt', handle: 'demo-premium-polo', type: 'Polo', price: 109900, colour: 'Navy', collections: ['men', 'polo'] },
+  { title: 'Demo Graphic Oversized T-Shirt 3', handle: 'demo-devil-mask-oversized', type: 'T-Shirt', price: 94900, colour: 'Black', collections: ['men', 'oversize'] },
+  { title: 'Demo Graphic Oversized T-Shirt 4', handle: 'demo-dragon-oversized', type: 'T-Shirt', price: 94900, colour: 'Beige', collections: ['men', 'oversize'] },
+  { title: 'Demo Slogan Regular Fit T-Shirt 3', handle: 'demo-focus-regular', type: 'T-Shirt', price: 84900, colour: 'Grey', collections: ['men', 'regular-fit'] },
 ];
 const SIZES = ['S', 'M', 'L', 'XL'];
 
@@ -46,7 +46,7 @@ async function main() {
     console.log('Catalog already seeded — skipping.');
     return;
   }
-  console.log('Seeding CARIBOUELK reference data + demo catalog…');
+  console.log('Seeding reference data + demo catalog…');
 
   // Location
   const [loc] = await db
@@ -72,7 +72,7 @@ async function main() {
 
   // Store settings
   await db.insert(schema.settings).values([
-    { key: 'store', value: { name: 'CARIBOUELK', currency: 'INR', country: 'IN' } },
+    { key: 'store', value: { name: process.env.BRAND_NAME?.trim() || 'Store', currency: 'INR', country: 'IN' } },
     { key: 'cod', value: { enabled: true, minOrderAmount: 20000, maxOrderAmount: 500000, advanceAmount: 20000 } },
     { key: 'tax', value: { inclusive: true, gstRate: 5 } },
   ]);

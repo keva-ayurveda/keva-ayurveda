@@ -1,5 +1,5 @@
 /**
- * CARIBOUELK Tailwind preset — mirrors design-system/caribouelk/MASTER.md
+ * Default Tailwind preset — a client theme overrides these tokens.
  * (E-commerce Luxury: premium dark + gold, Maven Pro/Montserrat, spacious).
  * @type {Partial<import('tailwindcss').Config>}
  */

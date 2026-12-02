@@ -40,9 +40,9 @@ const list = (v: string | undefined, fallback: string[]) =>
 
 export const env = {
   port: Number(process.env.PORT ?? 4100),
-  /** This service's own public origin, e.g. https://mcp.caribouelk.com (no trailing slash). */
+  /** This service's own public origin, e.g. https://mcp.example.com (no trailing slash). */
   publicUrl: trimSlash(need('MCP_PUBLIC_URL')),
-  /** The CARIBOUELK API origin the tools call. */
+  /** The store API origin the tools call. */
   apiUrl: trimSlash(need('API_URL')),
   /** HMAC key shared with the API (its MCP_SERVICE_SECRET). Lets this service vouch for a staff member. */
   serviceSecret: need('MCP_SERVICE_SECRET', 32),
@@ -54,11 +54,17 @@ export const env = {
   allowedRedirects: list(process.env.MCP_ALLOWED_REDIRECTS, DEFAULT_REDIRECTS),
   accountAllowedRedirects: list(process.env.MCP_ACCOUNT_ALLOWED_REDIRECTS, DEFAULT_ACCOUNT_REDIRECTS),
   /** The storefront origin cart links and product URLs point at. */
-  storefrontUrl: trimSlash(process.env.STOREFRONT_URL ?? 'https://caribouelk.com'),
+  storefrontUrl: trimSlash(need('STOREFRONT_URL')),
+  /** Store display name shown on sign-in pages and in the assistant's instructions. */
+  brandName: process.env.BRAND_NAME?.trim() || 'Store',
+  /** Optional one-paragraph description of the store appended to the shop assistant's instructions. */
+  shopBlurb: process.env.SHOP_BLURB?.trim() || '',
   /** Public base for product images; defaults to the Supabase `product-media` bucket. */
   mediaBaseUrl: trimSlash(
     process.env.MEDIA_CDN_URL ?? `${trimSlash(need('SUPABASE_URL'))}/storage/v1/object/public/product-media`,
   ),
+  /** Size advisor: `recommend_size` and the size chart in `get_product`. Apparel stores only; needs `sizes.ts` charts to match the catalogue. */
+  featureSizeAdvisor: process.env.FEATURE_SIZE_ADVISOR === 'true',
   isProd: process.env.NODE_ENV === 'production',
 };
 
@@ -73,3 +79,16 @@ export function isAllowedRedirect(uri: string, audience: 'admin' | 'account' = '
     return false;
   }
 }
+
+/** Host of a URL, e.g. "example.com" (falls back to the input). */
+export const hostOfUrl = (u: string) => {
+  try {
+    return new URL(u).host;
+  } catch {
+    return u;
+  }
+};
+export const storefrontHost = hostOfUrl(env.storefrontUrl);
+export const publicHost = hostOfUrl(env.publicUrl);
+/** Lowercase slug for server names, e.g. "my-store". */
+export const brandSlug = env.brandName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'store';

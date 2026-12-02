@@ -1,4 +1,4 @@
-/* CARIBOUELK design tokens — mirrors design-system/caribouelk/MASTER.md */
+/* Default design tokens for the admin and starter UIs. Each client overrides these in its own theme. */
 :root {
   --color-primary: #1c1917;
   --color-on-primary: #ffffff;

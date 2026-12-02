@@ -9,13 +9,14 @@
  * files and the fifth one gets missed.
  */
 import { placementLabel, type PrintPlacement } from '@store/core';
+import { brand, siteHost } from '../brand';
 
 export const BRAND = {
-  ink: '#1C1917',
+  ink: brand.colors.ink,
   soft: '#57534E',
   faint: '#8B8580',
-  accent: '#A16207',
-  bg: '#FAFAF9',
+  accent: brand.colors.accent,
+  bg: brand.colors.bg,
   sand: '#F1ECE3',
   line: '#E7E5E4',
   success: '#3F7D5A',
@@ -28,11 +29,9 @@ export const BRAND = {
  * logo. The logo has to be a public https URL because Gmail proxies remote images and strips
  * data: URIs, so inlining it as base64 renders nothing for most customers.
  */
-export const SITE_URL = (process.env.BRAND_SITE_URL ?? 'https://caribouelk.com').replace(/\/$/, '');
-export const LOGO_URL =
-  process.env.BRAND_LOGO_URL ??
-  'https://bcepqacgmnxqefyyovxs.supabase.co/storage/v1/object/public/brand/logo-email.png';
-const SITE_LABEL = SITE_URL.replace(/^https?:\/\//, '');
+export const SITE_URL = brand.siteUrl;
+export const LOGO_URL = brand.logoUrl;
+const SITE_LABEL = siteHost;
 
 export function esc(v: unknown): string {
   return String(v ?? '').replace(
@@ -188,9 +187,9 @@ export function shell(opts: ShellOptions): string {
           clients block remote images by default, so the alt text and the wordmark below both
           have to carry the brand on their own. -->
      <a href="${esc(SITE_URL)}" style="text-decoration:none">
-       <img src="${esc(LOGO_URL)}" width="56" height="56" alt="CARIBOUELK"
-            style="display:block;margin:0 auto 12px;border:0;outline:none;width:56px;height:56px">
-       <span style="font-family:Georgia,'Times New Roman',serif;font-size:22px;letter-spacing:.22em;color:${BRAND.ink};font-weight:600">CARIBOUELK</span>
+       ${LOGO_URL ? `<img src="${esc(LOGO_URL)}" width="56" height="56" alt="${esc(brand.name)}"
+            style="display:block;margin:0 auto 12px;border:0;outline:none;width:56px;height:56px">` : ''}
+       <span style="font-family:Georgia,'Times New Roman',serif;font-size:22px;letter-spacing:.22em;color:${BRAND.ink};font-weight:600">${esc(brand.name.toUpperCase())}</span>
      </a>
    </td></tr>
 
@@ -198,8 +197,8 @@ ${opts.body}
 
    <tr><td style="padding:26px 36px 34px;text-align:center">
      <p style="font-size:12.5px;line-height:1.65;color:${BRAND.faint};margin:0 0 14px">
-       ${opts.footerNote ? `${esc(opts.footerNote)}<br>` : ''}Questions? Just reply to this email — a real person reads it.<br>
-       7-day returns · Made in India
+       ${opts.footerNote ? `${esc(opts.footerNote)}<br>` : ''}Questions? Just reply to this email — a real person reads it.${brand.emailTagline ? `<br>
+       ${esc(brand.emailTagline)}` : ''}
      </p>
      <a href="${esc(SITE_URL)}" style="font-size:12.5px;font-weight:600;color:${BRAND.accent};text-decoration:none">${esc(SITE_LABEL)}</a>
    </td></tr>
@@ -212,5 +211,5 @@ ${opts.body}
 
 /** Standard sign-off for the plain-text alternative. */
 export function textFooter(): string[] {
-  return ['', 'Questions? Just reply to this email.', 'CARIBOUELK · 7-day returns · Made in India', SITE_URL];
+  return ['', 'Questions? Just reply to this email.', [brand.name, brand.emailTagline].filter(Boolean).join(' · '), SITE_URL];
 }

@@ -4,6 +4,7 @@ import { eq, ne } from 'drizzle-orm';
 import { db, schema } from '@store/db';
 import { mailDetached } from '../lib/emails/context';
 import { esc } from '../lib/emails/layout';
+import { brand } from '../lib/brand';
 import { sendNewsletterWelcome } from '../lib/emails/newsletter-welcome';
 import { verifyUnsubscribeToken } from '../lib/newsletter';
 
@@ -21,7 +22,7 @@ const subscribeSchema = z.object({
 
 /** Bare confirmation page for links opened from an inbox. No session, no storefront round-trip. */
 function unsubscribePage(heading: string, message: string): string {
-  const site = (process.env.BRAND_SITE_URL ?? 'https://caribouelk.com').replace(/\/$/, '');
+  const site = brand.siteUrl;
   return `<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8">
@@ -30,7 +31,7 @@ function unsubscribePage(heading: string, message: string): string {
 </head>
 <body style="margin:0;background:#FAFAF9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
   <div style="max-width:460px;margin:14vh auto;padding:0 24px;text-align:center">
-    <div style="font-family:Georgia,'Times New Roman',serif;font-size:19px;letter-spacing:.22em;color:#1C1917;font-weight:600">CARIBOUELK</div>
+    <div style="font-family:Georgia,'Times New Roman',serif;font-size:19px;letter-spacing:.22em;color:${brand.colors.ink};font-weight:600">${esc(brand.name.toUpperCase())}</div>
     <h1 style="font-family:Georgia,'Times New Roman',serif;font-size:25px;color:#1C1917;margin:26px 0 8px;font-weight:600">${heading}</h1>
     <p style="font-size:14.5px;line-height:1.6;color:#57534E;margin:0 0 26px">${message}</p>
     <a href="${site}" style="display:inline-block;background:#1C1917;color:#fff;text-decoration:none;font-size:12.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;padding:14px 32px;border-radius:999px">Back to the shop</a>

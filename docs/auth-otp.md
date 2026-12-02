@@ -59,7 +59,7 @@ hears about.
    DLT, then add it in MSG91 under Campaigns → Templates. Example body:
 
    ```
-   {{otp}} is your CARIBOUELK verification code. Do not share it with anyone.
+   {{otp}} is your STORE verification code. Do not share it with anyone.
    ```
 
 4. Copy the MSG91 template ID → `MSG91_OTP_TEMPLATE_ID`.
@@ -84,7 +84,7 @@ hears about.
 - Type: **HTTPS**
 - URL: `https://<api-host>/v1/auth/hooks/send-sms`
   (production: the Render service in `render.yaml`, e.g.
-  `https://caribouelk-api.onrender.com/v1/auth/hooks/send-sms`)
+  `https://STORE-api.onrender.com/v1/auth/hooks/send-sms`)
 - Copy the generated secret — it looks like `v1,whsec_…` — into
   `SUPABASE_SEND_SMS_HOOK_SECRET` **verbatim, including the `v1,whsec_` prefix**.
 

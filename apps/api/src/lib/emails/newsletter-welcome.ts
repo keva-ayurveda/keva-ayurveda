@@ -24,6 +24,7 @@ import {
   textFooter,
 } from './layout';
 import type { Logger } from './context';
+import { brand } from '../brand';
 
 export function renderNewsletterWelcome(d: { unsubscribeUrl: string }): {
   subject: string;
@@ -53,7 +54,7 @@ export function renderNewsletterWelcome(d: { unsubscribeUrl: string }): {
   ].join('\n');
 
   const html = shell({
-    title: 'Welcome to CARIBOUELK',
+    title: `Welcome to ${brand.name}`,
     preheader: "You're on the list — new drops, restocks and offers, first.",
     body,
   });
@@ -70,7 +71,7 @@ export function renderNewsletterWelcome(d: { unsubscribeUrl: string }): {
     ...textFooter(),
   ].join('\n');
 
-  return { subject: "You're on the list — welcome to CARIBOUELK", html, text };
+  return { subject: `You're on the list — welcome to ${brand.name}`, html, text };
 }
 
 /**

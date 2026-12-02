@@ -4,6 +4,7 @@ import { createHash, createHmac } from 'node:crypto';
 
 process.env.MCP_PUBLIC_URL = 'https://mcp.test';
 process.env.API_URL = 'https://api.test';
+process.env.STOREFRONT_URL = 'https://shop.test';
 process.env.MCP_SERVICE_SECRET = 's'.repeat(40);
 process.env.MCP_SIGNING_SECRET = 'k'.repeat(40);
 process.env.SUPABASE_URL = 'https://x.supabase.co';

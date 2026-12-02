@@ -3,6 +3,7 @@ import { useSaveSettings, useSettings } from '../lib/queries';
 import { useAuth } from '../lib/auth';
 import type { SellerIdentity } from '../lib/api';
 import { BlockSkeleton } from '../components/Skeleton';
+import { BRAND_NAME } from '../lib/brand';
 
 const EMPTY_SELLER: SellerIdentity = {
   name: '',
@@ -295,7 +296,7 @@ export default function Settings() {
                   className="input"
                   value={seller.name}
                   onChange={(e) => setSellerField('name')(e.target.value)}
-                  placeholder="CARIBOUELK"
+                  placeholder={BRAND_NAME}
                 />
               </div>
               <div className="field">

@@ -1,4 +1,4 @@
-# CARIBOUELK MCP server
+# Store MCP server
 
 One service, three MCP endpoints:
 
@@ -46,7 +46,7 @@ ChatGPT, Claude ─OAuth (account)▶ /account/mcp ─x-mcp-customer──▶ ap
   Writes are audited as `mcp-account:<METHOD> <route>`. Shoppers see and disconnect assistants under
   **Account → Connected AI apps** on the storefront; the assistant stops at its next refresh (≤ 15 minutes).
 - **Cart links**: `create_cart_link` builds a normal cart through the public cart API and returns
-  `https://caribouelk.com/cart/open?utm_source=ai-agent&utm_medium=mcp&utm_campaign=<connector>#c=<cartId>.<token>`.
+  `https://<storefront>/cart/open?utm_source=ai-agent&utm_medium=mcp&utm_campaign=<connector>#c=<cartId>.<token>`.
   The cart token rides in the fragment, so it never reaches a server log. The storefront page stores it and opens
   `/cart`; the shopper pays there. Stock is not held.
 - **Size advice** uses a copy of the charts in `apps/storefront/components/SizeGuide.tsx` (`src/sizes.ts`).
@@ -54,9 +54,9 @@ ChatGPT, Claude ─OAuth (account)▶ /account/mcp ─x-mcp-customer──▶ ap
 
 ## Connect
 
-- **Store admin:** Claude → Settings → Connectors → Add custom connector → `https://mcp.caribouelk.com/mcp`.
-- **Shoppers, browsing only:** `https://mcp.caribouelk.com/shop/mcp`.
-- **Shoppers, with their account:** `https://mcp.caribouelk.com/account/mcp`. Allowed assistant callbacks:
+- **Store admin:** Claude → Settings → Connectors → Add custom connector → `https://mcp.<domain>/mcp`.
+- **Shoppers, browsing only:** `https://mcp.<domain>/shop/mcp`.
+- **Shoppers, with their account:** `https://mcp.<domain>/account/mcp`. Allowed assistant callbacks:
   Claude, ChatGPT (`https://chatgpt.com/connector_platform_oauth_redirect`) and loopback. Add more with
   `MCP_ACCOUNT_ALLOWED_REDIRECTS` (comma-separated, replaces the default list) after checking that assistant's
   documented callback URL.

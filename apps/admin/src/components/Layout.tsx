@@ -5,10 +5,11 @@ import { useAuth } from '../lib/auth';
 import GlobalSearch from './GlobalSearch';
 import ChangePasswordModal from './ChangePasswordModal';
 import NotificationBell from './NotificationBell';
+import { BRAND_LOGO, BRAND_NAME } from '../lib/brand';
 
-/** CARIBOUELK emblem — the real brand mark, same asset as the storefront favicon. */
+/** The store emblem: `public/brand-logo.svg`, replaced per client. */
 function BrandMark() {
-  return <img className="brand-mark" src="/brand-logo.webp" alt="" aria-hidden="true" />;
+  return <img className="brand-mark" src={BRAND_LOGO} alt="" aria-hidden="true" />;
 }
 
 export default function Layout({ children }: { children: ReactNode }) {
@@ -26,7 +27,7 @@ export default function Layout({ children }: { children: ReactNode }) {
       <aside className="sidebar">
         <div className="side-brand">
           <BrandMark />
-          <span className="brand-word">CARIBOUELK</span>
+          <span className="brand-word">{BRAND_NAME.toUpperCase()}</span>
         </div>
         <GlobalSearch />
         <nav className="side-nav">

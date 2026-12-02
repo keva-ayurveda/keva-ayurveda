@@ -1,5 +1,5 @@
 /**
- * CARIBOUELK database schema (Drizzle / Postgres) — port of Backend Design §4.
+ * Store database schema (Drizzle / Postgres) — port of Backend Design §4.
  * Money is stored as integer paise (INR). All tables get RLS in migrations (Backend §5).
  */
 import { sql } from 'drizzle-orm';
@@ -175,7 +175,7 @@ export const products = pgTable('products', {
   handle: text('handle').notNull().unique(),
   description: text('description'),
   productType: text('product_type'),
-  vendor: text('vendor').default('CARIBOUELK'),
+  vendor: text('vendor'),
   category: text('category'),
   tags: text('tags').array().notNull().default([]),
   status: productStatus('status').notNull().default('draft'),

@@ -29,4 +29,4 @@ export function createClient({ baseUrl, getToken }: SdkOptions) {
   };
 }
 
-export type CaribouelkClient = ReturnType<typeof createClient>;
+export type StoreClient = ReturnType<typeof createClient>;

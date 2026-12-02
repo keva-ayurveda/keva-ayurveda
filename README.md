@@ -1,33 +1,40 @@
-# CARIBOUELK — Custom Commerce
+# Commerce Engine
 
-Monorepo for the CARIBOUELK storefront + admin, replacing Shopify.
-Design docs live in [`/docs`](./docs/index.html); the design system is in
-[`/design-system/caribouelk/MASTER.md`](./design-system/caribouelk/MASTER.md).
+The backend and back-office for an India-focused D2C store: catalogue, cart, checkout (Razorpay), orders,
+returns, shipping (Delhivery), email / WhatsApp / SMS notifications, reviews, a staff admin panel, and MCP
+connectors so a store's owner and shoppers can use it from an AI assistant.
 
-## Structure
+Each client store is **its own repo, created from this one**, with a fully custom storefront built on top.
+The engine never contains a client's name, colours, copy or domain: those come from environment variables
+and the client's own `apps/storefront`.
+
+## What is in here
 
 ```
 apps/
-  storefront/   Next.js (App Router) — customer storefront (SSR/ISR)
-  admin/        React + Vite — back-office
-  api/          Node + Fastify — commerce API + webhooks
+  api/      Node + Fastify: commerce API, webhooks, notifications   (engine: do not edit in a client repo)
+  admin/    React + Vite: staff back-office                          (engine)
+  mcp/      Remote MCP server: admin, shop and account connectors    (engine)
 packages/
-  config/       shared tsconfig, eslint, tailwind preset, env schema
-  core/         domain types + adapter interfaces + pure logic
-  db/           Drizzle schema, migrations, seed
-  ui/           design tokens + shared components
-  sdk/          typed API client
-  analytics/    GA4 / Meta Pixel / consent helpers
+  db/       Drizzle schema, migrations, SQL (RLS, storage), seed     (engine)
+  core/     Domain types, adapter interfaces, pure pricing logic     (engine)
+  config/   Env schema, shared tsconfig / tailwind preset            (engine)
+  sdk/      Typed API client                                         (engine)
+  analytics/, ui/                                                    (engine defaults)
+docs/       Setup, auth and performance notes
 ```
 
-## Getting started
+A client repo adds `apps/storefront/` (their UI) and any client-only packages. See
+[`docs/CLIENT-SETUP.md`](./docs/CLIENT-SETUP.md) for the environment variables that make it theirs, and
+[`CLAUDE.md`](./CLAUDE.md) for the rules that keep engine updates mergeable.
+
+## Quick start
 
 ```bash
-corepack disable            # avoid corepack shim issues; use npm-global pnpm
-npm i -g pnpm@9             # if pnpm is missing
+npm i -g pnpm@9
 pnpm install
 cp .env.example .env        # fill in values
-pnpm dev                    # runs storefront, admin, api
+pnpm db:migrate && pnpm db:seed
+pnpm dev
+pnpm -r typecheck
 ```
-
-See [`docs/06-implementation.html`](./docs/06-implementation.html) for the full build checklist.

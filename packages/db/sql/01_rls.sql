@@ -1,4 +1,4 @@
--- CARIBOUELK — Row-Level Security (Backend §5). Idempotent / re-runnable.
+-- Store engine — Row-Level Security (Backend §5). Idempotent / re-runnable.
 
 -- Enable RLS (safe to re-run)
 alter table public.profiles               enable row level security;

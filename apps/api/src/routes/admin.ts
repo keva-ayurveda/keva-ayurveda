@@ -39,6 +39,7 @@ import {
   type ShippingAddressJson,
 } from '../lib/shipment';
 import { supabaseAdmin } from '../lib/supabase';
+import { brand } from '../lib/brand';
 import { ADMIN_PREVIEW_TTL_SECONDS, setDesignAssetStatus, signDesignUrl } from '../lib/design-assets';
 
 /** Orders with a Delhivery booking mid-flight — blocks a double-click from minting two waybills. */
@@ -485,7 +486,7 @@ export async function adminRoutes(app: FastifyInstance) {
           handle: input.handle,
           description: input.description ?? null,
           productType: input.productType ?? null,
-          vendor: input.vendor ?? 'CARIBOUELK',
+          vendor: input.vendor ?? brand.name,
           category: input.category ?? null,
           tags: cleanTags(input.tags) ?? [],
           status: input.status,
@@ -678,7 +679,7 @@ export async function adminRoutes(app: FastifyInstance) {
       fabrics: ['Cotton', 'Cotton Blend', 'Polyester', 'Poly-Cotton', 'Linen', 'Fleece', 'Terry', 'Supima Cotton'],
       types: ['T-Shirt', 'Polo', 'Shirt', 'Hoodie', 'Sweatshirt', 'Jeans', 'Trouser', 'Shorts', 'Jacket', 'Co-ord Set'],
       categories: ['T-Shirts in Clothing Tops', 'Polos in Clothing Tops', 'Shirts in Clothing Tops', 'Hoodies in Clothing Tops', 'Jeans in Clothing Bottoms', 'Trousers in Clothing Bottoms'],
-      vendors: ['CARIBOUELK'],
+      vendors: [brand.name],
       tags: ['tshirt', 't-shirt', 'oversized', 'regular fit', 'polo', 'premium', 'cotton', 'gym', 'casual', 'streetwear', 'new drop', 'bestseller'],
     };
     if (!db) return DEFAULTS;

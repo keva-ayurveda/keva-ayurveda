@@ -1,5 +1,6 @@
 import './loadenv';
 import { captureApiError } from './lib/posthog';
+import { brand } from './lib/brand';
 import Fastify, { type FastifyError } from 'fastify';
 import cors from '@fastify/cors';
 import rateLimit from '@fastify/rate-limit';
@@ -161,7 +162,7 @@ const port = Number(process.env.PORT ?? 4000);
 app
   .listen({ port, host: '0.0.0.0' })
   .then(() => {
-    app.log.info(`CARIBOUELK API listening on :${port}`);
+    app.log.info(`${brand.name} API listening on :${port}`);
     // Poll Delhivery for in-flight shipments (no-op when the carrier isn't configured).
     startTrackingSync({
       info: (msg) => app.log.info(msg),

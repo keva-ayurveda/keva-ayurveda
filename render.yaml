@@ -1,6 +1,9 @@
-# Render Blueprint for the CARIBOUELK API.
+# Render Blueprint for a store's API and MCP services.
 #
-# Create it: Render dashboard -> New -> Blueprint -> pick caribouelkofficial-star/CARIBOUELK.
+# TEMPLATE: the /new-client skill replaces every `STORE` name and `example.com` domain below.
+# Do not deploy it as is.
+#
+# Create it: Render dashboard -> New -> Blueprint -> pick this client's repo.
 # Render reads this file and provisions the service; secrets are NOT stored here.
 #
 # Only NODE_ENV and the CORS origins are declared. Everything else (Supabase,
@@ -9,16 +12,9 @@
 # open the service -> Environment -> "Add from .env" and paste .env.prod.
 services:
   - type: web
-    # Historical name — the service is in Singapore, not Oregon. It was renamed during the
-    # caribouelk.com cutover to free `caribouelk-api` for a replacement that turned out to be
-    # unnecessary, and Render will not rename it back: the service already owns
-    # caribouelk-api.onrender.com, and the rename check treats that as the name being taken.
-    #
-    # This must keep matching the live service name. Render matches Blueprint services by
-    # name, so a mismatch does not rename anything — it makes Render believe the service is
-    # missing and provision a duplicate. That is exactly how caribouelk-api-2mec and
-    # caribouelk-api-4mmy appeared, both wired to nothing.
-    name: caribouelk-api-oregon
+    # Render matches Blueprint services by name: once a service exists, never rename it here, or Render
+    # provisions a duplicate instead of renaming. Pick the name once per client.
+    name: STORE-api
     runtime: docker
     dockerfilePath: ./apps/api/Dockerfile
     # Build context is the repo root — the API needs the whole pnpm workspace,
@@ -42,22 +38,32 @@ services:
       # "Track your order" buttons deep-link into it, so it has to be the canonical
       # customer-facing origin, not a list. The `www.` alias is derived automatically.
       - key: APP_BASE_URL
-        value: https://caribouelk.com
+        value: https://example.com
       - key: ADMIN_BASE_URL
-        value: https://admin.caribouelk.com
+        value: https://admin.example.com
       # The vercel.app hostnames stay reachable and keep working as a fallback if the
       # custom domains ever have to be pulled — they only need CORS, nothing links to them.
       - key: EXTRA_CORS_ORIGINS
-        value: https://caribouelk-storefront.vercel.app,https://caribouelk-admin.vercel.app
+        value: https://STORE-storefront.vercel.app,https://STORE-admin.vercel.app
 
       # Authenticates the storefront cache purge the API fires after an admin write
       # (apps/api/src/lib/storefront-cache.ts). Must be byte-identical to the storefront's
       # REVALIDATE_SECRET on Vercel. Unset, the purge is skipped and the catalogue can be up
       # to CATALOG_MAX_STALE_SECONDS behind an edit — see GO-LIVE.md §2.1.
+      # Store identity: emails, sender name, order numbers, Meta event URLs. See docs/CLIENT-SETUP.md.
+      - key: BRAND_NAME
+        value: Store
+      - key: BRAND_SITE_URL
+        value: https://example.com
+      - key: BRAND_EMAIL_TAGLINE
+        value: ""
+      - key: ORDER_NUMBER_PREFIX
+        value: ORD
+
       - key: REVALIDATE_SECRET
         sync: false
 
-      # Lets the MCP service (caribouelk-mcp) act as a staff member on a read-only allowlist of
+      # Lets the MCP service (STORE-mcp) act as a staff member on a read-only allowlist of
       # admin routes (apps/api/src/lib/auth.ts). Unset = MCP access is off. Must match the MCP service.
       - key: MCP_SERVICE_SECRET
         sync: false
@@ -140,12 +146,12 @@ services:
         sync: false
 
   # Remote MCP server, three endpoints (see apps/mcp/README.md):
-  #   https://mcp.caribouelk.com/mcp          store admin connects Claude (staff OAuth)
-  #   https://mcp.caribouelk.com/shop/mcp     any shopper's assistant, no sign-in
-  #   https://mcp.caribouelk.com/account/mcp  a shopper's assistant on their account (email-code OAuth)
+  #   https://mcp.example.com/mcp          store admin connects Claude (staff OAuth)
+  #   https://mcp.example.com/shop/mcp     any shopper's assistant, no sign-in
+  #   https://mcp.example.com/account/mcp  a shopper's assistant on their account (email-code OAuth)
   # It never touches the database: everything goes through the API above.
   - type: web
-    name: caribouelk-mcp
+    name: STORE-mcp
     runtime: docker
     dockerfilePath: ./apps/mcp/Dockerfile
     dockerContext: .
@@ -158,9 +164,9 @@ services:
       - key: NODE_ENV
         value: production
       - key: MCP_PUBLIC_URL
-        value: https://mcp.caribouelk.com
+        value: https://mcp.example.com
       - key: API_URL
-        value: https://api.caribouelk.com
+        value: https://api.example.com
       # Must be byte-identical to the API service's MCP_SERVICE_SECRET (`openssl rand -hex 32`).
       - key: MCP_SERVICE_SECRET
         sync: false
@@ -175,7 +181,12 @@ services:
         sync: false
       # Where cart links and product links point.
       - key: STOREFRONT_URL
-        value: https://caribouelk.com
+        value: https://example.com
+      - key: BRAND_NAME
+        value: Store
+      # Apparel stores only: enables recommend_size and the size chart (needs src/sizes.ts to match the catalogue).
+      - key: FEATURE_SIZE_ADVISOR
+        value: "false"
       # Optional: public base for product images (defaults to the Supabase product-media bucket).
       - key: MEDIA_CDN_URL
         sync: false

@@ -6,6 +6,7 @@
  */
 import { eq } from 'drizzle-orm';
 import { db, schema } from '@store/db';
+import { brand } from './brand';
 
 export interface SellerIdentity {
   name: string;
@@ -24,7 +25,7 @@ export interface SellerIdentity {
 }
 
 export const DEFAULT_SELLER: SellerIdentity = {
-  name: 'CARIBOUELK',
+  name: brand.name,
   gstin: '',
   addressLine1: '',
   addressLine2: '',

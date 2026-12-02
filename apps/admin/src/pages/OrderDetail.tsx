@@ -5,6 +5,7 @@ import { api, placementLabel } from '../lib/api';
 import { payBadge } from './Orders';
 import { DetailSkeleton } from '../components/Skeleton';
 import OrderNotifications from '../components/OrderNotifications';
+import { BRAND_NAME } from '../lib/brand';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -33,7 +34,7 @@ function labelHtml(waybill: string, data: Record<string, unknown>): string {
  @media print{ .noprint{display:none} }
 </style></head><body>
  <div class="box">
-  <h1>${esc(field('seller_name') ?? 'CARIBOUELK')}</h1>
+  <h1>${esc(field('seller_name') ?? BRAND_NAME)}</h1>
   <p class="awb">AWB ${esc(waybill)}</p>
   <p><b>To:</b> ${esc(field('name'))}<br>${esc(field('address'))}<br>${esc(field('destination_city') ?? '')} — ${esc(field('pin'))}<br>${esc(field('phone'))}</p>
   <p><b>Order:</b> ${esc(field('order_id') ?? field('oid'))} · <b>Mode:</b> ${esc(field('pt'))} · <b>COD:</b> ${esc(field('cod_amount') ?? '0')}</p>

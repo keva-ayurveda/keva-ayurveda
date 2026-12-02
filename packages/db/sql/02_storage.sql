@@ -1,4 +1,4 @@
--- CARIBOUELK — Storage buckets & policies (Backend §14). Idempotent.
+-- Store engine — Storage buckets & policies (Backend §14). Idempotent.
 
 insert into storage.buckets (id, name, public) values
   ('product-media', 'product-media', true),

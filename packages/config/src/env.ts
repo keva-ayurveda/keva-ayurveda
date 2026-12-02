@@ -35,7 +35,7 @@ export const serverEnvSchema = z.object({
   /**
    * The API's own public origin. Needed because the newsletter unsubscribe link is served by
    * the API and has to be absolute in an email — APP_BASE_URL points at the storefront and
-   * would 404. Documented in GO-LIVE.md as https://api.caribouelk.com.
+   * would 404. Set it to the API origin, e.g. https://api.example.com.
    */
   API_BASE_URL: z.string().optional(),
   /**

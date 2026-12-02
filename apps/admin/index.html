@@ -4,13 +4,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#151210" />
-    <!-- WebP for the favicon: same 563px artwork at 17kB instead of 177kB. apple-touch-icon
-         stays PNG — iOS does not accept WebP there, and it is only fetched on Add to Home
-         Screen, so it never sits on a page load. -->
-    <link rel="icon" type="image/webp" href="/brand-logo.webp" />
-    <link rel="apple-touch-icon" href="/brand-logo.png" />
-    <title>CARIBOUELK Admin</title>
-    <!-- Brand faces, matching the storefront: Montserrat for UI, Maven Pro for display. -->
+    <!-- Favicon: replace public/brand-logo.svg per client. For iOS Add to Home Screen also add a PNG
+         and an apple-touch-icon link (iOS does not accept SVG there). -->
+    <link rel="icon" type="image/svg+xml" href="/brand-logo.svg" />
+    <title>%VITE_BRAND_NAME% Admin</title>
+    <!-- UI fonts for the admin shell. -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
