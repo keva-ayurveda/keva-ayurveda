@@ -1,6 +1,6 @@
 # Render Blueprint for a store's API and MCP services.
 #
-# TEMPLATE: the /new-client skill replaces every `STORE` name and `example.com` domain below.
+# TEMPLATE: the /new-client skill replaces every `STORE-` name prefix and `example.com` domain below.
 # Do not deploy it as is.
 #
 # Create it: Render dashboard -> New -> Blueprint -> pick this client's repo.

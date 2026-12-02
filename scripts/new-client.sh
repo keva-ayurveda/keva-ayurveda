@@ -38,7 +38,7 @@ git remote rename origin engine
 ENGINE_SHA="$(git rev-parse --short HEAD)"
 
 # ---- render.yaml: names, domains, brand ----
-perl -pi -e "s/STORE/${SLUG}/g; s/example\\.com/${DOMAIN}/g" render.yaml
+perl -pi -e "s/STORE-/${SLUG}-/g; s/example\\.com/${DOMAIN}/g" render.yaml
 setyaml BRAND_NAME "\"${NAME}\""
 setyaml ORDER_NUMBER_PREFIX "${PREFIX}"
 $APPAREL && setyaml FEATURE_SIZE_ADVISOR '"true"'
