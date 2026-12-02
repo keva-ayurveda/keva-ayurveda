@@ -39,3 +39,19 @@ Drop the client's mark into `apps/mcp/assets/brand-logo.(svg|webp|png)`.
 2. Razorpay, Delhivery, Resend, Meta and WhatsApp accounts opened in the client's business name.
 3. One Supabase project per client. Do not connect Supabase's GitHub integration (it blocks transfers).
 4. Secrets in the client's password-manager vault; nothing in git.
+
+## Creating a client repo (keeps engine updates mergeable)
+
+Do not use GitHub's "Use this template": it drops the shared history, so later engine merges fail.
+
+```bash
+git clone git@github.com:TheCoderHouse/commerce-engine.git <client>
+cd <client>
+git remote rename origin engine
+git remote add origin git@github.com:<owner>/<client>.git   # create the empty repo first
+git push -u origin main
+# later, to take engine fixes:
+git fetch engine && git merge engine/main
+```
+
+Add the client's `apps/storefront/` and brand assets in their own commits, and never edit engine folders there.
