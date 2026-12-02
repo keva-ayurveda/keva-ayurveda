@@ -48,7 +48,7 @@ function VideoCard({ id, index }: { id: string; index: number }) {
 }
 
 /** The five "Testimonial Diaries" videos: a still horizontal scroller (swipe, scroll or arrows); YouTube loads only on click. */
-export function VideoTestimonials() {
+export function VideoTestimonials({ ids = videoTestimonials }: { ids?: readonly string[] } = {}) {
   const track = useRef<HTMLUListElement | null>(null);
   const [edge, setEdge] = useState({ start: true, end: false });
 
@@ -95,7 +95,7 @@ export function VideoTestimonials() {
         aria-label="Videos, scroll horizontally"
         className="scrollbar-none -mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth px-4 pb-3 sm:-mx-6 sm:px-6 lg:mx-0 lg:gap-6 lg:px-0"
       >
-        {videoTestimonials.map((id, i) => (
+        {ids.map((id, i) => (
           <li key={id} className="w-[80%] shrink-0 snap-start sm:w-[calc(50%-0.5rem)] lg:w-[calc(33.333%-1rem)]">
             <VideoCard id={id} index={i} />
           </li>

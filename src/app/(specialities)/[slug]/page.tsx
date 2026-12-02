@@ -1,0 +1,32 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { notFound } from "next/navigation";
+import { SpecialityPageView } from "@/components/speciality/speciality-page";
+import { getSpeciality, specialityPages } from "@/content/specialityPages";
+
+export function generateStaticParams() {
+  return specialityPages.map((s) => ({ slug: s.slug }));
+}
+
+export async function generateMetadata({ params }: PageProps<"/[slug]">): Promise<Metadata> {
+  const { slug } = await params;
+  const s = getSpeciality(slug);
+  if (!s) return {};
+  return { title: s.title, description: s.subtitle.slice(0, 160) };
+}
+
+/** The slug is read inside Suspense so the page shell renders at once (Next's instant-navigation rule). */
+async function SpecialityContent({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const s = getSpeciality(slug);
+  if (!s) notFound();
+  return <SpecialityPageView page={s} />;
+}
+
+export default function SpecialityPage({ params }: PageProps<"/[slug]">) {
+  return (
+    <Suspense fallback={null}>
+      <SpecialityContent params={params} />
+    </Suspense>
+  );
+}
