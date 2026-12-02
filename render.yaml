@@ -93,8 +93,6 @@ services:
         sync: false
       - key: EMAIL_REPLY_TO
         sync: false
-      - key: BRAND_SITE_URL
-        sync: false
       - key: BRAND_LOGO_URL
         sync: false
       - key: WHATSAPP_PHONE_NUMBER_ID
