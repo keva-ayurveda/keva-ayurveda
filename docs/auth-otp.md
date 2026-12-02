@@ -95,7 +95,7 @@ Email OTP reuses the magic-link token, so the template must actually print it. A
 and the second sign-in option silently does nothing:
 
 ```html
-<p>Your CARIBOUELK verification code is:</p>
+<p>Your STORE verification code is:</p>
 <p style="font-size:24px;letter-spacing:4px"><b>{{ .Token }}</b></p>
 <p>This code expires in 10 minutes.</p>
 ```
