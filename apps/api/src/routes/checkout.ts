@@ -1,0 +1,464 @@
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import { and, eq } from 'drizzle-orm';
+import { db, schema } from '@store/db';
+import { loadAuthorizedCart, serializeCart } from '../lib/carts';
+import { releaseStock, reserveStock } from '../lib/inventory';
+import {
+  addressSchema,
+  confirmOrderPaid,
+  ensureOrderSequence,
+  nextOrderNumber,
+} from '../lib/orders';
+import { resolveServiceability } from '../lib/serviceability';
+import { sendOrderConfirmation } from '../lib/emails/order-confirmation';
+import { notifyOrderEventDetached } from '../lib/notifications';
+import { sendPurchaseEventDetached } from '../lib/meta-capi';
+import { razorpay, razorpayConfigured, razorpayKeyId, verifyPaymentSignature } from '../lib/razorpay';
+import { getAuthUser } from '../lib/auth';
+import { ensureProfile, backfillProfileContact } from '../lib/profiles';
+import { rememberCheckoutAddress } from '../lib/addresses';
+
+class OutOfStockError extends Error {}
+
+/** Razorpay rejects INR orders below ₹1.00 (100 paise) outright — see §7.1 adapter. */
+const RAZORPAY_MIN_AMOUNT = 100;
+
+/** In-memory Idempotency-Key → orderId guard against double-submit (Redis in prod, Backend §15). */
+const idempotency = new Map<string, string>();
+
+type OrderRow = typeof schema.orders.$inferSelect;
+
+/**
+ * `paymentStatus === 'pending'` means "a Razorpay leg is still outstanding" for either method:
+ * prepaid is always pending until the full amount clears, and COD is pending only while its
+ * anti-RTO advance (Backend §9) hasn't been paid yet — once that lands it jumps straight to
+ * `cod_pending` (confirmed, remainder due in cash) and never touches Razorpay again.
+ */
+async function buildCheckoutResponse(
+  order: OrderRow,
+  providerOrderId?: string | null,
+  providerAmount?: number | null,
+) {
+  const base = {
+    orderId: order.id,
+    orderNumber: order.orderNumber,
+    paymentMethod: order.paymentMethod,
+    totalAmount: order.totalAmount,
+    codAmount: order.codAmount,
+    email: order.email,
+    phone: order.phone,
+  };
+  if (order.paymentStatus !== 'pending') return base;
+  let provider = providerOrderId ?? null;
+  let amount = providerAmount ?? null;
+  if ((!provider || amount == null) && db) {
+    const [pay] = await db
+      .select()
+      .from(schema.payments)
+      .where(eq(schema.payments.orderId, order.id))
+      .limit(1);
+    provider = provider ?? pay?.providerOrderId ?? null;
+    amount = amount ?? pay?.amount ?? null;
+  }
+  return {
+    ...base,
+    razorpay: { keyId: razorpayKeyId, orderId: provider, amount: amount ?? order.totalAmount, currency: 'INR' },
+  };
+}
+
+export async function checkoutRoutes(app: FastifyInstance) {
+  // Live quote for the cart + chosen method/code (drives the cart + checkout summaries).
+  app.post('/v1/checkout/quote', async (req, reply) => {
+    const body = z
+      .object({
+        cartId: z.string().uuid(),
+        paymentMethod: z.enum(['prepaid', 'cod']).default('prepaid'),
+        code: z.string().trim().max(64).nullable().optional(),
+      })
+      .safeParse(req.body);
+    if (!body.success) return reply.code(400).send({ error: 'invalid' });
+    const cart = await loadAuthorizedCart(req, body.data.cartId);
+    if (!cart) return reply.code(404).send({ error: 'not found' });
+    const snap = await serializeCart(cart.id, {
+      paymentMethod: body.data.paymentMethod,
+      code: body.data.code ?? null,
+    });
+    return {
+      totals: snap.totals,
+      lines: snap.lines,
+      itemCount: snap.itemCount,
+      discountError: snap.discountError ?? null,
+      razorpayAvailable: razorpayConfigured,
+    };
+  });
+
+  // Is this PIN deliverable, and does it support COD? Drives inline validation on the checkout
+  // address form so the customer finds out before paying, not after.
+  app.get('/v1/checkout/serviceability', async (req, reply) => {
+    const query = z
+      .object({ pincode: z.string().trim().max(10) })
+      .safeParse(req.query);
+    if (!query.success) return reply.code(400).send({ error: 'invalid' });
+    return resolveServiceability(query.data.pincode);
+  });
+
+  const checkoutBody = z.object({
+    cartId: z.string().uuid(),
+    // Required: it's the delivery channel for the order confirmation and the shipping/tracking
+    // mail. An order we can't tell the customer about is a support ticket waiting to happen.
+    email: z.string().email().max(254),
+    phone: z.string().min(6).max(20),
+    shippingAddress: addressSchema,
+    billingAddress: addressSchema.nullable().optional(),
+    paymentMethod: z.enum(['prepaid', 'cod']),
+    code: z.string().trim().max(64).nullable().optional(),
+    /** Consent for WhatsApp order updates, as ticked at checkout. Absent = consented. */
+    whatsappOptIn: z.boolean().optional(),
+    /**
+     * Meta's `_fbp` / `_fbc` cookies, read from document.cookie by the storefront.
+     *
+     * They travel in the body rather than as cookies because the API is a different origin
+     * from the storefront and would not receive them otherwise. They are snapshotted onto the
+     * order so the prepaid Purchase — reported later from a Razorpay webhook — can still carry
+     * the click that earned it.
+     */
+    fbp: z.string().max(200).optional(),
+    fbc: z.string().max(500).optional(),
+  });
+
+  // Create the order: recompute authoritatively, reserve stock, create Razorpay order / place COD.
+  app.post('/v1/checkout', async (req, reply) => {
+    if (!db) return reply.code(503).send({ error: 'database not configured' });
+    const parsed = checkoutBody.safeParse(req.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: 'invalid', details: parsed.error.flatten() });
+    }
+    const input = parsed.data;
+
+    const idemKey = req.headers['idempotency-key'] as string | undefined;
+    if (idemKey && idempotency.has(idemKey)) {
+      const [existing] = await db
+        .select()
+        .from(schema.orders)
+        .where(eq(schema.orders.id, idempotency.get(idemKey)!))
+        .limit(1);
+      if (existing) return reply.send(await buildCheckoutResponse(existing));
+    }
+
+    // Serviceability is a carrier round trip, resolving the buyer is a Supabase round trip, and
+    // the order sequence is a DB round trip — none of the three depends on the cart, so they run
+    // alongside loading and pricing it instead of queueing up behind it. Each is still awaited at
+    // the point it was before, so the order the checks fire in (and the errors they return) is
+    // unchanged; the only cost is that an early bail-out may leave one of them already in flight.
+    const servicePromise = resolveServiceability(input.shippingAddress.pincode);
+    // Stamping the order with the buyer is what makes it show up under Account → Orders,
+    // so the profile row behind that FK has to exist before the insert.
+    const authPromise = (async () => {
+      const user = await getAuthUser(req);
+      if (user) await ensureProfile(user);
+      return user;
+    })();
+    const sequencePromise = ensureOrderSequence();
+    // Attaching a handler keeps an early `return` from surfacing these as unhandled rejections;
+    // the originals still reject for whoever awaits them below.
+    servicePromise.catch(() => {});
+    authPromise.catch(() => {});
+    sequencePromise.catch(() => {});
+
+    const cart = await loadAuthorizedCart(req, input.cartId);
+    if (!cart) return reply.code(404).send({ error: 'cart not found' });
+    if (cart.status === 'converted') return reply.code(409).send({ error: 'cart already checked out' });
+
+    const snap = await serializeCart(cart.id, {
+      paymentMethod: input.paymentMethod,
+      code: input.code ?? null,
+    });
+    if (!snap.lines.length) return reply.code(400).send({ error: 'cart is empty' });
+
+    const oos = snap.lines.filter((l) => !l.inStock);
+    if (oos.length) {
+      return reply
+        .code(409)
+        .send({ error: 'out_of_stock', items: oos.map((l) => ({ variantId: l.variantId, title: l.productTitle })) });
+    }
+
+    const totals = snap.totals;
+    // Carrier-backed serviceability, so we never take an order we can't actually ship (fails
+    // open if Delhivery is unreachable — see lib/serviceability).
+    const service = await servicePromise;
+    if (!service.serviceable) {
+      return reply.code(422).send({ error: 'pincode_not_serviceable' });
+    }
+
+    if (input.paymentMethod === 'cod') {
+      if (!totals.config.codEnabled) return reply.code(422).send({ error: 'cod_disabled' });
+      if (!service.cod) return reply.code(422).send({ error: 'cod_not_serviceable_at_pincode' });
+      if (totals.totalAmount < totals.config.codMinAmount) {
+        return reply.code(422).send({ error: 'cod_under_minimum', minAmount: totals.config.codMinAmount });
+      }
+      if (totals.totalAmount > totals.config.codMaxAmount) {
+        return reply.code(422).send({ error: 'cod_over_limit', maxAmount: totals.config.codMaxAmount });
+      }
+    } else if (!razorpayConfigured) {
+      return reply.code(503).send({ error: 'prepaid_unavailable' });
+    } else if (totals.totalAmount < RAZORPAY_MIN_AMOUNT) {
+      // Razorpay refuses anything under ₹1.00, so this order is unchargeable. Catch it here
+      // rather than at the gateway: by the time createOrder throws we've already reserved
+      // stock and burned an order number, and the client only learns "payment gateway error".
+      return reply.code(422).send({ error: 'below_minimum_order', minAmount: RAZORPAY_MIN_AMOUNT });
+    }
+
+    /**
+     * Anti-RTO gate (Backend §9): a COD order isn't accepted on trust alone — the customer pays
+     * a small advance online first, and only the remainder rides as cash with the courier.
+     * Clamped to the order total so a low-value order can never owe negative cash on delivery.
+     * `codAdvanceRequired` is false below Razorpay's own ₹1 floor — an admin who sets the advance
+     * to ₹0 gets the old trust-only COD flow back, unchanged, rather than an unchargeable order.
+     */
+    const codAdvanceAmount =
+      input.paymentMethod === 'cod' ? Math.min(totals.config.codAdvanceAmount, totals.totalAmount) : 0;
+    const codAdvanceRequired = input.paymentMethod === 'cod' && codAdvanceAmount >= RAZORPAY_MIN_AMOUNT;
+    if (codAdvanceRequired && !razorpayConfigured) {
+      return reply.code(503).send({ error: 'cod_unavailable' });
+    }
+
+    const authUser = await authPromise;
+    const customerId = authUser?.id ?? null;
+    await sequencePromise;
+
+    let orderId = '';
+    let providerOrderId: string | null = null;
+    try {
+      await db.transaction(async (tx) => {
+        // A previous attempt on this cart may still be sitting unpaid (modal dismissed, card
+        // declined, tab closed). Void it and release its reserved stock before trying again —
+        // otherwise retries would pile up zombie orders and leak committed inventory.
+        const stale = await tx
+          .select()
+          .from(schema.orders)
+          .where(and(eq(schema.orders.cartId, cart.id), eq(schema.orders.paymentStatus, 'pending')));
+        for (const staleOrder of stale) {
+          const staleItems = await tx
+            .select()
+            .from(schema.orderItems)
+            .where(eq(schema.orderItems.orderId, staleOrder.id));
+          for (const it of staleItems) {
+            if (it.variantId) await releaseStock(tx, it.variantId, it.quantity);
+          }
+          await tx
+            .update(schema.orders)
+            .set({ status: 'cancelled', paymentStatus: 'voided', cancelledAt: new Date(), updatedAt: new Date() })
+            .where(eq(schema.orders.id, staleOrder.id));
+          await tx
+            .update(schema.payments)
+            .set({ status: 'failed' })
+            .where(eq(schema.payments.orderId, staleOrder.id));
+        }
+
+        for (const l of snap.lines) {
+          const ok = await reserveStock(tx, l.variantId, l.quantity);
+          if (!ok) throw new OutOfStockError(l.variantId);
+        }
+        const orderNumber = await nextOrderNumber(tx);
+        const [order] = await tx
+          .insert(schema.orders)
+          .values({
+            orderNumber,
+            cartId: cart.id,
+            customerId: customerId ?? null,
+            email: input.email,
+            phone: input.phone,
+            paymentMethod: input.paymentMethod,
+            paymentStatus:
+              input.paymentMethod === 'cod' && !codAdvanceRequired ? 'cod_pending' : 'pending',
+            subtotalAmount: totals.subtotalAmount,
+            discountAmount: totals.discountAmount,
+            shippingAmount: totals.shippingAmount,
+            taxAmount: totals.taxAmount,
+            totalAmount: totals.totalAmount,
+            // The advance is charged online, so only the remainder is left for the courier to
+            // collect — this is what Delhivery's cod_amount field ends up carrying (lib/delhivery.ts).
+            codAmount:
+              input.paymentMethod === 'cod'
+                ? totals.totalAmount - (codAdvanceRequired ? codAdvanceAmount : 0)
+                : totals.codAmount,
+            shippingAddress: input.shippingAddress,
+            billingAddress: input.billingAddress ?? null,
+            fbp: input.fbp ?? null,
+            fbc: input.fbc ?? null,
+            whatsappOptIn: input.whatsappOptIn ?? true,
+            placedAt: input.paymentMethod === 'cod' && !codAdvanceRequired ? new Date() : null,
+          })
+          .returning();
+        if (!order) throw new Error('order insert failed');
+        orderId = order.id;
+
+        await tx.insert(schema.orderItems).values(
+          snap.lines.map((l) => ({
+            orderId: order.id,
+            variantId: l.variantId,
+            productTitle: l.productTitle,
+            variantTitle: l.variantTitle,
+            sku: l.sku,
+            quantity: l.quantity,
+            unitPriceAmount: l.unitPriceAmount,
+            totalAmount: l.lineTotal,
+            imageUrl: l.imagePath,
+            designAssetId: l.designAssetId,
+            placement: l.placement,
+          })),
+        );
+
+        if (input.paymentMethod === 'prepaid' || codAdvanceRequired) {
+          const created = await razorpay.createOrder({
+            amount: codAdvanceRequired ? codAdvanceAmount : totals.totalAmount,
+            currency: 'INR',
+            receipt: orderNumber,
+            notes: { orderId: order.id },
+          });
+          providerOrderId = created.providerOrderId;
+        }
+        await tx.insert(schema.payments).values({
+          orderId: order.id,
+          provider: 'razorpay',
+          providerOrderId,
+          amount: codAdvanceRequired ? codAdvanceAmount : totals.totalAmount,
+          status: 'created',
+        });
+
+        if (totals.appliedDiscounts.length) {
+          await tx.insert(schema.orderEvents).values({
+            orderId: order.id,
+            type: 'discount_applied',
+            message: totals.appliedDiscounts.map((d) => d.code ?? d.title).join(', '),
+            actor: 'system',
+            data: totals.appliedDiscounts,
+          });
+        }
+        await tx.insert(schema.orderEvents).values({
+          orderId: order.id,
+          type: 'placed',
+          message:
+            input.paymentMethod === 'cod'
+              ? codAdvanceRequired
+                ? 'Order created, awaiting COD advance payment'
+                : 'COD order placed'
+              : 'Order created, awaiting payment',
+          actor: 'customer',
+        });
+
+        // A COD order with no advance to collect is placed synchronously with no external
+        // payment step to abandon, so convert the cart now. Everything else — prepaid, and COD
+        // with an advance still outstanding — stays 'active' until confirmOrderPaid() sees the
+        // Razorpay payment succeed, otherwise a dismissed modal would permanently lock the cart
+        // out of retrying.
+        if (input.paymentMethod === 'cod' && !codAdvanceRequired) {
+          await tx
+            .update(schema.carts)
+            .set({ status: 'converted', updatedAt: new Date() })
+            .where(eq(schema.carts.id, cart.id));
+        }
+      });
+    } catch (err) {
+      if (err instanceof OutOfStockError) return reply.code(409).send({ error: 'out_of_stock' });
+      req.log.error(err);
+      const message = err instanceof Error ? err.message : 'checkout_failed';
+      // A Razorpay failure shouldn't look like a server bug to the client.
+      if (message.startsWith('razorpay')) return reply.code(502).send({ error: 'payment_gateway_error' });
+      return reply.code(500).send({ error: 'checkout_failed' });
+    }
+
+    if (idemKey) idempotency.set(idemKey, orderId);
+    const [order] = await db.select().from(schema.orders).where(eq(schema.orders.id, orderId)).limit(1);
+
+    // File the address (and any contact detail we didn't have) onto the customer's profile, so
+    // Account → Saved addresses fills itself and the next checkout isn't retyped from scratch.
+    // After the transaction and swallowed on failure: the order is already placed, and an
+    // address-book write is never worth turning a successful checkout into an error.
+    if (customerId) {
+      try {
+        await rememberCheckoutAddress(customerId, input.shippingAddress);
+        await backfillProfileContact(customerId, {
+          fullName: input.shippingAddress.name,
+          phone: input.phone,
+          email: input.email,
+        });
+      } catch (err) {
+        req.log.error({ err, orderId }, 'failed to save checkout address to profile');
+      }
+    }
+
+    // A no-advance COD order is confirmed the moment it's placed — there's no payment step to
+    // wait on, so the confirmation goes out now. Everything else (prepaid, and COD with an
+    // advance still outstanding) waits for confirmOrderPaid so we never mail a customer about an
+    // order they abandoned at the Razorpay modal.
+    if (order && order.paymentMethod === 'cod' && order.paymentStatus === 'cod_pending') {
+      void sendOrderConfirmation(order.id, {
+        info: (msg) => req.log.info(msg),
+        error: (e) => req.log.error(e),
+      }).catch((e) => req.log.error(e));
+      // COD gets the confirm-with-buttons template instead of a plain confirmation: the tap is
+      // what cuts RTO, and two messages back to back reads as spam.
+      notifyOrderEventDetached(order.id, 'cod_confirm', req.log);
+      /**
+       * A COD order is a conversion the moment it is placed — there is no payment step to wait
+       * on — and it is reported here rather than in confirmOrderPaid, which a COD order only
+       * reaches much later when the courier collects. Waiting for that would report the sale
+       * days after the click that caused it, long past the attribution window Meta optimises in.
+       *
+       * Unlike the prepaid path, this request came from the customer's own browser, so its IP
+       * and user-agent really are theirs and are worth sending. `req.ip` is not: Fastify is
+       * constructed without `trustProxy`, so it reports Render's load balancer. Take the first
+       * hop of X-Forwarded-For instead — the client as the edge saw it.
+       */
+      const forwarded = (req.headers['x-forwarded-for'] as string | undefined)?.split(',')[0]?.trim();
+      sendPurchaseEventDetached(
+        order.id,
+        {
+          ip: forwarded ?? null,
+          userAgent: (req.headers['user-agent'] as string | undefined) ?? null,
+          // No sourceUrl here on purpose — the referer at this point is the checkout page, not
+          // the confirmation screen the order actually belongs to. sendPurchaseEvent falls back
+          // to the order's own confirmation URL, which is the truthful one.
+        },
+        req.log,
+      );
+    }
+
+    return reply
+      .code(201)
+      .send(
+        await buildCheckoutResponse(
+          order!,
+          providerOrderId,
+          codAdvanceRequired ? codAdvanceAmount : input.paymentMethod === 'prepaid' ? totals.totalAmount : null,
+        ),
+      );
+  });
+
+  // Client-side confirmation from the Razorpay Checkout handler (verified; webhook is the backup).
+  app.post('/v1/checkout/verify', async (req, reply) => {
+    const body = z
+      .object({
+        orderId: z.string().uuid(),
+        razorpayOrderId: z.string(),
+        razorpayPaymentId: z.string(),
+        razorpaySignature: z.string(),
+      })
+      .safeParse(req.body);
+    if (!body.success) return reply.code(400).send({ error: 'invalid' });
+    const ok = verifyPaymentSignature(
+      body.data.razorpayOrderId,
+      body.data.razorpayPaymentId,
+      body.data.razorpaySignature,
+    );
+    if (!ok) return reply.code(400).send({ error: 'invalid_signature' });
+    const result = await confirmOrderPaid(body.data.orderId, {
+      providerPaymentId: body.data.razorpayPaymentId,
+      method: 'razorpay',
+      log: { info: (msg) => req.log.info(msg), error: (e) => req.log.error(e) },
+    });
+    return { status: result };
+  });
+}

@@ -1,0 +1,13 @@
+{
+  "name": "@store/config",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./tailwind-preset": "./tailwind-preset.cjs",
+    "./env": "./src/env.ts"
+  },
+  "dependencies": {
+    "zod": "^3.24.1"
+  }
+}

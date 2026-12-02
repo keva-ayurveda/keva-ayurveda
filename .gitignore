@@ -1,0 +1,33 @@
+node_modules/
+.pnpm-store/
+
+# Env — never commit real credentials
+.env
+.env.*
+!.env.example
+.env.local
+.env.*.local
+
+# Build output
+.next/
+# Verification builds run alongside a live `next dev` (NEXT_DIST_DIR=.next-buildcheck),
+# whose types path is already in apps/storefront/tsconfig.json.
+.next-buildcheck/
+out/
+dist/
+build/
+.turbo/
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
+
+# Claude Code scratch. `.claude/worktrees/` holds full nested checkouts — committing one
+# would pull a second copy of the repo into history.
+.claude/worktrees/

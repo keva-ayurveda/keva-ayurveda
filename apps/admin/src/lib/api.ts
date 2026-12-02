@@ -1,0 +1,340 @@
+import { supabase } from './supabase';
+
+const BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:4000';
+
+async function authHeaders(): Promise<Record<string, string>> {
+  if (!supabase) return {};
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+async function req<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${BASE}${path}`, {
+    ...init,
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()), ...(init?.headers ?? {}) },
+  });
+  if (!res.ok) throw new Error(`${res.status}: ${await res.text()}`);
+  return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
+}
+
+export const api = {
+  get: <T>(path: string) => req<T>(path),
+  post: <T>(path: string, body: unknown) => req<T>(path, { method: 'POST', body: JSON.stringify(body) }),
+  patch: <T>(path: string, body: unknown) => req<T>(path, { method: 'PATCH', body: JSON.stringify(body) }),
+  put: <T>(path: string, body: unknown) => req<T>(path, { method: 'PUT', body: JSON.stringify(body) }),
+  del: <T>(path: string) => req<T>(path, { method: 'DELETE' }),
+};
+
+export interface AdminProduct {
+  id: string;
+  title: string;
+  handle: string;
+  status: 'draft' | 'active' | 'archived';
+  productType: string | null;
+  vendor: string | null;
+  category: string | null;
+  variantCount: number;
+  available: number;
+  priceAmount: number;
+}
+
+export interface AdminVariant {
+  id: string;
+  option1: string | null;
+  option2: string | null;
+  option3: string | null;
+  priceAmount: number;
+  compareAtAmount: number | null;
+  sku: string | null;
+  isActive: boolean;
+  available: number;
+  position: number;
+  weightGrams: number | null;
+  lengthCm: number | null;
+  breadthCm: number | null;
+  heightCm: number | null;
+  hsnCode: string | null;
+}
+
+export interface ProductOptions {
+  sizes: string[];
+  colours: string[];
+  fabrics: string[];
+  types: string[];
+  categories: string[];
+  vendors: string[];
+  tags: string[];
+}
+
+export interface AdminCollection {
+  id: string;
+  title: string;
+  handle: string;
+}
+
+export interface AdminCustomer {
+  id: string;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  marketingOptIn: boolean;
+  ordersCount: number;
+  /** Lifetime amount spent on paid orders, in paise. */
+  amountSpent: number;
+  location: string | null;
+  createdAt: string;
+}
+
+export interface AdminAddress {
+  id: string;
+  type: 'shipping' | 'billing';
+  name: string | null;
+  phone: string | null;
+  line1: string;
+  line2: string | null;
+  city: string;
+  state: string;
+  pincode: string;
+  country: string;
+  isDefault: boolean;
+}
+
+export interface AdminCustomerOrder {
+  id: string;
+  orderNumber: string;
+  status: string;
+  paymentMethod: 'prepaid' | 'cod';
+  paymentStatus: string;
+  fulfillmentStatus: string;
+  deliveryStatus: string;
+  totalAmount: number;
+  createdAt: string;
+}
+
+export interface AdminCustomerDetail extends AdminCustomer {
+  addresses: AdminAddress[];
+  orders: AdminCustomerOrder[];
+}
+
+export type StaffRole = 'owner' | 'manager' | 'staff';
+
+export interface AdminStaffMember {
+  userId: string;
+  role: StaffRole;
+  isActive: boolean;
+  createdAt: string;
+  email: string | null;
+  name: string;
+}
+
+export interface SellerIdentity {
+  name: string;
+  gstin: string;
+  addressLine1: string;
+  addressLine2: string;
+  city: string;
+  state: string;
+  pincode: string;
+  phone: string;
+  returnAddressLine1: string;
+  returnCity: string;
+  returnState: string;
+  returnPincode: string;
+}
+
+export interface AdminSettings {
+  tax: { gstRate: number; inclusive: boolean };
+  cod: { enabled: boolean; minOrderAmount: number; maxOrderAmount: number; advanceAmount: number };
+  shipping: { rateAmount: number; freePrepaid: boolean };
+  seller: SellerIdentity;
+  returns: { enabled: boolean; windowDays: number };
+  /** Added to a line's price when it carries a custom-print design; 0 = no upcharge. */
+  customPrint: { singleSideSurchargeAmount: number; bothSidesSurchargeAmount: number };
+  /** Read-only: reflects the server's Delhivery env wiring. */
+  delhivery?: { configured: boolean; pickupLocation: string | null };
+}
+
+export type ReturnStatus =
+  | 'requested'
+  | 'approved'
+  | 'pickup_scheduled'
+  | 'in_transit'
+  | 'received'
+  | 'refunded'
+  | 'rejected'
+  | 'cancelled';
+
+export interface AdminReturnSummary {
+  id: string;
+  orderId: string;
+  orderNumber: string;
+  customerName: string | null;
+  status: ReturnStatus;
+  reason: string;
+  refundAmount: number;
+  waybill: string | null;
+  trackingUrl: string | null;
+  requestedAt: string;
+  paymentMethod: 'prepaid' | 'cod';
+}
+
+export interface AdminReturnItem {
+  id: string;
+  orderItemId: string;
+  variantId: string | null;
+  quantity: number;
+  refundAmount: number;
+  restocked: boolean;
+  productTitle: string;
+  variantTitle: string | null;
+  sku: string | null;
+  imageUrl: string | null;
+}
+
+export interface AdminReturnDetail extends Omit<AdminReturnSummary, 'customerName'> {
+  comment: string | null;
+  staffNote: string | null;
+  carrier: string | null;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  pickupAddress: any;
+  approvedAt: string | null;
+  pickedUpAt: string | null;
+  receivedAt: string | null;
+  closedAt: string | null;
+  items: AdminReturnItem[];
+}
+
+export interface AdminPage {
+  id: string;
+  slug: string;
+  title: string;
+  body: string | null;
+  seoTitle: string | null;
+  seoDescription: string | null;
+  status: 'draft' | 'published';
+  /** 'page' renders at /policies/<slug> on the storefront; 'article' at /journal/<slug>. */
+  type: 'page' | 'article';
+  excerpt: string | null;
+  coverImage: string | null;
+  publishedAt: string | null;
+  updatedAt: string | null;
+}
+
+export interface AdminContentBlock {
+  id: string;
+  key: string;
+  type: string;
+  data: unknown;
+  isActive: boolean;
+  position: number;
+}
+
+/** A product image, tied to a colour (option2) or general when color is null. */
+export interface MediaItem {
+  color: string | null;
+  url: string;
+  alt?: string | null;
+}
+
+export interface AdminProductDetail {
+  id: string;
+  title: string;
+  handle: string;
+  description: string | null;
+  productType: string | null;
+  vendor: string | null;
+  category: string | null;
+  tags: string[];
+  collectionIds: string[];
+  status: 'draft' | 'active' | 'archived';
+  variants: AdminVariant[];
+  /** Category metafields: taxonomy key → chosen values (namespace 'category'). */
+  metafields?: Record<string, string[]>;
+  /** Product images grouped by colour. */
+  media?: MediaItem[];
+  /** Offered in the storefront's "Design Your Own" custom-print picker. */
+  customPrintEligible: boolean;
+}
+
+export type ReviewStatus = 'pending' | 'approved' | 'rejected';
+
+export interface AdminReview {
+  id: string;
+  productId: string;
+  productTitle: string;
+  productHandle: string;
+  customerId: string;
+  /** Full name as captured at submit time; the storefront shows only "First L." */
+  authorName: string | null;
+  authorEmail: string | null;
+  rating: number;
+  title: string | null;
+  body: string | null;
+  isVerifiedPurchase: boolean;
+  status: ReviewStatus;
+  staffReply: string | null;
+  staffReplyAt: string | null;
+  createdAt: string;
+}
+
+export interface ReviewCounts {
+  pending: number;
+  approved: number;
+  rejected: number;
+}
+
+export type DesignAssetStatus = 'pending' | 'approved' | 'rejected';
+
+/** A customer-uploaded sticker/design, pending (or decided) review before it goes to print. */
+export interface AdminDesignAsset {
+  id: string;
+  status: DesignAssetStatus;
+  width: number;
+  height: number;
+  originalFilename: string | null;
+  createdAt: string;
+  previewUrl: string | null;
+  orderId: string | null;
+  orderNumber: string | null;
+  variantTitle: string | null;
+  placement: 'front' | 'back' | 'both' | null;
+}
+
+export function placementLabel(p: 'front' | 'back' | 'both'): string {
+  return p === 'both' ? 'Front & back print' : p === 'front' ? 'Front print' : 'Back print';
+}
+
+export type ActivityType =
+  | 'order_placed'
+  | 'order_cancelled'
+  | 'return_requested'
+  | 'review_submitted'
+  | 'customer_signup'
+  | 'newsletter_signup'
+  | 'message_failed';
+
+/**
+ * One entry in the admin activity feed. Assembled server-side from the store's own tables, so
+ * `key` is synthetic ('<type>:<entity id>') rather than a row id — it is what read state is
+ * recorded against.
+ */
+export interface AdminNotification {
+  key: string;
+  type: ActivityType;
+  title: string;
+  body: string | null;
+  at: string;
+  /** Admin route to open, or null when there is nothing to open. */
+  href: string | null;
+  read: boolean;
+  /** Still needs someone to act on it. */
+  attention: boolean;
+}
+
+export interface AdminNotificationFeed {
+  items: AdminNotification[];
+  /** Unread across the server's whole merge window, not just `items`. */
+  unread: number;
+  seenAt: string | null;
+}

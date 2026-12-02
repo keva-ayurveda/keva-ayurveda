@@ -1,0 +1,145 @@
+/**
+ * Server-side PostHog events — the copy of the funnel that does not depend on a browser tab.
+ *
+ * The storefront reports `order_placed` from the confirmation page, which only runs if the
+ * shopper's browser survives the redirect after paying. Someone who pays and closes the tab,
+ * or whose card is charged while their connection drops, is a real order the browser never
+ * mentions. These events leave from the places that *know*: the payment-confirmed transition,
+ * the Razorpay webhook, and the API's own error handler.
+ *
+ * Event names are distinct from the browser's on purpose (`order_confirmed`, not
+ * `order_placed`), so the two never double-count in one insight. They share `order_number`,
+ * which is the join key: orders present here and absent from `order_placed` are exactly the
+ * orders the browser lost.
+ *
+ * Everything is best-effort and resolves rather than throws. A failed analytics call must
+ * never fail a paid order.
+ */
+import { db, schema } from '@store/db';
+import { eq } from 'drizzle-orm';
+
+type Props = Record<string, unknown>;
+type Log = { info: (msg: string) => void; error: (err: unknown) => void };
+
+const KEY = process.env.POSTHOG_KEY ?? process.env.NEXT_PUBLIC_POSTHOG_KEY;
+const HOST = (process.env.POSTHOG_HOST ?? process.env.NEXT_PUBLIC_POSTHOG_HOST ?? 'https://us.i.posthog.com')
+  .trim()
+  .replace(/\/+$/, '');
+
+/**
+ * Server events have no browser distinct id, so they are keyed to the order or the route and
+ * join the browser funnel through `order_number`. `$process_person_profile: false` keeps them
+ * from creating a billable person profile per order.
+ */
+export async function captureServerEvent(
+  event: string,
+  distinctId: string,
+  properties: Props = {},
+  log?: Log,
+): Promise<void> {
+  if (!KEY) return;
+  try {
+    const res = await fetch(`${HOST}/i/v0/e/`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        api_key: KEY,
+        event,
+        distinct_id: distinctId,
+        properties: { ...properties, source: 'server', $process_person_profile: false },
+        timestamp: new Date().toISOString(),
+      }),
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) log?.error(new Error(`PostHog capture ${event} -> ${res.status}`));
+  } catch (err) {
+    log?.error(err);
+  }
+}
+
+/** An order whose payment (or COD advance) has just been confirmed — the authoritative sale. */
+export async function captureOrderConfirmed(orderId: string, log?: Log): Promise<void> {
+  if (!KEY || !db) return;
+  try {
+    const [o] = await db.select().from(schema.orders).where(eq(schema.orders.id, orderId)).limit(1);
+    if (!o) return;
+    await captureServerEvent(
+      'order_confirmed',
+      `order_${o.orderNumber}`,
+      {
+        order_number: o.orderNumber,
+        payment_method: o.paymentMethod,
+        payment_status: o.paymentStatus,
+        value: o.totalAmount / 100,
+        currency: o.currency,
+        guest: !o.customerId,
+      },
+      log,
+    );
+  } catch (err) {
+    log?.error(err);
+  }
+}
+
+export function captureOrderConfirmedDetached(orderId: string, log?: Log): void {
+  void captureOrderConfirmed(orderId, log);
+}
+
+/** A payment the gateway reported as failed, resolved to the order it belongs to. */
+export async function capturePaymentFailed(
+  providerOrderId: string,
+  gateway: { code?: string; description?: string; source?: string; step?: string; reason?: string; method?: string },
+  log?: Log,
+): Promise<void> {
+  if (!KEY || !db) return;
+  try {
+    const [pay] = await db
+      .select({ orderId: schema.payments.orderId })
+      .from(schema.payments)
+      .where(eq(schema.payments.providerOrderId, providerOrderId))
+      .limit(1);
+    const [o] = pay
+      ? await db
+          .select({ orderNumber: schema.orders.orderNumber, total: schema.orders.totalAmount })
+          .from(schema.orders)
+          .where(eq(schema.orders.id, pay.orderId))
+          .limit(1)
+      : [];
+    await captureServerEvent(
+      'payment_failed_server',
+      o ? `order_${o.orderNumber}` : `razorpay_${providerOrderId}`,
+      {
+        order_number: o?.orderNumber ?? null,
+        value: o ? o.total / 100 : null,
+        error_code: gateway.code ?? null,
+        error_description: gateway.description ?? null,
+        error_source: gateway.source ?? null,
+        error_step: gateway.step ?? null,
+        error_reason: gateway.reason ?? null,
+        gateway_method: gateway.method ?? null,
+      },
+      log,
+    );
+  } catch (err) {
+    log?.error(err);
+  }
+}
+
+/** A request that ended in a 5xx, or a webhook that could not be processed. */
+export function captureApiError(
+  p: { route: string; method: string; status: number; message?: string; kind?: string },
+  log?: Log,
+): void {
+  void captureServerEvent(
+    'api_error',
+    `api_${p.route}`,
+    {
+      route: p.route,
+      method: p.method,
+      status: p.status,
+      kind: p.kind ?? 'unhandled',
+      message: (p.message ?? '').slice(0, 300),
+    },
+    log,
+  );
+}

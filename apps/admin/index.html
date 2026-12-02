@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#151210" />
+    <!-- WebP for the favicon: same 563px artwork at 17kB instead of 177kB. apple-touch-icon
+         stays PNG — iOS does not accept WebP there, and it is only fetched on Add to Home
+         Screen, so it never sits on a page load. -->
+    <link rel="icon" type="image/webp" href="/brand-logo.webp" />
+    <link rel="apple-touch-icon" href="/brand-logo.png" />
+    <title>CARIBOUELK Admin</title>
+    <!-- Brand faces, matching the storefront: Montserrat for UI, Maven Pro for display. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Maven+Pro:wght@400..900&family=Montserrat:wght@400;500;600;700&display=swap"
+    />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
