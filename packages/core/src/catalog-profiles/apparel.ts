@@ -1,20 +1,7 @@
-/**
- * Shopify-style category metafields for apparel (Clothing › Tops). Each definition drives a
- * chip picker in the product form; chosen values are persisted under namespace 'category'
- * keyed by `key` (see apps/api/src/routes/admin.ts).
- *
- * Colour, Size and Fabric are intentionally NOT here — they are derived read-only from the
- * product's variants (option1/2/3) so the same data is never entered twice.
- */
-export interface MetafieldDef {
-  key: string;
-  label: string;
-  /** Single-select fields replace their value; multi-select append. */
-  single?: boolean;
-  options: string[];
-}
+import type { CatalogProfile, MetafieldDef } from '../catalog-profile';
 
-export const CATEGORY_METAFIELDS: MetafieldDef[] = [
+/** Apparel: size x colour x fabric, Shopify-style clothing attributes. */
+const METAFIELDS: MetafieldDef[] = [
   {
     key: 'age_group',
     label: 'Age group',
@@ -105,3 +92,22 @@ export const CATEGORY_METAFIELDS: MetafieldDef[] = [
     options: ['Regular', 'Raglan', 'Drop shoulder', 'Set-in', 'Cap', 'Puff', 'Bell', 'Rolled'],
   },
 ];
+
+export const apparel: CatalogProfile = {
+  id: 'apparel',
+  options: [
+    { name: 'Size', defaultValue: 'M', suggestions: ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL', 'Free Size'] },
+    {
+      name: 'Colour',
+      swatch: true,
+      defaultValue: 'Black',
+      suggestions: ['Black', 'White', 'Beige', 'Grey', 'Navy', 'Olive', 'Maroon', 'Brown', 'Blue', 'Green', 'Red', 'Cream', 'Mustard', 'Lavender'],
+    },
+    { name: 'Fabric', defaultValue: 'Cotton', suggestions: ['Cotton', 'Cotton Blend', 'Polyester', 'Poly-Cotton', 'Linen', 'Fleece', 'Terry', 'Supima Cotton'] },
+  ],
+  types: ['T-Shirt', 'Polo', 'Shirt', 'Hoodie', 'Sweatshirt', 'Jeans', 'Trouser', 'Shorts', 'Jacket', 'Co-ord Set'],
+  categories: ['T-Shirts in Clothing Tops', 'Polos in Clothing Tops', 'Shirts in Clothing Tops', 'Hoodies in Clothing Tops', 'Jeans in Clothing Bottoms', 'Trousers in Clothing Bottoms'],
+  tags: ['oversized', 'regular fit', 'premium', 'cotton', 'casual', 'new drop', 'bestseller'],
+  metafields: METAFIELDS,
+  defaults: { productType: 'T-Shirt', weightGrams: 250, parcelCm: [30, 24, 3] },
+};

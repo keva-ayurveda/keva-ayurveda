@@ -337,3 +337,7 @@ export function titleCasePlace(s: string): string {
   return s.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase());
 }
 
+
+// ---- Catalogue profiles (industry vocabulary for the product editor) ----
+export * from './catalog-profile';
+export { PROFILES, resolveCatalogProfile } from './catalog-profiles';

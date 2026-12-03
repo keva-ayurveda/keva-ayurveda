@@ -40,6 +40,7 @@ import {
 } from '../lib/shipment';
 import { supabaseAdmin } from '../lib/supabase';
 import { brand } from '../lib/brand';
+import { catalogProfile } from '../lib/catalog-profile';
 
 /** Orders with a Delhivery booking mid-flight — blocks a double-click from minting two waybills. */
 const bookingInFlight = new Set<string>();
@@ -490,11 +491,9 @@ export async function adminRoutes(app: FastifyInstance) {
         .returning();
       if (!product) return reply.code(500).send({ error: 'insert failed' });
 
-      await db.insert(schema.productOptions).values([
-        { productId: product.id, name: 'Size', position: 0 },
-        { productId: product.id, name: 'Colour', position: 1 },
-        { productId: product.id, name: 'Fabric', position: 2 },
-      ]);
+      await db
+        .insert(schema.productOptions)
+        .values(catalogProfile.options.map((axis, position) => ({ productId: product.id, name: axis.name, position })));
 
       await replaceCategoryMetafields(product.id, input.metafields);
       await replaceCollections(product.id, input.collectionIds);
@@ -633,7 +632,7 @@ export async function adminRoutes(app: FastifyInstance) {
       }
     } catch (err) {
       req.log.error(err);
-      return reply.code(409).send({ error: 'duplicate variant (same size/colour/fabric) or SKU' });
+      return reply.code(409).send({ error: 'duplicate variant (same option values) or SKU' });
     }
 
     await db.update(schema.products).set({ updatedAt: new Date() }).where(eq(schema.products.id, product.id));
@@ -664,18 +663,32 @@ export async function adminRoutes(app: FastifyInstance) {
     return reply.code(204).send();
   });
 
-  // Option suggestions for the product form — curated defaults ∪ values already in the catalog.
+  // Vocabulary and suggestions for the product form: the store's catalogue profile ∪ values already in the catalogue.
   app.get('/v1/admin/product-options', async () => {
-    const DEFAULTS = {
-      sizes: ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL', 'Free Size'],
-      colours: ['Black', 'White', 'Beige', 'Grey', 'Navy', 'Olive', 'Maroon', 'Brown', 'Blue', 'Green', 'Red', 'Cream', 'Mustard', 'Lavender'],
-      fabrics: ['Cotton', 'Cotton Blend', 'Polyester', 'Poly-Cotton', 'Linen', 'Fleece', 'Terry', 'Supima Cotton'],
-      types: ['T-Shirt', 'Polo', 'Shirt', 'Hoodie', 'Sweatshirt', 'Jeans', 'Trouser', 'Shorts', 'Jacket', 'Co-ord Set'],
-      categories: ['T-Shirts in Clothing Tops', 'Polos in Clothing Tops', 'Shirts in Clothing Tops', 'Hoodies in Clothing Tops', 'Jeans in Clothing Bottoms', 'Trousers in Clothing Bottoms'],
-      vendors: [brand.name],
-      tags: ['tshirt', 't-shirt', 'oversized', 'regular fit', 'polo', 'premium', 'cotton', 'gym', 'casual', 'streetwear', 'new drop', 'bestseller'],
-    };
-    if (!db) return DEFAULTS;
+    const profile = catalogProfile;
+    const merge = (base: string[], extra: (string | null)[]) =>
+      Array.from(new Set([...base, ...extra.filter((x): x is string => !!x && x.trim().length > 0)])).sort(
+        (a, b) => a.localeCompare(b),
+      );
+    const out = (axisValues: (string | null)[][], types: (string | null)[], cats: (string | null)[], vendors: (string | null)[], tags: string[]) => ({
+      axes: profile.options.map((axis, i) => ({
+        name: axis.name,
+        swatch: !!axis.swatch,
+        defaultValue: axis.defaultValue ?? '',
+        // Curated order first (S, M, L...), then values only the catalogue knows, alphabetically.
+        values: [
+          ...axis.suggestions,
+          ...merge([], axisValues[i] ?? []).filter((v) => !axis.suggestions.includes(v)),
+        ],
+      })),
+      types: merge(profile.types, types),
+      categories: merge(profile.categories, cats),
+      vendors: merge([brand.name], vendors),
+      tags: merge(profile.tags, tags),
+      metafields: profile.metafields,
+      defaults: profile.defaults,
+    });
+    if (!db) return out([], [], [], [], []);
 
     const vars = await db
       .select({ o1: schema.variants.option1, o2: schema.variants.option2, o3: schema.variants.option3 })
@@ -683,21 +696,13 @@ export async function adminRoutes(app: FastifyInstance) {
     const prods = await db
       .select({ t: schema.products.productType, c: schema.products.category, v: schema.products.vendor, tags: schema.products.tags })
       .from(schema.products);
-
-    const merge = (base: string[], extra: (string | null)[]) =>
-      Array.from(new Set([...base, ...extra.filter((x): x is string => !!x && x.trim().length > 0)])).sort(
-        (a, b) => a.localeCompare(b),
-      );
-
-    return {
-      sizes: merge(DEFAULTS.sizes, vars.map((v) => v.o1)),
-      colours: merge(DEFAULTS.colours, vars.map((v) => v.o2)),
-      fabrics: merge(DEFAULTS.fabrics, vars.map((v) => v.o3)),
-      types: merge(DEFAULTS.types, prods.map((p) => p.t)),
-      categories: merge(DEFAULTS.categories, prods.map((p) => p.c)),
-      vendors: merge(DEFAULTS.vendors, prods.map((p) => p.v)),
-      tags: merge(DEFAULTS.tags, prods.flatMap((p) => p.tags ?? [])),
-    };
+    return out(
+      [vars.map((v) => v.o1), vars.map((v) => v.o2), vars.map((v) => v.o3)],
+      prods.map((p) => p.t),
+      prods.map((p) => p.c),
+      prods.map((p) => p.v),
+      prods.flatMap((p) => p.tags ?? []),
+    );
   });
 
   // ---------------- Collections ----------------

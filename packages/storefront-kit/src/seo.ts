@@ -105,21 +105,15 @@ export function productImageAlt(
   return `${name}${addColour ? ` in ${colour}` : ''} — photo ${index + 1}${total > 1 ? ` of ${total}` : ''}`;
 }
 
-/** "240 GSM French Terry Cotton"-style phrase pulled out of the copy, or null. Apparel-leaning, harmless elsewhere. */
-function fabricPhrase(text: string): string | null {
-  const m = text.match(
-    /\b(\d{3})\s?GSM\b\s*(?:premium\s+)?([A-Za-z][A-Za-z ]{2,40}?)(?=[.,;:]|\s{2}|$| soft| durable| breathable| double)/i,
-  );
-  if (!m) return null;
-  const material = m[2]!.replace(/\bpremium\b/gi, '').replace(/\s+/g, ' ').trim();
-  return material ? `${m[1]} GSM ${material}` : `${m[1]} GSM fabric`;
-}
-
 const rupees = (paise: number) => `₹${Math.round(paise / 100).toLocaleString('en-IN')}`;
 
 export interface MetaDescriptionOptions {
   /** Brand to strip from the product name. */
   brandName?: string;
+  /** Pull a short highlight (material, spec, capacity) out of the product copy to place after the name; return null for none. */
+  highlight?: (plainText: string) => string | null;
+  /** Label for the second option axis in the sentence, e.g. "Colours", "Finishes" (default "Options"). */
+  optionLabel?: string;
   /** Closing sentence, e.g. "Free shipping & COD across India." Omitted when blank. */
   closing?: string;
   /** Character budget (default 155). */
@@ -127,8 +121,8 @@ export interface MetaDescriptionOptions {
 }
 
 /**
- * One distinct, readable meta description per product: what it is, what it's made of, the colours,
- * the price and the store's closing promise. Optional parts are dropped from the back until it fits;
+ * One distinct, readable meta description per product: what it is, an optional highlight, the
+ * options, the price and the store's closing promise. Optional parts are dropped from the back until it fits;
  * the name sentence is always kept.
  */
 export function productMetaDescription(
@@ -141,13 +135,13 @@ export function productMetaDescription(
 ): string {
   const max = opts.max ?? 155;
   const name = titleWithoutBrand(p.title, opts.brandName);
-  const fabric = fabricPhrase(plainProductText(p.description, 4000));
+  const fabric = opts.highlight?.(plainProductText(p.description, 4000)) ?? null;
   const colours = Array.from(new Set(p.variants.map((v) => v.option2).filter(Boolean))) as string[];
   const prices = p.variants.map((v) => v.priceAmount).filter((n) => n > 0);
   const from = prices.length ? Math.min(...prices) : 0;
 
   const parts: string[] = [`${name}${fabric ? ` in ${fabric}` : ''}.`];
-  if (colours.length) parts.push(`${colours.length === 1 ? 'Colour' : 'Colours'}: ${colours.slice(0, 3).join(', ')}.`);
+  if (colours.length) parts.push(`${opts.optionLabel ?? 'Options'}: ${colours.slice(0, 3).join(', ')}.`);
   if (from) parts.push(`${prices.length > 1 && Math.max(...prices) !== from ? 'From ' : ''}${rupees(from)}.`);
   if (opts.closing) parts.push(opts.closing);
 

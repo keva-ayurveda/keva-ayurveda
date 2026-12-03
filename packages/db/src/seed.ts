@@ -20,25 +20,22 @@ const client = postgres(DATABASE_URL, { prepare: false });
 const db = drizzle(client, { schema });
 
 const COLLECTIONS = [
-  { handle: 'men', title: 'Men' },
-  { handle: 'oversize', title: 'Oversize' },
-  { handle: 'regular-fit', title: 'Regular Fit' },
-  { handle: 'polo', title: 'Polo' },
+  { handle: 'featured', title: 'Featured' },
+  { handle: 'new-arrivals', title: 'New Arrivals' },
   { handle: 'sale', title: 'Sale' },
 ];
 
-// price in paise (₹949 = 94900). colour + collections drive variants/membership.
+// Neutral demo catalogue. price in paise (₹999 = 99900). Replace with the client's products via the admin.
 const PRODUCTS = [
-  { title: 'Demo Graphic Oversized T-Shirt 1', handle: 'demo-hanuman-oversized', type: 'T-Shirt', price: 94900, compareAt: 129900, colour: 'Beige', collections: ['men', 'oversize', 'sale'] },
-  { title: 'Demo Graphic Oversized T-Shirt 2', handle: 'demo-anime-oversized', type: 'T-Shirt', price: 94900, colour: 'Grey', collections: ['men', 'oversize'] },
-  { title: 'Demo Slogan Regular Fit T-Shirt 1', handle: 'demo-reality-check-regular', type: 'T-Shirt', price: 84900, colour: 'Black', collections: ['men', 'regular-fit'] },
-  { title: 'Demo Slogan Regular Fit T-Shirt 2', handle: 'demo-never-give-up-regular', type: 'T-Shirt', price: 84900, compareAt: 109900, colour: 'White', collections: ['men', 'regular-fit', 'sale'] },
-  { title: 'Demo Cotton Polo T-Shirt', handle: 'demo-premium-polo', type: 'Polo', price: 109900, colour: 'Navy', collections: ['men', 'polo'] },
-  { title: 'Demo Graphic Oversized T-Shirt 3', handle: 'demo-devil-mask-oversized', type: 'T-Shirt', price: 94900, colour: 'Black', collections: ['men', 'oversize'] },
-  { title: 'Demo Graphic Oversized T-Shirt 4', handle: 'demo-dragon-oversized', type: 'T-Shirt', price: 94900, colour: 'Beige', collections: ['men', 'oversize'] },
-  { title: 'Demo Slogan Regular Fit T-Shirt 3', handle: 'demo-focus-regular', type: 'T-Shirt', price: 84900, colour: 'Grey', collections: ['men', 'regular-fit'] },
+  { title: 'Demo Product 1', handle: 'demo-product-1', price: 99900, compareAt: 129900, collections: ['featured', 'sale'] },
+  { title: 'Demo Product 2', handle: 'demo-product-2', price: 99900, collections: ['featured', 'new-arrivals'] },
+  { title: 'Demo Product 3', handle: 'demo-product-3', price: 79900, collections: ['featured'] },
+  { title: 'Demo Product 4', handle: 'demo-product-4', price: 79900, compareAt: 99900, collections: ['new-arrivals', 'sale'] },
+  { title: 'Demo Product 5', handle: 'demo-product-5', price: 149900, collections: ['featured', 'new-arrivals'] },
+  { title: 'Demo Product 6', handle: 'demo-product-6', price: 49900, collections: ['new-arrivals'] },
 ];
-const SIZES = ['S', 'M', 'L', 'XL'];
+// Each demo product has two variants on a single option axis.
+const VARIANT_VALUES = ['Standard', 'Large'];
 
 async function main() {
   const already = await db.select().from(schema.products).limit(1);
@@ -94,30 +91,23 @@ async function main() {
       .values({
         title: p.title,
         handle: p.handle,
-        productType: p.type,
-        category: 'T-Shirts in Clothing Tops',
         status: 'active',
-        description: '240 GSM premium cotton. Soft, breathable, double-stitched. Machine wash cold.',
+        description: 'Demo product. Replace with your own catalogue from the admin.',
         publishedAt: new Date(),
       })
       .returning();
 
-    await db.insert(schema.productOptions).values([
-      { productId: product.id, name: 'Size', position: 0 },
-      { productId: product.id, name: 'Colour', position: 1 },
-    ]);
+    await db.insert(schema.productOptions).values([{ productId: product.id, name: 'Option', position: 0 }]);
 
-    for (let i = 0; i < SIZES.length; i++) {
+    for (let i = 0; i < VARIANT_VALUES.length; i++) {
       const [variant] = await db
         .insert(schema.variants)
         .values({
           productId: product.id,
-          sku: `${p.handle}-${SIZES[i]}`.toUpperCase(),
+          sku: `${p.handle}-${VARIANT_VALUES[i]}`.toUpperCase(),
           priceAmount: p.price,
           compareAtAmount: p.compareAt ?? null,
-          option1: SIZES[i],
-          option2: p.colour,
-          option3: 'Cotton',
+          option1: VARIANT_VALUES[i],
           position: i,
         })
         .returning();

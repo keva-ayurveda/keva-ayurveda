@@ -16,17 +16,17 @@ import MediaManager from '../components/MediaManager';
 import RichTextEditor from '../components/RichTextEditor';
 import TagInput from '../components/TagInput';
 import CollectionPicker from '../components/CollectionPicker';
-import { CATEGORY_METAFIELDS } from '../lib/metafields';
 import { BlockSkeleton } from '../components/Skeleton';
-import { BRAND_NAME, PRODUCT_DEFAULTS } from '../lib/brand';
+import { BRAND_NAME } from '../lib/brand';
 
-/** Distinct, non-empty variant option values in first-seen order (for derived Colour/Size/Fabric). */
+/** Distinct, non-empty variant option values in first-seen order (for the derived attribute chips). */
 const distinct = (xs: string[]) => Array.from(new Set(xs.map((x) => x.trim()).filter(Boolean)));
 
 /**
- * One variant, minus the colour/fabric it shares with its group. A product's variants are the
- * cross-product of colourway × size, so the editor groups them by colour + fabric and lets each
- * group pick a whole size run at once instead of repeating the colourway on every row.
+ * One variant, minus the axis 2/3 values it shares with its group. A product's variants are the
+ * cross-product of axis 2 (e.g. colour) × axis 1 (e.g. size), so the editor groups them by axes 2+3 and
+ * lets each group pick a whole axis-1 run at once instead of repeating the group on every row.
+ * Internal field names are historical: `size` = option1, `colour` = option2, `fabric` = option3.
  */
 interface VRow {
   id?: string;
@@ -38,7 +38,7 @@ interface VRow {
   isActive: boolean;
 }
 
-/** A colourway: one colour + fabric pairing, and its per-size variants. */
+/** One axis 2 + axis 3 pairing, and its per-axis-1 variants. */
 interface VGroup {
   key: string;
   colour: string; // option2
@@ -52,10 +52,14 @@ type Status = 'draft' | 'active' | 'archived';
 let groupSeq = 0;
 const newKey = () => `g${++groupSeq}`;
 
-const DEFAULT_PRICE = '949';
+const DEFAULT_PRICE = '999';
 const DEFAULT_STOCK = '10';
 
-/** A newly ticked size. Price/MRP carry over from a sibling; stock and SKU never do. */
+/** Pre-filled axis values for a new product, from the profile (option1, option2, option3). */
+type AxisDefaults = [string, string, string];
+const NO_DEFAULTS: AxisDefaults = ['', '', ''];
+
+/** A newly ticked axis-1 value. Price/MRP carry over from a sibling; stock and SKU never do. */
 const emptyRow = (size: string, proto?: VRow): VRow => ({
   size,
   price: proto?.price ?? DEFAULT_PRICE,
@@ -66,23 +70,23 @@ const emptyRow = (size: string, proto?: VRow): VRow => ({
   isActive: true,
 });
 
-/** The single Black / Cotton / M colourway a brand-new product starts from. */
-const firstGroup = (): VGroup => ({
+/** The single group a brand-new product starts from (profile defaults, or blank). */
+const firstGroup = (d: AxisDefaults = NO_DEFAULTS): VGroup => ({
   key: newKey(),
-  colour: 'Black',
-  fabric: 'Cotton',
-  rows: [emptyRow('M')],
+  colour: d[1],
+  fabric: d[2],
+  rows: [emptyRow(d[0])],
 });
 
 /**
- * The next colourway. It inherits the previous group's size run, fabric and price — the usual case
- * is "same shirt, new colour" — but its colour is left blank so it can't silently collide.
+ * The next group. It inherits the previous group's axis-3 value, axis-1 run and price — the usual case
+ * is "same product, new colour" — but axis 2 is left blank so it can't silently collide.
  */
-const nextGroup = (proto?: VGroup): VGroup => ({
+const nextGroup = (proto?: VGroup, d: AxisDefaults = NO_DEFAULTS): VGroup => ({
   key: newKey(),
   colour: '',
-  fabric: proto?.fabric ?? 'Cotton',
-  rows: (proto?.rows.length ? proto.rows.map((r) => r.size) : ['M']).map((s) =>
+  fabric: proto?.fabric ?? d[2],
+  rows: (proto?.rows.length ? proto.rows.map((r) => r.size) : [d[0]]).map((s) =>
     emptyRow(s, proto?.rows[0]),
   ),
 });
@@ -93,7 +97,7 @@ const nextGroup = (proto?: VGroup): VGroup => ({
  */
 const optionKey = (...parts: string[]) => parts.map((s) => s.trim().toLowerCase()).join('\0');
 
-/** Group loaded variants by colour + fabric, preserving the order each pairing first appears in. */
+/** Group loaded variants by axis 2 + axis 3, preserving the order each pairing first appears in. */
 function toGroups(vs: AdminVariant[], copy: boolean): VGroup[] {
   const out: VGroup[] = [];
   const byPair = new Map<string, VGroup>();
@@ -124,7 +128,7 @@ function toGroups(vs: AdminVariant[], copy: boolean): VGroup[] {
 }
 
 /**
- * Nothing stops two groups from naming the same colour + fabric, which would submit colliding
+ * Nothing stops two groups from naming the same axis values, which would submit colliding
  * variants. Returns the first clashing combination for the error message, or null if clean.
  */
 function findDuplicate(gs: VGroup[]): string | null {
@@ -146,21 +150,22 @@ const slug = (s: string) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
 
-/** Defaults for a blank product — shared by the initial state and the reset back to /products/new. */
-const BLANK = {
-  type: PRODUCT_DEFAULTS.type,
+/** Defaults for a blank product, from the store's catalogue profile (neutral until it loads). */
+const blankFrom = (d?: ProductOptions['defaults']) => ({
+  type: d?.productType ?? '',
   vendor: BRAND_NAME,
-  weightGrams: String(PRODUCT_DEFAULTS.weightGrams),
-  lengthCm: String(PRODUCT_DEFAULTS.lengthCm),
-  breadthCm: String(PRODUCT_DEFAULTS.breadthCm),
-  heightCm: String(PRODUCT_DEFAULTS.heightCm),
-};
+  weightGrams: String(d?.weightGrams ?? 500),
+  lengthCm: String(d?.parcelCm?.[0] ?? 20),
+  breadthCm: String(d?.parcelCm?.[1] ?? 15),
+  heightCm: String(d?.parcelCm?.[2] ?? 10),
+});
+const BLANK = blankFrom();
 
 export default function ProductForm() {
   const { id } = useParams();
   const [params] = useSearchParams();
   // `?from=<id>` prefills a brand-new product from an existing one, so a near-identical listing
-  // (next colourway, next fabric) is a few edits rather than a whole form.
+  // (next variant group) is a few edits rather than a whole form.
   const copyFrom = params.get('from');
   const editing = !!id;
   const duplicating = !editing && !!copyFrom;
@@ -193,6 +198,14 @@ export default function ProductForm() {
   const [collectionIds, setCollectionIds] = useState<string[]>([]);
   const [opts, setOpts] = useState<ProductOptions | null>(null);
   const [err, setErr] = useState('');
+  // The store's option axes (names, suggestions). Until the profile loads, a single neutral axis.
+  const axes = opts?.axes ?? [{ name: 'Option', swatch: false, defaultValue: '', values: [] as string[] }];
+  const A1 = axes[0]!.name;
+  const A2 = axes[1]?.name;
+  const A3 = axes[2]?.name;
+  const lc = (x: string) => x.toLowerCase();
+  const axisDefaults: AxisDefaults = [axes[0]?.defaultValue ?? '', axes[1]?.defaultValue ?? '', axes[2]?.defaultValue ?? ''];
+  const blank = blankFrom(fetchedOpts?.defaults);
   // Shipping/customs — one set per product, applied to all of its variants.
   const [weightGrams, setWeightGrams] = useState(BLANK.weightGrams);
   const [lengthCm, setLengthCm] = useState(BLANK.lengthCm);
@@ -200,7 +213,7 @@ export default function ProductForm() {
   const [heightCm, setHeightCm] = useState(BLANK.heightCm);
   const [hsnCode, setHsnCode] = useState('');
 
-  // Suggestion lists are locally augmented as you type a new colour/size, so seed once and let
+  // Suggestion lists are locally augmented as you type a new value, so seed once and let
   // local edits take over from there — re-seeding on a background refetch would drop them.
   useEffect(() => {
     if (fetchedOpts && !opts) setOpts(fetchedOpts);
@@ -210,20 +223,20 @@ export default function ProductForm() {
     setTitle('');
     setHandle('');
     setHandleTouched(false);
-    setType(BLANK.type);
-    setVendor(BLANK.vendor);
+    setType(blank.type);
+    setVendor(blank.vendor);
     setCategory('');
     setDescription('');
     setStatus('draft');
-    setGroups([firstGroup()]);
+    setGroups([firstGroup(axisDefaults)]);
     setMetafields({});
     setMedia([]);
     setTags([]);
     setCollectionIds([]);
-    setWeightGrams(BLANK.weightGrams);
-    setLengthCm(BLANK.lengthCm);
-    setBreadthCm(BLANK.breadthCm);
-    setHeightCm(BLANK.heightCm);
+    setWeightGrams(blank.weightGrams);
+    setLengthCm(blank.lengthCm);
+    setBreadthCm(blank.breadthCm);
+    setHeightCm(blank.heightCm);
     setHsnCode('');
     setErr('');
   }
@@ -233,10 +246,11 @@ export default function ProductForm() {
   // mid-typing. Mode is part of the key because /products/:id and /products/new render the same
   // element, so React keeps this instance mounted across that navigation — the previous screen's
   // state has to be cleared here rather than by a remount.
-  const seedKey = `${mode}:${product?.id ?? ''}`;
+  // A new product also waits for the profile, so its defaults (axis values, parcel size) are known.
+  const seedKey = `${mode}:${product?.id ?? ''}:${mode === 'new' && fetchedOpts ? 'ready' : ''}`;
   useEffect(() => {
     if (mode === 'new') {
-      resetBlank();
+      if (fetchedOpts) resetBlank();
       return;
     }
     if (!product) return;
@@ -246,7 +260,7 @@ export default function ProductForm() {
     // A copy's handle stays untouched so it keeps tracking the title as you rename it.
     setHandleTouched(!copy);
     setType(product.productType || '');
-    setVendor(product.vendor || BLANK.vendor);
+    setVendor(product.vendor || blank.vendor);
     setCategory(product.category || '');
     setDescription(product.description || '');
     // A copy is never ready to go live as-is, so it always starts as a draft.
@@ -254,10 +268,10 @@ export default function ProductForm() {
     setGroups(toGroups(product.variants, copy));
     const first = product.variants[0];
     if (first) {
-      setWeightGrams(String(first.weightGrams ?? PRODUCT_DEFAULTS.weightGrams));
-      setLengthCm(String(first.lengthCm ?? PRODUCT_DEFAULTS.lengthCm));
-      setBreadthCm(String(first.breadthCm ?? PRODUCT_DEFAULTS.breadthCm));
-      setHeightCm(String(first.heightCm ?? PRODUCT_DEFAULTS.heightCm));
+      setWeightGrams(String(first.weightGrams ?? BLANK.weightGrams));
+      setLengthCm(String(first.lengthCm ?? BLANK.lengthCm));
+      setBreadthCm(String(first.breadthCm ?? BLANK.breadthCm));
+      setHeightCm(String(first.heightCm ?? BLANK.heightCm));
       setHsnCode(first.hsnCode ?? '');
     }
     setMetafields(product.metafields ?? {});
@@ -306,20 +320,24 @@ export default function ProductForm() {
       }),
     );
 
-  // Persist a newly-typed colour into the shared list so it appears on every row immediately.
-  const addColour = (c: string) =>
+  // Persist a newly-typed value into the shared list for its axis so it appears on every row at once.
+  // Axis 1 keeps curated order (S, M, L…), so a new custom value is appended rather than sorted.
+  const addAxisValue = (axis: number, v: string) =>
     setOpts((o) =>
       o
         ? {
             ...o,
-            colours: Array.from(new Set([...o.colours, c])).sort((a, b) => a.localeCompare(b)),
+            axes: o.axes.map((a, i) =>
+              i === axis
+                ? { ...a, values: axis === 0 ? Array.from(new Set([...a.values, v])) : Array.from(new Set([...a.values, v])).sort((x, y) => x.localeCompare(y)) }
+                : a,
+            ),
           }
         : o,
     );
-  // Sizes keep their curated order (S, M, L…), so a new custom size is appended rather than sorted.
-  const addSize = (s: string) =>
-    setOpts((o) => (o ? { ...o, sizes: Array.from(new Set([...o.sizes, s])) } : o));
-  const addGroup = () => setGroups((gs) => [...gs, nextGroup(gs[gs.length - 1])]);
+  const addColour = (c: string) => addAxisValue(1, c);
+  const addSize = (v: string) => addAxisValue(0, v);
+  const addGroup = () => setGroups((gs) => [...gs, nextGroup(gs[gs.length - 1], axisDefaults)]);
 
   // Dropping a saved variant isn't cosmetic — the save deletes it, releases its stock and unlinks
   // it from past orders — so anything already persisted asks first. Unsaved rows go quietly.
@@ -327,7 +345,7 @@ export default function ProductForm() {
     const g = groups[gi];
     if (!g?.rows.find((r) => r.size === size)?.id) return true;
     return confirm(
-      `Remove ${[g.colour, size].filter(Boolean).join(' / ')}? Saving will delete this variant ` +
+      `Remove ${[g.colour, size].filter(Boolean).join(' / ') || 'this variant'}? Saving will delete this variant ` +
         `along with its stock, and unlink it from past orders.`,
     );
   };
@@ -346,7 +364,7 @@ export default function ProductForm() {
     if (
       saved &&
       !confirm(
-        `Remove ${g.colour || 'this colour'}? Saving will delete ${saved} variant${saved > 1 ? 's' : ''} ` +
+        `Remove ${g.colour || `this ${A2 ? lc(A2) : 'group'}`}? Saving will delete ${saved} variant${saved > 1 ? 's' : ''} ` +
           `along with their stock, and unlink them from past orders.`,
       )
     )
@@ -362,7 +380,7 @@ export default function ProductForm() {
     return c;
   };
 
-  // Colour / Size / Fabric aren't entered twice — they're derived read-only from the variants.
+  // Option values aren't entered twice — they're derived read-only from the variants.
   const derivedSizes = useMemo(
     () => distinct(groups.flatMap((g) => g.rows.map((r) => r.size))),
     [groups],
@@ -372,13 +390,14 @@ export default function ProductForm() {
 
   // A group offers the shared size list plus any size already on its rows, so a size retired from
   // the catalogue still shows as ticked on the products that carry it.
-  const sizeOptions = (g: VGroup) => distinct([...(opts?.sizes ?? []), ...g.rows.map((r) => r.size)]);
+  const sizeOptions = (g: VGroup) => distinct([...(opts?.axes[0]?.values ?? []), ...g.rows.map((r) => r.size)]);
 
-  // Image groups: every current variant colour, plus any colour that still has images attached.
-  const mediaColours = useMemo(
-    () => distinct([...derivedColours, ...media.map((m) => m.color ?? '')]),
-    [derivedColours, media],
-  );
+  // Image groups: every current axis-2 value, plus any value that still has images attached. A store
+  // with no axis 2 has one group (blank key) holding all of the product's images.
+  const mediaColours = useMemo(() => {
+    if (!A2) return [''];
+    return distinct([...derivedColours, ...media.map((m) => m.color ?? '')]);
+  }, [A2, derivedColours, media]);
 
   function toPayloadVariants() {
     const num = (s: string) => (s.trim() ? Number(s) : null);
@@ -394,7 +413,7 @@ export default function ProductForm() {
         sku: r.sku || null,
         available: Number(r.available) || 0,
         isActive: r.isActive,
-        // Apparel in one product barely varies in packed size, so these are set per product and
+        // Variants of one product barely vary in packed size, so these are set per product and
         // written to every variant — enough for the carrier to bill volumetric weight correctly.
         weightGrams: num(weightGrams),
         lengthCm: num(lengthCm),
@@ -409,12 +428,12 @@ export default function ProductForm() {
     e.preventDefault();
     setErr('');
     if (groups.every((g) => g.rows.length === 0)) {
-      setErr('Pick at least one size.');
+      setErr(`Pick at least one ${lc(A1)}.`);
       return;
     }
     const dup = findDuplicate(groups);
     if (dup) {
-      setErr(`${dup} is listed twice. Each colour + fabric + size can only exist once.`);
+      setErr(`${dup} is listed twice. Each combination of ${axes.map((a) => lc(a.name)).join(' + ')} can only exist once.`);
       return;
     }
     try {
@@ -482,8 +501,13 @@ export default function ProductForm() {
       )}
 
       {/* Shared option suggestions — render as native comboboxes (dropdown + free entry). */}
-      <datalist id="dl-fabrics">
-        {(opts?.fabrics ?? []).map((o) => (
+      <datalist id="dl-axis3">
+        {(opts?.axes[2]?.values ?? []).map((o) => (
+          <option key={o} value={o} />
+        ))}
+      </datalist>
+      <datalist id="dl-axis2">
+        {(opts?.axes[1]?.values ?? []).map((o) => (
           <option key={o} value={o} />
         ))}
       </datalist>
@@ -602,44 +626,62 @@ export default function ProductForm() {
             }}
           >
             <h3 style={{ margin: 0 }}>Variants &amp; stock</h3>
-            <button type="button" className="btn btn-ghost" onClick={addGroup}>
-              + Add colour
-            </button>
+            {A2 && (
+              <button type="button" className="btn btn-ghost" onClick={addGroup}>
+                + Add {lc(A2)}
+              </button>
+            )}
           </div>
 
           {groups.map((g, gi) => (
             <div className="vgroup" key={g.key}>
               <div className="vgroup-head">
-                <div className="vfield">
-                  <span className="vfield-label">Colour</span>
-                  <SwatchSelect
-                    value={g.colour}
-                    options={opts?.colours ?? []}
-                    onChange={(c) => setGroupField(gi, { colour: c })}
-                    onAddOption={addColour}
-                  />
-                </div>
-                <div className="vfield">
-                  <span className="vfield-label">Fabric</span>
-                  <input
-                    className="input"
-                    list="dl-fabrics"
-                    aria-label="Fabric"
-                    value={g.fabric}
-                    onChange={(e) => setGroupField(gi, { fabric: e.target.value })}
-                    placeholder="Fabric"
-                  />
-                </div>
+                {A2 && (
+                  <div className="vfield">
+                    <span className="vfield-label">{A2}</span>
+                    {axes[1]?.swatch ? (
+                      <SwatchSelect
+                        value={g.colour}
+                        options={opts?.axes[1]?.values ?? []}
+                        onChange={(c) => setGroupField(gi, { colour: c })}
+                        onAddOption={addColour}
+                        placeholder={A2}
+                      />
+                    ) : (
+                      <input
+                        className="input"
+                        list="dl-axis2"
+                        aria-label={A2}
+                        value={g.colour}
+                        onChange={(e) => setGroupField(gi, { colour: e.target.value })}
+                        placeholder={A2}
+                      />
+                    )}
+                  </div>
+                )}
+                {A3 && (
+                  <div className="vfield">
+                    <span className="vfield-label">{A3}</span>
+                    <input
+                      className="input"
+                      list="dl-axis3"
+                      aria-label={A3}
+                      value={g.fabric}
+                      onChange={(e) => setGroupField(gi, { fabric: e.target.value })}
+                      placeholder={A3}
+                    />
+                  </div>
+                )}
                 <div className="vfield vfield-sizes">
-                  <span className="vfield-label">Sizes</span>
+                  <span className="vfield-label">{A1}</span>
                   <MultiOptionSelect
                     value={g.rows.map((r) => r.size)}
                     options={sizeOptions(g)}
                     onChange={(sizes) => setSizes(gi, sizes)}
                     onAddOption={addSize}
                     onBeforeRemove={(s) => confirmDropSize(gi, s)}
-                    placeholder="Pick sizes"
-                    addLabel="Add size"
+                    placeholder={`Pick ${lc(A1)}`}
+                    addLabel={`Add ${lc(A1)}`}
                   />
                 </div>
                 <button
@@ -647,18 +689,18 @@ export default function ProductForm() {
                   className="x vgroup-x"
                   onClick={() => rmGroup(gi)}
                   disabled={groups.length === 1}
-                  aria-label="Remove colour"
+                  aria-label={`Remove ${A2 ? lc(A2) : 'group'}`}
                 >
                   ×
                 </button>
               </div>
 
               {g.rows.length === 0 ? (
-                <p className="muted vgroup-empty">Pick at least one size for this colour.</p>
+                <p className="muted vgroup-empty">Pick at least one {lc(A1)}{A2 ? ` for this ${lc(A2)}` : ''}.</p>
               ) : (
                 <>
                   <div className="vtable-head">
-                    <div>Size</div>
+                    <div>{A1}</div>
                     <div>Price ₹</div>
                     <div>MRP ₹</div>
                     <div>SKU</div>
@@ -715,7 +757,7 @@ export default function ProductForm() {
                         type="button"
                         className="x"
                         onClick={() => dropSize(gi, r.size)}
-                        aria-label={`Remove size ${r.size}`}
+                        aria-label={`Remove ${lc(A1)} ${r.size}`}
                       >
                         ×
                       </button>
@@ -727,7 +769,7 @@ export default function ProductForm() {
           ))}
 
           <p className="muted" style={{ fontSize: 12, marginTop: 10, marginBottom: 0 }}>
-            Each colour carries its own size run — tick sizes to add them, untick to remove. Stock is
+            {A2 ? `Each ${lc(A2)} carries its own ${lc(A1)} run` : `Add each ${lc(A1)} you sell`} — tick values to add them, untick to remove. Stock is
             the sellable count; editing it adjusts on-hand while preserving units already reserved by
             open orders.
           </p>
@@ -808,25 +850,24 @@ export default function ProductForm() {
               {(category || type) && <span className="mf-cat-tag">{category || type}</span>}
             </div>
             <p className="muted" style={{ fontSize: 12, marginTop: 0, marginBottom: 16 }}>
-              Taxonomy attributes used for filtering, search and shopping feeds. Colour, Size and
-              Fabric are taken from the variants above.
+              Attributes used for filtering, search and shopping feeds.{' '}
+              {axes.map((a) => a.name).join(', ')} {axes.length > 1 ? 'are' : 'is'} taken from the variants above.
             </p>
             <div className="mf-grid">
-              <MetafieldSelect
-                label="Colour"
-                options={derivedColours}
-                value={derivedColours}
-                readOnly
-                swatch
-              />
-              <MetafieldSelect label="Size" options={derivedSizes} value={derivedSizes} readOnly />
-              <MetafieldSelect
-                label="Fabric"
-                options={derivedFabrics}
-                value={derivedFabrics}
-                readOnly
-              />
-              {CATEGORY_METAFIELDS.map((def) => (
+              {A2 && (
+                <MetafieldSelect
+                  label={A2}
+                  options={derivedColours}
+                  value={derivedColours}
+                  readOnly
+                  swatch={!!axes[1]?.swatch}
+                />
+              )}
+              <MetafieldSelect label={A1} options={derivedSizes} value={derivedSizes} readOnly />
+              {A3 && (
+                <MetafieldSelect label={A3} options={derivedFabrics} value={derivedFabrics} readOnly />
+              )}
+              {(opts?.metafields ?? []).map((def) => (
                 <MetafieldSelect
                   key={def.key}
                   label={def.label}
@@ -842,10 +883,10 @@ export default function ProductForm() {
           <div className="card" style={{ padding: 24 }}>
             <h3 style={{ marginTop: 0, marginBottom: 4 }}>Media</h3>
             <p className="muted" style={{ fontSize: 12, marginTop: 0, marginBottom: 16 }}>
-              Upload images or paste a URL for each colour. Drag thumbnails to reorder — the first
+              {A2 ? `Upload images or paste a URL for each ${lc(A2)}.` : 'Upload images or paste a URL.'} Drag thumbnails to reorder — the first
               is the main image.
             </p>
-            <MediaManager colours={mediaColours} media={media} onChange={setMedia} />
+            <MediaManager colours={mediaColours} groupName={A2 ? lc(A2) : undefined} media={media} onChange={setMedia} />
           </div>
         </div>
 

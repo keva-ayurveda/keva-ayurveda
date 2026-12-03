@@ -12,12 +12,12 @@ Creates a client repo from `~/Developer/commerce-engine`. The user creates Supab
 - **slug**: lowercase, dashes (`acme`). Used for the repo, folder and Render service names. Never rename later.
 - **name**: display name (`Acme Co`).
 - **domain**: bare host the client owns (`acme.com`). API, admin and MCP go on `api.`, `admin.`, `mcp.` subdomains.
-- **prefix** (optional, 2-4 letters for order numbers; default first 3 letters of slug), **apparel?** (enables the size advisor), **GitHub owner** (default `TheCoderHouse`).
+- **prefix** (optional, 2-4 letters for order numbers; default first 3 letters of slug), **industry profile** (`generic` default, `apparel`, `jewellery`, `furniture`, `beauty`; `apparel` also enables the size advisor), **GitHub owner** (default `TheCoderHouse`).
 
 ## 2. Create the repo
 
 ```bash
-~/Developer/commerce-engine/scripts/new-client.sh --slug <slug> --name "<name>" --domain <domain> [--prefix X] [--apparel] [--owner O]
+~/Developer/commerce-engine/scripts/new-client.sh --slug <slug> --name "<name>" --domain <domain> [--prefix X] [--profile <id>] [--owner O]
 ```
 
 Default location is `~/Developer/CODERHOUSE/<slug>`. It clones the engine with shared history (remote `engine`), fills `render.yaml`, writes a gitignored `.env` with generated secrets, writes `CLIENT.md`, and commits. It refuses if the folder exists.

@@ -10,6 +10,10 @@ Rules for working in this repo and in any client repo created from it.
 - Client-preference features (for example custom print / design-your-own) do **not** belong in the engine at all:
   they live in that client's own repo. Apparel size advice is the one vertical exception and is behind
   `FEATURE_SIZE_ADVISOR`, default off.
+- The engine is industry-neutral: any store type (apparel, jewellery, furniture, beauty, electronics...). Industry vocabulary
+  (option axis names, suggestions, product types, attributes) lives in a catalogue profile
+  (`packages/core/src/catalog-profile.ts`, chosen by `CATALOG_PROFILE`), never in code paths. Add a preset there instead of
+  hard-coding wording in the admin or API.
 - New behaviour a client wants goes into that client's repo, or behind config if every client could use it.
 
 ## In a client repo

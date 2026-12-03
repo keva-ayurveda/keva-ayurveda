@@ -59,6 +59,9 @@ services:
         value: ""
       - key: ORDER_NUMBER_PREFIX
         value: ORD
+      # Product editor vocabulary: generic | apparel | jewellery | furniture | beauty. See docs/CLIENT-SETUP.md.
+      - key: CATALOG_PROFILE
+        value: generic
 
       - key: REVALIDATE_SECRET
         sync: false

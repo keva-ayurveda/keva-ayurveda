@@ -57,14 +57,23 @@ export interface AdminVariant {
   hsnCode: string | null;
 }
 
+export interface MetafieldDef {
+  key: string;
+  label: string;
+  single?: boolean;
+  options: string[];
+}
+
+/** The store's catalogue vocabulary plus suggestions (see packages/core/src/catalog-profile.ts). */
 export interface ProductOptions {
-  sizes: string[];
-  colours: string[];
-  fabrics: string[];
+  /** 1 to 3 variant option axes, in option1..3 order. */
+  axes: { name: string; swatch: boolean; defaultValue: string; values: string[] }[];
   types: string[];
   categories: string[];
   vendors: string[];
   tags: string[];
+  metafields: MetafieldDef[];
+  defaults: { productType: string; weightGrams: number; parcelCm: [number, number, number] };
 }
 
 export interface AdminCollection {

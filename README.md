@@ -1,8 +1,9 @@
 # Commerce Engine
 
-The backend and back-office for an India-focused D2C store: catalogue, cart, checkout (Razorpay), orders,
+An industry-neutral e-commerce backend and back-office (apparel, jewellery, furniture, beauty, electronics, anything you ship in a parcel), built for Indian stores (INR, GST, Razorpay, Delhivery): catalogue, cart, checkout (Razorpay), orders,
 returns, shipping (Delhivery), email / WhatsApp / SMS notifications, reviews, a staff admin panel, and MCP
-connectors so a store's owner and shoppers can use it from an AI assistant.
+connectors so a store's owner and shoppers can use it from an AI assistant. Industry vocabulary comes from a
+*catalogue profile* (see `docs/CLIENT-SETUP.md`), not from code.
 
 Each client store is **its own repo, created from this one**, with a fully custom storefront built on top.
 The engine never contains a client's name, colours, copy or domain: those come from environment variables

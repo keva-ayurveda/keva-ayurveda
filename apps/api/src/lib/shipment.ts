@@ -6,13 +6,20 @@
 import { inArray } from 'drizzle-orm';
 import { db, schema } from '@store/db';
 import type { ShipmentDimensions, ShipmentSeller } from './delhivery';
+import { catalogProfile } from './catalog-profile';
 import { getSeller, returnAddressOf } from './seller';
 
 type OrderRow = typeof schema.orders.$inferSelect;
 type OrderItemRow = typeof schema.orderItems.$inferSelect;
 
 /** Applied when a variant predates the dimension columns or was imported without them. */
-const FALLBACK = { weightGrams: 250, lengthCm: 30, breadthCm: 24, heightCm: 3 };
+/** Used for variants with no weight/size set; comes from the store's catalogue profile. */
+const FALLBACK = {
+  weightGrams: catalogProfile.defaults.weightGrams,
+  lengthCm: catalogProfile.defaults.parcelCm[0],
+  breadthCm: catalogProfile.defaults.parcelCm[1],
+  heightCm: catalogProfile.defaults.parcelCm[2],
+};
 
 /** Above this declared value (paise) Delhivery requires an e-waybill number on the consignment. */
 export const EWAYBILL_THRESHOLD_PAISE = 5_000_000;
@@ -37,8 +44,9 @@ export interface PackageMetrics {
 }
 
 /**
- * Parcel geometry for a set of lines. Garments are stacked flat in one bag, so the footprint is
- * the largest item's and the heights add up — the same way the packing bench actually does it.
+ * Parcel geometry for a set of lines. Items are modelled as stacked in one parcel: the footprint is
+ * the largest item's and the heights add up. Stores shipping bulky or irregular goods should set
+ * real per-product dimensions (the admin's Shipping section) rather than rely on this approximation.
  */
 export async function measurePackage(
   lines: { variantId: string | null; quantity: number }[],
@@ -114,5 +122,5 @@ export function consigneeFrom(order: OrderRow, addr: ShippingAddressJson) {
 }
 
 export function describeItems(items: Pick<OrderItemRow, 'productTitle'>[]): string {
-  return items.map((i) => i.productTitle).join(', ').slice(0, 500) || 'Apparel';
+  return items.map((i) => i.productTitle).join(', ').slice(0, 500) || 'Order items';
 }

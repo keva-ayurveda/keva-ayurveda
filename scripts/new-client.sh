@@ -3,18 +3,18 @@
 # Does NOT touch Supabase, Render, Vercel or GitHub unless --create-repo is passed.
 #
 #   scripts/new-client.sh --slug acme --name "Acme Co" --domain acme.com \
-#       [--prefix ACM] [--owner TheCoderHouse] [--apparel] [--dir ~/Developer/CODERHOUSE] [--create-repo]
+#       [--prefix ACM] [--owner TheCoderHouse] [--profile generic|apparel|jewellery|furniture|beauty] [--dir ~/Developer/CODERHOUSE] [--create-repo]
 set -euo pipefail
 
 ENGINE_REMOTE="${ENGINE_REMOTE:-git@github.com:TheCoderHouse/commerce-engine.git}"
-DIR="${HOME}/Developer/CODERHOUSE"; OWNER="TheCoderHouse"; APPAREL=false; CREATE=false
+DIR="${HOME}/Developer/CODERHOUSE"; OWNER="TheCoderHouse"; PROFILE=generic; CREATE=false
 SLUG=""; NAME=""; DOMAIN=""; PREFIX=""
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --slug) SLUG="$2"; shift 2;; --name) NAME="$2"; shift 2;; --domain) DOMAIN="$2"; shift 2;;
     --prefix) PREFIX="$2"; shift 2;; --owner) OWNER="$2"; shift 2;; --dir) DIR="$2"; shift 2;;
-    --apparel) APPAREL=true; shift;; --create-repo) CREATE=true; shift;;
+    --profile) PROFILE="$2"; shift 2;; --create-repo) CREATE=true; shift;;
     *) echo "Unknown arg: $1" >&2; exit 2;;
   esac
 done
@@ -41,7 +41,8 @@ ENGINE_SHA="$(git rev-parse --short HEAD)"
 perl -pi -e "s/STORE-/${SLUG}-/g; s/example\\.com/${DOMAIN}/g" render.yaml
 setyaml BRAND_NAME "\"${NAME}\""
 setyaml ORDER_NUMBER_PREFIX "${PREFIX}"
-$APPAREL && setyaml FEATURE_SIZE_ADVISOR '"true"'
+setyaml CATALOG_PROFILE "${PROFILE}"
+[[ "$PROFILE" == apparel ]] && setyaml FEATURE_SIZE_ADVISOR '"true"'
 
 # ---- local .env with generated secrets (gitignored) ----
 cp .env.example .env
@@ -51,7 +52,8 @@ setenv ORDER_NUMBER_PREFIX "$PREFIX"
 setenv EMAIL_FROM "${NAME} <orders@${DOMAIN}>"
 setenv MCP_SERVICE_SECRET "$(secret)"; setenv MCP_SIGNING_SECRET "$(secret)"
 setenv WHATSAPP_VERIFY_TOKEN "$(secret)"
-$APPAREL && setenv FEATURE_SIZE_ADVISOR true
+setenv CATALOG_PROFILE "$PROFILE"
+[[ "$PROFILE" == apparel ]] && setenv FEATURE_SIZE_ADVISOR true
 printf '\nREVALIDATE_SECRET=%s\n' "$(secret)" >> .env
 
 # ---- CLIENT.md: the per-client record (no secrets) ----
@@ -63,6 +65,7 @@ cat > CLIENT.md <<MD
 | Slug | ${SLUG} |
 | Domain | ${DOMAIN} (API \`api.${DOMAIN}\`, admin \`admin.${DOMAIN}\`, MCP \`mcp.${DOMAIN}\`) |
 | Order numbers | ${PREFIX}-1001 |
+| Catalogue profile | ${PROFILE} (\`CATALOG_PROFILE\`; edit \`CATALOG_PROFILE_JSON\` to reshape) |
 | Engine base | ${ENGINE_SHA} (remote \`engine\`; update with \`git fetch engine && git merge engine/main\`) |
 | Year-1 hosting | Our Supabase + Render; migrate to the client's own accounts at handover |
 

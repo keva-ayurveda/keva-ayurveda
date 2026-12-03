@@ -13,20 +13,40 @@ Everything store-specific is an environment variable or a file the client owns. 
 | `BRAND_EMAIL_TAGLINE` | Footer line under emails, e.g. `7-day returns · Made in India` | blank |
 | `BRAND_COLOR_INK` / `_ACCENT` / `_BG` | Email colours | `#1C1917` / `#A16207` / `#FAFAF9` |
 | `ORDER_NUMBER_PREFIX` / `ORDER_NUMBER_START` | `ORD-1001` style order numbers | `ORD` / `1001` |
+| `CATALOG_PROFILE` | Product editor vocabulary: `generic`, `apparel`, `jewellery`, `furniture`, `beauty` | `generic` |
+| `CATALOG_PROFILE_JSON` | Optional JSON merged over the preset (see below) | blank |
 | `EMAIL_FROM` | Sender, on a Resend-verified domain | `BRAND_NAME <orders@host>` |
 
 Seller-of-record, GST, COD, shipping and returns are edited by staff in the admin's Settings page (stored in the
 `settings` table), not in env.
 
+## Catalogue profile (any industry)
+
+The database and API are industry-neutral. A product has up to **three variant option axes**, named per
+store, plus a price, SKU and stock per variant. A *catalogue profile* decides what the product editor calls
+those axes and what it suggests:
+
+| Axis | Role in the editor | Apparel | Jewellery | Furniture | Beauty |
+|---|---|---|---|---|---|
+| 1 | one row per value, own price/stock/SKU | Size | Size | Size | Size (ml) |
+| 2 | group that owns its images (optional) | Colour | Metal | Finish | Variant |
+| 3 | extra attribute of the group (optional) | Fabric | Stone | Material | - |
+
+Presets live in `packages/core/src/catalog-profiles/`; pick one with `CATALOG_PROFILE`. To reshape without code,
+set `CATALOG_PROFILE_JSON`, e.g. `{"options":[{"name":"Volume","suggestions":["50 ml","100 ml"]}],"types":["Perfume"]}`
+(an `options` array replaces the preset's axes; a store can define just one). The profile also sets product-type and
+tag suggestions, category attributes (metafields), and the default weight and parcel size used for shipping.
+A catalogue that needs more than three axes or per-variant data beyond this needs a client-side extension.
+
 ## Admin (`apps/admin`), build time
 
-`VITE_BRAND_NAME`, `VITE_SITE_URL`, optional `VITE_DEFAULT_PRODUCT_TYPE`, `VITE_DEFAULT_WEIGHT_GRAMS` (default 500) and `VITE_DEFAULT_PARCEL_CM` (`length,breadth,height`, default `20,15,10`) for new products, plus the usual `VITE_API_BASE_URL`, `VITE_SUPABASE_URL`,
-`VITE_SUPABASE_ANON_KEY`. Replace `apps/admin/public/brand-logo.svg` with the client's mark. The product editor models variants as colourway × size (+ fabric); catalogues that don't fit that shape need a client-side extension.
+`VITE_BRAND_NAME`, `VITE_SITE_URL` plus the usual `VITE_API_BASE_URL`, `VITE_SUPABASE_URL`,
+`VITE_SUPABASE_ANON_KEY`. Replace `apps/admin/public/brand-logo.svg` with the client's mark.
 
 ## MCP (`apps/mcp`)
 
 `BRAND_NAME`, `STOREFRONT_URL` (required), optional `SHOP_BLURB` (one paragraph describing the store for the
-shopping assistant), `FEATURE_SIZE_ADVISOR=true` for apparel stores whose charts match `src/sizes.ts`.
+shopping assistant), `FEATURE_SIZE_ADVISOR=true` for apparel stores (the `apparel` profile via `/new-client` turns it on) whose charts match `src/sizes.ts`.
 Drop the client's mark into `apps/mcp/assets/brand-logo.(svg|webp|png)`.
 
 ## Render and Vercel

@@ -12,10 +12,13 @@ const isUrl = (u: string) => /^https?:\/\/\S+/i.test(u.trim());
  */
 export default function MediaManager({
   colours,
+  groupName = 'colour',
   media,
   onChange,
 }: {
   colours: string[];
+  /** What a group is called in messages (the store's axis-2 name, lowercased). */
+  groupName?: string;
   media: MediaItem[];
   onChange: (next: MediaItem[]) => void;
 }) {
@@ -78,7 +81,7 @@ export default function MediaManager({
   if (colours.length === 0) {
     return (
       <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-        Add a colour in the variants above to attach images.
+        Add a {groupName} in the variants above to attach images.
       </p>
     );
   }
@@ -93,8 +96,8 @@ export default function MediaManager({
         return (
           <div className="media-group" key={colour}>
             <div className="media-group-head">
-              <span className="sw" style={{ background: swatchHex(colour) }} />
-              <span>{colour}</span>
+              {colour && <span className="sw" style={{ background: swatchHex(colour) }} />}
+              <span>{colour || 'Product images'}</span>
               <span className="muted" style={{ fontWeight: 400 }}>
                 {items.length} image{items.length === 1 ? '' : 's'}
               </span>
