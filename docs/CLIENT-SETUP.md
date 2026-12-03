@@ -60,12 +60,32 @@ Drop the client's mark into `apps/mcp/assets/brand-logo.(svg|webp|png)`.
 3. One Supabase project per client. Do not connect Supabase's GitHub integration (it blocks transfers).
 4. Secrets in the client's password-manager vault; nothing in git.
 
+## GitHub identity (always the agency account)
+
+Pushes go over SSH through a host alias that pins the `thecoderhouse-group` key, so they cannot be made as any
+other account. One-time setup on a machine:
+
+```bash
+ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519_coderhouse -C thecoderhouse-group   # add this .pub to the account
+# ~/.ssh/config
+Host github.com-coderhouse
+    HostName github.com
+    User git
+    IdentityFile ~/.ssh/id_ed25519_coderhouse
+    IdentitiesOnly yes
+    AddKeysToAgent yes
+    UseKeychain yes
+```
+
+Remotes use `git@github.com-coderhouse:<owner>/<repo>.git`. Commit authorship is separate: set `user.email` to the
+account's GitHub noreply address (`/new-client` does this in client repos).
+
 ## Creating a client repo (keeps engine updates mergeable)
 
 Do not use GitHub's "Use this template": it drops the shared history, so later engine merges fail.
 
 ```bash
-git clone git@github.com:TheCoderHouse/commerce-engine.git <client>
+git clone git@github.com-coderhouse:TheCoderHouse/commerce-engine.git <client>
 cd <client>
 git remote rename origin engine
 git remote add origin git@github.com:<owner>/<client>.git   # create the empty repo first

@@ -6,7 +6,9 @@
 #       [--prefix ACM] [--owner TheCoderHouse] [--profile generic|apparel|jewellery|furniture|beauty] [--dir ~/Developer/CODERHOUSE] [--create-repo]
 set -euo pipefail
 
-ENGINE_REMOTE="${ENGINE_REMOTE:-git@github.com:TheCoderHouse/commerce-engine.git}"
+# SSH host alias (~/.ssh/config) that pins the thecoderhouse-group key; see docs/CLIENT-SETUP.md.
+SSH_HOST="${CLIENT_SSH_HOST:-github.com-coderhouse}"
+ENGINE_REMOTE="${ENGINE_REMOTE:-git@${SSH_HOST}:TheCoderHouse/commerce-engine.git}"
 DIR="${HOME}/Developer/CODERHOUSE"; OWNER="TheCoderHouse"; PROFILE=generic; CREATE=false
 SLUG=""; NAME=""; DOMAIN=""; PREFIX=""
 
@@ -87,10 +89,12 @@ git add -A
 git commit -q -m "chore(client): configure for ${NAME}"
 
 if $CREATE; then
-  gh repo create "${OWNER}/${SLUG}" --private --source . --remote origin --push >/dev/null
+  gh repo create "${OWNER}/${SLUG}" --private >/dev/null
+  git remote add origin "git@${SSH_HOST}:${OWNER}/${SLUG}.git"
+  git push -u origin main
   echo "GitHub: https://github.com/${OWNER}/${SLUG} (private)"
 else
-  echo "GitHub repo not created. When ready: gh repo create ${OWNER}/${SLUG} --private --source . --remote origin --push"
+  echo "GitHub repo not created. When ready, rerun with --create-repo semantics by hand: gh repo create ${OWNER}/${SLUG} --private && git remote add origin git@${SSH_HOST}:${OWNER}/${SLUG}.git && git push -u origin main"
 fi
 
 echo
