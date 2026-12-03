@@ -1,4 +1,7 @@
+"use client";
+
 import { MessageCircle, Phone } from "lucide-react";
+import posthog from "posthog-js";
 import { ctaHref, site, tel } from "@/content/site";
 
 /** Persistent WhatsApp chat (all sizes) and call button (mobile), as on the original site. */
@@ -18,6 +21,7 @@ export function FloatingActions() {
         target="_blank"
         rel="noopener noreferrer"
         aria-label="Chat with Keva Ayurveda on WhatsApp"
+        onClick={() => posthog.capture("consultation_chat_opened")}
         className="glass-ios fixed bottom-3 right-3 sm:bottom-4 sm:right-4 z-40 flex min-h-16 cursor-pointer items-center gap-3 rounded-full p-2 text-forest-950 transition-transform hover:scale-[1.03] min-[1700px]:pl-5 sm:bottom-6 sm:right-6"
       >
         <span className="hidden max-w-52 text-left text-xs leading-snug min-[1700px]:block">

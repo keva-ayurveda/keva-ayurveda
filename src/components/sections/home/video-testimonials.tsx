@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useCallback, useRef, useState } from "react";
+import posthog from "posthog-js";
 import { ChevronLeft, ChevronRight, Leaf, Play } from "lucide-react";
 import { videoTestimonials } from "@/content/home";
 
@@ -18,7 +19,15 @@ function VideoCard({ id, index }: { id: string; index: number }) {
           allowFullScreen
         />
       ) : (
-        <button type="button" onClick={() => setPlaying(true)} aria-label={`Play patient testimonial ${index + 1}`} className="group absolute inset-0 cursor-pointer">
+        <button
+          type="button"
+          onClick={() => {
+            posthog.capture("testimonial_video_played", { testimonial_position: index + 1 });
+            setPlaying(true);
+          }}
+          aria-label={`Play patient testimonial ${index + 1}`}
+          className="group absolute inset-0 cursor-pointer"
+        >
           <Image src={`https://i.ytimg.com/vi/${id}/hqdefault.jpg`} alt="" fill sizes="(min-width:1024px) 30vw, (min-width:640px) 45vw, 80vw" className="object-cover" />
           {/* brand grade: forest tint over the busy backdrop, dark foot for the caption, sage glow behind the play button */}
           <span aria-hidden className="absolute inset-0 bg-forest-900/25 mix-blend-multiply" />

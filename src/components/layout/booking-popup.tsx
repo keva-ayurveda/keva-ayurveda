@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import posthog from "posthog-js";
 import { CalendarCheck, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { ctaHref } from "@/content/site";
@@ -20,9 +21,15 @@ export function BookingProvider({ children }: { children: React.ReactNode }) {
   const trigger = useRef<HTMLElement | null>(null);
 
   const open = useCallback(() => {
+    if (!isOpen) {
+      posthog.capture("appointment_booking_opened");
+      posthog.logger.info("appointment booking opened", {
+        entry_point: "sitewide_cta",
+      });
+    }
     trigger.current = document.activeElement as HTMLElement | null;
     setOpen(true);
-  }, []);
+  }, [isOpen]);
   const close = useCallback(() => {
     setOpen(false);
     trigger.current?.focus?.({ preventScroll: true });

@@ -1,4 +1,7 @@
+"use client";
+
 import { ArrowRight, ArrowUpRight, Droplets, Gift, Leaf, Pill, ShieldCheck, Sparkles, Truck, BadgeCheck, type LucideIcon } from "lucide-react";
+import posthog from "posthog-js";
 import { Container } from "@/components/ui/container";
 import { Reveal, Stagger, StaggerItem } from "@/components/ui/reveal";
 import { site } from "@/content/site";
@@ -65,6 +68,13 @@ export function StoreTeaser() {
                       href={site.store}
                       target="_blank"
                       rel="noopener noreferrer"
+                      onClick={() => {
+                        posthog.capture("store_visited", { placement: "primary_cta" });
+                        posthog.logger.info("store visit opened", {
+                          destination: "store",
+                          placement: "primary_cta",
+                        });
+                      }}
                       className="group inline-flex min-h-13 cursor-pointer items-center gap-2 rounded-full bg-sage px-7 text-sm font-semibold text-forest-950 shadow-[0_14px_30px_-12px_rgb(60_140_70/0.6)] transition-[translate,background-color] duration-300 hover:-translate-y-0.5 hover:bg-mint"
                     >
                       Visit our store
@@ -82,6 +92,7 @@ export function StoreTeaser() {
                         href={site.store}
                         target="_blank"
                         rel="noopener noreferrer"
+                        onClick={() => posthog.capture("store_visited", { placement: "featured_category", category: c.title })}
                         className="group relative flex h-full cursor-pointer flex-col overflow-hidden rounded-2xl border border-white/80 bg-gradient-to-br from-white/90 via-white/60 to-sage-100/70 p-4 shadow-soft backdrop-blur-sm transition-[translate,box-shadow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 hover:shadow-lift focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest-900 sm:p-5"
                       >
                         <span aria-hidden className="absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent via-gold-500/60 to-transparent" />
