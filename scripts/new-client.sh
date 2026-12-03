@@ -35,6 +35,9 @@ mkdir -p "$DIR"
 git clone --quiet "$ENGINE_REMOTE" "$TARGET"
 cd "$TARGET"
 git remote rename origin engine
+# Commits in client repos are authored by the agency account, not whoever's global git config is active.
+git config user.name "${CLIENT_GIT_NAME:-thecoderhouse-group}"
+git config user.email "${CLIENT_GIT_EMAIL:-322550661+thecoderhouse-group@users.noreply.github.com}"
 ENGINE_SHA="$(git rev-parse --short HEAD)"
 
 # ---- render.yaml: names, domains, brand ----
@@ -81,7 +84,7 @@ cat > CLIENT.md <<MD
 MD
 
 git add -A
-git -c user.name="${GIT_AUTHOR_NAME:-$(git config user.name)}" commit -q -m "chore(client): configure for ${NAME}"
+git commit -q -m "chore(client): configure for ${NAME}"
 
 if $CREATE; then
   gh repo create "${OWNER}/${SLUG}" --private --source . --remote origin --push >/dev/null
