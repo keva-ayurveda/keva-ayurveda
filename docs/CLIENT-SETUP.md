@@ -20,8 +20,8 @@ Seller-of-record, GST, COD, shipping and returns are edited by staff in the admi
 
 ## Admin (`apps/admin`), build time
 
-`VITE_BRAND_NAME`, `VITE_SITE_URL`, plus the usual `VITE_API_BASE_URL`, `VITE_SUPABASE_URL`,
-`VITE_SUPABASE_ANON_KEY`. Replace `apps/admin/public/brand-logo.svg` with the client's mark.
+`VITE_BRAND_NAME`, `VITE_SITE_URL`, optional `VITE_DEFAULT_PRODUCT_TYPE`, `VITE_DEFAULT_WEIGHT_GRAMS` (default 500) and `VITE_DEFAULT_PARCEL_CM` (`length,breadth,height`, default `20,15,10`) for new products, plus the usual `VITE_API_BASE_URL`, `VITE_SUPABASE_URL`,
+`VITE_SUPABASE_ANON_KEY`. Replace `apps/admin/public/brand-logo.svg` with the client's mark. The product editor models variants as colourway × size (+ fabric); catalogues that don't fit that shape need a client-side extension.
 
 ## MCP (`apps/mcp`)
 

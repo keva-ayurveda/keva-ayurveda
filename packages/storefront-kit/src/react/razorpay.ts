@@ -26,8 +26,16 @@ export interface RazorpayPaid {
 export type RazorpayOutcome =
   | { status: 'paid'; payment: RazorpayPaid }
   | { status: 'dismissed' }
-  | { status: 'failed'; code?: string; description?: string; reason?: string }
   | { status: 'unavailable' };
+
+/** A decline or gateway error. The modal stays open for a retry, so this does not end the flow. */
+export interface RazorpayFailure {
+  code?: string;
+  description?: string;
+  source?: string;
+  step?: string;
+  reason?: string;
+}
 
 export interface OpenRazorpayInput {
   keyId: string;
@@ -38,6 +46,8 @@ export interface OpenRazorpayInput {
   description?: string;
   themeColor?: string;
   prefill?: { name?: string; email?: string; contact?: string };
+  /** Called on each failed attempt (card refused, UPI timeout). */
+  onFailed?: (f: RazorpayFailure) => void;
 }
 
 /** Open the modal. The promise settles exactly once. Signature verification stays server-side (api.checkout.verify). */
@@ -63,14 +73,8 @@ export async function openRazorpay(input: OpenRazorpayInput): Promise<RazorpayOu
       handler: (r: RazorpayPaid) => done({ status: 'paid', payment: r }),
       modal: { ondismiss: () => done({ status: 'dismissed' }) },
     });
-    rzp.on('payment.failed', (r: any) =>
-      done({
-        status: 'failed',
-        code: r?.error?.code,
-        description: r?.error?.description,
-        reason: r?.error?.reason,
-      }),
-    );
+    // Declines never reach `handler` or `ondismiss`; the shopper can retry inside the modal.
+    rzp.on('payment.failed', (r: any) => input.onFailed?.(r?.error ?? {}));
     rzp.open();
   });
 }

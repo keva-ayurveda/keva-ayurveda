@@ -20,8 +20,11 @@ export const cached = createCachedCatalog(catalog); // tagged, purged by the API
 | Entry | Contents |
 |---|---|
 | `.` | `createStoreApi` (cart, checkout, orders, account, wishlist, reviews, newsletter, CMS pages, journal), `createCatalog` (Supabase reads with the anon key), SEO text helpers, `stockMessage`, `getVariantStock`, JSON-LD builders (`productJsonLd`, `breadcrumbJsonLd`, shipping and return policy from `CommerceTerms`), `buildGoogleFeed` |
-| `./react` | `CartProvider` / `useCart` (optimistic quantities, analytics via `@store/analytics`), `openRazorpay` |
+| `./react` | `CartProvider` / `useCart` (optimistic quantities, analytics), `AuthProvider` / `useAuth`, `useEmailOtp` (passwordless email-code sign-in), `signInWithGoogle`, `WishlistProvider` / `useWishlist`, `placeOrder` (create order, open Razorpay, verify, all funnel events, shopper-facing error copy), `openRazorpay` |
 | `./next` | Cache tags (`catalog`, `product:<h>`, `collection:<h>`, `featured`), 60 s backstop, `createCachedCatalog` |
 
 Rules: no brand strings or policy numbers in here (pass them via config); structured-data terms must match the client's published policy pages.
-Not covered yet: wishlist provider, Supabase OTP auth, checkout page flow (use `api.checkout` + `openRazorpay`).
+Provider order: `AuthProvider` (pass `getSupabase`, lazily imported so supabase-js stays out of first load) > `WishlistProvider` > `CartProvider`.
+Checkout page: collect the form, call `placeOrder({ api, checkout, cartToken, idempotencyKey: newIdempotencyKey(), ... })`, then branch on `status`
+(`confirmed` -> stash order, clear cart, go to confirmation; `dismissed`/`error` -> show `message`; `error.switchTo` flips the payment method).
+Not covered: the confirmation page, address/PIN form UI, account pages (use `api.orders` / `api.account`).

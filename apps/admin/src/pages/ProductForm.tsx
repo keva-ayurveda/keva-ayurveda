@@ -18,7 +18,7 @@ import TagInput from '../components/TagInput';
 import CollectionPicker from '../components/CollectionPicker';
 import { CATEGORY_METAFIELDS } from '../lib/metafields';
 import { BlockSkeleton } from '../components/Skeleton';
-import { BRAND_NAME } from '../lib/brand';
+import { BRAND_NAME, PRODUCT_DEFAULTS } from '../lib/brand';
 
 /** Distinct, non-empty variant option values in first-seen order (for derived Colour/Size/Fabric). */
 const distinct = (xs: string[]) => Array.from(new Set(xs.map((x) => x.trim()).filter(Boolean)));
@@ -148,12 +148,12 @@ const slug = (s: string) =>
 
 /** Defaults for a blank product — shared by the initial state and the reset back to /products/new. */
 const BLANK = {
-  type: 'T-Shirt',
+  type: PRODUCT_DEFAULTS.type,
   vendor: BRAND_NAME,
-  weightGrams: '250',
-  lengthCm: '30',
-  breadthCm: '24',
-  heightCm: '3',
+  weightGrams: String(PRODUCT_DEFAULTS.weightGrams),
+  lengthCm: String(PRODUCT_DEFAULTS.lengthCm),
+  breadthCm: String(PRODUCT_DEFAULTS.breadthCm),
+  heightCm: String(PRODUCT_DEFAULTS.heightCm),
 };
 
 export default function ProductForm() {
@@ -254,10 +254,10 @@ export default function ProductForm() {
     setGroups(toGroups(product.variants, copy));
     const first = product.variants[0];
     if (first) {
-      setWeightGrams(String(first.weightGrams ?? 250));
-      setLengthCm(String(first.lengthCm ?? 30));
-      setBreadthCm(String(first.breadthCm ?? 24));
-      setHeightCm(String(first.heightCm ?? 3));
+      setWeightGrams(String(first.weightGrams ?? PRODUCT_DEFAULTS.weightGrams));
+      setLengthCm(String(first.lengthCm ?? PRODUCT_DEFAULTS.lengthCm));
+      setBreadthCm(String(first.breadthCm ?? PRODUCT_DEFAULTS.breadthCm));
+      setHeightCm(String(first.heightCm ?? PRODUCT_DEFAULTS.heightCm));
       setHsnCode(first.hsnCode ?? '');
     }
     setMetafields(product.metafields ?? {});
