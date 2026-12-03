@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import posthog from "posthog-js";
 import { cn } from "@/lib/cn";
 import { clinics } from "@/content/site";
 
@@ -42,6 +43,11 @@ export function BookForm({ variant = "solid", className, hideTitle, onSent }: { 
       `Nearest clinic: ${d.clinic}`,
     ].join("\n");
     window.open(`https://api.whatsapp.com/send?phone=918050080058&text=${encodeURIComponent(msg)}`, "_blank", "noopener,noreferrer");
+    posthog.capture("appointment_request_submitted", { form_variant: variant });
+    posthog.logger.info("appointment request handed off", {
+      destination: "whatsapp",
+      form_variant: variant,
+    });
     setSent(true);
     onSent?.();
   }
