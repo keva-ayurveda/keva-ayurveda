@@ -1,11 +1,20 @@
 -- Store engine — Storage buckets & policies (Backend §14). Idempotent.
 
-insert into storage.buckets (id, name, public) values
-  ('product-media', 'product-media', true),
-  ('brand', 'brand', true),
-  ('invoices', 'invoices', false),
-  ('labels', 'labels', false)
-on conflict (id) do nothing;
+-- Size and type limits are enforced by Storage itself, so a stolen staff session (or a bug in the
+-- admin's client-side checks) cannot park a 500 MB file or an HTML/SVG page on our public domain.
+-- SVG is deliberately NOT allowed in the public buckets: an SVG served from a public bucket can
+-- carry script (stored XSS on the storage origin). Images: 5 MB; PDFs: 10 MB.
+-- On re-run, limits are refreshed but `public` is left as it is (a deliberate manual change sticks).
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types) values
+  ('product-media', 'product-media', true,  5242880,
+    array['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif']),
+  ('brand',         'brand',         true,  5242880,
+    array['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif']),
+  ('invoices',      'invoices',      false, 10485760, array['application/pdf']),
+  ('labels',        'labels',        false, 10485760, array['application/pdf'])
+on conflict (id) do update set
+  file_size_limit    = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
 
 -- brand: logo and other assets embedded in outbound email. Kept out of product-media because
 -- email clients hotlink these forever — a product-media cleanup must not break the logo in

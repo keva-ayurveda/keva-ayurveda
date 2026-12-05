@@ -1,6 +1,9 @@
 import { supabase } from './supabase';
 
 const BUCKET = 'product-media';
+const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif']);
+/** The bucket's file_size_limit. Re-encoded images land well under it; GIFs are not re-encoded. */
+const MAX_BYTES = 5 * 1024 * 1024;
 
 /** Longest edge kept. Product shots are shown at most ~1200px wide (the storefront's
  *  optimiser downsizes further per device), so anything larger is wasted bytes and a slower
@@ -12,10 +15,10 @@ const WEBP_QUALITY = 0.86;
  * Resize and re-encode to WebP in the browser before upload. A raw phone/PNG export is
  * routinely 0.5–2 MB; the storefront's image optimiser has to download and encode that on the
  * first request for every width, which is the slow first paint a visitor feels. Animated and
- * vector formats are left alone, and the original is kept if re-encoding fails or is larger.
+ * GIFs are left alone, and the original is kept if re-encoding fails or is larger.
  */
 async function toWebp(file: File): Promise<File> {
-  if (file.type === 'image/gif' || file.type === 'image/svg+xml') return file;
+  if (file.type === 'image/gif') return file;
   try {
     const bitmap = await createImageBitmap(file);
     const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height));
@@ -42,7 +45,10 @@ async function toWebp(file: File): Promise<File> {
  */
 export async function uploadProductImage(input: File): Promise<string> {
   if (!supabase) throw new Error('Storage is not configured.');
-  if (!input.type.startsWith('image/')) throw new Error('Only image files are allowed.');
+  // Matches the bucket's allowed_mime_types (packages/db/sql/02_storage.sql). SVG is refused: it
+  // can carry script, and this bucket is served publicly from the storefront's media origin.
+  if (!ALLOWED_TYPES.has(input.type)) throw new Error('Use a JPEG, PNG, WebP, GIF or AVIF image.');
+  if (input.size > MAX_BYTES && input.type === 'image/gif') throw new Error('GIFs must be under 5 MB.');
   const file = await toWebp(input);
 
   const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';

@@ -14,7 +14,7 @@ if (!DATABASE_URL) {
 }
 
 const sqlDir = resolve(dirname(fileURLToPath(import.meta.url)), '../sql');
-const FILES = ['00_functions.sql', '01_rls.sql', '02_storage.sql'];
+const FILES = ['00_functions.sql', '01_rls.sql', '02_storage.sql', '03_hardening.sql'];
 
 const client = postgres(DATABASE_URL, { prepare: false });
 
@@ -25,7 +25,7 @@ async function main() {
     await client.unsafe(sql);
     console.log('ok');
   }
-  console.log('All SQL applied (functions, RLS, storage).');
+  console.log('All SQL applied (functions, RLS, storage, grants/audit hardening).');
 }
 
 main()

@@ -164,7 +164,7 @@ export default function MediaManager({
                   fileInputs.current[colour] = el;
                 }}
                 type="file"
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
                 multiple
                 hidden
                 onChange={(e) => {

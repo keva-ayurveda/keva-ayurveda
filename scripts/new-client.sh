@@ -100,4 +100,4 @@ fi
 echo
 echo "Client repo: $TARGET"
 echo "Next: create the Supabase project, fill SUPABASE_URL / NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY / SUPABASE_ANON_KEY / SUPABASE_SERVICE_ROLE_KEY / DATABASE_URL in $TARGET/.env,"
-echo "then run: scripts/bootstrap-db.sh <owner-email> <password>"
+echo "then run: scripts/bootstrap-db.sh <owner-email>   (prompts for the owner password)"

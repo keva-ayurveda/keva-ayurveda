@@ -11,12 +11,21 @@ import * as schema from './schema';
 
 /**
  * Create (or promote) a staff member.
- *   pnpm --filter @store/db create-staff <email> <password> [role]
+ *   STAFF_PASSWORD=… pnpm --filter @store/db create-staff <email> [role]
+ *
+ * The password comes from the environment, never argv: arguments show up in `ps` and shell
+ * history. Staff passwords follow the staff policy (12+ characters; MFA is enrolled at first
+ * admin sign-in).
  */
 async function main() {
-  const [email, password, role = 'owner'] = process.argv.slice(2);
+  const [email, role = 'owner'] = process.argv.slice(2);
+  const password = process.env.STAFF_PASSWORD;
   if (!email || !password) {
-    console.error('Usage: create-staff <email> <password> [owner|manager|staff]');
+    console.error('Usage: STAFF_PASSWORD=… create-staff <email> [owner|manager|staff]');
+    process.exit(1);
+  }
+  if (password.length < 12) {
+    console.error('STAFF_PASSWORD must be at least 12 characters.');
     process.exit(1);
   }
 
