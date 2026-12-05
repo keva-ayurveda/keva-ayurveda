@@ -5,16 +5,28 @@ import type { ShopProduct } from "@/lib/catalog";
 import { cn } from "@/lib/cn";
 import { MediaPlaceholder } from "./media-placeholder";
 import { Price } from "./price";
+import { QuickAddButton } from "./quick-add-button";
 
 /** Fields a card needs; ShopProduct satisfies it. */
 export type CardProduct = Pick<
   ShopProduct,
-  "handle" | "title" | "priceAmount" | "compareAtAmount" | "imageUrl" | "onSale" | "rxRequired" | "ratingAverage" | "ratingCount"
+  | "handle"
+  | "title"
+  | "priceAmount"
+  | "compareAtAmount"
+  | "imageUrl"
+  | "onSale"
+  | "rxRequired"
+  | "ratingAverage"
+  | "ratingCount"
+  | "variants"
+  | "inStock"
 >;
 
 /**
- * One product in a grid. The title link is stretched over the whole card, so the card is a single tab
- * stop with the product name as its accessible name; the focus ring is drawn on the card.
+ * One product in a grid. The title link is stretched over the whole card, so the card is one tab stop
+ * with the product name as its accessible name (focus ring drawn on the card), plus the cart button,
+ * which sits above the link as its own target.
  */
 export function ProductCard({
   product,
@@ -36,7 +48,7 @@ export function ProductCard({
       className={cn(
         "group relative flex h-full flex-col overflow-hidden rounded-[1.75rem] border border-forest-900/10 bg-white/75 shadow-soft transition-[translate,box-shadow,border-color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]",
         "hover:-translate-y-1 hover:border-sage/60 hover:shadow-lift motion-reduce:hover:translate-y-0",
-        "has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-4 has-[a:focus-visible]:outline-gold-500",
+        "has-[[data-card-link]:focus-visible]:outline-2 has-[[data-card-link]:focus-visible]:outline-offset-4 has-[[data-card-link]:focus-visible]:outline-gold-500",
         className,
       )}
     >
@@ -76,7 +88,7 @@ export function ProductCard({
             compact ? "text-sm sm:text-base" : "text-base sm:text-lg",
           )}
         >
-          <Link href={href} className="outline-none after:absolute after:inset-0 after:z-10 after:content-['']">
+          <Link href={href} data-card-link className="outline-none after:absolute after:inset-0 after:z-10 after:content-['']">
             {product.title}
           </Link>
         </Heading>
@@ -90,13 +102,14 @@ export function ProductCard({
             </span>
           </p>
         )}
-        <Price
-          amount={product.priceAmount}
-          compareAt={product.compareAtAmount}
-          size={compact ? "sm" : "md"}
-          showSaving={!compact}
-          className="mt-auto pt-1"
-        />
+        <div className="mt-auto flex items-end justify-between gap-3 pt-1">
+          <Price amount={product.priceAmount} compareAt={product.compareAtAmount} size={compact ? "sm" : "md"} showSaving={!compact} />
+          <QuickAddButton
+            title={product.title}
+            variants={product.variants}
+            inStock={product.inStock}
+          />
+        </div>
       </div>
     </article>
   );

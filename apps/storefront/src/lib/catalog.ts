@@ -3,7 +3,7 @@ import { getVariantStock, type CatalogProduct, type ProductDetail, type RatingSu
 import { CATALOG_TAG, productTag } from "@store/storefront-kit/next";
 import { storeApi, STORE_ENABLED } from "@/lib/store";
 import { catalog } from "@/lib/catalog-source";
-import type { SortKey } from "@/lib/catalog-view";
+import { formatInr, type SortKey } from "@/lib/catalog-view";
 
 /*
  * The shop's catalogue reads, server-side only.
@@ -28,6 +28,20 @@ export interface ShopProduct extends CatalogProduct {
   rxRequired: boolean;
   /** When it went on sale in the shop (published_at, else created_at), for "Newest". */
   listedAt: string | null;
+  /** Active variants in position order, for the card's add-to-cart button (one adds straight away; several open a picker). */
+  variants: CardVariant[];
+  /** Any active variant can be bought. True when stock couldn't be checked (the add call re-checks). */
+  inStock: boolean;
+}
+
+export interface CardVariant {
+  id: string;
+  /** Option values joined ("200 ml"), "Standard" when blank, plus the price when two labels would match. */
+  label: string;
+  priceAmount: number;
+  compareAtAmount: number | null;
+  /** From the cached stock check; true when it couldn't be read. */
+  inStock: boolean;
 }
 
 export interface ShopCollection {
@@ -59,7 +73,8 @@ export async function getShopData(): Promise<ShopData> {
   if (!STORE_ENABLED) return EMPTY;
   try {
     const db = catalog.db();
-    const [cards, meta, cols] = await Promise.all([
+    const apiUrl = process.env.NEXT_PUBLIC_API_URL?.trim() ?? "";
+    const [cards, meta, cols, vars, stock] = await Promise.all([
       // The kit's card mapping (lowest price, MRP, first image) plus ratings and the Sale flag.
       catalog.getFeaturedProducts(500),
       db.from("products").select("handle,created_at,published_at,rx_required").eq("status", "active"),
@@ -69,7 +84,21 @@ export async function getShopData(): Promise<ShopData> {
         .not("published_at", "is", null)
         .order("position", { ascending: true })
         .order("title", { ascending: true }),
+      // Active variants of active products (RLS), for the cards' add-to-cart button.
+      db
+        .from("variants")
+        .select("id,product_id,position,option1,option2,option3,price_amount,compare_at_amount")
+        .eq("is_active", true)
+        .order("position", { ascending: true }),
+      // In-stock booleans only (never counts). Cached with the rest for a minute; adding re-checks.
+      apiUrl ? getVariantStock(apiUrl, { signal: AbortSignal.timeout(4000) }).catch(() => null) : Promise.resolve(null),
     ]);
+    const variantsByProduct = new Map<string, any[]>();
+    for (const v of (vars.data as any[]) ?? []) {
+      const list = variantsByProduct.get(v.product_id) ?? [];
+      list.push(v);
+      variantsByProduct.set(v.product_id, list);
+    }
 
     const metaByHandle = new Map<string, any>(((meta.data as any[]) ?? []).map((m) => [m.handle, m]));
     const collections: ShopCollection[] = ((cols.data as any[]) ?? []).map((c) => ({
@@ -86,11 +115,14 @@ export async function getShopData(): Promise<ShopData> {
 
     const products: ShopProduct[] = cards.map((p) => {
       const m = metaByHandle.get(p.handle);
+      const variants = cardVariants((p.id && variantsByProduct.get(p.id)) || [], stock);
       return {
         ...p,
         imageUrl: storeApi.mediaUrl(p.imagePath),
         rxRequired: !!m?.rx_required,
         listedAt: m?.published_at ?? m?.created_at ?? null,
+        variants,
+        inStock: variants.some((v) => v.inStock),
       };
     });
 
@@ -107,6 +139,22 @@ export async function getShopData(): Promise<ShopData> {
   } catch {
     return EMPTY;
   }
+}
+
+function cardVariants(rows: any[], stock: Record<string, boolean> | null): CardVariant[] {
+  const base = (v: any) => [v.option1, v.option2, v.option3].map(blank).filter(Boolean).join(" / ") || "Standard";
+  return rows.map((v) => {
+    const label = base(v);
+    const twins = rows.filter((w) => base(w) === label).length > 1;
+    const priceAmount = Number(v.price_amount) || 0;
+    return {
+      id: v.id as string,
+      label: twins ? `${label} · ${formatInr(priceAmount)}` : label,
+      priceAmount,
+      compareAtAmount: v.compare_at_amount == null ? null : Number(v.compare_at_amount),
+      inStock: stock ? stock[v.id] === true : true,
+    };
+  });
 }
 
 function newestFirst(a: ShopProduct, b: ShopProduct): number {
