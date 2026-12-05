@@ -1,0 +1,411 @@
+import { useEffect, useState } from 'react';
+import { useSaveSettings, useSettings } from '../lib/queries';
+import { useAuth } from '../lib/auth';
+import type { SellerIdentity } from '../lib/api';
+import { BlockSkeleton } from '../components/Skeleton';
+import { BRAND_NAME } from '../lib/brand';
+
+const EMPTY_SELLER: SellerIdentity = {
+  name: '',
+  gstin: '',
+  addressLine1: '',
+  addressLine2: '',
+  city: '',
+  state: '',
+  pincode: '',
+  phone: '',
+  returnAddressLine1: '',
+  returnCity: '',
+  returnState: '',
+  returnPincode: '',
+};
+
+/** GSTIN: state code + PAN + entity code + literal 'Z' + checksum. Mirrors the server check. */
+const GSTIN_RE = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+
+export default function Settings() {
+  const { role } = useAuth();
+  const canEdit = role === 'owner' || role === 'manager';
+
+  const { data: settings, isLoading: loading, error: loadError } = useSettings();
+  const saveSettings = useSaveSettings();
+  const [err, setErr] = useState('');
+  const [ok, setOk] = useState('');
+
+  const [gstRate, setGstRate] = useState('5');
+  const [taxInclusive, setTaxInclusive] = useState(true);
+  const [codEnabled, setCodEnabled] = useState(true);
+  const [codMin, setCodMin] = useState('200');
+  const [codMax, setCodMax] = useState('5000');
+  const [codAdvance, setCodAdvance] = useState('200');
+  const [shipRate, setShipRate] = useState('199');
+  const [freePrepaid, setFreePrepaid] = useState(true);
+  const [seller, setSeller] = useState<SellerIdentity>(EMPTY_SELLER);
+  const [returnsEnabled, setReturnsEnabled] = useState(true);
+  const [returnWindow, setReturnWindow] = useState('7');
+
+  const setSellerField = (k: keyof SellerIdentity) => (v: string) =>
+    setSeller((prev) => ({ ...prev, [k]: v }));
+  const gstinInvalid = !!seller.gstin && !GSTIN_RE.test(seller.gstin.toUpperCase());
+
+  // Seed once when settings first arrive — not on every background refetch, or an in-progress
+  // edit (e.g. after the window regains focus) would get silently overwritten mid-editing.
+  useEffect(() => {
+    if (!settings) return;
+    setGstRate(String(settings.tax.gstRate));
+    setTaxInclusive(settings.tax.inclusive);
+    setCodEnabled(settings.cod.enabled);
+    setCodMin(String(Math.round(settings.cod.minOrderAmount / 100)));
+    setCodMax(String(Math.round(settings.cod.maxOrderAmount / 100)));
+    setCodAdvance(String(Math.round(settings.cod.advanceAmount / 100)));
+    setShipRate(String(Math.round(settings.shipping.rateAmount / 100)));
+    setFreePrepaid(settings.shipping.freePrepaid);
+    setSeller({ ...EMPTY_SELLER, ...settings.seller });
+    setReturnsEnabled(settings.returns?.enabled ?? true);
+    setReturnWindow(String(settings.returns?.windowDays ?? 7));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!settings]);
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setErr('');
+    setOk('');
+    if (gstinInvalid) {
+      setErr('GSTIN looks invalid — Delhivery rejects consignments with a malformed GSTIN.');
+      return;
+    }
+    if (Number(codMin) > Number(codMax)) {
+      setErr('Min order value for COD can’t be greater than the max.');
+      return;
+    }
+    try {
+      await saveSettings.mutateAsync({
+        tax: { gstRate: Number(gstRate), inclusive: taxInclusive },
+        cod: {
+          enabled: codEnabled,
+          minOrderAmount: Math.round(Number(codMin) * 100),
+          maxOrderAmount: Math.round(Number(codMax) * 100),
+          advanceAmount: Math.round(Number(codAdvance) * 100),
+        },
+        shipping: { rateAmount: Math.round(Number(shipRate) * 100), freePrepaid },
+        seller: { ...seller, gstin: seller.gstin.toUpperCase() },
+        returns: { enabled: returnsEnabled, windowDays: Number(returnWindow) },
+      });
+      setOk('Settings saved.');
+    } catch (e2) {
+      setErr(String(e2));
+    }
+  }
+
+  const saving = saveSettings.isPending;
+
+  if (loading) {
+    return (
+      <>
+        <div className="topbar">
+          <h1>Settings</h1>
+        </div>
+        <BlockSkeleton lines={6} />
+      </>
+    );
+  }
+
+  return (
+    <>
+      <div className="topbar">
+        <h1>Settings</h1>
+        {/* Outside the disabled <fieldset> now, so the two guards it used to inherit — read-only
+            access and an in-flight save — are stated here instead. */}
+        {canEdit && (
+          <div className="topbar-actions">
+            <button className="btn btn-primary" form="settings-form" disabled={saving}>
+              {saving ? 'Saving…' : 'Save changes'}
+            </button>
+          </div>
+        )}
+      </div>
+      {(err || loadError) && <div className="err">{err || String(loadError)}</div>}
+      {ok && <div className="ok">{ok}</div>}
+      {!canEdit && (
+        <p className="muted">You have read-only access. Ask an owner or manager to make changes.</p>
+      )}
+
+      <fieldset disabled={!canEdit || saving} style={{ border: 'none', padding: 0, margin: 0 }}>
+        <form id="settings-form" onSubmit={save}>
+          <div className="card" style={{ padding: 24, marginBottom: 16 }}>
+            <h3 style={{ marginTop: 0 }}>Tax (GST)</h3>
+            <div className="row">
+              <div className="field">
+                <label>GST rate %</label>
+                <input
+                  className="input"
+                  type="number"
+                  step="0.1"
+                  min="0"
+                  max="100"
+                  value={gstRate}
+                  onChange={(e) => setGstRate(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="field">
+                <label>Prices are</label>
+                <select
+                  value={taxInclusive ? 'incl' : 'excl'}
+                  onChange={(e) => setTaxInclusive(e.target.value === 'incl')}
+                >
+                  <option value="incl">Tax-inclusive</option>
+                  <option value="excl">Tax-exclusive</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div className="card" style={{ padding: 24, marginBottom: 16 }}>
+            <h3 style={{ marginTop: 0 }}>Cash on delivery</h3>
+            <div className="row">
+              <div className="field">
+                <label>COD available</label>
+                <select
+                  value={codEnabled ? 'yes' : 'no'}
+                  onChange={(e) => setCodEnabled(e.target.value === 'yes')}
+                >
+                  <option value="yes">Enabled</option>
+                  <option value="no">Disabled</option>
+                </select>
+              </div>
+              <div className="field">
+                <label>Min order value for COD ₹</label>
+                <input
+                  className="input"
+                  type="number"
+                  min="0"
+                  value={codMin}
+                  onChange={(e) => setCodMin(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="field">
+                <label>Max order value for COD ₹</label>
+                <input
+                  className="input"
+                  type="number"
+                  min="0"
+                  value={codMax}
+                  onChange={(e) => setCodMax(e.target.value)}
+                  required
+                />
+              </div>
+            </div>
+            <div className="row">
+              <div className="field">
+                <label>COD advance paid online ₹</label>
+                <input
+                  className="input"
+                  type="number"
+                  min="0"
+                  value={codAdvance}
+                  onChange={(e) => setCodAdvance(e.target.value)}
+                  required
+                />
+                <span className="muted" style={{ fontSize: 13 }}>
+                  Charged via Razorpay before a COD order is confirmed; the courier only collects
+                  the remainder. Set to 0 to accept COD on trust with no upfront payment.
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="card" style={{ padding: 24, marginBottom: 16 }}>
+            <h3 style={{ marginTop: 0 }}>Shipping</h3>
+            <div className="row">
+              <div className="field">
+                <label>Standard shipping rate ₹</label>
+                <input
+                  className="input"
+                  type="number"
+                  min="0"
+                  value={shipRate}
+                  onChange={(e) => setShipRate(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="field">
+                <label>Free shipping on prepaid</label>
+                <select
+                  value={freePrepaid ? 'yes' : 'no'}
+                  onChange={(e) => setFreePrepaid(e.target.value === 'yes')}
+                >
+                  <option value="yes">Yes</option>
+                  <option value="no">No</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div className="card" style={{ padding: 24, marginBottom: 16 }}>
+            <h3 style={{ marginTop: 0 }}>Seller of record</h3>
+            <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>
+              Printed on shipping labels and sent to Delhivery on every consignment. A valid GSTIN
+              is required for e-waybill shipments (order value above ₹50,000).
+            </p>
+            <div className="row">
+              <div className="field">
+                <label>Legal / trade name</label>
+                <input
+                  className="input"
+                  value={seller.name}
+                  onChange={(e) => setSellerField('name')(e.target.value)}
+                  placeholder={BRAND_NAME}
+                />
+              </div>
+              <div className="field">
+                <label>GSTIN</label>
+                <input
+                  className="input"
+                  value={seller.gstin}
+                  onChange={(e) => setSellerField('gstin')(e.target.value.toUpperCase())}
+                  placeholder="21ABCDE1234F1Z5"
+                  maxLength={15}
+                  aria-invalid={gstinInvalid}
+                />
+                {gstinInvalid && <span className="err-inline">Not a valid 15-character GSTIN</span>}
+              </div>
+              <div className="field">
+                <label>Phone</label>
+                <input
+                  className="input"
+                  value={seller.phone}
+                  onChange={(e) => setSellerField('phone')(e.target.value)}
+                />
+              </div>
+            </div>
+            <div className="row">
+              <div className="field">
+                <label>Address line 1</label>
+                <input
+                  className="input"
+                  value={seller.addressLine1}
+                  onChange={(e) => setSellerField('addressLine1')(e.target.value)}
+                />
+              </div>
+              <div className="field">
+                <label>Address line 2</label>
+                <input
+                  className="input"
+                  value={seller.addressLine2}
+                  onChange={(e) => setSellerField('addressLine2')(e.target.value)}
+                />
+              </div>
+            </div>
+            <div className="row">
+              <div className="field">
+                <label>City</label>
+                <input
+                  className="input"
+                  value={seller.city}
+                  onChange={(e) => setSellerField('city')(e.target.value)}
+                />
+              </div>
+              <div className="field">
+                <label>State</label>
+                <input
+                  className="input"
+                  value={seller.state}
+                  onChange={(e) => setSellerField('state')(e.target.value)}
+                />
+              </div>
+              <div className="field">
+                <label>PIN code</label>
+                <input
+                  className="input"
+                  value={seller.pincode}
+                  onChange={(e) => setSellerField('pincode')(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="card" style={{ padding: 24, marginBottom: 16 }}>
+            <h3 style={{ marginTop: 0 }}>Returns</h3>
+            <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>
+              Where reverse pickups are delivered back to. Leave blank to reuse the seller address
+              above. Delhivery{' '}
+              {settings?.delhivery?.configured ? (
+                <>
+                  is connected (pickup location{' '}
+                  <b>{settings.delhivery.pickupLocation ?? 'not set'}</b>) — approvals book a reverse
+                  pickup automatically.
+                </>
+              ) : (
+                <>is not configured — returns will be approved for manual collection.</>
+              )}
+            </p>
+            <div className="row">
+              <div className="field">
+                <label>Returns accepted</label>
+                <select
+                  value={returnsEnabled ? 'yes' : 'no'}
+                  onChange={(e) => setReturnsEnabled(e.target.value === 'yes')}
+                >
+                  <option value="yes">Enabled</option>
+                  <option value="no">Disabled</option>
+                </select>
+              </div>
+              <div className="field">
+                <label>Return window (days from delivery)</label>
+                <input
+                  className="input"
+                  type="number"
+                  min="0"
+                  max="90"
+                  value={returnWindow}
+                  onChange={(e) => setReturnWindow(e.target.value)}
+                  required
+                />
+              </div>
+            </div>
+            <div className="row">
+              <div className="field">
+                <label>Return address line 1</label>
+                <input
+                  className="input"
+                  value={seller.returnAddressLine1}
+                  onChange={(e) => setSellerField('returnAddressLine1')(e.target.value)}
+                  placeholder="Same as seller address"
+                />
+              </div>
+              <div className="field">
+                <label>City</label>
+                <input
+                  className="input"
+                  value={seller.returnCity}
+                  onChange={(e) => setSellerField('returnCity')(e.target.value)}
+                />
+              </div>
+              <div className="field">
+                <label>State</label>
+                <input
+                  className="input"
+                  value={seller.returnState}
+                  onChange={(e) => setSellerField('returnState')(e.target.value)}
+                />
+              </div>
+              <div className="field">
+                <label>PIN code</label>
+                <input
+                  className="input"
+                  value={seller.returnPincode}
+                  onChange={(e) =>
+                    setSellerField('returnPincode')(e.target.value.replace(/\D/g, '').slice(0, 6))
+                  }
+                />
+              </div>
+            </div>
+          </div>
+
+        </form>
+      </fieldset>
+    </>
+  );
+}

@@ -1,0 +1,515 @@
+import { useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { useOrder, useOrderAction } from '../lib/queries';
+import { api } from '../lib/api';
+import { payBadge } from './Orders';
+import { DetailSkeleton } from '../components/Skeleton';
+import OrderNotifications from '../components/OrderNotifications';
+import { BRAND_NAME } from '../lib/brand';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
+const inr = (p: number) => '₹' + Math.round(p / 100).toLocaleString('en-IN');
+
+const esc = (v: unknown) =>
+  String(v ?? '').replace(/[&<>"]/g, (c) => `&${{ '&': 'amp', '<': 'lt', '>': 'gt', '"': 'quot' }[c]};`);
+
+/**
+ * Delhivery's packing-slip payload has no fixed shape across account types, so render the known
+ * header fields and fall back to a readable dump of the rest rather than dropping data.
+ */
+function labelHtml(waybill: string, data: Record<string, unknown>): string {
+  const field = (k: string) => data[k];
+  const rows = Object.entries(data)
+    .filter(([, v]) => v !== null && v !== '' && typeof v !== 'object')
+    .map(([k, v]) => `<tr><th>${esc(k.replace(/_/g, ' '))}</th><td>${esc(v)}</td></tr>`)
+    .join('');
+  return `<!doctype html><html><head><meta charset="utf-8"><title>Label ${esc(waybill)}</title>
+<style>
+ body{font:13px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;padding:24px;color:#111}
+ h1{font-size:20px;margin:0 0 4px} .awb{font:700 22px/1.2 monospace;letter-spacing:.08em;margin:0 0 16px}
+ .box{border:2px solid #111;border-radius:6px;padding:16px;margin-bottom:16px}
+ table{border-collapse:collapse;width:100%} th,td{text-align:left;padding:4px 8px;border-bottom:1px solid #e5e5e5;vertical-align:top}
+ th{width:38%;text-transform:capitalize;color:#555;font-weight:600}
+ @media print{ .noprint{display:none} }
+</style></head><body>
+ <div class="box">
+  <h1>${esc(field('seller_name') ?? BRAND_NAME)}</h1>
+  <p class="awb">AWB ${esc(waybill)}</p>
+  <p><b>To:</b> ${esc(field('name'))}<br>${esc(field('address'))}<br>${esc(field('destination_city') ?? '')} — ${esc(field('pin'))}<br>${esc(field('phone'))}</p>
+  <p><b>Order:</b> ${esc(field('order_id') ?? field('oid'))} · <b>Mode:</b> ${esc(field('pt'))} · <b>COD:</b> ${esc(field('cod_amount') ?? '0')}</p>
+ </div>
+ <table>${rows}</table>
+ <p class="noprint"><button onclick="window.print()">Print</button></p>
+</body></html>`;
+}
+
+/** api.ts throws `Error("409: {json}")` — pull the error code back out for a readable message. */
+function errorCode(e: unknown): string | null {
+  const match = /^\d+:\s*(\{.*\})$/s.exec(e instanceof Error ? e.message : String(e));
+  if (!match?.[1]) return null;
+  try {
+    return (JSON.parse(match[1]) as { error?: string }).error ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export default function OrderDetail() {
+  const { id } = useParams();
+  const { data: order, error: loadError } = useOrder(id);
+  const orderAction = useOrderAction(id);
+  const [err, setErr] = useState('');
+  const [ok, setOk] = useState('');
+
+  const [carrier, setCarrier] = useState('Delhivery');
+  const [trackingNumber, setTrackingNumber] = useState('');
+  const [trackingUrl, setTrackingUrl] = useState('');
+  const [refundAmount, setRefundAmount] = useState('');
+  const [refundReason, setRefundReason] = useState('');
+
+  async function act(action: string, body: unknown, done: string) {
+    setErr('');
+    setOk('');
+    try {
+      await orderAction.mutateAsync({ action, body });
+      setOk(done);
+    } catch (e) {
+      setErr(String(e));
+    }
+  }
+
+  /**
+   * The resend endpoint answers 422 with a reason when a send is refused rather than failing, so
+   * surface that reason instead of a raw status code. "Skipped" is the common one and it is
+   * always actionable: opted out, no phone, or blocked by the test-recipient allowlist.
+   */
+  async function resendNotification(event: string, label: string) {
+    setErr('');
+    setOk('');
+    try {
+      await orderAction.mutateAsync({ action: 'notifications/resend', body: { event } });
+      setOk(`${label} sent on WhatsApp.`);
+    } catch (e) {
+      const code = errorCode(e);
+      if (code === 'skipped') {
+        setErr(`${label} was not sent. The customer has opted out, has no usable phone number, or is outside the test-recipient allowlist.`);
+      } else if (code === 'not_configured') {
+        setErr('WhatsApp is not configured on this environment.');
+      } else if (code === 'failed') {
+        setErr(`WhatsApp rejected ${label}. Open the message log for the exact reason.`);
+      } else {
+        setErr(String(e));
+      }
+    }
+  }
+
+  async function bookDelhivery() {
+    setErr('');
+    setOk('');
+    try {
+      const res = (await orderAction.mutateAsync({ action: 'fulfillment/delhivery', body: {} })) as {
+        waybill: string;
+      };
+      setOk(`Booked with Delhivery · AWB ${res.waybill}`);
+    } catch (e) {
+      const code = errorCode(e);
+      if (code === 'already_fulfilled') {
+        setErr('This order already has a shipment — no second waybill was booked.');
+      } else if (code === 'booking_in_progress') {
+        setErr('A booking for this order is already in progress.');
+      } else if (code === 'delhivery_not_configured') {
+        setErr('Delhivery is not configured — set the API token and pickup location.');
+      } else {
+        setErr(String(e));
+      }
+    }
+  }
+
+  async function cancelShipment() {
+    setErr('');
+    setOk('');
+    try {
+      const res = (await orderAction.mutateAsync({ action: 'fulfillment/cancel', body: {} })) as {
+        waybill: string;
+      };
+      setOk(`Delhivery shipment ${res.waybill} cancelled — the order is unfulfilled again.`);
+    } catch (e) {
+      const code = errorCode(e);
+      if (code === 'delhivery_cancel_failed') {
+        setErr(
+          'Delhivery would not cancel this waybill — it has most likely already been picked up. Handle it as an RTO instead.',
+        );
+      } else if (code === 'already_delivered') {
+        setErr('This order is already delivered — process a return instead of a cancellation.');
+      } else if (code === 'no_delhivery_shipment') {
+        setErr('This order has no Delhivery shipment to cancel.');
+      } else {
+        setErr(String(e));
+      }
+    }
+  }
+
+  /** Opens Delhivery's packing-slip data in a print-ready window. */
+  async function printLabel() {
+    setErr('');
+    setOk('');
+    try {
+      const slip = await api.get<{ waybill: string; data: Record<string, unknown> }>(
+        `/v1/admin/orders/${id}/label`,
+      );
+      const w = window.open('', '_blank', 'width=820,height=980');
+      if (!w) {
+        setErr('Allow pop-ups to print the shipping label.');
+        return;
+      }
+      w.document.write(labelHtml(slip.waybill, slip.data));
+      w.document.close();
+      w.focus();
+    } catch (e) {
+      const code = errorCode(e);
+      if (code === 'no_delhivery_shipment') setErr('Book the shipment before printing a label.');
+      else if (code === 'label_not_ready') setErr('Delhivery has not generated this label yet — try again shortly.');
+      else setErr(String(e));
+    }
+  }
+
+  async function syncTracking() {
+    setErr('');
+    setOk('');
+    try {
+      const res = (await orderAction.mutateAsync({ action: 'tracking/sync', body: {} })) as {
+        outcome: string;
+        deliveryStatus?: string;
+        carrierStatus?: string;
+      };
+      if (res.outcome === 'updated') {
+        setOk(`Delhivery: ${res.carrierStatus} → ${String(res.deliveryStatus).replace(/_/g, ' ')}`);
+      } else if (res.outcome === 'unchanged') {
+        setOk(`No change · Delhivery reports "${res.carrierStatus}"`);
+      } else {
+        setOk('Delhivery has no scan data for this waybill yet.');
+      }
+    } catch (e) {
+      const code = errorCode(e);
+      if (code === 'no_delhivery_shipment') {
+        setErr('This order has no Delhivery shipment to track.');
+      } else if (code === 'delhivery_not_configured') {
+        setErr('Delhivery is not configured — set the API token and pickup location.');
+      } else {
+        setErr(String(e));
+      }
+    }
+  }
+
+  const busy = orderAction.isPending;
+
+  if (!order) {
+    return (
+      <>
+        <div className="topbar">
+          <h1>Order</h1>
+        </div>
+        {loadError ? (
+          <div className="err">{String(loadError)}</div>
+        ) : (
+          <DetailSkeleton />
+        )}
+      </>
+    );
+  }
+
+  const addr = order.shippingAddress ?? {};
+  const canFulfil = order.status === 'open' && order.fulfillmentStatus === 'unfulfilled';
+  const canDeliver = order.status === 'open' && order.deliveryStatus !== 'delivered';
+  const canCancel = order.status === 'open' && order.deliveryStatus === 'not_shipped';
+  const canRefund =
+    (order.paymentStatus === 'paid' || order.paymentStatus === 'partially_refunded') &&
+    order.paymentMethod === 'prepaid';
+  // Only Delhivery shipments can be polled — manual carrier entries have no API behind them.
+  const hasDelhiveryShipment = (order.fulfillments ?? []).some(
+    (f: any) => f.carrier === 'Delhivery' && f.trackingNumber,
+  );
+
+  return (
+    <>
+      <div className="topbar">
+        <h1>
+          {order.orderNumber}{' '}
+          <span className={`badge ${payBadge(order.paymentStatus)}`}>
+            {String(order.paymentStatus).replace(/_/g, ' ')}
+          </span>{' '}
+          <span className="badge draft">{String(order.deliveryStatus).replace(/_/g, ' ')}</span>
+        </h1>
+        <Link className="btn btn-ghost" to="/orders">
+          ← Orders
+        </Link>
+      </div>
+
+      {err && <div className="err">{err}</div>}
+      {ok && <div className="ok">{ok}</div>}
+
+      <div className="detail-grid">
+        <div>
+          <div className="card" style={{ padding: 20, marginBottom: 16 }}>
+            <h3 style={{ marginTop: 0 }}>Items</h3>
+            <table>
+              <tbody>
+                {order.items.map((i: any) => (
+                  <tr key={i.id}>
+                    <td>
+                      <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+                        <div>
+                          {i.productTitle}
+                          <div className="muted">{i.variantTitle}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="tabular">{i.quantity}×</td>
+                    <td className="tabular">{inr(i.totalAmount)}</td>
+                  </tr>
+                ))}
+                <tr>
+                  <td>
+                    <b>Total</b>
+                    <div className="muted">
+                      {order.discountAmount > 0 &&
+                        `incl. −${inr(order.discountAmount)} discount · `}
+                      {order.shippingAmount > 0
+                        ? `${inr(order.shippingAmount)} shipping`
+                        : 'free shipping'}
+                    </div>
+                  </td>
+                  <td />
+                  <td className="tabular">
+                    <b>{inr(order.totalAmount)}</b>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div className="card" style={{ padding: 20 }}>
+            <h3 style={{ marginTop: 0 }}>Timeline</h3>
+            <ul className="events">
+              {order.events.map((e: any) => (
+                <li key={e.id}>
+                  <span className="muted">
+                    {new Date(e.createdAt).toLocaleString('en-IN', {
+                      day: 'numeric',
+                      month: 'short',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                  </span>{' '}
+                  — {e.message ?? e.type}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+
+        <div>
+          <div className="card" style={{ padding: 20, marginBottom: 16 }}>
+            <h3 style={{ marginTop: 0 }}>Customer</h3>
+            <p className="muted" style={{ margin: 0 }}>
+              {addr.name}
+              <br />
+              {addr.line1}
+              {addr.line2 ? `, ${addr.line2}` : ''}
+              <br />
+              {addr.city}, {addr.state} — {addr.pincode}
+              <br />
+              {order.phone} {order.email && <>· {order.email}</>}
+            </p>
+            <p style={{ marginBottom: 0 }}>
+              {order.paymentMethod === 'cod' ? (
+                <b>COD — collect {inr(order.codAmount)}</b>
+              ) : (
+                <b>Prepaid</b>
+              )}
+            </p>
+          </div>
+
+          <OrderNotifications
+            orderId={id}
+            optedOut={!!order.customerOptedOutOfWhatsapp}
+            onResend={resendNotification}
+            busy={orderAction.isPending}
+          />
+
+          {canFulfil && (
+            <div className="card" style={{ padding: 20, marginBottom: 16 }}>
+              <h3 style={{ marginTop: 0 }}>Fulfil</h3>
+              <button className="btn btn-primary" disabled={busy} onClick={bookDelhivery}>
+                Auto-book with Delhivery
+              </button>
+              <p className="muted" style={{ fontSize: 13, margin: '10px 0' }}>
+                or enter tracking manually
+              </p>
+              <div className="field">
+                <label>Carrier</label>
+                <input
+                  className="input"
+                  value={carrier}
+                  onChange={(e) => setCarrier(e.target.value)}
+                />
+              </div>
+              <div className="field">
+                <label>Tracking number</label>
+                <input
+                  className="input"
+                  value={trackingNumber}
+                  onChange={(e) => setTrackingNumber(e.target.value)}
+                />
+              </div>
+              <div className="field">
+                <label>Tracking URL (optional)</label>
+                <input
+                  className="input"
+                  value={trackingUrl}
+                  onChange={(e) => setTrackingUrl(e.target.value)}
+                  placeholder="https://…"
+                />
+              </div>
+              <button
+                className="btn"
+                disabled={busy || !carrier}
+                onClick={() =>
+                  act(
+                    'fulfillment',
+                    {
+                      carrier,
+                      trackingNumber: trackingNumber || null,
+                      trackingUrl: trackingUrl || null,
+                    },
+                    'Marked as shipped',
+                  )
+                }
+              >
+                Mark shipped
+              </button>
+            </div>
+          )}
+
+          {(order.returns ?? []).length > 0 && (
+            <div className="card" style={{ padding: 20, marginBottom: 16 }}>
+              <h3 style={{ marginTop: 0 }}>Returns</h3>
+              {(order.returns as any[]).map((r) => (
+                <p key={r.id} style={{ margin: '0 0 8px' }}>
+                  <Link to={`/returns/${r.id}`}>
+                    {String(r.status).replace(/_/g, ' ')} · {inr(r.refundAmount)}
+                  </Link>
+                  <span className="muted"> · {r.reason.replace(/_/g, ' ')}</span>
+                </p>
+              ))}
+            </div>
+          )}
+
+          <div className="card" style={{ padding: 20, marginBottom: 16 }}>
+            <h3 style={{ marginTop: 0 }}>Actions</h3>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {hasDelhiveryShipment && (
+                <>
+                  <button className="btn" disabled={busy} onClick={syncTracking}>
+                    Refresh tracking
+                  </button>
+                  <button className="btn" disabled={busy} onClick={printLabel}>
+                    Print label
+                  </button>
+                  {order.deliveryStatus !== 'delivered' && (
+                    <button
+                      className="btn btn-danger"
+                      disabled={busy}
+                      onClick={() => {
+                        if (confirm('Cancel this Delhivery shipment? The waybill will be voided.')) {
+                          void cancelShipment();
+                        }
+                      }}
+                    >
+                      Cancel shipment
+                    </button>
+                  )}
+                </>
+              )}
+              {canDeliver && (
+                <button
+                  className="btn"
+                  disabled={busy}
+                  onClick={() =>
+                    act(
+                      'deliver',
+                      {},
+                      order.paymentMethod === 'cod'
+                        ? 'Delivered — COD collected'
+                        : 'Marked delivered',
+                    )
+                  }
+                >
+                  Mark delivered{order.paymentMethod === 'cod' ? ' + collect COD' : ''}
+                </button>
+              )}
+              {canCancel && (
+                <button
+                  className="btn btn-danger"
+                  disabled={busy}
+                  onClick={() => {
+                    if (confirm('Cancel this order and restock inventory?')) {
+                      void act('cancel', {}, 'Order cancelled & restocked');
+                    }
+                  }}
+                >
+                  Cancel order
+                </button>
+              )}
+            </div>
+          </div>
+
+          {canRefund && (
+            <div className="card" style={{ padding: 20 }}>
+              <h3 style={{ marginTop: 0 }}>Refund (owner/manager)</h3>
+              <div className="row">
+                <div className="field">
+                  <label>Amount ₹</label>
+                  <input
+                    className="input"
+                    type="number"
+                    value={refundAmount}
+                    onChange={(e) => setRefundAmount(e.target.value)}
+                    placeholder={String(Math.round(order.totalAmount / 100))}
+                  />
+                </div>
+                <div className="field">
+                  <label>Reason</label>
+                  <input
+                    className="input"
+                    value={refundReason}
+                    onChange={(e) => setRefundReason(e.target.value)}
+                  />
+                </div>
+              </div>
+              <button
+                className="btn btn-danger"
+                disabled={busy || !refundAmount}
+                onClick={() => {
+                  if (confirm(`Refund ₹${refundAmount}?`)) {
+                    void act(
+                      'refund',
+                      {
+                        amount: Math.round(Number(refundAmount) * 100),
+                        reason: refundReason || undefined,
+                      },
+                      'Refund recorded',
+                    );
+                  }
+                }}
+              >
+                Refund
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}

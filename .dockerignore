@@ -1,0 +1,38 @@
+# Build context is the repo root (see apps/api/Dockerfile).
+
+# Never bake secrets into an image layer. .env.prod holds live Razorpay and
+# Supabase service-role credentials — these belong in the host's env var UI.
+.env
+.env.*
+!.env.example
+
+# Reinstalled inside the image by `pnpm install`; copying host node_modules also
+# risks importing darwin-arm64 binaries into a linux image.
+node_modules
+**/node_modules
+
+# Build output — the API runs from TypeScript source via tsx.
+.next
+**/.next
+dist
+**/dist
+.turbo
+**/.turbo
+*.tsbuildinfo
+**/*.tsbuildinfo
+
+.git
+.github
+.vercel
+**/.vercel
+.claude
+
+# NOTE: every workspace member declared in pnpm-workspace.yaml ("apps/*",
+# "packages/*") must stay in the context. Dropping apps/storefront or packages/ui
+# removes importers the lockfile knows about, and `--frozen-lockfile` then fails
+# with ERR_PNPM_OUTDATED_LOCKFILE. Source-only is cheap; leave them in.
+
+# Genuinely unused by the API container.
+design-system
+docs
+*.jpeg

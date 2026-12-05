@@ -1,0 +1,193 @@
+# Render Blueprint for a store's API and MCP services.
+#
+# TEMPLATE: the /new-client skill replaces every `STORE-` name prefix and `example.com` domain below.
+# Do not deploy it as is.
+#
+# Create it: Render dashboard -> New -> Blueprint -> pick this client's repo.
+# Render reads this file and provisions the service; secrets are NOT stored here.
+#
+# Only NODE_ENV and the CORS origins are declared. Everything else (Supabase,
+# Razorpay, Delhivery, Resend, WhatsApp) is marked sync:false, which means Render
+# prompts for it instead of reading it from the repo. Fastest way to fill them:
+# open the service -> Environment -> "Add from .env" and paste .env.prod.
+services:
+  - type: web
+    # Render matches Blueprint services by name: once a service exists, never rename it here, or Render
+    # provisions a duplicate instead of renaming. Pick the name once per client.
+    name: STORE-api
+    runtime: docker
+    dockerfilePath: ./apps/api/Dockerfile
+    # Build context is the repo root — the API needs the whole pnpm workspace,
+    # because @store/* export raw TypeScript and are run through tsx.
+    dockerContext: .
+    # Not `free`: a sleeping instance takes ~20s to wake, which times out the MCP service's
+    # calls (20s budget) and slows the storefront's first visitor and payment webhooks.
+    plan: starter
+    # Closest region to the customer base (INR pricing, Delhivery, MSG91).
+    region: singapore
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+
+      # Feeds the API's CORS allowlist (apps/api/src/index.ts). If these are wrong,
+      # the browser blocks every admin and storefront request even when the API is up.
+      #
+      # APP_BASE_URL is single-valued on purpose: order emails and the WhatsApp
+      # "Track your order" buttons deep-link into it, so it has to be the canonical
+      # customer-facing origin, not a list. The `www.` alias is derived automatically.
+      - key: APP_BASE_URL
+        value: https://example.com
+      - key: ADMIN_BASE_URL
+        value: https://admin.example.com
+      # The vercel.app hostnames stay reachable and keep working as a fallback if the
+      # custom domains ever have to be pulled — they only need CORS, nothing links to them.
+      - key: EXTRA_CORS_ORIGINS
+        value: https://STORE-storefront.vercel.app,https://STORE-admin.vercel.app
+
+      # Authenticates the storefront cache purge the API fires after an admin write
+      # (apps/api/src/lib/storefront-cache.ts). Must be byte-identical to the storefront's
+      # REVALIDATE_SECRET on Vercel. Unset, the purge is skipped and the catalogue can be up
+      # to CATALOG_MAX_STALE_SECONDS behind an edit — see GO-LIVE.md §2.1.
+      # Store identity: emails, sender name, order numbers, Meta event URLs. See docs/CLIENT-SETUP.md.
+      - key: BRAND_NAME
+        value: Store
+      - key: BRAND_SITE_URL
+        value: https://example.com
+      - key: BRAND_EMAIL_TAGLINE
+        value: ""
+      - key: ORDER_NUMBER_PREFIX
+        value: ORD
+      # Product editor vocabulary: generic | apparel | jewellery | furniture | beauty | health. See docs/CLIENT-SETUP.md.
+      - key: CATALOG_PROFILE
+        value: generic
+
+      - key: REVALIDATE_SECRET
+        sync: false
+
+      # Lets the MCP service (STORE-mcp) act as a staff member on a read-only allowlist of
+      # admin routes (apps/api/src/lib/auth.ts). Unset = MCP access is off. Must match the MCP service.
+      - key: MCP_SERVICE_SECRET
+        sync: false
+
+      # Secrets — set in the dashboard, never in this file.
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
+      - key: DELHIVERY_API_TOKEN
+        sync: false
+      - key: DELHIVERY_BASE_URL
+        sync: false
+      - key: DELHIVERY_PICKUP_LOCATION
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: EMAIL_REPLY_TO
+        sync: false
+      - key: BRAND_LOGO_URL
+        sync: false
+      - key: WHATSAPP_PHONE_NUMBER_ID
+        sync: false
+      - key: WHATSAPP_WABA_ID
+        sync: false
+      - key: WHATSAPP_APP_ID
+        sync: false
+      - key: WHATSAPP_ACCESS_TOKEN
+        sync: false
+      - key: WHATSAPP_APP_SECRET
+        sync: false
+      - key: WHATSAPP_VERIFY_TOKEN
+        sync: false
+
+      # Meta Conversions API (apps/api/src/lib/meta-capi.ts). Both must be present or every
+      # server-side conversion is silently skipped — `configured()` returns null and the
+      # sends become no-ops, with no error anywhere. They are declared here only so the
+      # requirement is visible; the values live in the dashboard.
+      #
+      # META_CAPI_TEST_CODE is deliberately absent: setting it routes events to Events
+      # Manager > Test Events instead of the live dataset, which is exactly wrong in prod.
+      - key: META_PIXEL_ID
+        sync: false
+      - key: META_CAPI_TOKEN
+        sync: false
+
+      # Server-side PostHog events (apps/api/src/lib/posthog.ts): order_confirmed,
+      # payment_failed_server and api_error. Unset = silently skipped, same as the Meta pair above.
+      - key: POSTHOG_KEY
+        sync: false
+      - key: POSTHOG_HOST
+        value: https://us.i.posthog.com
+
+      # Phone-OTP login: Supabase calls /v1/auth/hooks/send-sms, we deliver via MSG91.
+      # Without these, phone sign-in fails closed (customers see "couldn't send the
+      # code") — email OTP is unaffected. See docs/auth-otp.md.
+      - key: SUPABASE_SEND_SMS_HOOK_SECRET
+        sync: false
+      - key: MSG91_AUTH_KEY
+        sync: false
+      - key: MSG91_OTP_TEMPLATE_ID
+        sync: false
+      - key: MSG91_SENDER_ID
+        sync: false
+      - key: MSG91_OTP_VAR_NAME
+        sync: false
+      - key: MSG91_TEST_RECIPIENTS
+        sync: false
+
+  # Remote MCP server, three endpoints (see apps/mcp/README.md):
+  #   https://mcp.example.com/mcp          store admin connects Claude (staff OAuth)
+  #   https://mcp.example.com/shop/mcp     any shopper's assistant, no sign-in
+  #   https://mcp.example.com/account/mcp  a shopper's assistant on their account (email-code OAuth)
+  # It never touches the database: everything goes through the API above.
+  - type: web
+    name: STORE-mcp
+    runtime: docker
+    dockerfilePath: ./apps/mcp/Dockerfile
+    dockerContext: .
+    # Not `free`: a sleeping instance makes Claude's first connector call time out.
+    plan: starter
+    region: singapore
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MCP_PUBLIC_URL
+        value: https://mcp.example.com
+      - key: API_URL
+        value: https://api.example.com
+      # Must be byte-identical to the API service's MCP_SERVICE_SECRET (`openssl rand -hex 32`).
+      - key: MCP_SERVICE_SECRET
+        sync: false
+      # Signs the OAuth tokens this service issues. Different from the one above; rotating it signs everyone out.
+      - key: MCP_SIGNING_SECRET
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      # Publishable key (sb_publishable_...), the same one the storefront uses. Verifies an admin's
+      # password and sends/checks a shopper's email sign-in code at the consent screens.
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      # Where cart links and product links point.
+      - key: STOREFRONT_URL
+        value: https://example.com
+      - key: BRAND_NAME
+        value: Store
+      # Apparel stores only: enables recommend_size and the size chart (needs src/sizes.ts to match the catalogue).
+      - key: FEATURE_SIZE_ADVISOR
+        value: "false"
+      # Optional: public base for product images (defaults to the Supabase product-media bucket).
+      - key: MEDIA_CDN_URL
+        sync: false
