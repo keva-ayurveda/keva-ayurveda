@@ -164,6 +164,15 @@ export interface SellerIdentity {
   returnPincode: string;
 }
 
+/** A store-wide feature switch (Settings → Features). Declared by the API; owners flip them. */
+export interface FeatureFlag {
+  key: string;
+  label: string;
+  description: string;
+  enabled: boolean;
+  updatedAt: string | null;
+}
+
 export interface AdminSettings {
   tax: { gstRate: number; inclusive: boolean };
   cod: { enabled: boolean; minOrderAmount: number; maxOrderAmount: number; advanceAmount: number };

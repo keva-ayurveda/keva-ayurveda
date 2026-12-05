@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { db, schema } from '@store/db';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { loadFeatureFlags } from '../lib/feature-flags';
 
 /** Public catalog endpoints (read-only). Storefront may also read Supabase directly via RLS. */
 export async function catalogRoutes(app: FastifyInstance) {
@@ -40,6 +41,15 @@ export async function catalogRoutes(app: FastifyInstance) {
    * `inventory_levels` is staff-only under RLS so the anon client cannot read it. A variant with
    * no inventory row has nothing to sell, the same rule the cart and checkout apply.
    */
+  /**
+   * Store-wide feature switches ({ cod: false, ... }), so the storefront can hide what the store
+   * doesn't offer. Not secret. The API enforces every flag itself; this is only for display.
+   */
+  app.get('/v1/features', async (_req, reply) => {
+    reply.header('cache-control', 'public, max-age=30, s-maxage=60');
+    return { features: await loadFeatureFlags() };
+  });
+
   app.get('/v1/catalog/stock', async (_req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
     const rows = await db

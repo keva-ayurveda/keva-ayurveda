@@ -820,6 +820,17 @@ export const settings = pgTable('settings', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow(),
 });
 
+/**
+ * Store-wide feature switches (declared in @store/core FEATURE_FLAGS). Not secret: anon may read
+ * them. Written only through the admin API (owner only, audited).
+ */
+export const featureFlags = pgTable('feature_flags', {
+  key: text('key').primaryKey(),
+  enabled: boolean('enabled').notNull().default(false),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedBy: uuid('updated_by'),
+});
+
 export const shippingRates = pgTable('shipping_rates', {
   id: uuid('id').primaryKey().defaultRandom(),
   name: text('name').notNull(),
