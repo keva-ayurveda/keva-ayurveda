@@ -1,0 +1,14 @@
+# gitleaks config, picked up automatically by `gitleaks git .` in CI.
+# Keeps every default rule; only adds narrow allowlists for known false positives.
+[extend]
+useDefault = true
+
+# render.yaml lists environment variable *names* (`- key: MSG91_TEST_RECIPIENTS`) with no value;
+# the values live in the Render dashboard. The generic-api-key rule reads "key: <LONG_NAME>" as a
+# secret. Only a bare upper-case name on a `- key:` line is allowed; any `value:` line is still scanned.
+[[allowlists]]
+description = "render.yaml env var names are not secrets"
+condition = "AND"
+paths = ['''(^|/)render\.yaml$''']
+regexTarget = "line"
+regexes = ['''^\s*-\s*key:\s*[A-Z][A-Z0-9_]*\s*$''']
