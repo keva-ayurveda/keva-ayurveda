@@ -3,7 +3,7 @@
 # Does NOT touch Supabase, Render, Vercel or GitHub unless --create-repo is passed.
 #
 #   scripts/new-client.sh --slug acme --name "Acme Co" --domain acme.com \
-#       [--prefix ACM] [--owner TheCoderHouse] [--profile generic|apparel|jewellery|furniture|beauty] [--dir ~/Developer/CODERHOUSE] [--create-repo]
+#       [--prefix ACM] [--owner TheCoderHouse] [--profile generic|apparel|jewellery|furniture|beauty|health] [--dir ~/Developer/CODERHOUSE] [--create-repo]
 set -euo pipefail
 
 # SSH host alias (~/.ssh/config) that pins the thecoderhouse-group key; see docs/CLIENT-SETUP.md.

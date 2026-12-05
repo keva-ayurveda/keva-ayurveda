@@ -31,3 +31,6 @@ pnpm-debug.log*
 # Claude Code scratch. `.claude/worktrees/` holds full nested checkouts — committing one
 # would pull a second copy of the repo into history.
 .claude/worktrees/
+
+# Vercel CLI project link (per machine)
+.vercel/

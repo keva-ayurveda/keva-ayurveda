@@ -3,7 +3,7 @@
  * (a product has up to three variant option axes, `option1..3`, named per product); a profile only
  * decides what those axes are called and which suggestions, types and attributes the admin offers.
  *
- *   CATALOG_PROFILE       generic | apparel | jewellery | furniture | beauty   (default generic)
+ *   CATALOG_PROFILE       generic | apparel | jewellery | furniture | beauty | health   (default generic)
  *   CATALOG_PROFILE_JSON  optional JSON merged over the preset, e.g.
  *                         {"options":[{"name":"Volume"}],"types":["Perfume"]}
  *

@@ -13,7 +13,7 @@ Everything store-specific is an environment variable or a file the client owns. 
 | `BRAND_EMAIL_TAGLINE` | Footer line under emails, e.g. `7-day returns · Made in India` | blank |
 | `BRAND_COLOR_INK` / `_ACCENT` / `_BG` | Email colours | `#1C1917` / `#A16207` / `#FAFAF9` |
 | `ORDER_NUMBER_PREFIX` / `ORDER_NUMBER_START` | `ORD-1001` style order numbers | `ORD` / `1001` |
-| `CATALOG_PROFILE` | Product editor vocabulary: `generic`, `apparel`, `jewellery`, `furniture`, `beauty` | `generic` |
+| `CATALOG_PROFILE` | Product editor vocabulary: `generic`, `apparel`, `jewellery`, `furniture`, `beauty`, `health` | `generic` |
 | `CATALOG_PROFILE_JSON` | Optional JSON merged over the preset (see below) | blank |
 | `EMAIL_FROM` | Sender, on a Resend-verified domain | `BRAND_NAME <orders@host>` |
 
@@ -26,11 +26,11 @@ The database and API are industry-neutral. A product has up to **three variant o
 store, plus a price, SKU and stock per variant. A *catalogue profile* decides what the product editor calls
 those axes and what it suggests:
 
-| Axis | Role in the editor | Apparel | Jewellery | Furniture | Beauty |
-|---|---|---|---|---|---|
-| 1 | one row per value, own price/stock/SKU | Size | Size | Size | Size (ml) |
-| 2 | group that owns its images (optional) | Colour | Metal | Finish | Variant |
-| 3 | extra attribute of the group (optional) | Fabric | Stone | Material | - |
+| Axis | Role in the editor | Apparel | Jewellery | Furniture | Beauty | Health |
+|---|---|---|---|---|---|---|
+| 1 | one row per value, own price/stock/SKU | Size | Size | Size | Size (ml) | Pack size |
+| 2 | group that owns its images (optional) | Colour | Metal | Finish | Variant | Variant |
+| 3 | extra attribute of the group (optional) | Fabric | Stone | Material | - | - |
 
 Presets live in `packages/core/src/catalog-profiles/`; pick one with `CATALOG_PROFILE`. To reshape without code,
 set `CATALOG_PROFILE_JSON`, e.g. `{"options":[{"name":"Volume","suggestions":["50 ml","100 ml"]}],"types":["Perfume"]}`

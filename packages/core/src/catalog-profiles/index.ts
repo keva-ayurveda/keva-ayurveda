@@ -2,9 +2,10 @@ import { generic, type CatalogProfile } from '../catalog-profile';
 import { apparel } from './apparel';
 import { beauty } from './beauty';
 import { furniture } from './furniture';
+import { health } from './health';
 import { jewellery } from './jewellery';
 
-export const PROFILES: Record<string, CatalogProfile> = { generic, apparel, jewellery, furniture, beauty };
+export const PROFILES: Record<string, CatalogProfile> = { generic, apparel, jewellery, furniture, beauty, health };
 
 /**
  * Resolve the active profile from a preset id plus optional JSON overrides. Overrides replace whole
