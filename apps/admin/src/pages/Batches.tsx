@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from 'react';
+import { ArrowLeft, CalendarClock, CalendarX, Layers, type LucideIcon } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   inventoryErrorMessage,
@@ -17,10 +18,10 @@ import './inventory.css';
 
 type Tab = BatchListParams['state'];
 
-const TABS: { label: string; value: Tab }[] = [
-  { label: 'Expiring soon', value: 'expiring' },
-  { label: 'Expired', value: 'expired' },
-  { label: 'All', value: 'all' },
+const TABS: { label: string; value: Tab; icon: LucideIcon }[] = [
+  { label: 'Expiring soon', value: 'expiring', icon: CalendarClock },
+  { label: 'Expired', value: 'expired', icon: CalendarX },
+  { label: 'All', value: 'all', icon: Layers },
 ];
 
 const DAY_OPTIONS = [30, 60, 90, 180, 365];
@@ -93,7 +94,8 @@ export default function Batches() {
         <h1>Batches</h1>
         <div className="topbar-actions">
           <Link className="btn btn-ghost" to="/inventory">
-            ← Inventory
+            <ArrowLeft size={15} aria-hidden="true" />
+            Inventory
           </Link>
           <Link className="btn btn-primary" to="/inventory/receive">
             Receive stock
@@ -111,6 +113,7 @@ export default function Batches() {
               aria-pressed={tab === t.value}
               onClick={() => setParam('state', t.value === 'expiring' ? '' : t.value)}
             >
+              <t.icon size={14} aria-hidden="true" />
               {t.label}
             </button>
           ))}

@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { X } from 'lucide-react';
 import { createPortal } from 'react-dom';
 
 const FOCUSABLE =
@@ -99,7 +100,7 @@ export default function Dialog({
             disabled={busy}
             onClick={() => closeRef.current()}
           >
-            ×
+            <X size={18} aria-hidden="true" />
           </button>
         </div>
         {children}

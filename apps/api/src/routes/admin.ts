@@ -57,6 +57,7 @@ import { inventoryAdminRoutes } from './admin-inventory';
 import { reportAdminRoutes } from './admin-reports';
 import { prescriptionAdminRoutes } from './admin-prescriptions';
 import { reconciliationAdminRoutes } from './admin-reconciliation';
+import { FOREIGN_MEDIA_ERROR, foreignMediaUrls } from '../lib/media-url';
 
 /** Orders with a Delhivery booking mid-flight — blocks a double-click from minting two waybills. */
 const bookingInFlight = new Set<string>();
@@ -608,6 +609,9 @@ export async function adminRoutes(app: FastifyInstance) {
       return reply.code(400).send({ error: 'invalid', details: parsed.error.flatten() });
     }
     const input = parsed.data;
+    // New images must come from the store's own media storage (see lib/media-url.ts).
+    const foreign = foreignMediaUrls((input.media ?? []).map((m) => m.url));
+    if (foreign.length) return reply.code(400).send({ ...FOREIGN_MEDIA_ERROR, urls: foreign });
     // The GST rate decides what customers are charged: setting one is an owner decision
     // (settings.payment), like the store rate. A manager's product uses the store rate.
     if (input.taxRateBps != null && !(await requirePermission(req, reply, 'settings.payment'))) return reply;
@@ -691,6 +695,18 @@ export async function adminRoutes(app: FastifyInstance) {
     if (!body.success) return reply.code(400).send({ error: 'invalid' });
 
     const { metafields, collectionIds, tags, media, ...fields } = body.data;
+    // New images must come from the store's own media storage; images the product already has stay allowed.
+    if (media?.length) {
+      const current = await db
+        .select({ url: schema.productMedia.storagePath })
+        .from(schema.productMedia)
+        .where(eq(schema.productMedia.productId, req.params.id));
+      const foreign = foreignMediaUrls(
+        media.map((m) => m.url),
+        current.map((c) => c.url),
+      );
+      if (foreign.length) return reply.code(400).send({ ...FOREIGN_MEDIA_ERROR, urls: foreign });
+    }
     const patch: Record<string, unknown> = { ...fields, updatedAt: new Date() };
     if (tags !== undefined) patch.tags = cleanTags(tags) ?? [];
     if (fields.status === 'active') patch.publishedAt = new Date();

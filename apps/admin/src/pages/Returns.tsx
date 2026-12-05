@@ -1,16 +1,17 @@
 import { useState } from 'react';
+import { CircleCheck, Inbox, PackageCheck, RotateCcw, TriangleExclamationPoint, Truck, type LucideIcon } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useReturns } from '../lib/queries';
 import type { ReturnStatus } from '../lib/api';
 import { TableCardSkeleton } from '../components/Skeleton';
 
-const FILTERS: { label: string; q: string }[] = [
-  { label: 'Needs action', q: 'requested' },
-  { label: 'Approved', q: 'approved' },
-  { label: 'In transit', q: 'in_transit' },
-  { label: 'Received', q: 'received' },
-  { label: 'Refunded', q: 'refunded' },
-  { label: 'All', q: '' },
+const FILTERS: { label: string; q: string; icon: LucideIcon }[] = [
+  { label: 'Needs action', q: 'requested', icon: TriangleExclamationPoint },
+  { label: 'Approved', q: 'approved', icon: CircleCheck },
+  { label: 'In transit', q: 'in_transit', icon: Truck },
+  { label: 'Received', q: 'received', icon: PackageCheck },
+  { label: 'Refunded', q: 'refunded', icon: RotateCcw },
+  { label: 'All', q: '', icon: Inbox },
 ];
 
 const inr = (p: number) => '₹' + Math.round(p / 100).toLocaleString('en-IN');
@@ -41,13 +42,16 @@ export default function Returns() {
     <>
       <div className="topbar">
         <h1>Returns</h1>
-        <div className="filters">
+        <div className="filters" role="group" aria-label="Filter returns">
           {FILTERS.map((f) => (
             <button
               key={f.label}
+              type="button"
               className={`btn ${filter === f.q ? 'btn-primary' : 'btn-ghost'}`}
+              aria-pressed={filter === f.q}
               onClick={() => setFilter(f.q)}
             >
+              <f.icon size={14} aria-hidden="true" />
               {f.label}
             </button>
           ))}

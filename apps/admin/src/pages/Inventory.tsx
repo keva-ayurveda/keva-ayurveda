@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useId, useState } from 'react';
+import { Boxes, CircleCheck, PackageX, TrendingDown, X, type LucideIcon } from 'lucide-react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   downloadInventoryCsv,
@@ -19,11 +20,11 @@ import './inventory.css';
 
 const COLS = ['Product', 'Status', 'On hand', 'Available', 'Committed', 'Unavailable', 'Next expiry', ''];
 
-const TABS: { label: string; value: StockStatus }[] = [
-  { label: 'All', value: 'all' },
-  { label: 'Low', value: 'low' },
-  { label: 'Out', value: 'out' },
-  { label: 'In stock', value: 'in_stock' },
+const TABS: { label: string; value: StockStatus; icon: LucideIcon }[] = [
+  { label: 'All', value: 'all', icon: Boxes },
+  { label: 'Low', value: 'low', icon: TrendingDown },
+  { label: 'Out', value: 'out', icon: PackageX },
+  { label: 'In stock', value: 'in_stock', icon: CircleCheck },
 ];
 
 function isStatus(v: string | null): v is StockStatus {
@@ -148,7 +149,7 @@ export default function Inventory() {
         <div className="ok inv-flash" role="status">
           <span>{flash}</span>
           <button type="button" className="inv-flash-x" aria-label="Dismiss message" onClick={() => setFlash('')}>
-            ×
+            <X size={16} aria-hidden="true" />
           </button>
         </div>
       )}
@@ -237,6 +238,7 @@ export default function Inventory() {
               aria-pressed={status === t.value}
               onClick={() => setParam('status', t.value)}
             >
+              <t.icon size={14} aria-hidden="true" />
               {t.label}
             </button>
           ))}

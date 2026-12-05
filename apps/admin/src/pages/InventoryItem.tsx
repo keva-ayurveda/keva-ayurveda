@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from 'react';
+import { ArrowLeft, X } from 'lucide-react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   BATCH_NUMBER_MAX,
@@ -76,7 +77,8 @@ export default function InventoryItem() {
         <div className="topbar">
           <h1>Stock</h1>
           <Link className="btn btn-ghost" to="/inventory">
-            ← Inventory
+            <ArrowLeft size={15} aria-hidden="true" />
+            Inventory
           </Link>
         </div>
         {error ? (
@@ -113,7 +115,8 @@ export default function InventoryItem() {
         </div>
         <div className="topbar-actions">
           <Link className="btn btn-ghost" to="/inventory">
-            ← Inventory
+            <ArrowLeft size={15} aria-hidden="true" />
+            Inventory
           </Link>
           <Link className="btn btn-ghost" to={`/products/${v.productId}`}>
             Product
@@ -128,7 +131,7 @@ export default function InventoryItem() {
         <div className="ok inv-flash" role="status">
           <span>{flash}</span>
           <button type="button" className="inv-flash-x" aria-label="Dismiss message" onClick={() => setFlash('')}>
-            ×
+            <X size={16} aria-hidden="true" />
           </button>
         </div>
       )}

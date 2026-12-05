@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { X } from 'lucide-react';
 
 const Chevron = (
   <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
@@ -67,7 +68,7 @@ export default function TagInput({
         <span className="pill" key={`${t}-${i}`}>
           {t}
           <button type="button" className="pill-x" onClick={() => remove(i)} aria-label={`Remove ${t}`}>
-            ×
+            <X size={13} aria-hidden="true" />
           </button>
         </span>
       ))}

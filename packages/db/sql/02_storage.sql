@@ -3,11 +3,14 @@
 -- Size and type limits are enforced by Storage itself, so a stolen staff session (or a bug in the
 -- admin's client-side checks) cannot park a 500 MB file or an HTML/SVG page on our public domain.
 -- SVG is deliberately NOT allowed in the public buckets: an SVG served from a public bucket can
--- carry script (stored XSS on the storage origin). Images: 5 MB; PDFs: 10 MB.
+-- carry script (stored XSS on the storage origin). Brand images: 5 MB; PDFs: 10 MB.
+-- product-media: 2 MB and no GIF. The admin compresses every product image to WebP (max 1600px,
+-- normally 50-400 KB) before upload (apps/admin/src/lib/upload.ts), so anything heavier did not
+-- come through the admin. Keeps the storefront fast whatever path a file takes.
 -- On re-run, limits are refreshed but `public` is left as it is (a deliberate manual change sticks).
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types) values
-  ('product-media', 'product-media', true,  5242880,
-    array['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif']),
+  ('product-media', 'product-media', true,  2097152,
+    array['image/webp', 'image/jpeg', 'image/png', 'image/avif']),
   ('brand',         'brand',         true,  5242880,
     array['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif']),
   ('invoices',      'invoices',      false, 10485760, array['application/pdf']),
