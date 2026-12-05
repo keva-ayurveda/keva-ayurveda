@@ -1,6 +1,6 @@
 # Render Blueprint for a store's API and MCP services.
 #
-# TEMPLATE: the /new-client skill replaces every `STORE-` name prefix and `example.com` domain below.
+# TEMPLATE: the /new-client skill replaces every `keva-ayurveda-` name prefix and `kevaayurveda.com` domain below.
 # Do not deploy it as is.
 #
 # Create it: Render dashboard -> New -> Blueprint -> pick this client's repo.
@@ -14,7 +14,7 @@ services:
   - type: web
     # Render matches Blueprint services by name: once a service exists, never rename it here, or Render
     # provisions a duplicate instead of renaming. Pick the name once per client.
-    name: STORE-api
+    name: keva-ayurveda-api
     runtime: docker
     dockerfilePath: ./apps/api/Dockerfile
     # Build context is the repo root — the API needs the whole pnpm workspace,
@@ -38,13 +38,13 @@ services:
       # "Track your order" buttons deep-link into it, so it has to be the canonical
       # customer-facing origin, not a list. The `www.` alias is derived automatically.
       - key: APP_BASE_URL
-        value: https://example.com
+        value: https://www.kevaayurveda.com
       - key: ADMIN_BASE_URL
-        value: https://admin.example.com
+        value: https://admin.kevaayurveda.com
       # The vercel.app hostnames stay reachable and keep working as a fallback if the
       # custom domains ever have to be pulled — they only need CORS, nothing links to them.
       - key: EXTRA_CORS_ORIGINS
-        value: https://STORE-storefront.vercel.app,https://STORE-admin.vercel.app
+        value: https://keva-ayurveda.vercel.app,https://keva-ayurveda-admin.vercel.app
 
       # Authenticates the storefront cache purge the API fires after an admin write
       # (apps/api/src/lib/storefront-cache.ts). Must be byte-identical to the storefront's
@@ -52,21 +52,21 @@ services:
       # to CATALOG_MAX_STALE_SECONDS behind an edit — see GO-LIVE.md §2.1.
       # Store identity: emails, sender name, order numbers, Meta event URLs. See docs/CLIENT-SETUP.md.
       - key: BRAND_NAME
-        value: Store
+        value: "Keva Ayurveda"
       - key: BRAND_SITE_URL
-        value: https://example.com
+        value: https://www.kevaayurveda.com
       - key: BRAND_EMAIL_TAGLINE
         value: ""
       - key: ORDER_NUMBER_PREFIX
-        value: ORD
+        value: KEVA
       # Product editor vocabulary: generic | apparel | jewellery | furniture | beauty | health. See docs/CLIENT-SETUP.md.
       - key: CATALOG_PROFILE
-        value: generic
+        value: health
 
       - key: REVALIDATE_SECRET
         sync: false
 
-      # Lets the MCP service (STORE-mcp) act as a staff member on a read-only allowlist of
+      # Lets the MCP service (keva-ayurveda-mcp) act as a staff member on a read-only allowlist of
       # admin routes (apps/api/src/lib/auth.ts). Unset = MCP access is off. Must match the MCP service.
       - key: MCP_SERVICE_SECRET
         sync: false
@@ -147,12 +147,12 @@ services:
         sync: false
 
   # Remote MCP server, three endpoints (see apps/mcp/README.md):
-  #   https://mcp.example.com/mcp          store admin connects Claude (staff OAuth)
-  #   https://mcp.example.com/shop/mcp     any shopper's assistant, no sign-in
-  #   https://mcp.example.com/account/mcp  a shopper's assistant on their account (email-code OAuth)
+  #   https://mcp.kevaayurveda.com/mcp          store admin connects Claude (staff OAuth)
+  #   https://mcp.kevaayurveda.com/shop/mcp     any shopper's assistant, no sign-in
+  #   https://mcp.kevaayurveda.com/account/mcp  a shopper's assistant on their account (email-code OAuth)
   # It never touches the database: everything goes through the API above.
   - type: web
-    name: STORE-mcp
+    name: keva-ayurveda-mcp
     runtime: docker
     dockerfilePath: ./apps/mcp/Dockerfile
     dockerContext: .
@@ -165,9 +165,9 @@ services:
       - key: NODE_ENV
         value: production
       - key: MCP_PUBLIC_URL
-        value: https://mcp.example.com
+        value: https://mcp.kevaayurveda.com
       - key: API_URL
-        value: https://api.example.com
+        value: https://api.kevaayurveda.com
       # Must be byte-identical to the API service's MCP_SERVICE_SECRET (`openssl rand -hex 32`).
       - key: MCP_SERVICE_SECRET
         sync: false
@@ -182,9 +182,9 @@ services:
         sync: false
       # Where cart links and product links point.
       - key: STOREFRONT_URL
-        value: https://example.com
+        value: https://www.kevaayurveda.com
       - key: BRAND_NAME
-        value: Store
+        value: "Keva Ayurveda"
       # Apparel stores only: enables recommend_size and the size chart (needs src/sizes.ts to match the catalogue).
       - key: FEATURE_SIZE_ADVISOR
         value: "false"
