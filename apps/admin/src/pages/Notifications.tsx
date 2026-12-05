@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Bell, Receipt, Star, TriangleExclamationPoint, Undo2, Users, type LucideIcon } from 'lucide-react';
 import type { ActivityType, AdminNotification } from '../lib/api';
 import { useBellFeed, useMarkAllNotificationsRead, useNotifications } from '../lib/queries';
 import NotificationRow, { TYPE_META } from '../components/NotificationRow';
@@ -14,19 +15,20 @@ const PAGE_LIMIT = 200;
 
 interface Filter {
   label: string;
+  icon: LucideIcon;
   /** Empty means "no type filter" — the server treats an absent list as everything. */
   types: ActivityType[];
 }
 
-const ALL: Filter = { label: 'All', types: [] };
+const ALL: Filter = { label: 'All', icon: Bell, types: [] };
 
 const FILTERS: Filter[] = [
   ALL,
-  { label: 'Orders', types: ['order_placed', 'order_cancelled'] },
-  { label: 'Returns', types: ['return_requested'] },
-  { label: 'Reviews', types: ['review_submitted'] },
-  { label: 'Customers', types: ['customer_signup', 'newsletter_signup'] },
-  { label: 'Issues', types: ['message_failed'] },
+  { label: 'Orders', icon: Receipt, types: ['order_placed', 'order_cancelled'] },
+  { label: 'Returns', icon: Undo2, types: ['return_requested'] },
+  { label: 'Reviews', icon: Star, types: ['review_submitted'] },
+  { label: 'Customers', icon: Users, types: ['customer_signup', 'newsletter_signup'] },
+  { label: 'Issues', icon: TriangleExclamationPoint, types: ['message_failed'] },
 ];
 
 /** Day headings, so a long list reads as a diary rather than one undifferentiated column. */
@@ -84,13 +86,16 @@ export default function Notifications() {
         </button>
       </div>
 
-      <div className="filters" style={{ marginBottom: 16 }}>
+      <div className="filters" role="group" aria-label="Filter activity" style={{ marginBottom: 16 }}>
         {FILTERS.map((f) => (
           <button
             key={f.label}
-            className={`btn ${f.label === active.label ? 'btn-primary' : ''}`}
+            type="button"
+            className={`btn ${f.label === active.label ? 'btn-primary' : 'btn-ghost'}`}
+            aria-pressed={f.label === active.label}
             onClick={() => setActive(f)}
           >
+            <f.icon size={14} aria-hidden="true" />
             {f.label}
           </button>
         ))}

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { CircleCheck, CircleX, FileClock, Inbox, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { TableCardSkeleton } from '../components/Skeleton';
@@ -22,11 +23,11 @@ import {
  * prescriptions are health data. Each file opens through a 60-second link that the server audits.
  */
 
-const TABS: { label: string; value: PrescriptionFilter }[] = [
-  { label: 'To review', value: 'pending' },
-  { label: 'Approved', value: 'approved' },
-  { label: 'Rejected', value: 'rejected' },
-  { label: 'All', value: 'all' },
+const TABS: { label: string; value: PrescriptionFilter; icon: LucideIcon }[] = [
+  { label: 'To review', value: 'pending', icon: FileClock },
+  { label: 'Approved', value: 'approved', icon: CircleCheck },
+  { label: 'Rejected', value: 'rejected', icon: CircleX },
+  { label: 'All', value: 'all', icon: Inbox },
 ];
 
 const MODES: { value: PrescriptionMode; label: string; help: string }[] = [
@@ -114,15 +115,18 @@ export default function Prescriptions() {
     <>
       <div className="topbar">
         <h1>Prescriptions</h1>
-        <div className="filters">
+        <div className="filters" role="group" aria-label="Filter prescriptions">
           {TABS.map((t) => (
             <button
               key={t.value}
+              type="button"
               className={`btn ${tab === t.value ? 'btn-primary' : 'btn-ghost'}`}
+              aria-pressed={tab === t.value}
               onClick={() => setTab(t.value)}
             >
+              <t.icon size={14} aria-hidden="true" />
               {t.label}
-              {t.value !== 'all' && counts ? ` (${counts[t.value]})` : ''}
+              {t.value !== 'all' && counts && <span className="filter-count">{counts[t.value]}</span>}
             </button>
           ))}
         </div>
