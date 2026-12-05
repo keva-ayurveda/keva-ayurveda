@@ -13,6 +13,7 @@ import {
   eyebrow,
   heading,
   itemsTable,
+  itemsText,
   paragraph,
   row,
   shell,
@@ -76,9 +77,7 @@ export function renderOrderCancelled(d: OrderCancelledData): {
       : `Nothing was charged, so there's nothing to refund.`,
     `If this wasn't meant to happen, reply to this email and we'll put it right.`,
     ``,
-    ...d.items.map(
-      (i) => `  ${i.quantity}× ${i.productTitle}${i.variantTitle ? ` (${i.variantTitle})` : ''}`,
-    ),
+    ...itemsText(d.items),
     ...textFooter(),
   ].join('\n');
 

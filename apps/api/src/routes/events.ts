@@ -21,6 +21,15 @@
  * The residual risk is somebody inflating ViewContent counts. That is worth accepting for the
  * attribution the endpoint buys back; the alternative — signing every event — would need a
  * shared secret in a public bundle, which is not a secret.
+ *
+ * ── Consent ──
+ *
+ * DPDP makes advertising tracking opt-in, and the server copy is tracking just as much as the
+ * browser one. Nothing is forwarded unless the body says `consent: { ads: true }`, which
+ * packages/analytics sets from the shopper's banner answer (ServerEventBody). A client that
+ * omits it — a stale bundle, or a beacon written by hand — sends nothing to Meta: the failure
+ * mode is lost attribution, never tracking without consent. On a sensitive catalogue
+ * meta-capi.ts additionally strips product ids, search terms and the URL path.
  */
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -46,6 +55,8 @@ const bodySchema = z.object({
   /** Meta's own first-party ids, read from document.cookie by the beacon. */
   fbp: z.string().max(200).optional(),
   fbc: z.string().max(500).optional(),
+  /** The shopper's banner answer for advertising. Absent means no consent. */
+  consent: z.object({ ads: z.boolean() }).optional(),
 });
 
 export async function eventRoutes(app: FastifyInstance) {
@@ -63,6 +74,9 @@ export async function eventRoutes(app: FastifyInstance) {
       // 204 on a malformed body as well: this is a beacon, the browser ignores the response,
       // and a 400 would only fill the logs with noise from stale clients after a deploy.
       if (!body.success) return reply.code(204).send();
+      // Same silent 204 for "no consent": the browser cannot act on it, and a 4xx would only
+      // look like a bug in every devtools Network tab of a shopper who said no.
+      if (body.data.consent?.ads !== true) return reply.code(204).send();
 
       /**
        * `req.ip` is Render's load balancer — Fastify is constructed without `trustProxy`, the
@@ -93,6 +107,7 @@ export async function eventRoutes(app: FastifyInstance) {
             userAgent: (req.headers['user-agent'] as string | undefined) ?? null,
             fbp: body.data.fbp ?? null,
             fbc: body.data.fbc ?? null,
+            adsConsent: true,
           },
         },
         req.log,
