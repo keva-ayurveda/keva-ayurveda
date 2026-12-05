@@ -35,7 +35,7 @@ export function QuickAddButton({
   variants: CardVariant[];
   inStock: boolean;
 }) {
-  const { addItem } = useCart();
+  const { addItem, cart } = useCart();
   const [status, setStatus] = useState<Status>(inStock && variants.length > 0 ? "idle" : "soldout");
   const [message, setMessage] = useState("");
   /** What the live region says; only set by an add, so a card that renders sold out stays quiet. */
@@ -97,6 +97,21 @@ export function QuickAddButton({
   const soldOut = status === "soldout";
   const single = variants.length === 1 ? variants[0]! : null;
 
+  /** Units of this product already in the cart (any variant), shown as a badge that goes up with each add. */
+  const ids = new Set(variants.map((v) => v.id));
+  const inCart = (cart?.lines ?? []).reduce((n, l) => (ids.has(l.variantId) ? n + l.quantity : n), 0);
+  const inCartLabel = inCart > 0 ? `, ${inCart} in cart` : "";
+  const badge =
+    inCart > 0 ? (
+      <span
+        key={inCart}
+        aria-hidden
+        className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-sage px-1 text-[11px] font-bold tabular-nums leading-none text-forest-950 ring-2 ring-white motion-safe:animate-in motion-safe:zoom-in-50 motion-safe:duration-200"
+      >
+        {inCart > 99 ? "99+" : inCart}
+      </span>
+    ) : null;
+
   const buttonClass = cn(
     "relative grid size-11 shrink-0 cursor-pointer place-items-center rounded-full transition-[background-color,color,border-color,scale] duration-200 ease-out",
     "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-500 active:scale-95",
@@ -124,24 +139,27 @@ export function QuickAddButton({
   return (
     <div className="relative z-20 shrink-0">
       {soldOut ? (
-        <button type="button" disabled aria-label={`${title} is sold out`} title="Sold out" className={buttonClass}>
+        <button type="button" disabled aria-label={`${title} is sold out${inCartLabel}`} title="Sold out" className={buttonClass}>
           {icon}
+          {badge}
         </button>
       ) : single ? (
         <button
           type="button"
           onClick={() => status !== "adding" && void add(single)}
-          aria-label={`Add ${title} to cart`}
+          aria-label={`Add ${title} to cart${inCartLabel}`}
           aria-busy={status === "adding"}
           title="Add to cart"
           className={buttonClass}
         >
           {icon}
+          {badge}
         </button>
       ) : (
         <Popover.Root open={open} onOpenChange={setOpen}>
-          <Popover.Trigger aria-label={`Add ${title} to cart: choose an option`} title="Add to cart" className={buttonClass}>
+          <Popover.Trigger aria-label={`Add ${title} to cart: choose an option${inCartLabel}`} title="Add to cart" className={buttonClass}>
             {icon}
+            {badge}
           </Popover.Trigger>
           <Popover.Portal>
             <Popover.Positioner side="top" align="end" sideOffset={10} collisionPadding={12} className="z-50">
