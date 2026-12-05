@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, GripVertical, ImagePlus, Info, Link as LinkIcon, X } from 'lucide-react';
 import type { MediaItem } from '../lib/api';
 import { swatchHex } from './SwatchSelect';
 import { ACCEPT_ATTR, UPLOAD_RULES, importProductImageFromUrl, uploadProductImage } from '../lib/upload';
@@ -28,6 +29,8 @@ export default function MediaManager({
   const [busy, setBusy] = useState<Record<string, number>>({}); // colour -> in-flight uploads
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [drag, setDrag] = useState<{ colour: string; from: number; over: number } | null>(null);
+  // The group whose upload tile has files from the computer hovering over it (visual state only).
+  const [fileOver, setFileOver] = useState<string | null>(null);
   const fileInputs = useRef<Record<string, HTMLInputElement | null>>({});
 
   // Live ref to media so sequential uploads append onto the latest list, not a stale closure.
@@ -94,8 +97,8 @@ export default function MediaManager({
 
   if (colours.length === 0) {
     return (
-      <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-        Add a {groupName} in the variants above to attach images.
+      <p className="muted" style={{ margin: 0, fontSize: 'var(--fs-base)' }}>
+        Add a {groupName} under Variants &amp; stock to attach images.
       </p>
     );
   }
@@ -107,17 +110,20 @@ export default function MediaManager({
         const items = media.map((m, i) => ({ m, i })).filter(({ m }) => (m.color ?? '') === colour);
         const draft = drafts[colour] ?? '';
         const uploading = busy[colour] ?? 0;
+        const key = colour || 'all';
         return (
           <div className="media-group" key={colour}>
-            <div className="media-group-head">
-              {colour && <span className="sw" style={{ background: swatchHex(colour) }} />}
-              <span>{colour || 'Product images'}</span>
-              <span className="muted" style={{ fontWeight: 400 }}>
-                {items.length} image{items.length === 1 ? '' : 's'}
-              </span>
-            </div>
+            {(colour || colours.length > 1) && (
+              <div className="media-group-head">
+                {colour && <span className="sw" style={{ background: swatchHex(colour) }} />}
+                <span>{colour || 'Product images'}</span>
+                <span className="media-count">
+                  {items.length} image{items.length === 1 ? '' : 's'}
+                </span>
+              </div>
+            )}
 
-            <div className="media-grid">
+            <div className={`media-grid${items.length === 0 ? ' is-empty' : ''}`}>
               {items.map(({ m, i }, li) => {
                 const dragging = drag?.colour === colour && drag.from === li;
                 const dropTarget = drag?.colour === colour && drag.over === li && drag.from !== li;
@@ -142,44 +148,80 @@ export default function MediaManager({
                     title="Drag to reorder"
                   >
                     <img src={m.url} alt={m.alt ?? colour} loading="lazy" draggable={false} />
-                    <span className="media-grip" aria-hidden>
-                      ⠿
+                    {li === 0 && <span className="media-main">Main</span>}
+                    <span className="media-grip" aria-hidden="true">
+                      <GripVertical size={14} />
                     </span>
+                    {/* Keyboard reordering: the same move as a drag, one place at a time. */}
+                    <div className="media-tools">
+                      <button
+                        type="button"
+                        className="media-tool"
+                        onClick={() => reorder(colour, li, li - 1)}
+                        disabled={li === 0}
+                        aria-label={`Move image ${li + 1} earlier`}
+                        title="Move earlier"
+                      >
+                        <ChevronLeft size={15} aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        className="media-tool"
+                        onClick={() => reorder(colour, li, li + 1)}
+                        disabled={li === items.length - 1}
+                        aria-label={`Move image ${li + 1} later`}
+                        title="Move later"
+                      >
+                        <ChevronRight size={15} aria-hidden="true" />
+                      </button>
+                    </div>
                     <button
                       type="button"
                       className="media-x"
                       onClick={() => removeAt(i)}
-                      aria-label="Remove image"
+                      aria-label={`Remove image ${li + 1}`}
+                      title="Remove"
                     >
-                      ×
+                      <X size={14} aria-hidden="true" />
                     </button>
                   </div>
                 );
               })}
 
-              {/* Upload tile — click to pick files from the computer. */}
+              {/* Upload tile — click to pick files from the computer, or drop them on it. */}
               <button
                 type="button"
-                className="media-uploadtile"
+                className={`media-uploadtile${fileOver === colour ? ' is-over' : ''}${uploading > 0 ? ' is-busy' : ''}`}
                 onClick={() => fileInputs.current[colour]?.click()}
                 onDragOver={(e) => {
                   // Files dragged in from the computer (thumbnail reordering is handled on the thumbs).
-                  if (!drag && e.dataTransfer.types.includes('Files')) e.preventDefault();
+                  if (!drag && e.dataTransfer.types.includes('Files')) {
+                    e.preventDefault();
+                    if (fileOver !== colour) setFileOver(colour);
+                  }
                 }}
+                onDragLeave={() => setFileOver((c) => (c === colour ? null : c))}
                 onDrop={(e) => {
+                  setFileOver(null);
                   if (drag || e.dataTransfer.files.length === 0) return;
                   e.preventDefault();
                   void upload(colour, e.dataTransfer.files);
                 }}
                 disabled={uploading > 0}
-                aria-describedby={`media-rules-${colour || 'all'}`}
+                aria-describedby={`media-rules-${key}`}
               >
                 {uploading > 0 ? (
-                  <span className="media-upnote">Uploading {uploading}…</span>
+                  <>
+                    <span className="spin" aria-hidden="true" />
+                    <span className="media-upnote">Uploading {uploading}…</span>
+                  </>
                 ) : (
                   <>
-                    <span className="media-upplus">+</span>
-                    <span className="media-upnote">Upload</span>
+                    <ImagePlus size={items.length === 0 ? 22 : 20} aria-hidden="true" />
+                    <span className="media-upnote">{fileOver === colour ? 'Drop to upload' : 'Add images'}</span>
+                    {items.length === 0 && fileOver !== colour && (
+                      <span className="media-upsub">No images yet. Choose files, or drop them here.</span>
+                    )}
                   </>
                 )}
               </button>
@@ -196,36 +238,40 @@ export default function MediaManager({
                   e.target.value = '';
                 }}
               />
-
-              {items.length === 0 && uploading === 0 && <div className="media-empty">No images yet</div>}
             </div>
 
-            <p className="muted media-rules" id={`media-rules-${colour || 'all'}`} style={{ margin: '0 0 8px', fontSize: 12 }}>
+            <p className="media-rules" id={`media-rules-${key}`}>
+              <Info size={13} aria-hidden="true" />
               {UPLOAD_RULES}
             </p>
 
             {errors[colour] && (
-              <div className="err" role="alert" style={{ margin: '0 0 8px', whiteSpace: 'pre-line' }}>
+              <div className="err" role="alert" style={{ margin: '0 0 var(--s-3)', whiteSpace: 'pre-line' }}>
                 {errors[colour]}
               </div>
             )}
 
             <div className="media-add">
-              <input
-                className="input"
-                placeholder="…or paste an image link (https://…) to import it"
-                value={draft}
-                onChange={(e) => setDraft(colour, e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    void addUrl(colour);
-                  }
-                }}
-              />
+              <label className="search-field media-link">
+                <LinkIcon size={15} aria-hidden="true" />
+                <input
+                  className="input"
+                  inputMode="url"
+                  aria-label={`Import an image from a link${colour ? ` for ${colour}` : ''}`}
+                  placeholder="Or paste an image link (https://…) to import it"
+                  value={draft}
+                  onChange={(e) => setDraft(colour, e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      void addUrl(colour);
+                    }
+                  }}
+                />
+              </label>
               <button
                 type="button"
-                className="btn btn-ghost btn-sm"
+                className="btn"
                 onClick={() => void addUrl(colour)}
                 disabled={!isUrl(draft) || uploading > 0}
               >
