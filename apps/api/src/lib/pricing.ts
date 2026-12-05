@@ -12,6 +12,7 @@ import {
   type ResolvedDiscount,
   type Totals,
 } from '@store/core';
+import { countCustomerRedemptions, type RedemptionCustomer } from './discount-redemptions';
 
 export interface StoreConfig {
   gstRateBps: number;
@@ -128,6 +129,8 @@ export async function resolveDiscounts(opts: {
   quantity: number;
   paymentMethod: PaymentMethod;
   code?: string | null;
+  /** Who is buying, when known — enables the usage_limit_per_customer check. */
+  customer?: RedemptionCustomer | null;
   now?: Date;
 }): Promise<ResolvedDiscount[]> {
   if (!db) return [];
@@ -147,8 +150,16 @@ export async function resolveDiscounts(opts: {
     if (d.prepaidOnly && opts.paymentMethod !== 'prepaid') continue;
     if (d.minSubtotalAmount != null && opts.subtotal < d.minSubtotalAmount) continue;
     if (d.minQuantity != null && opts.quantity < d.minQuantity) continue;
+    // used_count comes from the cached list, so this hides an exhausted discount early but isn't
+    // the gate; the conditional increment when the order commits is (lib/discount-redemptions).
     if (d.usageLimit != null && d.usedCount >= d.usageLimit) continue;
     if (d.type === 'buy_x_get_y') continue; // not modelled in MVP pricing
+    // Per-customer limits need a live count, so they're read only for a discount that has one
+    // and only when we know who's buying (checkout always does; a bare cart may not).
+    if (d.usageLimitPerCustomer != null && (opts.customer?.customerId || opts.customer?.email)) {
+      const used = await countCustomerRedemptions(db, d.id, opts.customer);
+      if (used >= d.usageLimitPerCustomer) continue;
+    }
 
     out.push({
       id: d.id,
@@ -172,6 +183,7 @@ export async function computeQuote(opts: {
   lines: (CartLineInput & { quantity: number })[];
   paymentMethod: PaymentMethod;
   code?: string | null;
+  customer?: RedemptionCustomer | null;
 }): Promise<QuoteResult> {
   const subtotal = opts.lines.reduce((s, l) => s + l.unitPriceAmount * l.quantity, 0);
   const quantity = opts.lines.reduce((s, l) => s + l.quantity, 0);
@@ -184,6 +196,7 @@ export async function computeQuote(opts: {
       quantity,
       paymentMethod: opts.paymentMethod,
       code: opts.code,
+      customer: opts.customer,
     }),
   ]);
   const totals = computeTotals({

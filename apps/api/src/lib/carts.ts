@@ -10,6 +10,7 @@ import { db, schema } from '@store/db';
 import { eq, inArray } from 'drizzle-orm';
 import type { PaymentMethod } from '@store/core';
 import { computeQuote } from './pricing';
+import type { RedemptionCustomer } from './discount-redemptions';
 import { getUserId } from './auth';
 
 export function newSessionToken(): string {
@@ -71,7 +72,13 @@ function variantTitle(v: { option1: string | null; option2: string | null; optio
 /** Build the full cart payload: repriced lines + authoritative totals for the chosen method/code. */
 export async function serializeCart(
   cartId: string,
-  opts: { paymentMethod?: PaymentMethod; code?: string | null; token?: string } = {},
+  opts: {
+    paymentMethod?: PaymentMethod;
+    code?: string | null;
+    token?: string;
+    /** Buyer identity, when known, so per-customer discount limits apply to the quote. */
+    customer?: RedemptionCustomer | null;
+  } = {},
 ): Promise<SerializedCart> {
   const paymentMethod = opts.paymentMethod ?? 'prepaid';
   // Built on demand, not up front: pricing an empty cart costs its own round trips, and the
@@ -154,6 +161,7 @@ export async function serializeCart(
     lines: lines.map((l) => ({ unitPriceAmount: l.unitPriceAmount, quantity: l.quantity })),
     paymentMethod,
     code: opts.code,
+    customer: opts.customer,
   });
   if (opts.code && !totals.appliedDiscounts.some((d) => d.code?.toUpperCase() === opts.code!.toUpperCase())) {
     discountError = 'Code not valid for this cart';

@@ -1,7 +1,7 @@
 import { capturePaymentFailed, captureApiError } from '../lib/posthog';
 import crypto from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { db, schema } from '@store/db';
 import { razorpay } from '../lib/razorpay';
 import { confirmOrderPaid } from '../lib/orders';
@@ -19,6 +19,80 @@ function rawBodyOf(req: FastifyRequest): string | undefined {
   return (req as any).rawBody;
 }
 
+/** "919876543210" → "********3210". Enough to correlate log lines, not enough to contact anyone. */
+function maskPhone(phone: string): string {
+  const digits = phone.replace(/\D/g, '');
+  return digits.length <= 4 ? '****' : `${'*'.repeat(digits.length - 4)}${digits.slice(-4)}`;
+}
+
+type Db = NonNullable<typeof db>;
+
+/**
+ * Apply one refund.* event to the one refund row it is about. Matched by Razorpay's refund id;
+ * a refund issued while the gateway call errored has no id stored yet, so failing that the
+ * oldest un-linked pending row on the order for the same amount is claimed (one row, never all).
+ * The order's payment_status is then recomputed from every processed refund, the same way
+ * issueRefund does, rather than from this one refund's amount.
+ */
+async function applyRefundEvent(database: Db, event: string, refundEntity: any): Promise<void> {
+  const providerRefundId: string | undefined = refundEntity?.id;
+  const providerPaymentId: string | undefined = refundEntity?.payment_id;
+  if (!providerRefundId || !providerPaymentId) return;
+
+  const [pay] = await database
+    .select()
+    .from(schema.payments)
+    .where(eq(schema.payments.providerPaymentId, providerPaymentId))
+    .limit(1);
+  if (!pay) return;
+
+  let [row] = await database
+    .select()
+    .from(schema.refunds)
+    .where(eq(schema.refunds.providerRefundId, providerRefundId))
+    .limit(1);
+  if (!row) {
+    [row] = await database
+      .select()
+      .from(schema.refunds)
+      .where(
+        and(
+          eq(schema.refunds.orderId, pay.orderId),
+          eq(schema.refunds.status, 'pending'),
+          isNull(schema.refunds.providerRefundId),
+          eq(schema.refunds.amount, Number(refundEntity?.amount ?? -1)),
+        ),
+      )
+      .orderBy(schema.refunds.createdAt)
+      .limit(1);
+  }
+  // A refund made from the Razorpay dashboard has no row here; nothing to reconcile against.
+  if (!row) return;
+
+  const status =
+    event === 'refund.processed' ? 'processed' : event === 'refund.failed' ? 'failed' : row.status;
+  await database
+    .update(schema.refunds)
+    .set({ status, providerRefundId })
+    .where(eq(schema.refunds.id, row.id));
+
+  const [order] = await database.select().from(schema.orders).where(eq(schema.orders.id, pay.orderId)).limit(1);
+  if (!order) return;
+  const [sum] = await database
+    .select({ total: sql<number>`coalesce(sum(${schema.refunds.amount}), 0)::int` })
+    .from(schema.refunds)
+    .where(and(eq(schema.refunds.orderId, order.id), eq(schema.refunds.status, 'processed')));
+  const refunded = Number(sum?.total ?? 0);
+  if (refunded <= 0) return;
+  await database
+    .update(schema.orders)
+    .set({
+      paymentStatus: refunded >= order.totalAmount ? 'refunded' : 'partially_refunded',
+      updatedAt: new Date(),
+    })
+    .where(eq(schema.orders.id, order.id));
+}
+
 /** Razorpay webhook (Backend §12): HMAC-verified, idempotent via webhook_events(provider,event_id). */
 export async function webhookRoutes(app: FastifyInstance) {
   app.post('/webhooks/razorpay', async (req, reply) => {
@@ -32,23 +106,36 @@ export async function webhookRoutes(app: FastifyInstance) {
 
     const payload = req.body as any;
     const event: string = payload?.event ?? 'unknown';
-    const eventId =
-      (req.headers['x-razorpay-event-id'] as string | undefined) ??
-      payload?.payload?.payment?.entity?.id ??
+    // Without Razorpay's event id, fall back to type + entity id: refund.created and
+    // refund.processed share a refund id (as payment.authorized / payment.captured share a
+    // payment id), so the entity id alone would drop the second event as a duplicate.
+    const headerEventId = req.headers['x-razorpay-event-id'] as string | undefined;
+    const entityId: string | undefined =
       payload?.payload?.refund?.entity?.id ??
-      raw.slice(0, 64);
+      payload?.payload?.payment?.entity?.id ??
+      payload?.payload?.order?.entity?.id;
+    const eventId =
+      headerEventId ??
+      (entityId
+        ? `${event}:${entityId}`
+        : `${event}:${crypto.createHash('sha256').update(raw).digest('hex')}`);
+    const eventWhere = and(eq(schema.webhookEvents.provider, 'razorpay'), eq(schema.webhookEvents.eventId, eventId));
 
-    // Idempotency: the unique (provider,event_id) violation means we've already processed this.
-    try {
-      await db.insert(schema.webhookEvents).values({
-        provider: 'razorpay',
-        eventId,
-        type: event,
-        payload,
-        status: 'received',
-      });
-    } catch {
-      return reply.send({ status: 'duplicate' });
+    // Idempotency via the unique (provider,event_id). A row that exists is a duplicate unless
+    // its earlier attempt failed: then this retry claims it (atomically — only one concurrent
+    // retry wins the UPDATE) and processing runs again.
+    const inserted = await db
+      .insert(schema.webhookEvents)
+      .values({ provider: 'razorpay', eventId, type: event, payload, status: 'received' })
+      .onConflictDoNothing()
+      .returning({ id: schema.webhookEvents.id });
+    if (!inserted.length) {
+      const reclaimed = await db
+        .update(schema.webhookEvents)
+        .set({ status: 'received', payload })
+        .where(and(eventWhere, eq(schema.webhookEvents.status, 'failed')))
+        .returning({ id: schema.webhookEvents.id });
+      if (!reclaimed.length) return reply.send({ status: 'duplicate' });
     }
 
     try {
@@ -62,12 +149,20 @@ export async function webhookRoutes(app: FastifyInstance) {
             .where(eq(schema.payments.providerOrderId, providerOrderId))
             .limit(1);
           if (pay) {
-            await confirmOrderPaid(pay.orderId, {
+            const result = await confirmOrderPaid(pay.orderId, {
+              providerOrderId,
               providerPaymentId: paymentEntity?.id,
+              amount: typeof paymentEntity?.amount === 'number' ? paymentEntity.amount : undefined,
+              currency: paymentEntity?.currency,
               method: paymentEntity?.method,
               raw: payload,
               log: { info: (msg) => req.log.info(msg), error: (e) => req.log.error(e) },
             });
+            if (result === 'mismatch') {
+              // Signed by Razorpay, so not forged — but not for the amount we asked. Never
+              // auto-confirm it; leave it for a human rather than retrying forever.
+              req.log.error({ orderId: pay.orderId, providerOrderId, event }, 'razorpay payment does not match order');
+            }
           }
         }
       } else if (event === 'payment.failed') {
@@ -93,42 +188,26 @@ export async function webhookRoutes(app: FastifyInstance) {
             { info: (m) => req.log.info(m), error: (e) => req.log.error(e) },
           );
         }
-      } else if (event === 'refund.processed' || event === 'refund.created') {
-        const refundEntity = payload?.payload?.refund?.entity;
-        const providerPaymentId = refundEntity?.payment_id;
-        if (providerPaymentId) {
-          const [pay] = await db
-            .select()
-            .from(schema.payments)
-            .where(eq(schema.payments.providerPaymentId, providerPaymentId))
-            .limit(1);
-          if (pay) {
-            const refunded = refundEntity?.amount ?? 0;
-            const fully = refunded >= pay.amount;
-            await db
-              .update(schema.orders)
-              .set({ paymentStatus: fully ? 'refunded' : 'partially_refunded', updatedAt: new Date() })
-              .where(eq(schema.orders.id, pay.orderId));
-            await db
-              .update(schema.refunds)
-              .set({ status: 'processed', providerRefundId: refundEntity?.id })
-              .where(and(eq(schema.refunds.orderId, pay.orderId), eq(schema.refunds.status, 'pending')));
-          }
-        }
+      } else if (event === 'refund.processed' || event === 'refund.created' || event === 'refund.failed') {
+        await applyRefundEvent(db, event, payload?.payload?.refund?.entity);
       }
 
       await db
         .update(schema.webhookEvents)
         .set({ status: 'processed', processedAt: new Date() })
-        .where(and(eq(schema.webhookEvents.provider, 'razorpay'), eq(schema.webhookEvents.eventId, eventId)));
+        .where(eventWhere);
     } catch (err) {
       req.log.error(err);
-      captureApiError({ route: 'webhooks/razorpay', method: 'POST', status: 500, kind: `webhook_${event}`, message: (err as Error)?.message });
+      captureApiError({ route: 'webhooks/razorpay', method: 'POST', status: 500, kind: `webhook_${event}` });
+      // Marked failed so the retry below reclaims it instead of being dropped as a duplicate.
       await db
         .update(schema.webhookEvents)
         .set({ status: 'failed' })
-        .where(and(eq(schema.webhookEvents.provider, 'razorpay'), eq(schema.webhookEvents.eventId, eventId)));
-      // 200 anyway so Razorpay doesn't hammer retries for a transient DB issue; reconciliation heals.
+        .where(eventWhere)
+        .catch((e) => req.log.error(e));
+      // 5xx so Razorpay retries (with backoff, for up to 24h). Acking a failure would lose the
+      // event for good — a paid order left pending, a refund never reconciled.
+      return reply.code(500).send({ status: 'error' });
     }
     return reply.send({ status: 'ok' });
   });
@@ -205,7 +284,7 @@ export async function whatsappWebhookRoutes(app: FastifyInstance) {
 
             if (OPT_OUT_KEYWORDS.includes(normalized)) {
               const applied = await applyOptOut(from);
-              req.log.info({ from, applied }, 'whatsapp opt-out received');
+              req.log.info({ from: maskPhone(from), applied }, 'whatsapp opt-out received');
               continue;
             }
 
@@ -219,13 +298,18 @@ export async function whatsappWebhookRoutes(app: FastifyInstance) {
                   orderId,
                   normalized === 'confirm order' ? 'confirmed' : 'cancel_requested',
                 );
-                req.log.info({ from, orderId, decision: normalized }, 'whatsapp COD response');
+                req.log.info({ from: maskPhone(from), orderId, decision: normalized }, 'whatsapp COD response');
                 continue;
               }
             }
 
             // Everything else is a human reply. Logged for now; a staff inbox is the next step.
-            req.log.info({ from, text: text.slice(0, 200), type: message.type }, 'whatsapp inbound message');
+            // Never the text itself: customers write about their orders and their health, and
+            // logs are neither access-controlled nor retention-limited like the database.
+            req.log.info(
+              { from: maskPhone(from), textLength: text.length, type: message.type },
+              'whatsapp inbound message',
+            );
           }
         }
       }

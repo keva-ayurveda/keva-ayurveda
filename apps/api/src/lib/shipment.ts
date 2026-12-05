@@ -108,10 +108,17 @@ export async function sellerBlock(): Promise<ShipmentSeller> {
   };
 }
 
+/** Last 10 digits of an Indian number; anything else is passed through unchanged. */
+function carrierPhone(raw: string): string {
+  const digits = (raw ?? '').replace(/\D/g, '');
+  return digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : raw;
+}
+
 export function consigneeFrom(order: OrderRow, addr: ShippingAddressJson) {
   return {
     name: addr.name,
-    phone: order.phone ?? addr.phone,
+    // Delhivery expects a 10-digit Indian mobile; checkout now stores E.164 (+91XXXXXXXXXX).
+    phone: carrierPhone(order.phone ?? addr.phone),
     addressLine1: addr.line1,
     addressLine2: addr.line2,
     city: addr.city,

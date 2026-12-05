@@ -16,6 +16,7 @@ import {
   primaryKey,
   unique,
   index,
+  uniqueIndex,
   check,
 } from 'drizzle-orm/pg-core';
 
@@ -472,22 +473,33 @@ export const orderEvents = pgTable('order_events', {
 });
 
 // ---------- payments ----------
-export const payments = pgTable('payments', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  orderId: uuid('order_id')
-    .notNull()
-    .references(() => orders.id, { onDelete: 'cascade' }),
-  provider: text('provider').notNull().default('razorpay'),
-  providerOrderId: text('provider_order_id'),
-  providerPaymentId: text('provider_payment_id'),
-  amount: integer('amount').notNull(),
-  currency: text('currency').notNull().default('INR'),
-  status: providerStatus('status').notNull().default('created'),
-  method: text('method'),
-  capturedAt: timestamp('captured_at', { withTimezone: true }),
-  raw: jsonb('raw'),
-  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-});
+export const payments = pgTable(
+  'payments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orderId: uuid('order_id')
+      .notNull()
+      .references(() => orders.id, { onDelete: 'cascade' }),
+    provider: text('provider').notNull().default('razorpay'),
+    providerOrderId: text('provider_order_id'),
+    providerPaymentId: text('provider_payment_id'),
+    amount: integer('amount').notNull(),
+    currency: text('currency').notNull().default('INR'),
+    status: providerStatus('status').notNull().default('created'),
+    method: text('method'),
+    capturedAt: timestamp('captured_at', { withTimezone: true }),
+    raw: jsonb('raw'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    /**
+     * One gateway payment can settle exactly one order. Without this a single captured payment
+     * could be replayed against a second order. Nullable on purpose: rows sit at NULL until the
+     * payment lands, and Postgres treats NULLs as distinct.
+     */
+    providerPaymentUq: uniqueIndex('payments_provider_payment_id_uq').on(t.providerPaymentId),
+  }),
+);
 
 export const refunds = pgTable('refunds', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -537,6 +549,56 @@ export const discounts = pgTable('discounts', {
   isActive: boolean('is_active').notNull().default(true),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * One row per order that used a discount, written in the same transaction that commits the
+ * order (payment confirmed, or a no-advance COD order placed) and bumps discounts.used_count.
+ * It is what `usage_limit_per_customer` is counted against: by customer id when the buyer was
+ * signed in, and by lower-cased email either way, so a guest can't reuse a one-per-customer
+ * code just by checking out logged out. Unique on order_id because an order carries at most one
+ * monetary discount (@store/core computeTotals picks the single best) and a retried
+ * confirmation must not count twice.
+ */
+export const discountRedemptions = pgTable(
+  'discount_redemptions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    discountId: uuid('discount_id')
+      .notNull()
+      .references(() => discounts.id, { onDelete: 'cascade' }),
+    orderId: uuid('order_id')
+      .notNull()
+      .unique()
+      .references(() => orders.id, { onDelete: 'cascade' }),
+    customerId: uuid('customer_id').references(() => profiles.id, { onDelete: 'set null' }),
+    /** Lower-cased and trimmed, so the per-customer count isn't dodged by capitalisation. */
+    email: text('email'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    discountCustomerIdx: index('discount_redemptions_discount_customer_idx').on(t.discountId, t.customerId),
+    discountEmailIdx: index('discount_redemptions_discount_email_idx').on(t.discountId, t.email),
+  }),
+);
+
+// ---------- idempotency ----------
+/**
+ * Stored responses for client-supplied Idempotency-Key headers, so a double-submitted checkout
+ * returns the first attempt's result even when the retry lands on another instance or after a
+ * restart (an in-memory map could do neither). `scope` namespaces the key — checkout uses
+ * 'checkout:<cartId>' — so one client's key can never surface another cart's response. Rows
+ * older than 24h are ignored by readers and overwritten on the next insert of the same key.
+ */
+export const idempotencyKeys = pgTable(
+  'idempotency_keys',
+  {
+    key: text('key').notNull(),
+    scope: text('scope').notNull(),
+    response: jsonb('response').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({ pk: primaryKey({ columns: [t.scope, t.key] }) }),
+);
 
 // ---------- content & settings ----------
 /**
