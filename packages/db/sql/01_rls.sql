@@ -160,6 +160,12 @@ drop policy if exists discounts_staff on public.discounts;
 create policy discounts_staff on public.discounts for select using (public.is_staff());
 drop policy if exists settings_staff on public.settings;
 create policy settings_staff on public.settings for select using (public.is_staff());
+
+-- feature_flags: store-wide switches the storefront reads to decide what to offer (not secret).
+-- No write policy: only the API (table owner) changes them, owner-only and audited.
+alter table public.feature_flags enable row level security;
+drop policy if exists feature_flags_read on public.feature_flags;
+create policy feature_flags_read on public.feature_flags for select using (true);
 drop policy if exists audit_staff on public.audit_log;
 create policy audit_staff on public.audit_log for select using (public.is_staff());
 

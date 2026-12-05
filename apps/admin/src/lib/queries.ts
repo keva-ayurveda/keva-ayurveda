@@ -19,6 +19,7 @@ import {
   type AdminReturnSummary,
   type AdminReview,
   type AdminSettings,
+  type FeatureFlag,
   type AdminStaffMember,
   type MediaItem,
   type ProductOptions,
@@ -41,6 +42,7 @@ export const queryKeys = {
   discounts: ['discounts'] as const,
   staff: ['staff'] as const,
   settings: ['settings'] as const,
+  featureFlags: ['feature-flags'] as const,
   pages: ['pages'] as const,
   page: (id: string) => ['pages', id] as const,
   contentBlocks: ['content-blocks'] as const,
@@ -416,6 +418,24 @@ export function useSaveSettings() {
     // Partial: a manager may only send `returns` (the API refuses payment/delivery keys from them).
     mutationFn: (input: Partial<AdminSettings>) => api.patch('/v1/admin/settings', input),
     onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.settings }),
+  });
+}
+
+// ---------- feature flags ----------
+
+export function useFeatureFlags() {
+  return useQuery({
+    queryKey: queryKeys.featureFlags,
+    queryFn: () => api.get<FeatureFlag[]>('/v1/admin/feature-flags'),
+  });
+}
+
+export function useSetFeatureFlag() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ key, enabled }: { key: string; enabled: boolean }) =>
+      api.patch(`/v1/admin/feature-flags/${encodeURIComponent(key)}`, { enabled }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.featureFlags }),
   });
 }
 

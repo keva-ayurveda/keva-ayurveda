@@ -1,0 +1,35 @@
+/**
+ * Feature flags: store-wide switches for whole features, kept in the `feature_flags` table and
+ * flipped in the admin (Settings → Features). A feature that is off is refused by the API and
+ * hidden by the storefront, whatever its own settings say.
+ *
+ * Every flag the code checks is declared here. A row in the table for a key that is not declared
+ * is ignored, and a declared key with no row uses `defaultEnabled`. Flags are opt-in: a new
+ * feature ships off until a store turns it on.
+ *
+ * Flags are not secret: the storefront reads them (GET /v1/features) to decide what to show.
+ */
+export const FEATURE_FLAGS = {
+  cod: {
+    label: 'Cash on delivery',
+    description:
+      'Offer cash on delivery at checkout. When it is on, the COD limits and advance in Settings → COD apply.',
+    defaultEnabled: false,
+  },
+} as const satisfies Record<string, { label: string; description: string; defaultEnabled: boolean }>;
+
+export type FeatureFlagKey = keyof typeof FEATURE_FLAGS;
+export type FeatureFlags = Record<FeatureFlagKey, boolean>;
+
+export const FEATURE_FLAG_KEYS = Object.keys(FEATURE_FLAGS) as FeatureFlagKey[];
+
+export function isFeatureFlagKey(key: string): key is FeatureFlagKey {
+  return Object.prototype.hasOwnProperty.call(FEATURE_FLAGS, key);
+}
+
+/** Every declared flag: the stored value where there is a row, else its default. Unknown keys are dropped. */
+export function resolveFeatureFlags(rows: Iterable<{ key: string; enabled: boolean }>): FeatureFlags {
+  const out = Object.fromEntries(FEATURE_FLAG_KEYS.map((k) => [k, FEATURE_FLAGS[k].defaultEnabled])) as FeatureFlags;
+  for (const row of rows) if (isFeatureFlagKey(row.key)) out[row.key] = row.enabled;
+  return out;
+}

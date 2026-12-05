@@ -6,6 +6,7 @@
 import { db, schema } from '@store/db';
 import { eq, notLike } from 'drizzle-orm';
 import {
+  FEATURE_FLAGS,
   computeTotals,
   type CartLineInput,
   type PaymentMethod,
@@ -13,10 +14,12 @@ import {
   type Totals,
 } from '@store/core';
 import { countCustomerRedemptions, type RedemptionCustomer } from './discount-redemptions';
+import { loadFeatureFlags } from './feature-flags';
 
 export interface StoreConfig {
   gstRateBps: number;
   taxInclusive: boolean;
+  /** COD offered: the `cod` feature flag is on AND Settings → COD has it available. */
   codEnabled: boolean;
   codMinAmount: number;
   codMaxAmount: number;
@@ -29,7 +32,7 @@ export interface StoreConfig {
 const DEFAULT_CONFIG: StoreConfig = {
   gstRateBps: 500, // 5%
   taxInclusive: true,
-  codEnabled: true,
+  codEnabled: FEATURE_FLAGS.cod.defaultEnabled,
   codMinAmount: 20000, // ₹200
   codMaxAmount: 500000, // ₹5,000
   codAdvanceAmount: 20000, // ₹200
@@ -68,7 +71,7 @@ export async function loadStoreConfig(): Promise<StoreConfig> {
   const load = (async (): Promise<StoreConfig> => {
     // Independent reads — issued together, because the DB is a cross-region round trip and
     // awaiting them one after the other doubles the wait for no reason.
-    const [rows, rates] = await Promise.all([
+    const [rows, rates, flags] = await Promise.all([
       // Not the nightly payment reconciliation reports (one row per day, jobs/reconcile-payments.ts).
       db!.select().from(schema.settings).where(notLike(schema.settings.key, 'reconciliation:%')),
       db!
@@ -76,6 +79,7 @@ export async function loadStoreConfig(): Promise<StoreConfig> {
         .from(schema.shippingRates)
         .where(eq(schema.shippingRates.isActive, true))
         .limit(1),
+      loadFeatureFlags(),
     ]);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const map = Object.fromEntries(rows.map((r) => [r.key, r.value as any]));
@@ -85,7 +89,7 @@ export async function loadStoreConfig(): Promise<StoreConfig> {
     const value: StoreConfig = {
       gstRateBps: Math.round((tax.gstRate ?? 5) * 100),
       taxInclusive: tax.inclusive ?? true,
-      codEnabled: cod.enabled ?? true,
+      codEnabled: flags.cod && (cod.enabled ?? true),
       codMinAmount: cod.minOrderAmount ?? DEFAULT_CONFIG.codMinAmount,
       codMaxAmount: cod.maxOrderAmount ?? DEFAULT_CONFIG.codMaxAmount,
       codAdvanceAmount: cod.advanceAmount ?? DEFAULT_CONFIG.codAdvanceAmount,

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Banknote, Percent, Store, Truck, Undo2 } from 'lucide-react';
-import { useSaveSettings, useSettings } from '../lib/queries';
+import { Banknote, Info, Percent, Store, Truck, Undo2 } from 'lucide-react';
+import { useFeatureFlags, useSaveSettings, useSettings } from '../lib/queries';
+import { FeatureFlagsCard } from '../components/FeatureFlagsCard';
 import { useAuth } from '../lib/auth';
 import type { SellerIdentity } from '../lib/api';
 import { BlockSkeleton } from '../components/Skeleton';
@@ -32,6 +33,8 @@ export default function Settings() {
   const canEditPayment = role === 'owner';
 
   const { data: settings, isLoading: loading, error: loadError } = useSettings();
+  const { data: flags } = useFeatureFlags();
+  const codFlagOff = flags?.some((f) => f.key === 'cod' && !f.enabled) ?? false;
   const saveSettings = useSaveSettings();
   const [err, setErr] = useState('');
   const [ok, setOk] = useState('');
@@ -147,6 +150,8 @@ export default function Settings() {
         </p>
       )}
 
+      <FeatureFlagsCard canEdit={canEditPayment} />
+
       <fieldset disabled={!canEdit || saving} style={{ border: 'none', padding: 0, margin: 0 }}>
         <form id="settings-form" onSubmit={save}>
           <fieldset disabled={!canEditPayment} style={{ border: 'none', padding: 0, margin: 0 }}>
@@ -187,6 +192,13 @@ export default function Settings() {
               <Banknote className="sec-ico" size={18} aria-hidden="true" />
               Cash on delivery
             </h3>
+            {codFlagOff && (
+              <p className="note">
+                <Info size={16} aria-hidden="true" style={{ flex: 'none', marginTop: 1 }} />
+                Cash on delivery is switched off under Features, so checkout doesn’t offer it. These
+                limits apply once it’s switched on.
+              </p>
+            )}
             <div className="row">
               <div className="field">
                 <label>COD available</label>

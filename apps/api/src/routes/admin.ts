@@ -57,6 +57,7 @@ import { inventoryAdminRoutes } from './admin-inventory';
 import { reportAdminRoutes } from './admin-reports';
 import { prescriptionAdminRoutes } from './admin-prescriptions';
 import { reconciliationAdminRoutes } from './admin-reconciliation';
+import { featureFlagAdminRoutes } from './admin-features';
 import { FOREIGN_MEDIA_ERROR, foreignMediaUrls } from '../lib/media-url';
 
 /** Orders with a Delhivery booking mid-flight — blocks a double-click from minting two waybills. */
@@ -428,6 +429,7 @@ export async function adminRoutes(app: FastifyInstance) {
   await app.register(reportAdminRoutes);
   await app.register(prescriptionAdminRoutes);
   await app.register(reconciliationAdminRoutes);
+  await app.register(featureFlagAdminRoutes);
 
   // Current staff member's identity + role — lets the admin UI gate owner/manager-only actions.
   app.get('/v1/admin/me', perm('self.use'), async (req) => {
