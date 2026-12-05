@@ -1,16 +1,20 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Ban, Banknote, CircleCheck, Clock, Inbox, Receipt, Search, SearchX } from 'lucide-react';
 import { useOrders } from '../lib/queries';
-import { TableCardSkeleton } from '../components/Skeleton';
+import { TableSkeleton } from '../components/Skeleton';
+import EmptyState from '../components/EmptyState';
+import { deliveryBadge, statusLabel } from '../lib/status';
+import { onRowControl } from '../lib/rows';
 
 const COLS = ['Order', 'Customer', 'Method', 'Payment', 'Delivery', 'Total'];
 
-const FILTERS: { label: string; q: string }[] = [
-  { label: 'All', q: '' },
-  { label: 'Awaiting payment', q: '?payment=pending' },
-  { label: 'COD pending', q: '?payment=cod_pending' },
-  { label: 'Paid', q: '?payment=paid' },
-  { label: 'Cancelled', q: '?status=cancelled' },
+const FILTERS: { label: string; q: string; icon: typeof Inbox }[] = [
+  { label: 'All', q: '', icon: Inbox },
+  { label: 'Awaiting payment', q: '?payment=pending', icon: Clock },
+  { label: 'COD pending', q: '?payment=cod_pending', icon: Banknote },
+  { label: 'Paid', q: '?payment=paid', icon: CircleCheck },
+  { label: 'Cancelled', q: '?status=cancelled', icon: Ban },
 ];
 
 export function payBadge(status: string): string {
@@ -19,35 +23,83 @@ export function payBadge(status: string): string {
   return 'archived';
 }
 
+const when = (iso: string) =>
+  new Date(iso).toLocaleString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
 export default function Orders() {
   const [filter, setFilter] = useState('');
-  const { data: items = [], isLoading: loading, error } = useOrders(filter);
+  const [q, setQ] = useState('');
+  const { data: items = [], isLoading: loading, error, refetch } = useOrders(filter);
   const nav = useNavigate();
+
+  // Search narrows the orders already loaded for the chosen filter; it does not query the API.
+  const shown = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    if (!s) return items;
+    return items.filter(
+      (o) =>
+        o.orderNumber.toLowerCase().includes(s) ||
+        (o.phone ?? '').toLowerCase().includes(s) ||
+        (o.email ?? '').toLowerCase().includes(s),
+    );
+  }, [items, q]);
+
+  const current = FILTERS.find((f) => f.q === filter) ?? FILTERS[0]!;
 
   return (
     <>
       <div className="topbar">
         <h1>Orders</h1>
-        <div className="filters">
-          {FILTERS.map((f) => (
-            <button
-              key={f.label}
-              className={`btn ${filter === f.q ? 'btn-primary' : 'btn-ghost'}`}
-              onClick={() => setFilter(f.q)}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
       </div>
-      {error && <div className="err">{String(error)}</div>}
-      {loading ? (
-        <TableCardSkeleton headers={COLS} rows={7} />
-      ) : items.length === 0 ? (
-        <p className="muted">No orders yet.</p>
-      ) : (
-        <div className="card">
-          <table>
+      {error && (
+        <div className="err" role="alert">
+          <span>Orders could not be loaded. {String(error)}</span>
+          <button type="button" className="btn btn-sm err-action" onClick={() => void refetch()}>
+            Try again
+          </button>
+        </div>
+      )}
+      <div className="card">
+        <div className="card-toolbar">
+          <div className="filters" role="group" aria-label="Filter orders">
+            {FILTERS.map((f) => (
+              <button
+                key={f.label}
+                type="button"
+                className={`btn ${filter === f.q ? 'btn-primary' : 'btn-ghost'}`}
+                aria-pressed={filter === f.q}
+                onClick={() => setFilter(f.q)}
+              >
+                <f.icon size={14} aria-hidden="true" />
+                {f.label}
+              </button>
+            ))}
+          </div>
+          <label className="search-field">
+            <Search size={15} aria-hidden="true" />
+            <input
+              className="input"
+              type="search"
+              aria-label="Search orders"
+              placeholder="Order number, phone or email"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+            />
+          </label>
+          {!loading && items.length > 0 && (
+            <span className="toolbar-meta">
+              {shown.length === items.length ? items.length : `${shown.length} of ${items.length}`} order
+              {items.length === 1 ? '' : 's'}
+            </span>
+          )}
+        </div>
+        {loading ? (
+          <table aria-busy="true">
             <thead>
               <tr>
                 {COLS.map((c) => (
@@ -55,37 +107,76 @@ export default function Orders() {
                 ))}
               </tr>
             </thead>
-            <tbody>
-              {items.map((o) => (
-                <tr key={o.id} style={{ cursor: 'pointer' }} onClick={() => nav(`/orders/${o.id}`)}>
-                  <td>
-                    <b>{o.orderNumber}</b>
-                    <div className="muted">
-                      {new Date(o.createdAt).toLocaleString('en-IN', {
-                        day: 'numeric',
-                        month: 'short',
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}
-                    </div>
-                  </td>
-                  <td>{o.phone || o.email || '—'}</td>
-                  <td>{o.paymentMethod === 'cod' ? 'COD' : 'Prepaid'}</td>
-                  <td>
-                    <span className={`badge ${payBadge(o.paymentStatus)}`}>
-                      {o.paymentStatus.replace(/_/g, ' ')}
-                    </span>
-                  </td>
-                  <td>{o.deliveryStatus.replace(/_/g, ' ')}</td>
-                  <td className="tabular">
-                    ₹{Math.round(o.totalAmount / 100).toLocaleString('en-IN')}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
+            <TableSkeleton cols={COLS.length} rows={7} />
           </table>
-        </div>
-      )}
+        ) : items.length === 0 ? (
+          !error && (
+            <EmptyState icon={Receipt} title={filter ? `No orders in “${current.label}”` : 'No orders yet'}>
+              {filter
+                ? 'Orders show up here as soon as one matches this filter.'
+                : 'Orders placed on the storefront appear here, newest first.'}
+            </EmptyState>
+          )
+        ) : shown.length === 0 ? (
+          <EmptyState
+            icon={SearchX}
+            title="No orders match"
+            action={
+              <button type="button" className="btn" onClick={() => setQ('')}>
+                Clear search
+              </button>
+            }
+          >
+            Nothing in “{current.label}” matches “{q.trim()}”.
+          </EmptyState>
+        ) : (
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  {COLS.map((c) => (
+                    <th key={c} className={c === 'Total' ? 'num' : undefined}>
+                      {c}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((o) => (
+                  <tr
+                    key={o.id}
+                    className="row-link"
+                    onClick={(e) => {
+                      if (!onRowControl(e)) nav(`/orders/${o.id}`);
+                    }}
+                  >
+                    <td>
+                      <Link className="row-title tabular" to={`/orders/${o.id}`}>
+                        {o.orderNumber}
+                      </Link>
+                      <div className="muted">{when(o.createdAt)}</div>
+                    </td>
+                    <td>{o.phone || o.email || <span className="muted">—</span>}</td>
+                    <td>{o.paymentMethod === 'cod' ? 'COD' : 'Prepaid'}</td>
+                    <td>
+                      <span className={`badge ${payBadge(o.paymentStatus)}`}>
+                        {statusLabel(o.paymentStatus)}
+                      </span>
+                    </td>
+                    <td>
+                      <span className={`badge ${deliveryBadge(o.deliveryStatus)}`}>
+                        {statusLabel(o.deliveryStatus)}
+                      </span>
+                    </td>
+                    <td className="num">₹{Math.round(o.totalAmount / 100).toLocaleString('en-IN')}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
     </>
   );
 }
+

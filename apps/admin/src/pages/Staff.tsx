@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Plus, X } from 'lucide-react';
 import { type AdminStaffMember, type StaffRole } from '../lib/api';
 import {
   useChangeStaffRole,
@@ -142,11 +143,16 @@ export default function Staff() {
         <h1>Staff</h1>
         {isOwner && (
           <button className="btn btn-primary" onClick={() => setShowForm((s) => !s)}>
-            {showForm ? 'Close' : '+ Invite staff'}
+            {showForm ? <X size={16} aria-hidden="true" /> : <Plus size={16} aria-hidden="true" />}
+            {showForm ? 'Close' : 'Invite staff'}
           </button>
         )}
       </div>
-      {(err || loadError) && <div className="err">{err || String(loadError)}</div>}
+      {(err || loadError) && (
+        <div className="err" role="alert">
+          {err || String(loadError)}
+        </div>
+      )}
 
       {showForm && (
         <form className="card" style={{ padding: 20, marginBottom: 16 }} onSubmit={invite}>
@@ -199,7 +205,7 @@ export default function Staff() {
       {loading ? (
         <TableCardSkeleton headers={['Name', 'Role', 'Status', 'Joined']} rows={4} />
       ) : (
-        <div className="card">
+        <div className="card table-scroll">
           <table>
             <thead>
               <tr>

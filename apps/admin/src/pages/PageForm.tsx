@@ -168,7 +168,7 @@ export default function PageForm() {
               </select>
             </div>
           </div>
-          <p style={{ margin: '4px 0 0', fontSize: 12.5, color: 'var(--muted, #6b7280)' }}>
+          <p style={{ margin: '4px 0 0', fontSize: 12.5, color: 'var(--muted)' }}>
             Live at <code>/{type === 'article' ? 'journal' : 'policies'}/{slug || '…'}</code>
           </p>
         </div>
@@ -206,7 +206,7 @@ export default function PageForm() {
                 />
               </div>
             </div>
-            <p style={{ margin: '4px 0 0', fontSize: 12.5, color: 'var(--muted, #6b7280)' }}>
+            <p style={{ margin: '4px 0 0', fontSize: 12.5, color: 'var(--muted)' }}>
               Leave the date blank and it is stamped automatically the first time this article is
               published. Changing it reorders the journal index.
             </p>

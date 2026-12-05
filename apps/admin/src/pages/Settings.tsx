@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { useSaveSettings, useSettings } from '../lib/queries';
+import { Banknote, Info, Percent, Store, Truck, Undo2 } from 'lucide-react';
+import { useFeatureFlags, useSaveSettings, useSettings } from '../lib/queries';
+import { FeatureFlagsCard } from '../components/FeatureFlagsCard';
 import { useAuth } from '../lib/auth';
 import type { SellerIdentity } from '../lib/api';
 import { BlockSkeleton } from '../components/Skeleton';
@@ -31,6 +33,8 @@ export default function Settings() {
   const canEditPayment = role === 'owner';
 
   const { data: settings, isLoading: loading, error: loadError } = useSettings();
+  const { data: flags } = useFeatureFlags();
+  const codFlagOff = flags?.some((f) => f.key === 'cod' && !f.enabled) ?? false;
   const saveSettings = useSaveSettings();
   const [err, setErr] = useState('');
   const [ok, setOk] = useState('');
@@ -146,11 +150,16 @@ export default function Settings() {
         </p>
       )}
 
+      <FeatureFlagsCard canEdit={canEditPayment} />
+
       <fieldset disabled={!canEdit || saving} style={{ border: 'none', padding: 0, margin: 0 }}>
         <form id="settings-form" onSubmit={save}>
           <fieldset disabled={!canEditPayment} style={{ border: 'none', padding: 0, margin: 0 }}>
           <div className="card" style={{ padding: 24, marginBottom: 16 }}>
-            <h3 style={{ marginTop: 0 }}>Tax (GST)</h3>
+            <h3 className="sec-title" style={{ marginTop: 0 }}>
+              <Percent className="sec-ico" size={18} aria-hidden="true" />
+              Tax (GST)
+            </h3>
             <div className="row">
               <div className="field">
                 <label>GST rate %</label>
@@ -179,7 +188,17 @@ export default function Settings() {
           </div>
 
           <div className="card" style={{ padding: 24, marginBottom: 16 }}>
-            <h3 style={{ marginTop: 0 }}>Cash on delivery</h3>
+            <h3 className="sec-title" style={{ marginTop: 0 }}>
+              <Banknote className="sec-ico" size={18} aria-hidden="true" />
+              Cash on delivery
+            </h3>
+            {codFlagOff && (
+              <p className="note">
+                <Info size={16} aria-hidden="true" style={{ flex: 'none', marginTop: 1 }} />
+                Cash on delivery is switched off under Features, so checkout doesn’t offer it. These
+                limits apply once it’s switched on.
+              </p>
+            )}
             <div className="row">
               <div className="field">
                 <label>COD available</label>
@@ -234,7 +253,10 @@ export default function Settings() {
           </div>
 
           <div className="card" style={{ padding: 24, marginBottom: 16 }}>
-            <h3 style={{ marginTop: 0 }}>Shipping</h3>
+            <h3 className="sec-title" style={{ marginTop: 0 }}>
+              <Truck className="sec-ico" size={18} aria-hidden="true" />
+              Shipping
+            </h3>
             <div className="row">
               <div className="field">
                 <label>Standard shipping rate ₹</label>
@@ -261,7 +283,10 @@ export default function Settings() {
           </div>
 
           <div className="card" style={{ padding: 24, marginBottom: 16 }}>
-            <h3 style={{ marginTop: 0 }}>Seller of record</h3>
+            <h3 className="sec-title" style={{ marginTop: 0 }}>
+              <Store className="sec-ico" size={18} aria-hidden="true" />
+              Seller of record
+            </h3>
             <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>
               Printed on shipping labels and sent to Delhivery on every consignment. A valid GSTIN
               is required for e-waybill shipments (order value above ₹50,000).
@@ -345,7 +370,10 @@ export default function Settings() {
           </fieldset>
 
           <div className="card" style={{ padding: 24, marginBottom: 16 }}>
-            <h3 style={{ marginTop: 0 }}>Returns</h3>
+            <h3 className="sec-title" style={{ marginTop: 0 }}>
+              <Undo2 className="sec-ico" size={18} aria-hidden="true" />
+              Returns
+            </h3>
             <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>
               Where reverse pickups are delivered back to. Leave blank to reuse the seller address
               above. Delhivery{' '}

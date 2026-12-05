@@ -15,6 +15,10 @@ Rules for working in this repo and in any client repo created from it.
   (`packages/core/src/catalog-profile.ts`, chosen by `CATALOG_PROFILE`), never in code paths. Add a preset there instead of
   hard-coding wording in the admin or API.
 - New behaviour a client wants goes into that client's repo, or behind config if every client could use it.
+- A whole feature a store can switch on or off (for example cash on delivery) is a feature flag: declare it in
+  `packages/core/src/feature-flags.ts` (opt-in, `defaultEnabled: false`), check it in the API with
+  `isFeatureEnabled()`/`loadFeatureFlags()` (`apps/api/src/lib/feature-flags.ts`), and owners flip it in Settings → Features
+  (the `feature_flags` table). The storefront reads `GET /v1/features` only to decide what to show; the API enforces.
 
 ## In a client repo
 

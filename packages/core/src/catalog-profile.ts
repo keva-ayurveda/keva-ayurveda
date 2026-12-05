@@ -42,6 +42,11 @@ export interface CatalogProfile {
     weightGrams: number;
     /** length, breadth, height in cm; feeds the carrier's volumetric billing. */
     parcelCm: [number, number, number];
+    /**
+     * New variants start with batch and expiry tracking on (medicines, food, cosmetics). Staff
+     * can still switch it per variant. Omitted means off.
+     */
+    trackBatches?: boolean;
   };
 }
 

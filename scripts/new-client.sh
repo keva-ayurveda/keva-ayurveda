@@ -80,7 +80,7 @@ cat > CLIENT.md <<MD
 - [ ] \`pnpm install && scripts/bootstrap-db.sh\` (migrate, SQL, seed, staff)
 - [ ] Razorpay, Delhivery, Resend, Meta, WhatsApp accounts in the client's name
 - [ ] Render blueprint created from this repo; secrets pasted from \`.env\`
-- [ ] Admin logo replaced (\`apps/admin/public/brand-logo.svg\`), MCP logo (\`apps/mcp/assets\`)
+- [ ] Admin logo and theme replaced (\`apps/admin/public/brand-logo.svg\`, \`brand-theme.css\`), MCP logo (\`apps/mcp/assets\`)
 - [ ] Storefront built in \`apps/storefront\` on \`@store/storefront-kit\`
 - [ ] Seller details, GST, COD and shipping set in admin Settings
 MD

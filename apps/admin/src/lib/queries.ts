@@ -19,6 +19,7 @@ import {
   type AdminReturnSummary,
   type AdminReview,
   type AdminSettings,
+  type FeatureFlag,
   type AdminStaffMember,
   type MediaItem,
   type ProductOptions,
@@ -41,6 +42,7 @@ export const queryKeys = {
   discounts: ['discounts'] as const,
   staff: ['staff'] as const,
   settings: ['settings'] as const,
+  featureFlags: ['feature-flags'] as const,
   pages: ['pages'] as const,
   page: (id: string) => ['pages', id] as const,
   contentBlocks: ['content-blocks'] as const,
@@ -83,8 +85,20 @@ export interface SaveProductVariantInput {
   priceAmount: number;
   compareAtAmount: number | null;
   sku: string | null;
-  available: number;
+  /**
+   * The stock figure typed (total available across locations), sent only for a field the user
+   * edited, and never for a batch-tracked variant. An omitted figure leaves stock as it is.
+   */
+  available?: number;
+  /**
+   * The available total the form loaded, sent with `available` for an existing variant: the API
+   * applies the difference, so units orders took while the form was open stay taken.
+   */
+  loadedAvailable?: number;
   isActive: boolean;
+  costAmount?: number | null;
+  lowStockThreshold?: number | null;
+  trackBatches?: boolean;
 }
 
 export interface SaveProductInput {
@@ -99,6 +113,9 @@ export interface SaveProductInput {
   media: MediaItem[];
   tags: string[];
   collectionIds: string[];
+  /** GST in basis points; null uses the store rate. */
+  taxRateBps: number | null;
+  rxRequired: boolean;
   variants: SaveProductVariantInput[];
 }
 
@@ -401,6 +418,24 @@ export function useSaveSettings() {
     // Partial: a manager may only send `returns` (the API refuses payment/delivery keys from them).
     mutationFn: (input: Partial<AdminSettings>) => api.patch('/v1/admin/settings', input),
     onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.settings }),
+  });
+}
+
+// ---------- feature flags ----------
+
+export function useFeatureFlags() {
+  return useQuery({
+    queryKey: queryKeys.featureFlags,
+    queryFn: () => api.get<FeatureFlag[]>('/v1/admin/feature-flags'),
+  });
+}
+
+export function useSetFeatureFlag() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ key, enabled }: { key: string; enabled: boolean }) =>
+      api.patch(`/v1/admin/feature-flags/${encodeURIComponent(key)}`, { enabled }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.featureFlags }),
   });
 }
 

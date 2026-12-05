@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CircleCheck, EyeOff, Inbox, MessageSquareDot, Star, type LucideIcon } from 'lucide-react';
 import {
   useDeleteReview,
   useReviewCounts,
@@ -8,11 +9,11 @@ import {
 import type { AdminReview, ReviewStatus } from '../lib/api';
 import { TableCardSkeleton } from '../components/Skeleton';
 
-const FILTERS: { label: string; q: string }[] = [
-  { label: 'Needs action', q: 'pending' },
-  { label: 'Published', q: 'approved' },
-  { label: 'Rejected', q: 'rejected' },
-  { label: 'All', q: 'all' },
+const FILTERS: { label: string; q: string; icon: LucideIcon }[] = [
+  { label: 'Needs action', q: 'pending', icon: MessageSquareDot },
+  { label: 'Published', q: 'approved', icon: CircleCheck },
+  { label: 'Rejected', q: 'rejected', icon: EyeOff },
+  { label: 'All', q: 'all', icon: Inbox },
 ];
 
 /** Shared badge palette: green = live on the storefront, amber = waiting, grey = hidden. */
@@ -24,9 +25,10 @@ function reviewBadge(status: ReviewStatus): string {
 
 function Stars({ n }: { n: number }) {
   return (
-    <span title={`${n} out of 5`} style={{ letterSpacing: '1px', whiteSpace: 'nowrap' }}>
-      {'★'.repeat(n)}
-      <span style={{ opacity: 0.25 }}>{'★'.repeat(5 - n)}</span>
+    <span className="stars" title={`${n} out of 5`} role="img" aria-label={`${n} out of 5 stars`}>
+      {Array.from({ length: 5 }, (_, i) => (
+        <Star key={i} size={14} aria-hidden="true" className={i < n ? 'on' : undefined} />
+      ))}
     </span>
   );
 }
@@ -153,15 +155,18 @@ export default function Reviews() {
     <>
       <div className="topbar">
         <h1>Reviews</h1>
-        <div className="filters">
+        <div className="filters" role="group" aria-label="Filter reviews">
           {FILTERS.map((f) => (
             <button
               key={f.label}
+              type="button"
               className={`btn ${filter === f.q ? 'btn-primary' : 'btn-ghost'}`}
+              aria-pressed={filter === f.q}
               onClick={() => setFilter(f.q)}
             >
+              <f.icon size={14} aria-hidden="true" />
               {f.label}
-              {f.q === 'pending' && !!counts?.pending && ` (${counts.pending})`}
+              {f.q === 'pending' && !!counts?.pending && <span className="filter-count">{counts.pending}</span>}
             </button>
           ))}
         </div>

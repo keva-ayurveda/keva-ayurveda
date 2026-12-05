@@ -41,7 +41,88 @@ A catalogue that needs more than three axes or per-variant data beyond this need
 ## Admin (`apps/admin`), build time
 
 `VITE_BRAND_NAME`, `VITE_SITE_URL` plus the usual `VITE_API_BASE_URL`, `VITE_SUPABASE_URL`,
-`VITE_SUPABASE_ANON_KEY`. Replace `apps/admin/public/brand-logo.svg` with the client's mark.
+`VITE_SUPABASE_ANON_KEY`. Replace `apps/admin/public/brand-logo.svg` with the client's mark, and
+`apps/admin/public/brand-theme.css` with the client's colours and fonts (next section).
+
+## Theme the admin
+
+Every colour and both fonts in the admin come from CSS custom properties (tokens). The engine ships
+`apps/admin/public/brand-theme.css` with comments only, so the admin uses its default look. A client repo
+replaces that file, like the logo. No engine code changes. If an engine merge ever conflicts on it, keep the
+client's version.
+
+**How it wins.** `index.html` loads the file as a plain stylesheet; it is copied into the build, not bundled.
+The engine keeps its defaults in a cascade layer (`@layer theme` in `src/admin.css`), and an unlayered rule
+always beats a layered one, so the client file wins in `vite dev` (where the app CSS is injected after it) and
+in the build alike. Write overrides in **`:root:root { }`**. The doubled selector also wins on specificity, so
+the theme keeps working even if an engine change ever moves a token out of the layer. Only tokens are a
+supported contract; class names can change between engine releases.
+
+**Fonts.** Put an `@import` before any other rule and set `--sans` and `--display`. The admin's CSP
+(`apps/admin/vercel.json`) allows Google Fonts and fonts served from the admin's own origin. The default fonts
+stay linked in `index.html`; the browser downloads font files only for families actually used.
+
+**Browser UI.** `<meta name="theme-color">` is set at startup from `--theme-color` (default: `--sidebar`).
+
+| Token | Default | Used for |
+|---|---|---|
+| `--paper` | `#FAFAF9` | page background, table header row |
+| `--surface` | `#FFFFFF` | cards, inputs, menus, dialogs |
+| `--sand` | `#F1ECE3` | chips, pills, segmented control, skeleton base, hover fills |
+| `--border` | `#D6D3D1` | solid borders on form controls, menus, groups |
+| `--ink` | `#1C1917` | text; base of hairlines, neutral washes and shadows |
+| `--muted` | `#6b6459` | secondary text, labels |
+| `--accent` / `--accent-hover` | `#A16207` / `#845009` | primary buttons, links, selection, focus ring, active states |
+| `--on-accent` | `#FFFFFF` | text on an accent fill |
+| `--on-ink` | `#FFFFFF` | text on an ink fill (checked boxes, image overlays) |
+| `--success` | `#3F7D5A` | active, paid, in stock, read |
+| `--danger` | `#DC2626` | failed, out of stock, destructive actions |
+| `--warning` | `#A16207` | needs attention: pending/draft badges, low stock, notices, open feed items |
+| `--info` | `var(--accent)` | in flight / for information: delivered badge, callouts |
+| `--row-hover` | `#FBF8F2` | table and feed row hover |
+| `--skel-shine` | `#F8F5EF` | loading-skeleton highlight |
+| `--scrim` | `rgba(12,10,9,.5)` | backdrop behind dialogs and search |
+| `--sidebar` | `#151210` | sidebar, login and boot background |
+| `--sidebar-text` / `-strong` / `-muted` | `#B9AE9C` / `#F1EADD` / `#7E7365` | sidebar text; wordmark and hairlines; footer and hints |
+| `--sidebar-link` / `-link-hover` / `-link-active` | `#9C917F` / `#EDE4D5` / `#F7F1E6` | nav links by state |
+| `--sidebar-accent` | `var(--accent)` | active-link bar, sign-out, login glow, boot spinner |
+| `--sidebar-overlay` | `#FFFFFF` | hover/active washes on the sidebar (use a dark colour on a light sidebar) |
+| `--chart-1` / `--chart-1-hover` | `var(--accent)` / `var(--accent-hover)` | dashboard series: line, area, columns, meters |
+| `--theme-color` | `var(--sidebar)` | browser UI colour |
+| `--sans` / `--display` | Montserrat / Maven Pro | body text / headings |
+| `--shadow` | `var(--ink)` | tint of the `--sh-xs`…`--sh-lg` and `--sh-menu` shadows |
+| `--sh-dialog` / `--sh-login` | black shadows | dialogs / login card |
+
+Derived tokens follow the base colours through `color-mix()`, so a theme normally leaves them alone:
+`--line` (ink 12%), `--line-soft` (ink 7%), `--ink-soft` (ink 62%), `--accent-wash`, `--warning-wash`,
+`--info-wash` (10%), `--success-wash` (13%), `--danger-wash` (12%), `--chart-track` (chart-1 10%).
+
+Not themed on purpose: product-colour swatches, the MFA QR code's white quiet zone, the printed shipping
+label, the Google-style search preview, and the fixed content hues in the rich-text colour menu (its Ink,
+Slate and Accent swatches do read `--ink`, `--muted` and `--accent`).
+
+Example (a generic navy-and-blue brand):
+
+```css
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@600;700&display=swap');
+
+:root:root {
+  --paper: #F7F8FA;  --surface: #FFFFFF;  --sand: #EEF1F6;  --border: #D5DAE3;
+  --ink: #111827;    --muted: #4B5563;
+  --accent: #1D4ED8; --accent-hover: #1E40AF;
+  --success: #15803D; --warning: #92400E; --danger: #B91C1C;
+  --sidebar: #0F172A; --sidebar-text: #CBD5E1; --sidebar-text-strong: #F1F5F9; --sidebar-text-muted: #94A3B8;
+  --sidebar-link: #A7B3C6; --sidebar-link-hover: #E2E8F0; --sidebar-link-active: #FFFFFF; --sidebar-accent: #93C5FD;
+  --row-hover: #F5F7FB; --skel-shine: #F6F8FB; --scrim: rgba(15, 23, 42, .5);
+  --sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --display: 'Manrope', 'Inter', -apple-system, sans-serif;
+}
+```
+
+Before handing over, check WCAG AA: `--ink` and `--muted` on `--paper` and `--surface` at 4.5:1, white
+(`--on-accent`) on `--accent` at 4.5:1, the sidebar text tokens on `--sidebar` at 4.5:1, and `--chart-1` on
+`--surface` at 3:1. Keep `--success` clearly apart from `--accent` when the brand colour is itself green, and
+set `--warning` when the accent is not an attention colour (it defaults to amber, independent of the accent).
 
 ## MCP (`apps/mcp`)
 

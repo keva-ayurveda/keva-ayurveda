@@ -65,6 +65,9 @@ importers:
       '@tiptap/starter-kit':
         specifier: ^2
         version: 2.27.3
+      lucide-react:
+        specifier: ^1.88.0
+        version: 1.88.0(@types/react@18.3.32)(react@18.3.1)
       react:
         specifier: 18.3.1
         version: 18.3.1
@@ -264,6 +267,9 @@ importers:
 
   packages/db:
     dependencies:
+      '@store/core':
+        specifier: workspace:*
+        version: link:../core
       '@supabase/supabase-js':
         specifier: ^2.47.10
         version: 2.120.0
@@ -274,6 +280,9 @@ importers:
         specifier: ^3.4.5
         version: 3.4.10
     devDependencies:
+      '@types/node':
+        specifier: ^20.17.12
+        version: 20.19.43
       dotenv:
         specifier: ^16.4.7
         version: 16.6.1
@@ -8276,6 +8285,12 @@ snapshots:
   lru-cache@5.1.1:
     dependencies:
       yallist: 3.1.1
+
+  lucide-react@1.88.0(@types/react@18.3.32)(react@18.3.1):
+    dependencies:
+      react: 18.3.1
+    optionalDependencies:
+      '@types/react': 18.3.32
 
   lucide-react@1.88.0(@types/react@19.3.3)(react@19.3.0):
     dependencies:

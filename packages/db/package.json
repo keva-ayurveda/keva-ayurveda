@@ -13,14 +13,19 @@
     "sql": "tsx src/apply-sql.ts",
     "seed": "tsx src/seed.ts",
     "create-staff": "tsx src/create-staff.ts",
-    "studio": "drizzle-kit studio"
+    "studio": "drizzle-kit studio",
+    "import:woocommerce": "tsx src/import-woocommerce.ts",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "tsx --test 'src/**/*.test.ts'"
   },
   "dependencies": {
+    "@store/core": "workspace:*",
     "@supabase/supabase-js": "^2.47.10",
     "drizzle-orm": "^0.38.3",
     "postgres": "^3.4.5"
   },
   "devDependencies": {
+    "@types/node": "^20.17.12",
     "dotenv": "^16.4.7",
     "drizzle-kit": "^0.30.1",
     "tsx": "^4.19.2"

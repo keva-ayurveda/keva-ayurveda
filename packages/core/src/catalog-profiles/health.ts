@@ -24,5 +24,5 @@ export const health: CatalogProfile = {
     { key: 'diet', label: 'Dietary', options: ['Vegetarian', 'Vegan', 'Sugar-free', 'Gluten-free'] },
     { key: 'usage', label: 'Usage', single: true, options: ['Over the counter', 'Take on doctor advice', 'For external use only'] },
   ],
-  defaults: { productType: '', weightGrams: 300, parcelCm: [15, 10, 10] },
+  defaults: { productType: '', weightGrams: 300, parcelCm: [15, 10, 10], trackBatches: true },
 };

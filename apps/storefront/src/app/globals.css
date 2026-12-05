@@ -135,6 +135,12 @@
 .load-d1 { --load-delay: 150ms; } .load-d2 { --load-delay: 300ms; } .load-d3 { --load-delay: 450ms; }
 .load-d4 { --load-delay: 600ms; } .load-d5 { --load-delay: 750ms; } .load-d6 { --load-delay: 900ms; }
 
+/* Cart and checkout have their own fixed bottom bar on mobile, so the floating call/chat buttons step
+   aside there. Pure CSS (no client JS in the layout): those pages render a [data-hide-floating-actions] marker. */
+@media (max-width: 1023.98px) {
+  body:has([data-hide-floating-actions]) [data-floating-action] { display: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .load-rise, .load-drop, .load-zoom { animation: none; }
   .animate-float, .animate-marquee { animation: none !important; }

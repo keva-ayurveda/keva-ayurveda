@@ -11,8 +11,18 @@ export interface Totals {
   codAmount: number;
   appliedDiscounts: { id: string; title: string; code: string | null; amount: number }[];
   freeShipping: boolean;
+  /** Per line, in cart order: the GST rate applied, its share of the discount and shipping, and its tax. */
+  lineTaxes?: {
+    taxRateBps: number;
+    discountAmount: number;
+    shippingAmount: number;
+    taxableAmount: number;
+    taxAmount: number;
+  }[];
   config: {
     gstRateBps: number;
+    /** Prices include GST (taxAmount is inside totalAmount); false means GST was added on top. */
+    taxInclusive?: boolean;
     codEnabled: boolean;
     codMinAmount: number;
     codMaxAmount: number;
@@ -36,6 +46,8 @@ export interface CartLine {
   imagePath: string | null;
   available: number;
   inStock: boolean;
+  /** Prescription-only item. Checkout asks for a prescription only when the store's gate is on. */
+  rxRequired?: boolean;
 }
 
 export interface Cart {

@@ -52,6 +52,12 @@ export interface SerializedLine {
   imagePath: string | null;
   available: number;
   inStock: boolean;
+  /** HSN of the variant, snapshotted onto the order line at checkout. */
+  hsnCode: string | null;
+  /** The product's own GST rate in basis points; null means the store rate applies. */
+  taxRateBps: number | null;
+  /** Prescription-only item: checkout asks for a prescription when the store's gate is on. */
+  rxRequired: boolean;
 }
 
 export interface SerializedCart {
@@ -153,12 +159,15 @@ export async function serializeCart(
       imagePath: p ? firstMediaByProduct.get(p.id) ?? null : null,
       available,
       inStock: active && available >= it.quantity,
+      hsnCode: v?.hsnCode ?? null,
+      taxRateBps: p?.taxRateBps ?? null,
+      rxRequired: p?.rxRequired ?? false,
     });
   }
 
   let discountError: string | null | undefined;
   const totals = await computeQuote({
-    lines: lines.map((l) => ({ unitPriceAmount: l.unitPriceAmount, quantity: l.quantity })),
+    lines: lines.map((l) => ({ unitPriceAmount: l.unitPriceAmount, quantity: l.quantity, taxRateBps: l.taxRateBps })),
     paymentMethod,
     code: opts.code,
     customer: opts.customer,
