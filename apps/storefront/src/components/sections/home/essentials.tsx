@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { useReducedMotion } from "motion/react";
 import { Baby, ChefHat, ChevronLeft, ChevronRight, HandHeart, Home, Pill, Stethoscope, type LucideIcon } from "lucide-react";
 import { Container } from "@/components/ui/container";
 import { Reveal } from "@/components/ui/reveal";
@@ -26,11 +27,10 @@ const ICONS: Record<string, LucideIcon> = {
 export function Essentials() {
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
-  const [reduced, setReduced] = useState(false);
+  // follows the OS setting live; null on the server and first render, treated as "motion allowed"
+  const reduced = useReducedMotion() ?? false;
   const drag = useRef<{ x: number; moved: boolean } | null>(null);
   const n = essentials.length;
-
-  useEffect(() => setReduced(window.matchMedia("(prefers-reduced-motion: reduce)").matches), []);
 
   const go = (to: number) => setActive(((to % n) + n) % n);
 
