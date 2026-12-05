@@ -10,6 +10,12 @@ import { Container } from "@/components/ui/container";
 import { cn } from "@/lib/cn";
 import { ctaHref, mainNav, site, tel } from "@/content/site";
 import type { NavGroup, NavLink } from "@/types";
+import { STORE_ENABLED } from "@/lib/store";
+import { CartButton } from "@/components/store/cart/cart-button";
+import { CartDrawer } from "@/components/store/cart/cart-drawer";
+
+/** The online shop's nav entry. Only shown while the shop is switched on (see lib/store). */
+const shopNav: NavGroup = { label: "Shop", href: "/shop" };
 
 const panelWidth = (n: number) => (n >= 4 ? "w-[66rem]" : n >= 2 ? "w-[34rem]" : "w-64");
 const panelCols = (n: number) => (n >= 4 ? "grid-cols-4" : n >= 2 ? "grid-cols-2" : "grid-cols-1");
@@ -171,12 +177,19 @@ export function Header() {
 
       <Container className={cn("flex items-center justify-between transition-all duration-500", scrolled ? "h-14" : "h-16")}>
         <Logo />
-        <nav aria-label="Primary" className="hidden items-center gap-0.5 xl:flex">
+        {/* With the shop on, "Shop" and the cart button need ~120px more: tighten the item padding
+            (store only) so nothing wraps. Without the store the header is exactly as before. */}
+        <nav
+          aria-label="Primary"
+          className={cn("hidden items-center gap-0.5 xl:flex", STORE_ENABLED && "[&>div>a]:px-2 [&>div>a]:whitespace-nowrap")}
+        >
           {mainNav.map((item) => (
             <DesktopItem key={item.label} item={item} />
           ))}
+          {STORE_ENABLED && <DesktopItem item={shopNav} />}
         </nav>
         <div className="flex items-center gap-3">
+          {STORE_ENABLED && <CartButton />}
           <CtaLink href={ctaHref} external className="hidden min-h-11 px-6 sm:inline-flex">Get an appointment</CtaLink>
           <button
             type="button"
@@ -205,9 +218,11 @@ export function Header() {
           {mainNav.map((item) => (
             <MobileItem key={item.label} item={item} onNavigate={() => setOpen(false)} />
           ))}
+          {STORE_ENABLED && <MobileItem item={shopNav} onNavigate={() => setOpen(false)} />}
         </ul>
         <CtaLink href={ctaHref} external className="mt-8 w-full">Get an appointment</CtaLink>
       </div>
+      {STORE_ENABLED && <CartDrawer />}
     </>
   );
 }
