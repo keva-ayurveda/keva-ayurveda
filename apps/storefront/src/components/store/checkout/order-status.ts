@@ -16,7 +16,10 @@ export type OrderPhase =
   | "returned"
   | "delivery_failed";
 
-export function orderPhase(o: TrackingResult): OrderPhase {
+/** The status fields orderPhase reads, so an account order summary works as well as a tracking result. */
+type PhaseFields = Pick<TrackingResult, "status" | "paymentStatus" | "deliveryStatus" | "fulfillmentStatus">;
+
+export function orderPhase(o: PhaseFields): OrderPhase {
   if (o.status === "cancelled" || o.paymentStatus === "voided") return "cancelled";
   if (o.paymentStatus === "failed") return "payment_failed";
   if (o.deliveryStatus === "rto") return "returned";
@@ -123,3 +126,16 @@ export function formatWhen(iso: string | null): string {
     timeZone: "Asia/Kolkata",
   });
 }
+
+/** Pill colours per phase (track page and account order list). */
+export const PHASE_TONE: Record<OrderPhase, string> = {
+  awaiting_payment: "bg-cream text-forest-900",
+  confirmed: "bg-sage-100 text-forest-900",
+  shipped: "bg-sage-100 text-forest-900",
+  out_for_delivery: "bg-sage text-forest-950",
+  delivered: "bg-forest-900 text-ivory",
+  cancelled: "bg-destructive/10 text-destructive",
+  payment_failed: "bg-destructive/10 text-destructive",
+  returned: "bg-destructive/10 text-destructive",
+  delivery_failed: "bg-destructive/10 text-destructive",
+};
