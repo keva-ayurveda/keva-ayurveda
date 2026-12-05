@@ -4,10 +4,11 @@
  * books. The poller (started in index.ts) walks in-flight shipments on an interval; admin can
  * also force a single order via POST /v1/admin/orders/:id/tracking/sync.
  */
-import { and, eq, inArray, isNotNull } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull } from 'drizzle-orm';
 import { db, schema } from '@store/db';
 import { delhiveryConfigured, trackShipment } from './delhivery';
 import { commitStock } from './inventory';
+import { heldUnits, orderStockState } from './inventory-rules';
 import { notifyOrderEventDetached } from './notifications';
 import { mailDetached } from './emails/context';
 import { sendOrderDelivered } from './emails/order-delivered';
@@ -85,24 +86,42 @@ export async function syncOrderTracking(
     };
   }
 
-  await db.transaction(async (tx) => {
+  const applied = await db.transaction(async (tx) => {
+    // Locked and re-read: the poller, a manual sync and "mark delivered" can race. Only the first
+    // moves the order (and commits COD stock); the others find it already there and change nothing.
+    const [locked] = await tx.select().from(schema.orders).where(eq(schema.orders.id, order.id)).for('update');
+    if (!locked || RANK[next] <= RANK[locked.deliveryStatus as DeliveryStatus]) return false;
+    // A cancelled order already gave its stock back: its parcel's scans are recorded, nothing else.
+    const live = locked.status !== 'cancelled';
+    const isCod = locked.paymentMethod === 'cod';
     if (next === 'delivered') {
       // Mirror the manual "mark delivered" transition (Backend §8.2): COD cash is collected on
       // handover, so a carrier-confirmed delivery settles payment and commits reserved stock.
       // Otherwise auto-sync would leave COD orders permanently unpaid in the books.
-      if (order.paymentMethod === 'cod' && order.paymentStatus === 'cod_pending') {
+      if (live && isCod && orderStockState(locked.paymentStatus) === 'reserved') {
         const items = await tx
           .select()
           .from(schema.orderItems)
-          .where(eq(schema.orderItems.orderId, order.id));
-        for (const it of items) if (it.variantId) await commitStock(tx, it.variantId, it.quantity);
+          .where(eq(schema.orderItems.orderId, order.id))
+          .orderBy(asc(schema.orderItems.variantId), asc(schema.orderItems.id));
+        for (const it of items) {
+          // Only the units the line holds (a late payment may have left it short).
+          // actor is a staff user id on a manual sync, 'system' on the poller (recorded as null).
+          if (it.variantId && heldUnits(it) > 0) {
+            await commitStock(tx, it.variantId, heldUnits(it), {
+              referenceType: 'order',
+              referenceId: order.id,
+              orderItemId: it.id,
+              actorUserId: actor,
+            });
+          }
+        }
       }
       await tx
         .update(schema.orders)
         .set({
           deliveryStatus: 'delivered',
-          status: 'completed',
-          paymentStatus: order.paymentMethod === 'cod' ? 'paid' : order.paymentStatus,
+          ...(live ? { status: 'completed' as const, paymentStatus: isCod ? ('paid' as const) : locked.paymentStatus } : {}),
           updatedAt: new Date(),
         })
         .where(eq(schema.orders.id, order.id));
@@ -121,13 +140,22 @@ export async function syncOrderTracking(
       orderId: order.id,
       type: next === 'delivered' ? 'delivered' : `delivery_${next}`,
       message:
-        next === 'delivered' && order.paymentMethod === 'cod'
+        next === 'delivered' && isCod && live
           ? `Delivered · cash collected (Delhivery: ${tracking.status})`
           : `Delhivery: ${tracking.status}`,
       actor,
       data: { waybill: fulfillment.trackingNumber, status: tracking.status, statusType: tracking.statusType, at: tracking.statusDateTime },
     });
+    return true;
   });
+  if (!applied) {
+    return {
+      outcome: 'unchanged',
+      deliveryStatus: current,
+      carrierStatus: tracking.status,
+      waybill: fulfillment.trackingNumber,
+    };
+  }
 
   // RTO and failed deliveries stay silent — those need a human explaining what happens next,
   // not a template.

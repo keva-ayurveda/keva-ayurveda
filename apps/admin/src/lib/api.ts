@@ -55,6 +55,12 @@ export interface AdminVariant {
   breadthCm: number | null;
   heightCm: number | null;
   hsnCode: string | null;
+  /** Paise per unit, for stock value and margin. Never shown to customers. */
+  costAmount: number | null;
+  /** Null uses the store's inventory setting. */
+  lowStockThreshold: number | null;
+  /** Stock held in lots with expiry dates; change it on the inventory page while units are on hand. */
+  trackBatches: boolean;
 }
 
 export interface MetafieldDef {
@@ -73,7 +79,13 @@ export interface ProductOptions {
   vendors: string[];
   tags: string[];
   metafields: MetafieldDef[];
-  defaults: { productType: string; weightGrams: number; parcelCm: [number, number, number] };
+  defaults: {
+    productType: string;
+    weightGrams: number;
+    parcelCm: [number, number, number];
+    /** New variants start batch-tracked. */
+    trackBatches?: boolean;
+  };
 }
 
 export interface AdminCollection {
@@ -260,6 +272,10 @@ export interface AdminProductDetail {
   metafields?: Record<string, string[]>;
   /** Product images grouped by colour. */
   media?: MediaItem[];
+  /** GST in basis points (1800 = 18%); null uses the store rate. */
+  taxRateBps: number | null;
+  /** Prescription-only; checkout enforces it only when the store's prescription checks are on. */
+  rxRequired: boolean;
 }
 
 export type ReviewStatus = 'pending' | 'approved' | 'rejected';

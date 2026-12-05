@@ -47,6 +47,13 @@ alter table public.return_items           enable row level security;
 -- `if exists` so this file still applies on a database migrated before those tables existed.
 alter table if exists public.discount_redemptions enable row level security;
 alter table if exists public.idempotency_keys     enable row level security;
+-- Stock ledger, batches, batch allocations (migration 0002): API-only, RLS on, no policies.
+-- Prescriptions are health data: no policy for anyone, including staff. Every read goes through
+-- the API, which checks the role and writes an audit row (lib/permissions.ts prescription.*).
+alter table if exists public.inventory_batches      enable row level security;
+alter table if exists public.inventory_movements    enable row level security;
+alter table if exists public.order_item_allocations enable row level security;
+alter table if exists public.prescriptions          enable row level security;
 
 -- Catalog: public read of active/published; staff read everything. No write policy: the admin
 -- writes only through the API (role checks + audit log), never PostgREST, so a `for all` staff

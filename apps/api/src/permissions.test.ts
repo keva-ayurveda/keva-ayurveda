@@ -32,6 +32,16 @@ test('every /v1/admin route declares a permission that exists in the map', async
   assert.deepEqual(missing, []);
 });
 
+test('compliance and shortfall routes declare the permission the contract gives them', async () => {
+  const routes = await collectAdminRoutes();
+  const permissionOf = (method: string, url: string) => routes.find((r) => r.method === method && r.url === url)?.permission;
+  // The prescription gate is an owner decision, like the tax settings (store-operations §4).
+  assert.equal(permissionOf('PUT', '/v1/admin/prescriptions/settings'), 'settings.payment');
+  assert.equal(permissionOf('GET', '/v1/admin/prescriptions/settings'), 'settings.read');
+  // Reserving a late payment's missing units again is part of getting the order shipped (§1).
+  assert.equal(permissionOf('POST', '/v1/admin/orders/:id/stock-shortfall/reserve'), 'order.ship');
+});
+
 test('the admin plugin refuses to register a route without a permission', async () => {
   const app: FastifyInstance = Fastify();
   await assert.rejects(async () => {
@@ -72,6 +82,11 @@ const STAFF_DENIED: Permission[] = [
   'staff.read',
   'staff.manage',
   'audit.read',
+  'inventory.adjust',
+  'location.manage',
+  'report.read',
+  'prescription.read',
+  'prescription.review',
 ];
 
 for (const p of STAFF_DENIED) {

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useReturn, useReturnAction } from '../lib/queries';
 import { useAuth } from '../lib/auth';
@@ -6,6 +6,78 @@ import { REASON_LABELS, returnBadge } from './Returns';
 import { DetailSkeleton } from '../components/Skeleton';
 
 const inr = (p: number) => '₹' + Math.round(p / 100).toLocaleString('en-IN');
+
+/** A customer photo with its view link, signed by the API for 5 minutes (lib/returns.ts). */
+interface ReturnPhoto {
+  path: string;
+  url: string | null;
+}
+
+/** Refetch the return before the photo links expire, so an open page keeps working. */
+const PHOTO_REFRESH_MS = 4 * 60_000;
+
+const thumb: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  width: 104,
+  height: 104,
+  borderRadius: 'var(--r-sm)',
+  overflow: 'hidden',
+  border: '1px solid var(--line)',
+  background: 'var(--paper)',
+  fontSize: 12,
+  textAlign: 'center',
+};
+
+function PhotoStrip({ photos, orderNumber }: { photos: ReturnPhoto[]; orderNumber: string | null }) {
+  return (
+    <div className="card" style={{ padding: 20, marginBottom: 16 }}>
+      <h3 style={{ marginTop: 0 }}>Photos from the customer</h3>
+      <ul style={{ display: 'flex', gap: 10, flexWrap: 'wrap', listStyle: 'none', margin: 0, padding: 0 }}>
+        {photos.map((p, i) => {
+          const label = `Customer photo ${i + 1} of ${photos.length}${orderNumber ? `, order ${orderNumber}` : ''}`;
+          // Most browsers cannot draw HEIC inline; offer it as a link to open or download instead.
+          const heic = p.path.toLowerCase().endsWith('.heic');
+          return (
+            <li key={p.path}>
+              {!p.url ? (
+                <span style={thumb} className="muted" role="img" aria-label={`${label}, unavailable`}>
+                  Unavailable
+                </span>
+              ) : heic ? (
+                <a href={p.url} target="_blank" rel="noopener noreferrer" style={thumb}>
+                  <span aria-hidden="true">
+                    HEIC photo
+                    <br />
+                    Open
+                  </span>
+                  <span className="sr-only">{label} (HEIC, opens in a new tab)</span>
+                </a>
+              ) : (
+                <a href={p.url} target="_blank" rel="noopener noreferrer" style={thumb}>
+                  <img
+                    src={p.url}
+                    alt={label}
+                    loading="lazy"
+                    decoding="async"
+                    width={104}
+                    height={104}
+                    style={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover' }}
+                  />
+                  <span className="sr-only"> (opens full size in a new tab)</span>
+                </a>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <p className="muted" style={{ fontSize: 12.5, margin: '10px 0 0' }}>
+        Select a photo to open it full size.
+      </p>
+    </div>
+  );
+}
 
 /** api.ts throws `Error("409: {json}")` — pull the error code back out for a readable message. */
 function errorCode(e: unknown): string | null {
@@ -22,13 +94,21 @@ export default function ReturnDetail() {
   const { id } = useParams();
   const { role } = useAuth();
   const canRefund = role === 'owner' || role === 'manager';
-  const { data: ret, error: loadError } = useReturn(id);
+  const { data: ret, error: loadError, refetch } = useReturn(id);
   const action = useReturnAction(id);
 
   const [err, setErr] = useState('');
   const [ok, setOk] = useState('');
   const [note, setNote] = useState('');
   const [damaged, setDamaged] = useState<Set<string>>(new Set());
+
+  const photos = (ret as { photoUrls?: ReturnPhoto[] } | undefined)?.photoUrls ?? [];
+  const hasPhotos = photos.length > 0;
+  useEffect(() => {
+    if (!hasPhotos) return;
+    const timer = setInterval(() => void refetch(), PHOTO_REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [hasPhotos, refetch]);
 
   const busy = action.isPending;
 
@@ -168,6 +248,8 @@ export default function ReturnDetail() {
               </p>
             )}
           </div>
+
+          {hasPhotos && <PhotoStrip photos={photos} orderNumber={ret.orderNumber} />}
         </div>
 
         <div>

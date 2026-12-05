@@ -11,7 +11,12 @@ insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_typ
   ('brand',         'brand',         true,  5242880,
     array['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif']),
   ('invoices',      'invoices',      false, 10485760, array['application/pdf']),
-  ('labels',        'labels',        false, 10485760, array['application/pdf'])
+  ('labels',        'labels',        false, 10485760, array['application/pdf']),
+  -- Customer uploads, both private (see the note at the end of this file).
+  ('prescriptions', 'prescriptions', false, 10485760,
+    array['application/pdf', 'image/jpeg', 'image/png', 'image/webp']),
+  ('return-photos', 'return-photos', false, 8388608,
+    array['image/jpeg', 'image/png', 'image/webp', 'image/heic'])
 on conflict (id) do update set
   file_size_limit    = excluded.file_size_limit,
   allowed_mime_types = excluded.allowed_mime_types;
@@ -52,3 +57,10 @@ create policy "private buckets staff read" on storage.objects
 drop policy if exists "private buckets staff write" on storage.objects;
 create policy "private buckets staff write" on storage.objects
   for insert with check (bucket_id in ('invoices', 'labels') and public.is_staff());
+
+-- prescriptions / return-photos: customer uploads, private. Deliberately NO policy of any kind on
+-- these buckets, so neither anon, customers nor staff can list, read or write them through the
+-- Storage API with their own session. The API (service-role key, bypasses RLS) chooses the path
+-- and mints a signed upload URL for exactly that object; every read is a short-lived signed URL
+-- the API mints after checking who is asking (and, for prescriptions, auditing the view).
+-- Prescriptions are health data: a staff read policy here would bypass that audit.

@@ -2,7 +2,7 @@
  * Order confirmation email (Backend §11). Sent once per order: at placement for COD, and on
  * confirmed payment for prepaid — never on an unpaid prepaid order that may still be abandoned.
  */
-import { formatINR } from '@store/core';
+import { formatINR, taxAddedToTotal } from '@store/core';
 import { sendEmail, type SendEmailResult } from '../email';
 import {
   BRAND,
@@ -48,6 +48,10 @@ export function renderOrderConfirmation(d: OrderConfirmationData): {
 } {
   const isCod = d.paymentMethod === 'cod';
   const firstName = (d.shippingAddress.name ?? '').trim().split(/\s+/)[0] || 'there';
+  // The store's GST setting as this order was priced: added on top (exclusive) gets its own line
+  // so the totals add up; inclusive prices only say how much GST they contain.
+  const taxAdded = taxAddedToTotal(d);
+  const gstNote = taxAdded ? '' : `Includes ${formatINR(d.taxAmount)} GST · `;
 
   const body = [
     row(
@@ -70,9 +74,10 @@ export function renderOrderConfirmation(d: OrderConfirmationData): {
        ${totalRow('Subtotal', formatINR(d.subtotalAmount))}
        ${d.discountAmount > 0 ? totalRow('Discount', `−${formatINR(d.discountAmount)}`, { color: BRAND.success }) : ''}
        ${totalRow('Shipping', d.shippingAmount === 0 ? 'Free' : formatINR(d.shippingAmount))}
+       ${taxAdded ? totalRow('GST', formatINR(d.taxAmount)) : ''}
        ${totalRow('Total', formatINR(d.totalAmount), { bold: true })}
      </table>
-     <p style="font-size:12px;color:${BRAND.faint};margin:8px 0 0">Includes ${esc(formatINR(d.taxAmount))} GST · ${isCod ? 'Cash on Delivery' : 'Paid online'}</p>`,
+     <p style="font-size:12px;color:${BRAND.faint};margin:8px 0 0">${esc(gstNote)}${isCod ? 'Cash on Delivery' : 'Paid online'}</p>`,
       '16px 36px 0',
     ),
     row(infoCard('Delivering to', addressHtml(d.shippingAddress))),
@@ -98,7 +103,9 @@ export function renderOrderConfirmation(d: OrderConfirmationData): {
     `Subtotal: ${formatINR(d.subtotalAmount)}`,
     ...(d.discountAmount > 0 ? [`Discount: -${formatINR(d.discountAmount)}`] : []),
     `Shipping: ${d.shippingAmount === 0 ? 'Free' : formatINR(d.shippingAmount)}`,
-    `Total: ${formatINR(d.totalAmount)} (includes ${formatINR(d.taxAmount)} GST)`,
+    ...(taxAdded
+      ? [`GST: ${formatINR(d.taxAmount)}`, `Total: ${formatINR(d.totalAmount)}`]
+      : [`Total: ${formatINR(d.totalAmount)} (includes ${formatINR(d.taxAmount)} GST)`]),
     ``,
     `Delivering to:`,
     ...addressText(d.shippingAddress),

@@ -4,7 +4,7 @@
  * @store/core so the storefront preview and the charged amount never drift.
  */
 import { db, schema } from '@store/db';
-import { eq } from 'drizzle-orm';
+import { eq, notLike } from 'drizzle-orm';
 import {
   computeTotals,
   type CartLineInput,
@@ -69,7 +69,8 @@ export async function loadStoreConfig(): Promise<StoreConfig> {
     // Independent reads — issued together, because the DB is a cross-region round trip and
     // awaiting them one after the other doubles the wait for no reason.
     const [rows, rates] = await Promise.all([
-      db!.select().from(schema.settings),
+      // Not the nightly payment reconciliation reports (one row per day, jobs/reconcile-payments.ts).
+      db!.select().from(schema.settings).where(notLike(schema.settings.key, 'reconciliation:%')),
       db!
         .select()
         .from(schema.shippingRates)
@@ -178,7 +179,11 @@ export interface QuoteResult extends Totals {
   config: StoreConfig;
 }
 
-/** Full quote for a set of already-repriced lines. Used by the cart, checkout and order creation. */
+/**
+ * Full quote for a set of already-repriced lines. Used by the cart, checkout and order creation.
+ * Each line may carry its product's GST rate (`taxRateBps`); the result's `lineTaxes` are what
+ * checkout snapshots onto the order lines (docs/store-operations.md §3).
+ */
 export async function computeQuote(opts: {
   lines: (CartLineInput & { quantity: number })[];
   paymentMethod: PaymentMethod;
@@ -205,7 +210,8 @@ export async function computeQuote(opts: {
     discounts,
     shippingBaseAmount: config.shippingBaseAmount,
     freeShippingOnPrepaid: config.freeShippingOnPrepaid,
-    gstRateBps: config.taxInclusive ? config.gstRateBps : 0,
+    gstRateBps: config.gstRateBps,
+    taxInclusive: config.taxInclusive,
   });
   return { ...totals, config };
 }

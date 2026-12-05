@@ -83,8 +83,20 @@ export interface SaveProductVariantInput {
   priceAmount: number;
   compareAtAmount: number | null;
   sku: string | null;
-  available: number;
+  /**
+   * The stock figure typed (total available across locations), sent only for a field the user
+   * edited, and never for a batch-tracked variant. An omitted figure leaves stock as it is.
+   */
+  available?: number;
+  /**
+   * The available total the form loaded, sent with `available` for an existing variant: the API
+   * applies the difference, so units orders took while the form was open stay taken.
+   */
+  loadedAvailable?: number;
   isActive: boolean;
+  costAmount?: number | null;
+  lowStockThreshold?: number | null;
+  trackBatches?: boolean;
 }
 
 export interface SaveProductInput {
@@ -99,6 +111,9 @@ export interface SaveProductInput {
   media: MediaItem[];
   tags: string[];
   collectionIds: string[];
+  /** GST in basis points; null uses the store rate. */
+  taxRateBps: number | null;
+  rxRequired: boolean;
   variants: SaveProductVariantInput[];
 }
 

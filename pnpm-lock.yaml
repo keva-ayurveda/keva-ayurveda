@@ -264,6 +264,9 @@ importers:
 
   packages/db:
     dependencies:
+      '@store/core':
+        specifier: workspace:*
+        version: link:../core
       '@supabase/supabase-js':
         specifier: ^2.47.10
         version: 2.120.0
@@ -274,6 +277,9 @@ importers:
         specifier: ^3.4.5
         version: 3.4.10
     devDependencies:
+      '@types/node':
+        specifier: ^20.17.12
+        version: 20.19.43
       dotenv:
         specifier: ^16.4.7
         version: 16.6.1
