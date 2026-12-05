@@ -36,16 +36,29 @@ const Icons = {
 };
 
 /* ---- text-colour palette --------------------------------------------------------- */
-const COLORS = [
-  { name: 'Default', value: '' },
-  { name: 'Ink', value: '#1C1917' },
-  { name: 'Slate', value: '#6b6459' },
-  { name: 'Accent', value: '#A16207' },
+/* Ink, Slate and Accent are the store's own colours, read from the admin theme tokens
+   (public/brand-theme.css) when the menu opens. What gets saved into the HTML is the token's
+   literal value, so the storefront renders the same colour without knowing the token. The
+   other hues are plain content colours and stay fixed. */
+const THEMED_COLORS = [
+  { name: 'Ink', token: '--ink' },
+  { name: 'Slate', token: '--muted' },
+  { name: 'Accent', token: '--accent' },
+];
+const FIXED_COLORS = [
   { name: 'Green', value: '#3F7D5A' },
   { name: 'Red', value: '#DC2626' },
   { name: 'Blue', value: '#2563EB' },
   { name: 'Purple', value: '#7C3AED' },
 ];
+
+function textPalette(): { name: string; value: string }[] {
+  const root = getComputedStyle(document.documentElement);
+  const themed = THEMED_COLORS.map((c) => ({ name: c.name, value: root.getPropertyValue(c.token).trim() })).filter(
+    (c) => c.value !== '',
+  );
+  return [{ name: 'Default', value: '' }, ...themed, ...FIXED_COLORS];
+}
 
 /* Small reusable dropdown that closes on outside click / Escape. */
 function Menu({ open, onClose, children }: { open: boolean; onClose: () => void; children: React.ReactNode }) {
@@ -176,7 +189,7 @@ function Toolbar({ editor }: { editor: Editor }) {
         </Btn>
         <Menu open={colorOpen} onClose={() => setColorOpen(false)}>
           <div className="rte-swatches">
-            {COLORS.map((c) => (
+            {(colorOpen ? textPalette() : []).map((c) => (
               <button
                 key={c.name}
                 type="button"

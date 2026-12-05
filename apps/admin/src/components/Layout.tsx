@@ -86,7 +86,7 @@ export default function Layout({ children }: { children: ReactNode }) {
             Change password
           </a>
           {' · '}
-          <a style={{ cursor: 'pointer', color: 'var(--accent)' }} onClick={() => signOut()}>
+          <a style={{ cursor: 'pointer', color: 'var(--sidebar-accent)' }} onClick={() => signOut()}>
             Sign out
           </a>
         </div>

@@ -343,6 +343,7 @@ export default function CollectionForm() {
               <div style={{ fontSize: 12, color: 'var(--muted)' }}>
                 {SITE_HOST} › collections › {editing ? handle : newHandle}
               </div>
+              {/* Google's result-title blue, not a theme colour: this block imitates a search result. */}
               <div style={{ fontSize: 16, color: '#1a0dab', margin: '2px 0 3px' }}>
                 {seoTitle || title}
               </div>
