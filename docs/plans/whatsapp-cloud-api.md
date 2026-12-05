@@ -209,7 +209,7 @@ Docs are at `developers.facebook.com/documentation/business-messaging/whatsapp/�
 > and the engine can only send templates today.
 
 In `apps/api/src/lib/whatsapp-messages.ts` (a new sibling of `whatsapp.ts`):
-- **Pure builders** that trim text to the limits with "…" and never throw:
+- **Pure builders** that trim text to the limits with "…" (they throw only on structural mistakes: too many buttons or rows, duplicate ids):
   - `buildText`, `buildImage`, `buildVideo`;
   - `buildButtons` (≤ 3);
   - `buildList` (≤ 10 rows);
