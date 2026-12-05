@@ -20,7 +20,7 @@
     "@tiptap/extension-placeholder": "^2",
     "@tiptap/extension-text-align": "^2",
     "@tiptap/extension-text-style": "^2",
-    "@tiptap/extension-underline": "^2",
+    "@tiptap/extension-underline": "^3",
     "@tiptap/pm": "^2",
     "@tiptap/react": "^2",
     "@tiptap/starter-kit": "^2",
