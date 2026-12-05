@@ -1,14 +1,16 @@
 import { useRef, useState } from 'react';
 import type { MediaItem } from '../lib/api';
 import { swatchHex } from './SwatchSelect';
-import { uploadProductImage } from '../lib/upload';
+import { ACCEPT_ATTR, UPLOAD_RULES, importProductImageFromUrl, uploadProductImage } from '../lib/upload';
 
-const isUrl = (u: string) => /^https?:\/\/\S+/i.test(u.trim());
+const isUrl = (u: string) => /^https:\/\/\S+/i.test(u.trim());
 
 /**
  * Per-colour product image manager. One group per colour (derived from the variants); within each
- * you can upload image files from your computer or paste a hosted URL. Stored as MediaItem[]
- * ({ color, url }) on the product.
+ * you can upload image files from your computer (click or drop onto the upload tile) or import one
+ * from a link. Every image is checked and compressed to WebP by lib/upload before it is stored;
+ * a link is downloaded and re-uploaded unless it already points at this store's media storage.
+ * Stored as MediaItem[] ({ color, url }) on the product.
  */
 export default function MediaManager({
   colours,
@@ -35,11 +37,20 @@ export default function MediaManager({
   const setDraft = (colour: string, v: string) => setDrafts((d) => ({ ...d, [colour]: v }));
   const setError = (colour: string, msg: string) => setErrors((e) => ({ ...e, [colour]: msg }));
 
-  const addUrl = (colour: string) => {
-    const url = (drafts[colour] ?? '').trim();
-    if (!isUrl(url)) return;
-    onChange([...media, { color: colour, url }]);
-    setDraft(colour, '');
+  const addUrl = async (colour: string) => {
+    const link = (drafts[colour] ?? '').trim();
+    if (!isUrl(link)) return;
+    setError(colour, '');
+    setBusy((b) => ({ ...b, [colour]: (b[colour] ?? 0) + 1 }));
+    try {
+      const url = await importProductImageFromUrl(link);
+      onChange([...mediaRef.current, { color: colour, url }]);
+      setDraft(colour, '');
+    } catch (err) {
+      setError(colour, err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy((b) => ({ ...b, [colour]: Math.max(0, (b[colour] ?? 1) - 1) }));
+    }
   };
   const removeAt = (idx: number) => onChange(media.filter((_, i) => i !== idx));
 
@@ -65,13 +76,16 @@ export default function MediaManager({
     if (!files || files.length === 0) return;
     setError(colour, '');
     const list = Array.from(files);
+    const failures: string[] = [];
     setBusy((b) => ({ ...b, [colour]: (b[colour] ?? 0) + list.length }));
     for (const file of list) {
       try {
         const url = await uploadProductImage(file);
-        onChange([...mediaRef.current, { color: colour, url, alt: file.name }]);
+        onChange([...mediaRef.current, { color: colour, url, alt: file.name.replace(/\.[^.]+$/, '') }]);
       } catch (err) {
-        setError(colour, err instanceof Error ? err.message : String(err));
+        // Keep going: one rejected file shouldn't stop the rest of a multi-select.
+        failures.push(err instanceof Error ? err.message : String(err));
+        setError(colour, failures.join('\n'));
       } finally {
         setBusy((b) => ({ ...b, [colour]: Math.max(0, (b[colour] ?? 1) - 1) }));
       }
@@ -148,7 +162,17 @@ export default function MediaManager({
                 type="button"
                 className="media-uploadtile"
                 onClick={() => fileInputs.current[colour]?.click()}
+                onDragOver={(e) => {
+                  // Files dragged in from the computer (thumbnail reordering is handled on the thumbs).
+                  if (!drag && e.dataTransfer.types.includes('Files')) e.preventDefault();
+                }}
+                onDrop={(e) => {
+                  if (drag || e.dataTransfer.files.length === 0) return;
+                  e.preventDefault();
+                  void upload(colour, e.dataTransfer.files);
+                }}
                 disabled={uploading > 0}
+                aria-describedby={`media-rules-${colour || 'all'}`}
               >
                 {uploading > 0 ? (
                   <span className="media-upnote">Uploading {uploading}…</span>
@@ -164,7 +188,7 @@ export default function MediaManager({
                   fileInputs.current[colour] = el;
                 }}
                 type="file"
-                accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+                accept={ACCEPT_ATTR}
                 multiple
                 hidden
                 onChange={(e) => {
@@ -176,28 +200,36 @@ export default function MediaManager({
               {items.length === 0 && uploading === 0 && <div className="media-empty">No images yet</div>}
             </div>
 
-            {errors[colour] && <div className="err" style={{ margin: '0 0 8px' }}>{errors[colour]}</div>}
+            <p className="muted media-rules" id={`media-rules-${colour || 'all'}`} style={{ margin: '0 0 8px', fontSize: 12 }}>
+              {UPLOAD_RULES}
+            </p>
+
+            {errors[colour] && (
+              <div className="err" role="alert" style={{ margin: '0 0 8px', whiteSpace: 'pre-line' }}>
+                {errors[colour]}
+              </div>
+            )}
 
             <div className="media-add">
               <input
                 className="input"
-                placeholder="…or paste an image URL (https://…)"
+                placeholder="…or paste an image link (https://…) to import it"
                 value={draft}
                 onChange={(e) => setDraft(colour, e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
                     e.preventDefault();
-                    addUrl(colour);
+                    void addUrl(colour);
                   }
                 }}
               />
               <button
                 type="button"
                 className="btn btn-ghost btn-sm"
-                onClick={() => addUrl(colour)}
-                disabled={!isUrl(draft)}
+                onClick={() => void addUrl(colour)}
+                disabled={!isUrl(draft) || uploading > 0}
               >
-                Add URL
+                Import
               </button>
             </div>
           </div>
