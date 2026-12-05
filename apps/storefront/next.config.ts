@@ -48,6 +48,35 @@ const FULL_CSP = [
   "upgrade-insecure-requests",
 ].join("; ");
 
+/*
+ * Shop product images (next/image). Only the public `product-media` bucket on this project's
+ * Supabase host, plus the optional media CDN (NEXT_PUBLIC_MEDIA_URL, limited to its own path
+ * prefix). With no store env (production today) neither exists and nothing is added.
+ */
+type RemotePattern = { protocol: "https" | "http"; hostname: string; port?: string; pathname: string; search?: string };
+const remotePattern = (base: string | undefined, path: string): RemotePattern | null => {
+  try {
+    if (!base) return null;
+    const url = new URL(base);
+    const protocol = url.protocol.replace(":", "");
+    if (protocol !== "https" && protocol !== "http") return null;
+    return { protocol, hostname: url.hostname, port: url.port, pathname: path, search: "" };
+  } catch {
+    return null;
+  }
+};
+const mediaPrefix = (base?: string) => {
+  try {
+    return base ? `${new URL(base).pathname.replace(/\/+$/, "")}/**` : "";
+  } catch {
+    return "";
+  }
+};
+const productImagePatterns = [
+  remotePattern(process.env.NEXT_PUBLIC_SUPABASE_URL, "/storage/v1/object/public/product-media/**"),
+  remotePattern(process.env.NEXT_PUBLIC_MEDIA_URL, mediaPrefix(process.env.NEXT_PUBLIC_MEDIA_URL)),
+].filter((p): p is RemotePattern => !!p);
+
 const securityHeaders = [
   { key: "Content-Security-Policy", value: ENFORCED_CSP },
   { key: "Content-Security-Policy-Report-Only", value: FULL_CSP },
@@ -74,8 +103,8 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   images: {
-    // YouTube thumbnails for the video testimonials
-    remotePatterns: [{ protocol: "https", hostname: "i.ytimg.com", pathname: "/vi/**" }],
+    // YouTube thumbnails for the video testimonials, then shop product images (see above)
+    remotePatterns: [{ protocol: "https", hostname: "i.ytimg.com", pathname: "/vi/**" }, ...productImagePatterns],
   },
   turbopack: {
     rules: {
