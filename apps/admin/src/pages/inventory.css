@@ -20,7 +20,7 @@
   background:var(--surface);border:1px solid var(--line-soft);border-radius:var(--r-lg);
   padding:14px 16px;box-shadow:var(--sh-xs);
 }
-.inv-stat-label{font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.12em;color:var(--muted)}
+.inv-stat-label{font-size:var(--fs-sm);font-weight:600;color:var(--muted)}
 .inv-stat-value{
   display:flex;align-items:center;gap:8px;min-height:26px;
   font-family:var(--display);font-size:22px;font-weight:700;line-height:1.15;letter-spacing:-.01em;
@@ -71,13 +71,13 @@ tbody tr.inv-sub:hover{background:transparent}
 .inv-section{margin-bottom:16px}
 .inv-overflow{overflow:visible}
 .inv-section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:18px 20px 12px}
-.inv-section-head h3{margin:0;font-size:15px}
+.inv-section-head h3{margin:0;display:flex;align-items:center;gap:8px}
 .inv-section-actions{display:flex;gap:6px;flex-wrap:wrap}
 .inv-pad{padding:0 20px 18px}
 .inv-pad-lg{padding:20px}
 .inv-hint{font-size:12px;line-height:1.45}
 .inv-dl{display:grid;grid-template-columns:auto 1fr;gap:10px 18px;margin:0}
-.inv-dl dt{font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);padding-top:2px}
+.inv-dl dt{font-size:var(--fs-sm);font-weight:500;color:var(--muted)}
 .inv-dl dd{margin:0;font-weight:600}
 .inv-check{font-size:13.5px;align-items:flex-start;line-height:1.4}
 .inv-check input{margin:0;flex:none}

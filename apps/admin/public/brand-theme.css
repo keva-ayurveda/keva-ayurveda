@@ -82,6 +82,18 @@
     --sh-dialog        0 24px 64px rgba(0,0,0,.35)   dialogs and the search palette
     --sh-login         0 32px 80px rgba(0,0,0,.5), 0 2px 8px rgba(0,0,0,.3)   login card
 
+  Interaction (derived from --ink, --surface and --accent; rarely worth overriding)
+    --hover            ink 5%     hover fill on neutral buttons, icon buttons, menu rows
+    --pressed          ink 9%     pressed fill on the same
+    --surface-disabled ink 4% over --surface   disabled inputs and selects
+    --focus-halo       accent 22%   soft halo around a focused input (the outline itself is --accent)
+
+  Type scale and sizes (not colours; override only to retune density)
+    --fs-xs 11.5px  --fs-sm 12.5px  --fs-base 13.5px  --fs-md 14px (body)  --fs-lg 15.5px  --fs-xl 18px
+    --fs-2xl 23px (page titles)   --lh-tight 1.25   --lh-base 1.5
+    --control-h 36px / --control-h-sm 30px   one height for buttons, inputs and selects
+    --sidebar-w 232px
+
   Derived. These follow the base colours, so you normally leave them alone:
     --line (ink 12%), --line-soft (ink 7%), --ink-soft (ink 62%),
     --accent-wash (accent 10%), --warning-wash (warning 10%), --info-wash (info 10%),
