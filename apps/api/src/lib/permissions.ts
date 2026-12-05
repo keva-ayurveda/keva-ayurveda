@@ -83,6 +83,27 @@ export const PERMISSIONS = {
   'staff.manage': OWNER,
 
   'audit.read': MANAGERS,
+
+  /** Stock levels, batches, expiry, movement history, locations. */
+  'inventory.read': ALL,
+  /** Goods in from a supplier (with batch and expiry) — warehouse work, so every role. */
+  'inventory.receive': ALL,
+  /** Move stock between locations. Units are conserved, so every role. */
+  'inventory.transfer': ALL,
+  /** Corrections that change what the business owns: adjust, count, damage, write-off, expire. */
+  'inventory.adjust': MANAGERS,
+  /** Create, edit and deactivate stock locations. */
+  'location.manage': MANAGERS,
+
+  /** Sales, conversion and stock-value dashboard. Revenue is sensitive business data. */
+  'report.read': MANAGERS,
+
+  /**
+   * Prescriptions are health data. Viewing a file and deciding on it are both limited to
+   * managers until a pharmacist role exists, and every view is audited.
+   */
+  'prescription.read': MANAGERS,
+  'prescription.review': MANAGERS,
 } as const satisfies Record<string, readonly StaffRole[]>;
 
 export type Permission = keyof typeof PERMISSIONS;

@@ -72,6 +72,11 @@ const STAFF_DENIED: Permission[] = [
   'staff.read',
   'staff.manage',
   'audit.read',
+  'inventory.adjust',
+  'location.manage',
+  'report.read',
+  'prescription.read',
+  'prescription.review',
 ];
 
 for (const p of STAFF_DENIED) {

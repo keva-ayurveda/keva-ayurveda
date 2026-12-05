@@ -20,6 +20,8 @@ import { reviewRoutes } from './routes/reviews';
 import { newsletterRoutes } from './routes/newsletter';
 import { eventRoutes } from './routes/events';
 import { mcpRoutes } from './routes/mcp';
+import { prescriptionRoutes } from './routes/prescriptions';
+import { startJobs } from './jobs';
 import { hasServiceKey } from './lib/mcp';
 import { startTrackingSync } from './lib/tracking';
 import { registerStorefrontCachePurge } from './lib/storefront-cache';
@@ -196,6 +198,8 @@ await app.register(newsletterRoutes);
 // Server-side copy of the storefront's Meta Pixel funnel events (public write).
 await app.register(eventRoutes);
 await app.register(mcpRoutes);
+// Customer prescriptions for rx_required products (no-op unless the prescription gate is on).
+await app.register(prescriptionRoutes);
 // Admin (staff-only) endpoints.
 await app.register(adminRoutes);
 
@@ -209,6 +213,8 @@ app
       info: (msg) => app.log.info(msg),
       error: (err) => app.log.error(err),
     });
+    // Reservation expiry, batch expiry, payment reconciliation.
+    startJobs(app);
   })
   .catch((err) => {
     app.log.error(err);

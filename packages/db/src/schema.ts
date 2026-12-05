@@ -88,6 +88,26 @@ export const notificationStatus = pgEnum('notification_status', [
   'failed',
   'skipped',
 ]);
+/**
+ * Why a stock figure changed. Every change to inventory_levels or inventory_batches writes one
+ * inventory_movements row with one of these kinds (lib/inventory.ts is the only writer).
+ */
+export const inventoryMovementKind = pgEnum('inventory_movement_kind', [
+  'receive', // goods in from a supplier (on hand and available go up)
+  'adjust', // manual correction, + or −, with a reason
+  'count', // stock count: on hand set to the counted figure
+  'reserve', // checkout intent: available → committed
+  'release', // reservation expired, payment failed or order cancelled before capture: committed → available
+  'commit', // payment confirmed: committed and on hand go down (the units are sold)
+  'return_restock', // returned goods back into sellable stock
+  'return_damaged', // returned goods kept, but as unavailable
+  'damage', // sellable → unavailable (damaged, quarantined, recalled)
+  'expire', // batch past its expiry date: sellable → unavailable
+  'write_off', // unavailable units destroyed or disposed of: leave on hand
+  'transfer_out', // moved to another location
+  'transfer_in', // arrived from another location
+]);
+export const prescriptionStatus = pgEnum('prescription_status', ['pending', 'approved', 'rejected']);
 
 // ---------- identity & access ----------
 export const profiles = pgTable('profiles', {
@@ -181,6 +201,16 @@ export const products = pgTable('products', {
   status: productStatus('status').notNull().default('draft'),
   seoTitle: text('seo_title'),
   seoDescription: text('seo_description'),
+  /**
+   * GST rate for this product in basis points (500 = 5%). Null uses the store-wide rate in
+   * settings.tax. Order lines snapshot the rate they were sold at.
+   */
+  taxRateBps: integer('tax_rate_bps'),
+  /**
+   * Prescription-only item: checkout needs an approved prescription when the store's
+   * prescription gate is on (settings.prescriptions.mode). Off by default for every store.
+   */
+  rxRequired: boolean('rx_required').notNull().default(false),
   publishedAt: timestamp('published_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -217,6 +247,16 @@ export const variants = pgTable(
     requiresShipping: boolean('requires_shipping').notNull().default(true),
     isActive: boolean('is_active').notNull().default(true),
     position: integer('position').notNull().default(0),
+    /** Paise per unit, for stock valuation and margin. Never shown to customers. */
+    costAmount: integer('cost_amount'),
+    /** Alert when available stock across locations falls to this. Null uses settings.inventory. */
+    lowStockThreshold: integer('low_stock_threshold'),
+    /**
+     * Stock is held in batches (lot number, manufacture and expiry dates) and sold first-expiry,
+     * first-out. Needed for medicines, food and cosmetics. When on, the batches at a location add
+     * up to that location's on-hand figure.
+     */
+    trackBatches: boolean('track_batches').notNull().default(false),
   },
   (t) => ({ uq: unique().on(t.productId, t.option1, t.option2, t.option3) }),
 );
@@ -283,9 +323,87 @@ export const collectionProducts = pgTable(
 export const locations = pgTable('locations', {
   id: uuid('id').primaryKey().defaultRandom(),
   name: text('name').notNull(),
+  /** Short staff-facing code (WH-BLR, STORE-MYS). */
+  code: text('code').unique(),
   address: jsonb('address'),
   isDefault: boolean('is_default').notNull().default(false),
+  /** Inactive locations keep their history but take no new stock and fill no orders. */
+  isActive: boolean('is_active').notNull().default(true),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * One lot of a batch-tracked variant at one location. `quantity` is the physical units of this
+ * lot still on hand there, sellable or not; for a variant with track_batches the lots at a
+ * location sum to inventory_levels.on_hand. Sales draw from the earliest expiry first (FEFO).
+ */
+export const inventoryBatches = pgTable(
+  'inventory_batches',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    variantId: uuid('variant_id')
+      .notNull()
+      .references(() => variants.id, { onDelete: 'cascade' }),
+    locationId: uuid('location_id')
+      .notNull()
+      .references(() => locations.id, { onDelete: 'cascade' }),
+    batchNumber: text('batch_number').notNull(),
+    mfgDate: date('mfg_date'),
+    expiryDate: date('expiry_date'),
+    quantity: integer('quantity').notNull().default(0),
+    /** Paise per unit paid for this lot. */
+    unitCostAmount: integer('unit_cost_amount'),
+    supplier: text('supplier'),
+    notes: text('notes'),
+    receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow(),
+    /** Set when the expiry job moved this lot's units to unavailable, so it runs once per lot. */
+    expiredAt: timestamp('expired_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    uq: unique().on(t.variantId, t.locationId, t.batchNumber),
+    expiryIdx: index('inventory_batches_expiry_idx').on(t.expiryDate),
+    qtyNonNegative: check('inventory_batches_quantity_nonneg', sql`${t.quantity} >= 0`),
+  }),
+);
+
+/**
+ * Append-only stock ledger: one row per change to a stock figure, with the signed change to each
+ * bucket of inventory_levels. Replaying a variant's rows reproduces its current levels. Written
+ * only by lib/inventory.ts inside the same transaction as the change; never updated or deleted
+ * by the application.
+ */
+export const inventoryMovements = pgTable(
+  'inventory_movements',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    variantId: uuid('variant_id')
+      .notNull()
+      .references(() => variants.id, { onDelete: 'cascade' }),
+    locationId: uuid('location_id').references(() => locations.id, { onDelete: 'set null' }),
+    batchId: uuid('batch_id').references(() => inventoryBatches.id, { onDelete: 'set null' }),
+    kind: inventoryMovementKind('kind').notNull(),
+    /** Units moved, always positive; the deltas carry the direction. */
+    quantity: integer('quantity').notNull(),
+    deltaOnHand: integer('delta_on_hand').notNull().default(0),
+    deltaAvailable: integer('delta_available').notNull().default(0),
+    deltaCommitted: integer('delta_committed').notNull().default(0),
+    deltaUnavailable: integer('delta_unavailable').notNull().default(0),
+    /** Staff-chosen reason for adjust/damage/write_off/count (e.g. 'damaged', 'theft', 'cycle_count'). */
+    reason: text('reason'),
+    /** What caused it: 'order' | 'return' | 'manual' | 'receipt' | 'transfer' | 'count' | 'import' | 'system'. */
+    referenceType: text('reference_type'),
+    referenceId: uuid('reference_id'),
+    /** Staff user for manual changes; null for checkout, webhooks and jobs. */
+    actorUserId: uuid('actor_user_id'),
+    note: text('note'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    variantIdx: index('inventory_movements_variant_idx').on(t.variantId, t.createdAt),
+    refIdx: index('inventory_movements_ref_idx').on(t.referenceType, t.referenceId),
+  }),
+);
 
 export const inventoryLevels = pgTable(
   'inventory_levels',
@@ -398,7 +516,36 @@ export const orderItems = pgTable('order_items', {
   unitPriceAmount: integer('unit_price_amount').notNull(),
   totalAmount: integer('total_amount').notNull(),
   imageUrl: text('image_url'),
+  /** Snapshots taken at checkout and never recalculated (business rule BR-02). */
+  hsnCode: text('hsn_code'),
+  taxRateBps: integer('tax_rate_bps'),
+  /** Paise of GST contained in (inclusive) or added to (exclusive) this line. */
+  taxAmount: integer('tax_amount').notNull().default(0),
+  /** Paise of the order discount allocated to this line. */
+  discountAmount: integer('discount_amount').notNull().default(0),
 });
+
+/**
+ * Which batch each sold unit came from, recorded when stock is committed. Answers "which orders
+ * received lot X" for a recall, and lets a return go back into the lot it came from.
+ */
+export const orderItemAllocations = pgTable(
+  'order_item_allocations',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orderItemId: uuid('order_item_id')
+      .notNull()
+      .references(() => orderItems.id, { onDelete: 'cascade' }),
+    batchId: uuid('batch_id').references(() => inventoryBatches.id, { onDelete: 'set null' }),
+    locationId: uuid('location_id').references(() => locations.id, { onDelete: 'set null' }),
+    /** Snapshots, so the record survives the batch row being removed. */
+    batchNumber: text('batch_number'),
+    expiryDate: date('expiry_date'),
+    quantity: integer('quantity').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({ batchIdx: index('order_item_allocations_batch_idx').on(t.batchId) }),
+);
 
 export const fulfillments = pgTable('fulfillments', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -428,6 +575,8 @@ export const returnRequests = pgTable('return_requests', {
   status: returnStatus('status').notNull().default('requested'),
   reason: text('reason').notNull(),
   comment: text('comment'),
+  /** Storage paths of the customer's photos (private bucket `return-photos`), at most 5. */
+  photos: jsonb('photos').$type<string[]>().notNull().default([]),
   /** Paise. Computed from the returned lines at request time; staff can override on refund. */
   refundAmount: integer('refund_amount').notNull().default(0),
   carrier: text('carrier'),
@@ -830,5 +979,38 @@ export const notificationLog = pgTable(
     providerMessageIdx: index('notification_log_provider_message_idx').on(t.providerMessageId),
     // Admin order detail reads "all notifications for this order, newest first".
     orderIdx: index('notification_log_order_idx').on(t.orderId, t.createdAt),
+  }),
+);
+
+// ---------- prescriptions ----------
+/**
+ * A customer's uploaded prescription, for products marked rx_required. The file lives in the
+ * private `prescriptions` bucket and is only ever shown through short-lived signed URLs. This is
+ * health data: never put its contents, file name or status in analytics, logs or message bodies.
+ */
+export const prescriptions = pgTable(
+  'prescriptions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => profiles.id, { onDelete: 'cascade' }),
+    /** Set once checkout attaches it to an order. */
+    orderId: uuid('order_id').references(() => orders.id, { onDelete: 'set null' }),
+    storagePath: text('storage_path').notNull(),
+    mimeType: text('mime_type').notNull(),
+    sizeBytes: integer('size_bytes'),
+    status: prescriptionStatus('status').notNull().default('pending'),
+    reviewedBy: uuid('reviewed_by'),
+    reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
+    /** Shown to the customer when rejected (e.g. "unreadable", "expired"). No clinical detail. */
+    rejectionReason: text('rejection_reason'),
+    /** Last day the approval may be used for a new order. */
+    validUntil: date('valid_until'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    userIdx: index('prescriptions_user_idx').on(t.userId, t.createdAt),
+    statusIdx: index('prescriptions_status_idx').on(t.status),
   }),
 );

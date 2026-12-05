@@ -43,6 +43,11 @@ import {
 import { supabaseAdmin } from '../lib/supabase';
 import { brand } from '../lib/brand';
 import { catalogProfile } from '../lib/catalog-profile';
+import { perm, staffOf } from '../lib/admin-route';
+import { inventoryAdminRoutes } from './admin-inventory';
+import { reportAdminRoutes } from './admin-reports';
+import { prescriptionAdminRoutes } from './admin-prescriptions';
+import { reconciliationAdminRoutes } from './admin-reconciliation';
 
 /** Orders with a Delhivery booking mid-flight — blocks a double-click from minting two waybills. */
 const bookingInFlight = new Set<string>();
@@ -56,13 +61,6 @@ function formatLocation(a: unknown): string | null {
   const place = [addr.city, addr.state].filter(Boolean).join(' ');
   return `${place}, ${country}`;
 }
-
-function staffOf(req: FastifyRequest): StaffContext {
-  return (req as FastifyRequest & { staff?: StaffContext }).staff!;
-}
-
-/** Route options declaring the one permission a route needs — see lib/permissions.ts. */
-const perm = (permission: Permission) => ({ config: { permission } });
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -356,6 +354,13 @@ export async function adminRoutes(app: FastifyInstance) {
   app.addHook('preHandler', requireStaff);
   app.addHook('preHandler', requireRoutePermission);
   app.addHook('preHandler', requireUuidParams);
+
+  // Route modules registered here inherit the hooks above (auth + MFA, permission, uuid params,
+  // and the boot-time permission declaration check).
+  await app.register(inventoryAdminRoutes);
+  await app.register(reportAdminRoutes);
+  await app.register(prescriptionAdminRoutes);
+  await app.register(reconciliationAdminRoutes);
 
   // Current staff member's identity + role — lets the admin UI gate owner/manager-only actions.
   app.get('/v1/admin/me', perm('self.use'), async (req) => {

@@ -22,6 +22,13 @@ import Settings from './pages/Settings';
 import Content from './pages/Content';
 import PageForm from './pages/PageForm';
 import Notifications from './pages/Notifications';
+import Dashboard from './pages/Dashboard';
+import Inventory from './pages/Inventory';
+import InventoryItem from './pages/InventoryItem';
+import ReceiveStock from './pages/ReceiveStock';
+import Locations from './pages/Locations';
+import Batches from './pages/Batches';
+import Prescriptions from './pages/Prescriptions';
 import { BRAND_NAME } from './lib/brand';
 
 /** Branded boot state — the auth check runs before any shell exists to skeleton. */
@@ -80,6 +87,62 @@ export default function App() {
               element={
                 <Protected>
                   <ProductForm />
+                </Protected>
+              }
+            />
+            <Route
+              path="/dashboard"
+              element={
+                <Protected>
+                  <Dashboard />
+                </Protected>
+              }
+            />
+            <Route
+              path="/inventory"
+              element={
+                <Protected>
+                  <Inventory />
+                </Protected>
+              }
+            />
+            <Route
+              path="/inventory/receive"
+              element={
+                <Protected>
+                  <ReceiveStock />
+                </Protected>
+              }
+            />
+            <Route
+              path="/inventory/batches"
+              element={
+                <Protected>
+                  <Batches />
+                </Protected>
+              }
+            />
+            <Route
+              path="/inventory/locations"
+              element={
+                <Protected>
+                  <Locations />
+                </Protected>
+              }
+            />
+            <Route
+              path="/inventory/:variantId"
+              element={
+                <Protected>
+                  <InventoryItem />
+                </Protected>
+              }
+            />
+            <Route
+              path="/prescriptions"
+              element={
+                <Protected>
+                  <Prescriptions />
                 </Protected>
               }
             />

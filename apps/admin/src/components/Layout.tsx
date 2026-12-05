@@ -31,8 +31,16 @@ export default function Layout({ children }: { children: ReactNode }) {
         </div>
         <GlobalSearch />
         <nav className="side-nav">
+          {(role === 'owner' || role === 'manager') && (
+            <NavLink to="/dashboard" className={active}>
+              Dashboard
+            </NavLink>
+          )}
           <NavLink to="/" end className={active}>
             Products
+          </NavLink>
+          <NavLink to="/inventory" className={active}>
+            Inventory
           </NavLink>
           <NavLink to="/collections" className={active}>
             Collections
@@ -43,6 +51,11 @@ export default function Layout({ children }: { children: ReactNode }) {
           <NavLink to="/returns" className={active}>
             Returns
           </NavLink>
+          {(role === 'owner' || role === 'manager') && (
+            <NavLink to="/prescriptions" className={active}>
+              Prescriptions
+            </NavLink>
+          )}
           <NavLink to="/reviews" className={active}>
             Reviews
           </NavLink>
