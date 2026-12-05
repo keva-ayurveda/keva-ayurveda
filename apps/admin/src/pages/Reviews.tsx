@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CircleCheck, EyeOff, Inbox, MessageSquareDot, type LucideIcon } from 'lucide-react';
+import { CircleCheck, EyeOff, Inbox, MessageSquareDot, Star, type LucideIcon } from 'lucide-react';
 import {
   useDeleteReview,
   useReviewCounts,
@@ -25,9 +25,10 @@ function reviewBadge(status: ReviewStatus): string {
 
 function Stars({ n }: { n: number }) {
   return (
-    <span title={`${n} out of 5`} style={{ letterSpacing: '1px', whiteSpace: 'nowrap' }}>
-      {'★'.repeat(n)}
-      <span style={{ opacity: 0.25 }}>{'★'.repeat(5 - n)}</span>
+    <span className="stars" title={`${n} out of 5`} role="img" aria-label={`${n} out of 5 stars`}>
+      {Array.from({ length: 5 }, (_, i) => (
+        <Star key={i} size={14} aria-hidden="true" className={i < n ? 'on' : undefined} />
+      ))}
     </span>
   );
 }

@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { ArrowLeft } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import {
   inventoryErrorMessage,
@@ -77,7 +78,8 @@ export default function Locations() {
         <h1>Locations</h1>
         <div className="topbar-actions">
           <Link className="btn btn-ghost" to="/inventory">
-            ← Inventory
+            <ArrowLeft size={15} aria-hidden="true" />
+            Inventory
           </Link>
           {canManage && (
             <button type="button" className="btn btn-primary" onClick={() => setEditing('new')}>

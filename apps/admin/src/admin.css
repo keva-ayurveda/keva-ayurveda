@@ -784,7 +784,8 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
 .pill-caret:hover{color:var(--ink)}
 .pill-field:focus-within{border-color:var(--ink)}
 .pill{display:inline-flex;align-items:center;gap:6px;background:var(--sand);border:1px solid var(--border);border-radius:8px;padding:4px 6px 4px 10px;font-size:13px;font-weight:500;line-height:1.2}
-.pill-x{border:none;background:none;cursor:pointer;color:var(--muted);font-size:16px;line-height:1;padding:0 2px;border-radius:4px}
+.pill-x{display:inline-flex;align-items:center;justify-content:center;border:none;background:none;cursor:pointer;color:var(--muted);padding:2px;border-radius:4px}
+.pill-x:hover{background:var(--hover)}
 .pill-x:hover{color:var(--danger)}
 .pill-input{flex:1;min-width:140px;border:none!important;outline:none;padding:5px 4px!important;background:transparent;font:inherit}
 .pill-menu{position:absolute;z-index:60;top:calc(100% + 4px);left:0;right:0;max-height:240px;overflow-y:auto;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:var(--sh-menu);padding:4px}
@@ -809,7 +810,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
 .mf-chip{display:inline-flex;align-items:center;gap:6px;background:var(--sand);border:1px solid var(--border);border-radius:8px;padding:4px 8px;font-size:13px;font-weight:500}
 .mf-box.ro .mf-chip{background:var(--surface)}
 .mf-sw{width:14px;height:14px;border-radius:4px;border:1px solid rgba(0,0,0,.15);flex:none}
-.mf-x{border:none;background:none;cursor:pointer;color:var(--muted);font-size:16px;line-height:1;padding:0;margin-left:1px}
+.mf-x{display:inline-flex;align-items:center;border:none;background:none;cursor:pointer;color:var(--muted);padding:1px;margin-left:1px;border-radius:4px}
 .mf-x:hover{color:var(--danger)}
 .mf-add{width:auto;min-width:100px;padding:6px 8px;font-size:13px;color:var(--muted);border-color:transparent;background:transparent;cursor:pointer}
 .mf-add:hover{border-color:var(--border)}
@@ -1074,3 +1075,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
   .skel{background:var(--sand);animation:none!important}
   .route-bar::after{animation:none!important;width:100%;opacity:.5}
 }
+
+/* review stars: lucide outlines, filled in the warning hue for the given rating */
+.stars{display:inline-flex;gap:1px;color:color-mix(in srgb,var(--ink) 22%,transparent);vertical-align:-2px}
+.stars .on{color:var(--warning);fill:currentColor}

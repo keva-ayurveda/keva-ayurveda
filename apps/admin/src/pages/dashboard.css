@@ -14,7 +14,7 @@
 .topbar-actions.dash-actions{flex-direction:column;align-items:flex-end;gap:8px}
 .dash-custom{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .dash-custom .input{width:auto;padding:6px 10px;font-size:13px}
-.dash-reco{font-size:12.5px;font-weight:600;color:var(--accent)}
+.dash-reco{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;font-weight:600;color:var(--accent)}
 .dash-reco:hover{text-decoration:underline;text-underline-offset:2px}
 
 /* ── KPI tiles ── */
@@ -30,7 +30,7 @@
 /* Same sans as the rest, proportional figures: a big standalone number, not a column. */
 .dash-kpi-value{font-family:var(--display);font-size:28px;font-weight:700;letter-spacing:-.02em;line-height:1.15;color:var(--ink);font-variant-numeric:tabular-nums}
 .dash-delta-row{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:12.5px}
-.dash-delta{font-weight:700;font-variant-numeric:tabular-nums}
+.dash-delta{display:inline-flex;align-items:center;gap:4px;font-weight:700;font-variant-numeric:tabular-nums}
 .dash-delta.is-up{color:var(--success)}
 .dash-delta.is-down{color:var(--danger)}
 .dash-delta.is-flat{color:var(--muted)}

@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { ArrowRight, ChartColumn, Table2, TrendingDown, TrendingUp } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Skel } from '../components/Skeleton';
 import {
@@ -230,12 +231,12 @@ function Delta({ current, previous, format }: { current: number; previous: numbe
     if (pct < 0.05) dir = 'flat';
     text = dir === 'flat' ? 'No change' : `${pct >= 10 ? Math.round(pct) : pct.toFixed(1)}%`;
   }
-  const arrow = dir === 'up' ? '▲' : dir === 'down' ? '▼' : '';
+  const Arrow = dir === 'up' ? TrendingUp : dir === 'down' ? TrendingDown : null;
   const said = dir === 'up' ? 'Up' : dir === 'down' ? 'Down' : '';
   return (
     <span className="dash-delta-row">
       <span className={`dash-delta is-${dir}`}>
-        {arrow && <span aria-hidden="true">{arrow} </span>}
+        {Arrow && <Arrow size={14} aria-hidden="true" />}
         {said && <span className="sr-only">{said} </span>}
         {text}
       </span>
@@ -377,6 +378,7 @@ function DailyCard({ data }: { data: ReportSummary }) {
               aria-pressed={view === v}
               onClick={() => setView(v)}
             >
+              {v === 'chart' ? <ChartColumn size={14} aria-hidden="true" /> : <Table2 size={14} aria-hidden="true" />}
               {v === 'chart' ? 'Chart' : 'Table'}
             </button>
           ))}
@@ -700,7 +702,8 @@ function Operations({ data }: { data: ReportSummary }) {
           To do now
         </h2>
         <Link className="dash-reco" to="/reconciliation">
-          Payment reconciliation →
+          Payment reconciliation
+          <ArrowRight size={14} aria-hidden="true" />
         </Link>
       </div>
       <div className="dash-tiles">

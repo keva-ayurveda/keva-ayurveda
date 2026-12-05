@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useId, useState } from 'react';
-import { Boxes, CircleCheck, PackageX, TrendingDown, type LucideIcon } from 'lucide-react';
+import { Boxes, CircleCheck, PackageX, TrendingDown, X, type LucideIcon } from 'lucide-react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   downloadInventoryCsv,
@@ -149,7 +149,7 @@ export default function Inventory() {
         <div className="ok inv-flash" role="status">
           <span>{flash}</span>
           <button type="button" className="inv-flash-x" aria-label="Dismiss message" onClick={() => setFlash('')}>
-            ×
+            <X size={16} aria-hidden="true" />
           </button>
         </div>
       )}

@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react';
-import { CalendarClock, CalendarX, Layers, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, CalendarClock, CalendarX, Layers, type LucideIcon } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   inventoryErrorMessage,
@@ -94,7 +94,8 @@ export default function Batches() {
         <h1>Batches</h1>
         <div className="topbar-actions">
           <Link className="btn btn-ghost" to="/inventory">
-            ← Inventory
+            <ArrowLeft size={15} aria-hidden="true" />
+            Inventory
           </Link>
           <Link className="btn btn-primary" to="/inventory/receive">
             Receive stock

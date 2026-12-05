@@ -1,4 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react';
+import { ArrowLeft } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { useReturn, useReturnAction } from '../lib/queries';
 import { useAuth } from '../lib/auth';
@@ -185,7 +186,8 @@ export default function ReturnDetail() {
             View order
           </Link>
           <Link className="btn btn-ghost" to="/returns">
-            ← Returns
+            <ArrowLeft size={15} aria-hidden="true" />
+            Returns
           </Link>
         </div>
       </div>

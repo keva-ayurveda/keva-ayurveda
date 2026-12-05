@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { X } from 'lucide-react';
 import type { AdminCollection } from '../lib/api';
 
 /** Multi-select collection pills — pick from existing collections or create a new one inline. */
@@ -64,7 +65,7 @@ export default function CollectionPicker({
         <span className="pill" key={c.id}>
           {c.title}
           <button type="button" className="pill-x" onClick={() => remove(c.id)} aria-label={`Remove ${c.title}`}>
-            ×
+            <X size={13} aria-hidden="true" />
           </button>
         </span>
       ))}
