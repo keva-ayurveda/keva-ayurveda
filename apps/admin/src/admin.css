@@ -1013,7 +1013,11 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
   .content{--pane-pad-x:16px;--appbar-h:52px;padding-bottom:40px}
   .topbar{padding-bottom:16px}
   .topbar h1{font-size:var(--fs-xl)}
-  .topbar-actions{width:100%;justify-content:flex-start}
+  .topbar-actions{justify-content:flex-start}
+  /* Segmented filters stay on one line and scroll sideways instead of spilling out of the card. */
+  .card-toolbar .filters{flex:1 1 100%;max-width:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .card-toolbar .filters::-webkit-scrollbar{display:none}
+  .filters .btn{flex:none}
   .card-body{padding:16px}
   .search-field{max-width:none;flex-basis:100%}
   th,td{padding-left:12px;padding-right:12px}
