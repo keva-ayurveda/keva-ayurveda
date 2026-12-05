@@ -36,6 +36,16 @@ alter default privileges in schema public
 -- (consent record maintained by the API and the WhatsApp STOP webhook), created_at.
 grant update (full_name, phone, marketing_opt_in) on public.profiles to authenticated;
 
+-- variants: RLS picks the rows, but it cannot hide columns, and the table carries staff-only ones
+-- (cost_amount is the business's buying price; low_stock_threshold and track_batches are stock
+-- planning; HSN and parcel sizes are back-office data). Column privileges do that: take the
+-- table-wide SELECT away and grant back only what a storefront reads (storefront-kit catalog.ts and
+-- feed.ts, and client storefronts). A column added later is therefore private until it is listed
+-- here. The API and admin read variants as the table owner, so they are unaffected.
+revoke select on public.variants from anon, authenticated;
+grant select (id, product_id, sku, price_amount, compare_at_amount, option1, option2, option3, is_active, position)
+  on public.variants to anon, authenticated;
+
 -- ─── 2. Audit log is append-only ───────────────────────────────────────────────────────────────
 -- The API (and MCP writes) INSERT rows; nothing in the code updates or deletes them. The trigger
 -- applies to every role, including the owner and service_role, so a compromised API key cannot

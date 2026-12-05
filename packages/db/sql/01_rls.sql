@@ -64,19 +64,38 @@ create policy products_public_read on public.products
   for select using (status = 'active' or public.is_staff());
 drop policy if exists products_staff_all on public.products;
 
+-- Rows that hang off a product (variants, media, metafields, collection membership) are public only
+-- while that product is active, so a draft's images, prices and collection links stay private
+-- until it is published (imports land as drafts). Which variant COLUMNS the public can read is
+-- limited separately by column grants in 03_hardening.sql (cost and stock planning are staff-only).
 drop policy if exists variants_public_read on public.variants;
 create policy variants_public_read on public.variants
-  for select using (is_active or public.is_staff());
+  for select using (
+    (is_active and exists (select 1 from public.products p where p.id = product_id and p.status = 'active'))
+    or public.is_staff()
+  );
 drop policy if exists collections_public_read on public.collections;
 create policy collections_public_read on public.collections
   for select using (published_at is not null or public.is_staff());
 drop policy if exists collection_products_public_read on public.collection_products;
 create policy collection_products_public_read on public.collection_products
-  for select using (true);
+  for select using (
+    (exists (select 1 from public.products p where p.id = product_id and p.status = 'active')
+     and exists (select 1 from public.collections c where c.id = collection_id and c.published_at is not null))
+    or public.is_staff()
+  );
 drop policy if exists media_public_read on public.product_media;
-create policy media_public_read on public.product_media for select using (true);
+create policy media_public_read on public.product_media
+  for select using (
+    exists (select 1 from public.products p where p.id = product_id and p.status = 'active')
+    or public.is_staff()
+  );
 drop policy if exists metafields_public_read on public.product_metafields;
-create policy metafields_public_read on public.product_metafields for select using (true);
+create policy metafields_public_read on public.product_metafields
+  for select using (
+    exists (select 1 from public.products p where p.id = product_id and p.status = 'active')
+    or public.is_staff()
+  );
 
 -- Profiles & addresses: owner or staff.
 drop policy if exists profiles_self_read on public.profiles;
