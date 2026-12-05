@@ -1,6 +1,6 @@
 /* Sales and stock dashboard (pages/Dashboard.tsx). Built on the admin.css tokens only.
-   Chart marks use the one accent hue (validated ≥3:1 on the white card); text stays in the
-   ink and muted tokens, never the data colour. */
+   Chart marks use --chart-1 (the accent by default, validated ≥3:1 on the white card); text
+   stays in the ink and muted tokens, never the data colour. */
 
 .dash{display:grid;gap:18px}
 .dash-body{display:grid;gap:18px;transition:opacity var(--d-base) var(--ease)}
@@ -50,8 +50,8 @@
 .dash-mix-foot{font-size:12px}
 
 /* Meter: accent fill on a lighter step of the same hue. Shared by payment mix and funnel. */
-.dash-meter{height:8px;border-radius:var(--r-full);background:var(--accent-wash);overflow:hidden}
-.dash-meter>span{display:block;height:100%;border-radius:var(--r-full);background:var(--accent)}
+.dash-meter{height:8px;border-radius:var(--r-full);background:var(--chart-track);overflow:hidden}
+.dash-meter>span{display:block;height:100%;border-radius:var(--r-full);background:var(--chart-1)}
 
 /* ── cards ── */
 .dash-card{padding:18px 22px 20px}
@@ -67,13 +67,13 @@
 .dash-grid{stroke:var(--line-soft);stroke-width:1;shape-rendering:crispEdges}
 .dash-axis{stroke:var(--line);stroke-width:1;shape-rendering:crispEdges}
 .dash-tick{font-size:11px;fill:var(--muted);font-variant-numeric:tabular-nums}
-.dash-cross{stroke:rgba(28,25,23,.32);stroke-width:1;shape-rendering:crispEdges}
-.dash-area{fill:var(--accent);fill-opacity:.1}
-.dash-line{fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.dash-cross{stroke:color-mix(in srgb,var(--ink) 32%,transparent);stroke-width:1;shape-rendering:crispEdges}
+.dash-area{fill:var(--chart-1);fill-opacity:.1}
+.dash-line{fill:none;stroke:var(--chart-1);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 /* end and hover markers: filled, with a 2px ring in the card colour */
-.dash-dot{fill:var(--accent);stroke:var(--surface);stroke-width:2}
-.dash-col{fill:var(--accent);transition:fill var(--d-fast) ease}
-.dash-col.is-hover{fill:var(--accent-hover)}
+.dash-dot{fill:var(--chart-1);stroke:var(--surface);stroke-width:2}
+.dash-col{fill:var(--chart-1);transition:fill var(--d-fast) ease}
+.dash-col.is-hover{fill:var(--chart-1-hover)}
 .dash-chart-empty{
   position:absolute;left:60px;right:14px;top:60px;text-align:center;pointer-events:none;
   font-size:13px;color:var(--muted);
@@ -98,7 +98,7 @@
 .dash-top-name:hover{color:var(--accent)}
 /* rank bar: thin and recessive, the figures beside it carry the values */
 .dash-rank{display:block;height:3px;margin-top:6px;max-width:260px;border-radius:var(--r-full)}
-.dash-rank>span{display:block;height:100%;border-radius:var(--r-full);background:var(--accent);opacity:.5}
+.dash-rank>span{display:block;height:100%;border-radius:var(--r-full);background:var(--chart-1);opacity:.5}
 .dash-funnel{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:14px}
 .dash-funnel li{display:grid;gap:6px}
 .dash-funnel-head{display:flex;justify-content:space-between;gap:10px;font-size:13px}
@@ -121,7 +121,7 @@
 .dash-tile-hint{font-size:12px;color:var(--muted);line-height:1.4}
 /* Status rides a dot beside the label; the label itself names the state. */
 .dash-tile-dot{width:7px;height:7px;border-radius:50%;flex:none}
-.dash-tile.is-warn .dash-tile-dot{background:var(--accent)}
+.dash-tile.is-warn .dash-tile-dot{background:var(--warning)}
 .dash-tile.is-alert .dash-tile-dot{background:var(--danger)}
 
 @media (max-width:1100px){

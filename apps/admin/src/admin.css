@@ -1,15 +1,63 @@
-:root{
-  /* palette — unchanged, shared with the storefront */
-  --ink:#1C1917; --paper:#FAFAF9; --sand:#F1ECE3; --border:#D6D3D1;
-  --accent:#A16207; --accent-hover:#845009; --muted:#6b6459; --danger:#DC2626; --success:#3F7D5A;
-  --sidebar:#151210;
+/* ═══════ theme tokens ═══════
+   Every colour in the admin comes from a token below; the rules in this file and the page CSS
+   name no colour of their own (product-colour swatches and the MFA QR code excepted, see there).
+   A client recolours the whole admin by overriding tokens in `public/brand-theme.css`
+   (documented there and in docs/CLIENT-SETUP.md), never by editing this file.
 
-  /* surfaces + hairlines derived from the same stone hue */
-  --surface:#FFFFFF;
-  --line:rgba(28,25,23,.12);
-  --line-soft:rgba(28,25,23,.07);
-  --ink-soft:rgba(28,25,23,.62);
-  --accent-wash:rgba(161,98,7,.10);
+   The tokens live in a cascade layer on purpose. Any unlayered rule beats a layered one,
+   whatever its order or specificity, so the client's theme file wins in `vite dev` (where this
+   sheet is injected as a <style> *after* the theme's <link>) exactly as it does in the build.
+   Keep new tokens inside this layer.
+
+   Derived tokens mix a base token with color-mix(), so hairlines, washes and shadows follow
+   whatever base colours a client sets. */
+@layer theme{
+:root{
+  /* base palette — the engine default */
+  --paper:#FAFAF9;          /* page background, table heads */
+  --surface:#FFFFFF;        /* cards, inputs, menus, dialogs */
+  --sand:#F1ECE3;           /* chips, pills, segmented control, skeleton base, hover fills */
+  --border:#D6D3D1;         /* solid borders on form controls, menus and groups */
+  --ink:#1C1917;            /* text; also the base of hairlines, washes and shadows */
+  --muted:#6b6459;          /* secondary text and labels */
+  --accent:#A16207; --accent-hover:#845009;
+  --on-accent:#FFFFFF;      /* text and icons on an accent fill */
+  --on-ink:#FFFFFF;         /* text and icons on an ink fill (checked boxes, image overlays) */
+  --success:#3F7D5A;        /* live, paid, in stock, read */
+  --danger:#DC2626;         /* failed, out of stock, destructive actions */
+  --warning:#A16207;        /* still open / needs attention: pending badges, low stock, notices */
+  --info:var(--accent);     /* in flight / for information: delivered badge, callouts */
+
+  /* surfaces with a tint of their own */
+  --row-hover:#FBF8F2;      /* table row and feed row hover */
+  --skel-shine:#F8F5EF;     /* highlight that sweeps across loading skeletons */
+  --scrim:rgba(12,10,9,.5); /* backdrop behind dialogs and the search palette */
+
+  /* sidebar — also the login and boot screens */
+  --sidebar:#151210;
+  --sidebar-text:#B9AE9C;
+  --sidebar-text-strong:#F1EADD;  /* wordmark, hovered search; base of the sidebar hairlines */
+  --sidebar-text-muted:#7E7365;   /* signed-in footer, shortcut hints */
+  --sidebar-link:#9C917F; --sidebar-link-hover:#EDE4D5; --sidebar-link-active:#F7F1E6;
+  --sidebar-accent:var(--accent); /* active-link bar, footer links, login glow, boot spinner */
+  --sidebar-overlay:#FFFFFF;      /* hover/active washes; use a dark colour on a light sidebar */
+
+  /* charts (dashboard): one series today; grid and axes use --line-soft / --line */
+  --chart-1:var(--accent); --chart-1-hover:var(--accent-hover);
+
+  /* browser UI: copied into <meta name="theme-color"> at startup (src/lib/theme.ts) */
+  --theme-color:var(--sidebar);
+
+  /* derived — they follow the base colours above; override only to break that link */
+  --line:color-mix(in srgb,var(--ink) 12%,transparent);
+  --line-soft:color-mix(in srgb,var(--ink) 7%,transparent);
+  --ink-soft:color-mix(in srgb,var(--ink) 62%,transparent);
+  --accent-wash:color-mix(in srgb,var(--accent) 10%,transparent);
+  --warning-wash:color-mix(in srgb,var(--warning) 10%,transparent);
+  --info-wash:color-mix(in srgb,var(--info) 10%,transparent);
+  --success-wash:color-mix(in srgb,var(--success) 13%,transparent);
+  --danger-wash:color-mix(in srgb,var(--danger) 12%,transparent);
+  --chart-track:color-mix(in srgb,var(--chart-1) 10%,transparent);
 
   /* type */
   --sans:'Montserrat',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
@@ -21,11 +69,16 @@
   /* radii */
   --r-xs:5px; --r-sm:8px; --r-md:11px; --r-lg:14px; --r-full:999px;
 
-  /* elevation — warm-tinted to the stone base, not neutral black */
-  --sh-xs:0 1px 2px rgba(28,25,23,.05);
-  --sh-sm:0 2px 6px -1px rgba(28,25,23,.07),0 1px 2px rgba(28,25,23,.04);
-  --sh-md:0 10px 24px -8px rgba(28,25,23,.13),0 2px 6px -2px rgba(28,25,23,.06);
-  --sh-lg:0 24px 52px -14px rgba(28,25,23,.19),0 6px 16px -8px rgba(28,25,23,.09);
+  /* elevation — tinted to the ink (via --shadow), not neutral black */
+  --shadow:var(--ink);
+  --sh-xs:0 1px 2px color-mix(in srgb,var(--shadow) 5%,transparent);
+  --sh-sm:0 2px 6px -1px color-mix(in srgb,var(--shadow) 7%,transparent),0 1px 2px color-mix(in srgb,var(--shadow) 4%,transparent);
+  --sh-md:0 10px 24px -8px color-mix(in srgb,var(--shadow) 13%,transparent),0 2px 6px -2px color-mix(in srgb,var(--shadow) 6%,transparent);
+  --sh-lg:0 24px 52px -14px color-mix(in srgb,var(--shadow) 19%,transparent),0 6px 16px -8px color-mix(in srgb,var(--shadow) 9%,transparent);
+  --sh-menu:0 12px 32px color-mix(in srgb,var(--shadow) 18%,transparent);
+  /* deep shadows, cast over the scrim and over the dark login backdrop */
+  --sh-dialog:0 24px 64px rgba(0,0,0,.35);
+  --sh-login:0 32px 80px rgba(0,0,0,.5),0 2px 8px rgba(0,0,0,.3);
 
   /* motion — the house curve, finally tokenised */
   --ease:cubic-bezier(.2,.7,.2,1);
@@ -33,6 +86,7 @@
   --d-fast:130ms; --d-base:190ms; --d-slow:320ms;
 
   --content-max:1400px;
+}
 }
 *{box-sizing:border-box}
 body{
@@ -42,7 +96,7 @@ body{
 }
 a{color:inherit;text-decoration:none}
 .center{min-height:100vh;display:flex;align-items:center;justify-content:center;color:var(--muted)}
-::selection{background:var(--accent);color:#fff}
+::selection{background:var(--accent);color:var(--on-accent)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:var(--r-xs)}
 
 /* ═══════ shimmer skeletons ═══════
@@ -51,7 +105,7 @@ a{color:inherit;text-decoration:none}
    element's own box, so a table full of them stays cheap. */
 .skel{
   position:relative;overflow:hidden;border-radius:var(--r-xs);
-  background:linear-gradient(100deg,var(--sand) 28%,#F8F5EF 48%,var(--sand) 68%);
+  background:linear-gradient(100deg,var(--sand) 28%,var(--skel-shine) 48%,var(--sand) 68%);
   background-size:260% 100%;
   animation:skelSweep 1.35s linear infinite;
 }
@@ -94,34 +148,34 @@ a{color:inherit;text-decoration:none}
 html:has(.app),body:has(.app){height:100%;overflow:hidden}
 .app{display:grid;grid-template-columns:236px 1fr;height:100vh;overflow:hidden}
 .sidebar{
-  background:var(--sidebar);color:#B9AE9C;padding:22px 14px 18px;
+  background:var(--sidebar);color:var(--sidebar-text);padding:22px 14px 18px;
   display:flex;flex-direction:column;gap:4px;height:100vh;overflow-y:auto;
-  border-right:1px solid rgba(240,232,220,.07);
+  border-right:1px solid color-mix(in srgb,var(--sidebar-text-strong) 7%,transparent);
 }
-.side-brand{font-weight:700;letter-spacing:.14em;color:#F1EADD;font-size:16px;margin-bottom:20px}
+.side-brand{font-weight:700;letter-spacing:.14em;color:var(--sidebar-text-strong);font-size:16px;margin-bottom:20px}
 .side-nav{display:grid;gap:2px}
 .side-nav a{
-  display:block;padding:9px 12px;border-radius:var(--r-sm);color:#9C917F;
+  display:block;padding:9px 12px;border-radius:var(--r-sm);color:var(--sidebar-link);
   font-weight:500;font-size:13.5px;letter-spacing:.01em;
 }
-.side-nav a:hover{background:rgba(255,255,255,.05);color:#EDE4D5}
-.side-nav a.active{background:rgba(255,255,255,.08);color:#F7F1E6;font-weight:600}
+.side-nav a:hover{background:color-mix(in srgb,var(--sidebar-overlay) 5%,transparent);color:var(--sidebar-link-hover)}
+.side-nav a.active{background:color-mix(in srgb,var(--sidebar-overlay) 8%,transparent);color:var(--sidebar-link-active);font-weight:600}
 .side-foot{
-  margin-top:auto;padding-top:14px;font-size:11.5px;color:#7E7365;line-height:1.7;
-  border-top:1px solid rgba(240,232,220,.08);
+  margin-top:auto;padding-top:14px;font-size:11.5px;color:var(--sidebar-text-muted);line-height:1.7;
+  border-top:1px solid color-mix(in srgb,var(--sidebar-text-strong) 8%,transparent);
 }
 .side-foot a{transition:color var(--d-base) ease}
-.side-foot a:hover{color:var(--accent)}
+.side-foot a:hover{color:var(--sidebar-accent)}
 
 /* global search trigger (sidebar) */
-.gsearch-trigger{display:flex;align-items:center;gap:8px;width:100%;margin-bottom:14px;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:#9A9080;cursor:pointer;font:inherit;font-size:13px;transition:background .15s,border-color .15s}
-.gsearch-trigger:hover{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.2);color:#F1EADD}
+.gsearch-trigger{display:flex;align-items:center;gap:8px;width:100%;margin-bottom:14px;padding:8px 10px;border-radius:8px;border:1px solid color-mix(in srgb,var(--sidebar-overlay) 12%,transparent);background:color-mix(in srgb,var(--sidebar-overlay) 4%,transparent);color:var(--sidebar-link);cursor:pointer;font:inherit;font-size:13px;transition:background .15s,border-color .15s}
+.gsearch-trigger:hover{background:color-mix(in srgb,var(--sidebar-overlay) 8%,transparent);border-color:color-mix(in srgb,var(--sidebar-overlay) 20%,transparent);color:var(--sidebar-text-strong)}
 .gsearch-trigger span{flex:1;text-align:left}
-.gsearch-trigger kbd{font-size:11px;font-family:inherit;color:#7E7365;border:1px solid rgba(255,255,255,.16);border-radius:5px;padding:1px 5px}
+.gsearch-trigger kbd{font-size:11px;font-family:inherit;color:var(--sidebar-text-muted);border:1px solid color-mix(in srgb,var(--sidebar-overlay) 16%,transparent);border-radius:5px;padding:1px 5px}
 
 /* global search palette */
-.gsearch-overlay{position:fixed;inset:0;z-index:200;background:rgba(12,10,9,.5);backdrop-filter:blur(2px);display:flex;justify-content:center;align-items:flex-start;padding:12vh 16px 16px}
-.gsearch-panel{width:min(94vw,640px);background:#fff;border-radius:14px;box-shadow:0 24px 64px rgba(0,0,0,.35);overflow:hidden;display:flex;flex-direction:column;max-height:70vh}
+.gsearch-overlay{position:fixed;inset:0;z-index:200;background:var(--scrim);backdrop-filter:blur(2px);display:flex;justify-content:center;align-items:flex-start;padding:12vh 16px 16px}
+.gsearch-panel{width:min(94vw,640px);background:var(--surface);border-radius:14px;box-shadow:var(--sh-dialog);overflow:hidden;display:flex;flex-direction:column;max-height:70vh}
 .gsearch-input{display:flex;align-items:center;gap:10px;padding:16px 18px;border-bottom:1px solid var(--border);color:var(--muted)}
 .gsearch-input input{flex:1;border:none;outline:none;font:inherit;font-size:16px;color:var(--ink);background:transparent}
 .gsearch-spin{width:16px;height:16px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:gspin .7s linear infinite}
@@ -141,8 +195,8 @@ html:has(.app),body:has(.app){height:100%;overflow:hidden}
 .gsearch-foot span{display:inline-flex;align-items:center;gap:5px}
 .gsearch-foot kbd{font-family:inherit;font-size:11px;border:1px solid var(--border);border-radius:4px;padding:1px 5px;color:var(--muted)}
 /* generic centered modal (account actions, confirmations) */
-.modal-overlay{position:fixed;inset:0;z-index:200;background:rgba(12,10,9,.5);backdrop-filter:blur(2px);display:flex;justify-content:center;align-items:center;padding:16px}
-.modal-panel{width:min(94vw,380px);background:#fff;border-radius:14px;box-shadow:0 24px 64px rgba(0,0,0,.35);padding:24px}
+.modal-overlay{position:fixed;inset:0;z-index:200;background:var(--scrim);backdrop-filter:blur(2px);display:flex;justify-content:center;align-items:center;padding:16px}
+.modal-panel{width:min(94vw,380px);background:var(--surface);border-radius:14px;box-shadow:var(--sh-dialog);padding:24px}
 .modal-panel h3{margin-top:0}
 
 /* No top padding: a sticky child is clamped to its containing block's *padding* box, so 30px
@@ -164,7 +218,8 @@ html:has(.app),body:has(.app){height:100%;overflow:hidden}
   display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;
   margin:0 calc(-1 * var(--pane-pad-x));padding:10px var(--pane-pad-x) 24px;
 }
-/* A soft dissolve instead of a hairline: with nothing scrolled yet, a rule under otherwise
+/* (`in srgb`: a color-mix() stop would otherwise switch the gradient to oklab interpolation.)
+   A soft dissolve instead of a hairline: with nothing scrolled yet, a rule under otherwise
    empty chrome reads as a stray divider. It belongs at the *bottom* of the chrome block —
    appbar and topbar are stuck together, and this is the edge rows actually pass under.
    Sitting on `.appbar` it was painted from that bar's stacking context (z-index 90) across
@@ -172,7 +227,7 @@ html:has(.app),body:has(.app){height:100%;overflow:hidden}
    veiled, as if the bell bar were overlapping them. */
 .topbar::after{
   content:"";position:absolute;left:0;right:0;top:100%;height:12px;pointer-events:none;
-  background:linear-gradient(rgba(250,250,249,.9),rgba(250,250,249,0));
+  background:linear-gradient(in srgb,color-mix(in srgb,var(--paper) 90%,transparent),transparent);
 }
 /* One cluster, so the buttons wrap together instead of the primary drifting off on its own.
    Order runs least to most destructive-or-committing, left to right: the primary lands at the
@@ -191,13 +246,13 @@ html:has(.app),body:has(.app){height:100%;overflow:hidden}
   border-radius:var(--r-sm);border:1px solid var(--line);background:var(--surface);
   cursor:pointer;box-shadow:var(--sh-xs);white-space:nowrap;
 }
-.btn:hover{border-color:rgba(28,25,23,.3)}
-.btn-primary{background:var(--accent);color:#fff;border-color:var(--accent);box-shadow:var(--sh-sm)}
+.btn:hover{border-color:color-mix(in srgb,var(--ink) 30%,transparent)}
+.btn-primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent);box-shadow:var(--sh-sm)}
 .btn-primary:hover{background:var(--accent-hover);border-color:var(--accent-hover)}
 .btn-ghost{background:transparent;box-shadow:none}
 .btn-ghost:hover{background:var(--surface)}
-.btn-danger{color:var(--danger);border-color:rgba(220,38,38,.4)}
-.btn-danger:hover{background:rgba(220,38,38,.06);border-color:var(--danger)}
+.btn-danger{color:var(--danger);border-color:color-mix(in srgb,var(--danger) 40%,transparent)}
+.btn-danger:hover{background:color-mix(in srgb,var(--danger) 6%,transparent);border-color:var(--danger)}
 .btn:disabled{opacity:.45;cursor:default;box-shadow:none}
 .btn:disabled:hover{transform:none;border-color:var(--line)}
 
@@ -210,7 +265,7 @@ th{
   letter-spacing:.12em;color:var(--muted);padding-top:12px;padding-bottom:12px;
 }
 tbody tr:last-child td{border-bottom:none}
-tbody tr:hover{background:#FBF8F2}
+tbody tr:hover{background:var(--row-hover)}
 .tabular{font-variant-numeric:tabular-nums}
 /* row-click affordance — was an inline style repeated ~8 times */
 .row-link{cursor:pointer}
@@ -224,17 +279,17 @@ tbody tr:hover{background:#FBF8F2}
   display:inline-flex;align-items:center;font-size:10.5px;font-weight:700;padding:4px 10px;
   border-radius:var(--r-full);text-transform:uppercase;letter-spacing:.07em;white-space:nowrap;
 }
-.badge.active{background:rgba(63,125,90,.13);color:var(--success)}
-.badge.draft{background:var(--accent-wash);color:var(--accent)}
-.badge.archived{background:rgba(28,25,23,.07);color:var(--muted)}
+.badge.active{background:var(--success-wash);color:var(--success)}
+.badge.draft{background:var(--warning-wash);color:var(--warning)}
+.badge.archived{background:color-mix(in srgb,var(--ink) 7%,transparent);color:var(--muted)}
 
 /* notification delivery states — the ladder reads left-to-right in weight:
    queued/skipped are inert, sent/delivered are in-flight, read is the success end. */
-.badge.queued,.badge.skipped{background:rgba(28,25,23,.07);color:var(--muted)}
-.badge.sent{background:rgba(28,25,23,.07);color:var(--ink-soft)}
-.badge.delivered{background:var(--accent-wash);color:var(--accent)}
-.badge.read{background:rgba(63,125,90,.13);color:var(--success)}
-.badge.failed{background:rgba(220,38,38,.12);color:var(--danger)}
+.badge.queued,.badge.skipped{background:color-mix(in srgb,var(--ink) 7%,transparent);color:var(--muted)}
+.badge.sent{background:color-mix(in srgb,var(--ink) 7%,transparent);color:var(--ink-soft)}
+.badge.delivered{background:var(--info-wash);color:var(--info)}
+.badge.read{background:var(--success-wash);color:var(--success)}
+.badge.failed{background:var(--danger-wash);color:var(--danger)}
 
 /* notification log rows */
 .notif-list{list-style:none;margin:0;padding:0;display:grid;gap:2px}
@@ -247,7 +302,7 @@ tbody tr:hover{background:#FBF8F2}
 .notif-send .field{margin-bottom:0;flex:1;min-width:150px}
 .notif-note{
   display:flex;gap:8px;align-items:flex-start;font-size:12.5px;line-height:1.5;
-  background:var(--accent-wash);color:var(--accent);border-radius:var(--r-sm);padding:9px 11px;margin:0 0 14px;
+  background:var(--warning-wash);color:var(--warning);border-radius:var(--r-sm);padding:9px 11px;margin:0 0 14px;
 }
 
 /* ═══════ app bar + notification bell ═══════ */
@@ -258,7 +313,7 @@ tbody tr:hover{background:#FBF8F2}
   position:sticky;top:0;z-index:90;
   display:flex;align-items:center;justify-content:flex-end;gap:8px;
   height:var(--appbar-h);margin:0 calc(-1 * var(--pane-pad-x));padding:0 var(--pane-pad-x);
-  background:rgba(250,250,249,.88);backdrop-filter:blur(10px) saturate(1.3);
+  background:color-mix(in srgb,var(--paper) 88%,transparent);backdrop-filter:blur(10px) saturate(1.3);
 }
 /* The soft dissolve that used to live here now hangs off `.topbar` instead — see the note
    there. Nothing passes directly under this bar: `.topbar` is stuck to its underside on every
@@ -275,7 +330,7 @@ tbody tr:hover{background:#FBF8F2}
 .bell-trigger.on{background:var(--surface);border-color:var(--line);color:var(--ink);box-shadow:var(--sh-xs)}
 .bell-badge{
   position:absolute;top:1px;right:1px;min-width:16px;height:16px;padding:0 4px;
-  border-radius:var(--r-full);background:var(--accent);color:#fff;
+  border-radius:var(--r-full);background:var(--accent);color:var(--on-accent);
   font-size:10px;font-weight:700;line-height:16px;text-align:center;
   font-variant-numeric:tabular-nums;letter-spacing:0;
   /* Ring in the bar's own colour so the badge reads as lifted off the icon, without the
@@ -317,11 +372,11 @@ tbody tr:hover{background:#FBF8F2}
   border-radius:var(--r-sm);cursor:default;transition:background var(--d-fast) ease;
 }
 .feed-item.linked{cursor:pointer}
-.feed-item:hover{background:#FBF8F2}
+.feed-item:hover{background:var(--row-hover)}
 .feed-ico{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;flex:none;margin-top:1px}
-.feed-ico.accent{background:var(--accent-wash);color:var(--accent)}
-.feed-ico.danger{background:rgba(220,38,38,.10);color:var(--danger)}
-.feed-ico.neutral{background:rgba(28,25,23,.06);color:var(--muted)}
+.feed-ico.attention{background:var(--warning-wash);color:var(--warning)}
+.feed-ico.danger{background:color-mix(in srgb,var(--danger) 10%,transparent);color:var(--danger)}
+.feed-ico.neutral{background:color-mix(in srgb,var(--ink) 6%,transparent);color:var(--muted)}
 .feed-body{display:grid;gap:3px;min-width:0}
 /* Unread is carried by weight and ink, not a background tint — a tint would fight the hover
    state and turn a busy morning's feed into stripes. */
@@ -366,7 +421,7 @@ tbody tr:hover{background:#FBF8F2}
 .field label{font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.12em;color:var(--muted)}
 .input,select,textarea{font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface);width:100%}
 .input:focus,select:focus,textarea:focus{outline:none;border-color:var(--ink)}
-.input::placeholder,textarea::placeholder{color:rgba(28,25,23,.36)}
+.input::placeholder,textarea::placeholder{color:color-mix(in srgb,var(--ink) 36%,transparent)}
 .row{display:flex;gap:12px;flex-wrap:wrap}
 .row>*{flex:1;min-width:120px}
 .variant-row{display:grid;grid-template-columns:1fr 1fr 1fr 100px 90px 40px;gap:8px;align-items:center;margin-bottom:8px}
@@ -402,19 +457,19 @@ tbody tr:hover{background:#FBF8F2}
 .ms-trigger{min-height:38px;height:auto;padding-top:6px;padding-bottom:6px}
 .ms-chips{display:flex;flex-wrap:wrap;gap:4px;flex:1;min-width:0}
 .ms-chip{font-size:12px;font-weight:600;line-height:1;padding:5px 8px;border-radius:6px;background:var(--sand);border:1px solid var(--border)}
-.ms-box{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;flex:0 0 16px;border:1.5px solid var(--border);border-radius:4px;color:#fff}
+.ms-box{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;flex:0 0 16px;border:1.5px solid var(--border);border-radius:4px;color:var(--on-ink)}
 .ms-box.on{background:var(--ink);border-color:var(--ink)}
 
 /* list row actions + stock badges */
 .row-actions{display:flex;gap:6px;justify-content:flex-end}
 .btn-sm{padding:5px 10px;font-size:12.5px}
-.stock-low{color:var(--accent);font-weight:600}
+.stock-low{color:var(--warning);font-weight:600}
 .stock-out{color:var(--danger);font-weight:600}
 
 /* "copied from …" callout on a duplicated product/collection */
 .dup-note{
   font-size:12.5px;line-height:1.5;max-width:76ch;
-  background:var(--accent-wash);color:var(--accent);border-radius:var(--r-sm);padding:9px 11px;margin:0 0 16px;
+  background:var(--warning-wash);color:var(--warning);border-radius:var(--r-sm);padding:9px 11px;margin:0 0 16px;
 }
 .dup-note strong{font-weight:600}
 
@@ -424,8 +479,9 @@ tbody tr:hover{background:#FBF8F2}
 .swatch-trigger .sw-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .swatch-trigger .sw-ph{flex:1;color:var(--muted)}
 .swatch-trigger .sw-caret{display:inline-flex;color:var(--muted)}
+/* Swatch edges stay neutral black/white on purpose: they outline product colours, not the theme. */
 .sw{width:16px;height:16px;border-radius:5px;flex:0 0 auto;border:1px solid rgba(0,0,0,.15);box-shadow:inset 0 0 0 1px rgba(255,255,255,.3)}
-.swatch-menu{position:absolute;z-index:60;top:calc(100% + 4px);left:0;min-width:220px;max-width:280px;background:#fff;border:1px solid var(--border);border-radius:10px;box-shadow:0 12px 32px rgba(28,25,23,.18);overflow:hidden}
+.swatch-menu{position:absolute;z-index:60;top:calc(100% + 4px);left:0;min-width:220px;max-width:280px;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:var(--sh-menu);overflow:hidden}
 .swatch-menu.up{top:auto;bottom:calc(100% + 4px)}
 .swatch-list{max-height:240px;overflow-y:auto;padding:4px}
 .swatch-opt{display:flex;align-items:center;gap:10px;width:100%;padding:9px 10px;border:none;background:none;cursor:pointer;border-radius:8px;font:inherit;text-align:left}
@@ -461,7 +517,7 @@ tbody tr:hover{background:#FBF8F2}
 @media(max-width:860px){ .pf-top,.pf-cols{grid-template-columns:1fr} }
 
 /* pill fields (tags + collections) */
-.pill-field{position:relative;display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:44px;padding:7px 8px;border:1px solid var(--border);border-radius:10px;background:#fff}
+.pill-field{position:relative;display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:44px;padding:7px 8px;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
 .pill-caret{flex:none;margin-left:auto;align-self:center;border:none;background:none;cursor:pointer;color:var(--muted);display:inline-flex;align-items:center;padding:4px}
 .pill-caret:hover{color:var(--ink)}
 .pill-field:focus-within{border-color:var(--ink)}
@@ -469,7 +525,7 @@ tbody tr:hover{background:#FBF8F2}
 .pill-x{border:none;background:none;cursor:pointer;color:var(--muted);font-size:16px;line-height:1;padding:0 2px;border-radius:4px}
 .pill-x:hover{color:var(--danger)}
 .pill-input{flex:1;min-width:140px;border:none!important;outline:none;padding:5px 4px!important;background:transparent;font:inherit}
-.pill-menu{position:absolute;z-index:60;top:calc(100% + 4px);left:0;right:0;max-height:240px;overflow-y:auto;background:#fff;border:1px solid var(--border);border-radius:10px;box-shadow:0 12px 32px rgba(28,25,23,.18);padding:4px}
+.pill-menu{position:absolute;z-index:60;top:calc(100% + 4px);left:0;right:0;max-height:240px;overflow-y:auto;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:var(--sh-menu);padding:4px}
 .pill-opt{display:block;width:100%;text-align:left;padding:9px 10px;border:none;background:none;cursor:pointer;border-radius:8px;font:inherit}
 .pill-opt:hover{background:var(--sand)}
 .pill-opt.create{color:var(--accent);font-weight:600;border-top:1px solid var(--border);border-radius:0 0 8px 8px}
@@ -485,11 +541,11 @@ tbody tr:hover{background:#FBF8F2}
 .mf-grid{display:grid;gap:14px}
 .mf-row{display:grid;grid-template-columns:180px 1fr;gap:14px;align-items:start}
 .mf-label{font-size:13px;font-weight:600;color:var(--ink);padding-top:9px}
-.mf-box{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:42px;padding:6px 8px;border:1px solid var(--border);border-radius:10px;background:#fff}
+.mf-box{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:42px;padding:6px 8px;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
 .mf-box.ro{background:var(--sand);border-style:dashed}
 .mf-empty{color:var(--muted);padding:2px 4px}
 .mf-chip{display:inline-flex;align-items:center;gap:6px;background:var(--sand);border:1px solid var(--border);border-radius:8px;padding:4px 8px;font-size:13px;font-weight:500}
-.mf-box.ro .mf-chip{background:#fff}
+.mf-box.ro .mf-chip{background:var(--surface)}
 .mf-sw{width:14px;height:14px;border-radius:4px;border:1px solid rgba(0,0,0,.15);flex:none}
 .mf-x{border:none;background:none;cursor:pointer;color:var(--muted);font-size:16px;line-height:1;padding:0;margin-left:1px}
 .mf-x:hover{color:var(--danger)}
@@ -508,8 +564,8 @@ tbody tr:hover{background:#FBF8F2}
 .media-thumb.dragging{opacity:.35}
 .media-thumb.drop{outline:2px solid var(--accent);outline-offset:2px}
 .media-thumb img{width:100%;height:100%;object-fit:cover;display:block;user-select:none;-webkit-user-drag:none}
-.media-grip{position:absolute;left:4px;bottom:4px;color:#fff;background:rgba(28,25,23,.55);border-radius:5px;font-size:11px;line-height:1;padding:2px 4px;pointer-events:none;letter-spacing:1px}
-.media-x{position:absolute;top:4px;right:4px;width:22px;height:22px;border:none;border-radius:6px;background:rgba(28,25,23,.72);color:#fff;font-size:16px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.media-grip{position:absolute;left:4px;bottom:4px;color:var(--on-ink);background:color-mix(in srgb,var(--ink) 55%,transparent);border-radius:5px;font-size:11px;line-height:1;padding:2px 4px;pointer-events:none;letter-spacing:1px}
+.media-x{position:absolute;top:4px;right:4px;width:22px;height:22px;border:none;border-radius:6px;background:color-mix(in srgb,var(--ink) 72%,transparent);color:var(--on-ink);font-size:16px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
 .media-x:hover{background:var(--danger)}
 .media-empty{color:var(--muted);font-size:13px;padding:8px 0;align-self:center}
 .media-uploadtile{width:96px;height:120px;border-radius:8px;border:1.5px dashed var(--border);background:var(--sand);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--muted);font:inherit}
@@ -529,14 +585,14 @@ tbody tr:hover{background:#FBF8F2}
   border-color:transparent;background:transparent;box-shadow:none;
   padding:7px 13px;font-size:12.5px;border-radius:var(--r-sm);color:var(--muted);
 }
-.filters .btn:hover{background:rgba(255,255,255,.7);color:var(--ink);border-color:transparent;transform:none}
+.filters .btn:hover{background:color-mix(in srgb,var(--surface) 70%,transparent);color:var(--ink);border-color:transparent;transform:none}
 .filters .btn.btn-primary{background:var(--surface);color:var(--ink);box-shadow:var(--sh-xs);border-color:transparent}
 .filters .btn.btn-primary:hover{background:var(--surface);box-shadow:var(--sh-sm)}
 .detail-grid{display:grid;grid-template-columns:1.5fr 1fr;gap:16px;align-items:start;max-width:1100px}
 .events{list-style:none;margin:0;padding:0;display:grid;gap:8px;font-size:13px}
 
 /* rich text editor */
-.rte{border:1px solid var(--border);border-radius:8px;background:#fff;overflow:hidden}
+.rte{border:1px solid var(--border);border-radius:8px;background:var(--surface);overflow:hidden}
 .rte:focus-within{border-color:var(--ink)}
 .rte-bar{display:flex;align-items:center;gap:2px;padding:6px 8px;border-bottom:1px solid var(--border);background:var(--paper);flex-wrap:wrap}
 .rte-toolbar{display:flex;align-items:center;gap:2px;flex-wrap:wrap;flex:1;min-width:0}
@@ -550,16 +606,16 @@ tbody tr:hover{background:#FBF8F2}
 .rte-caret svg{width:12px;height:12px}
 .rte-color-ic{position:relative;font-weight:700;font-size:14px;line-height:1;padding:1px 1px 4px}
 .rte-color-bar{position:absolute;left:0;right:0;bottom:0;height:3px;border-radius:1px}
-.rte-block{width:auto;min-width:118px;height:30px;padding:0 26px 0 10px;font-size:13px;font-weight:500;border-radius:6px;border-color:var(--border);background-color:#fff}
+.rte-block{width:auto;min-width:118px;height:30px;padding:0 26px 0 10px;font-size:13px;font-weight:500;border-radius:6px;border-color:var(--border);background-color:var(--surface)}
 .rte-source-label{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
 /* toolbar dropdowns */
 .rte-drop{position:relative;display:inline-flex}
-.rte-menu{position:absolute;z-index:60;top:calc(100% + 4px);left:0;background:#fff;border:1px solid var(--border);border-radius:10px;box-shadow:0 12px 32px rgba(28,25,23,.18);padding:8px}
+.rte-menu{position:absolute;z-index:60;top:calc(100% + 4px);left:0;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:var(--sh-menu);padding:8px}
 .rte-swatches{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .rte-swatch{width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;border:1px solid transparent;border-radius:7px;background:none;cursor:pointer;padding:0}
 .rte-swatch:hover{border-color:var(--border);background:var(--sand)}
 .rte-swatch-dot{width:18px;height:18px;border-radius:50%;border:1px solid rgba(0,0,0,.15)}
-.rte-swatch-dot.none{background:linear-gradient(135deg,#fff 45%,var(--danger) 46%,var(--danger) 54%,#fff 55%)}
+.rte-swatch-dot.none{background:linear-gradient(135deg,var(--surface) 45%,var(--danger) 46%,var(--danger) 54%,var(--surface) 55%)}
 .rte-align{display:flex;gap:2px}
 /* editable surface */
 .rte-editor{max-height:460px;overflow-y:auto}
@@ -573,7 +629,7 @@ tbody tr:hover{background:#FBF8F2}
 .rte-content li>p{margin:0}
 .rte-content a{color:var(--accent);text-decoration:underline;text-underline-offset:2px}
 .rte-content blockquote{margin:10px 0;padding:4px 0 4px 14px;border-left:3px solid var(--border);color:var(--muted)}
-.rte-content pre{background:var(--sidebar);color:#F1EADD;border-radius:8px;padding:12px 14px;overflow-x:auto;font-size:13px;margin:0 0 10px}
+.rte-content pre{background:var(--sidebar);color:var(--sidebar-text-strong);border-radius:8px;padding:12px 14px;overflow-x:auto;font-size:13px;margin:0 0 10px}
 .rte-content code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
 .rte-content :not(pre)>code{background:var(--sand);border-radius:4px;padding:1px 5px;font-size:.9em}
 .rte-content img.rte-img{max-width:100%;height:auto;border-radius:8px;margin:6px 0}
@@ -589,11 +645,11 @@ tbody tr:hover{background:#FBF8F2}
 /* warm pool of light behind the card so the panel isn't floating on flat black */
 .login::before{
   content:"";position:absolute;inset:0;pointer-events:none;
-  background:radial-gradient(52% 46% at 50% 42%,rgba(161,98,7,.20),transparent 70%);
+  background:radial-gradient(52% 46% at 50% 42% in srgb,color-mix(in srgb,var(--sidebar-accent) 20%,transparent),transparent 70%);
 }
 .login .box{
   position:relative;background:var(--surface);border-radius:18px;padding:38px 36px;
-  width:min(92vw,392px);box-shadow:0 32px 80px rgba(0,0,0,.5),0 2px 8px rgba(0,0,0,.3);
+  width:min(92vw,392px);box-shadow:var(--sh-login);
   animation:loginIn .5s var(--ease) both;
 }
 @keyframes loginIn{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:none}}
@@ -604,6 +660,7 @@ tbody tr:hover{background:#FBF8F2}
 .login .btn{width:100%;margin-top:10px;padding:12px 16px}
 /* two-factor step (pages/Mfa.tsx) — lives inside the login card */
 .login .mfa-copy{font-size:13px;line-height:1.55;color:var(--ink-soft);margin:0 0 16px}
+/* The QR keeps a literal white quiet zone: scanners need it, whatever the theme's surface. */
 .login .mfa-qr{display:block;width:184px;height:184px;margin:0 auto 18px;padding:10px;background:#fff;border:1px solid var(--line);border-radius:var(--r-md)}
 .login .mfa-secret{display:block;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;letter-spacing:.06em;word-break:break-all;user-select:all;background:var(--sand);border-radius:var(--r-sm);padding:10px 12px}
 .login .mfa-code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:20px;letter-spacing:.4em;text-align:center}
@@ -624,7 +681,7 @@ tbody tr:hover{background:#FBF8F2}
    (Inverting for the sidebar was tried — a bright white disc overpowers the wordmark.) */
 .brand-mark{width:26px;height:26px;flex:none;border-radius:50%}
 .side-brand .brand-mark{animation:brandIn .42s cubic-bezier(.23,1,.32,1) both}
-.brand-word{font-weight:700;letter-spacing:.14em;color:#F1EADD;font-size:16px;line-height:1}
+.brand-word{font-weight:700;letter-spacing:.14em;color:var(--sidebar-text-strong);font-size:16px;line-height:1}
 /* One-time settle on mount. Starts at .92 rather than 0 — nothing appears out of nothing. */
 @keyframes brandIn{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:none}}
 @media (hover:hover) and (pointer:fine){
@@ -639,18 +696,18 @@ tbody tr:hover{background:#FBF8F2}
 /* boot splash — shown while the auth check resolves, before any shell exists */
 .boot{
   min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;
-  background:var(--sidebar);color:#F1EADD;
+  background:var(--sidebar);color:var(--sidebar-text-strong);
 }
 .boot-mark{
   width:34px;height:34px;border-radius:var(--r-full);
-  border:2px solid rgba(240,232,220,.16);border-top-color:var(--accent);
+  border:2px solid color-mix(in srgb,var(--sidebar-text-strong) 16%,transparent);border-top-color:var(--sidebar-accent);
   animation:gspin .8s linear infinite;
 }
-.boot-word{font-size:12px;font-weight:600;letter-spacing:.3em;color:#7E7365}
+.boot-word{font-size:12px;font-weight:600;letter-spacing:.3em;color:var(--sidebar-text-muted)}
 
 /* sidebar nav: gentle slide + an accent bar that grows in on the active item */
 .side-nav a{position:relative;transition:color .18s ease,background .18s ease,transform .2s cubic-bezier(.2,.7,.2,1)}
-.side-nav a::before{content:"";position:absolute;left:3px;top:50%;height:15px;width:3px;border-radius:2px;background:var(--accent);transform:translateY(-50%) scaleY(0);transition:transform .22s cubic-bezier(.2,.7,.2,1)}
+.side-nav a::before{content:"";position:absolute;left:3px;top:50%;height:15px;width:3px;border-radius:2px;background:var(--sidebar-accent);transform:translateY(-50%) scaleY(0);transition:transform .22s cubic-bezier(.2,.7,.2,1)}
 .side-nav a:hover{transform:translateX(3px)}
 .side-nav a.active::before{transform:translateY(-50%) scaleY(1)}
 
@@ -658,11 +715,11 @@ tbody tr:hover{background:#FBF8F2}
 .btn{transition:background .18s ease,color .18s ease,border-color .18s ease,box-shadow .2s ease,transform .12s cubic-bezier(.2,.7,.2,1)}
 .btn:hover{transform:translateY(-1px)}
 .btn:active{transform:translateY(0) scale(.98)}
-.btn-primary:hover{box-shadow:0 6px 18px rgba(161,98,7,.26)}
+.btn-primary:hover{box-shadow:0 6px 18px color-mix(in srgb,var(--accent) 26%,transparent)}
 
 /* inputs: soft focus ring */
 .input,select,textarea{transition:border-color .16s ease,box-shadow .16s ease}
-.input:focus,select:focus,textarea:focus{box-shadow:0 0 0 3px rgba(28,25,23,.07)}
+.input:focus,select:focus,textarea:focus{box-shadow:0 0 0 3px color-mix(in srgb,var(--ink) 7%,transparent)}
 
 /* dropdown menus pop from their trigger */
 .swatch-menu,.pill-menu,.rte-menu{animation:menuIn .16s cubic-bezier(.2,.7,.2,1);transform-origin:top center}

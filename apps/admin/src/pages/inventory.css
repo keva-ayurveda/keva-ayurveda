@@ -5,13 +5,13 @@
 /* ── one-time success message (after receive, import, a dialog) ── */
 .inv-flash{
   display:flex;align-items:center;justify-content:space-between;gap:12px;
-  background:rgba(63,125,90,.10);border-radius:var(--r-sm);padding:9px 8px 9px 12px;margin:0 0 16px;
+  background:color-mix(in srgb,var(--success) 10%,transparent);border-radius:var(--r-sm);padding:9px 8px 9px 12px;margin:0 0 16px;
 }
 .inv-flash-x{
   flex:none;width:26px;height:26px;border:none;border-radius:var(--r-xs);background:transparent;
   color:var(--success);font-size:18px;line-height:1;cursor:pointer;
 }
-.inv-flash-x:hover{background:rgba(63,125,90,.12)}
+.inv-flash-x:hover{background:color-mix(in srgb,var(--success) 12%,transparent)}
 
 /* ── totals strip ── */
 .inv-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px}
@@ -26,7 +26,7 @@
   font-family:var(--display);font-size:22px;font-weight:700;line-height:1.15;letter-spacing:-.01em;
 }
 .inv-stat-action{cursor:pointer;transition:border-color var(--d-fast) ease,box-shadow var(--d-fast) ease,background var(--d-fast) ease}
-.inv-stat-action:hover{border-color:rgba(28,25,23,.22);box-shadow:var(--sh-sm)}
+.inv-stat-action:hover{border-color:color-mix(in srgb,var(--ink) 22%,transparent);box-shadow:var(--sh-sm)}
 .inv-stat-action.on{border-color:var(--accent);background:var(--accent-wash)}
 
 /* ── filter row ── */
@@ -81,8 +81,8 @@ tbody tr.inv-sub:hover{background:transparent}
 .inv-dl dd{margin:0;font-weight:600}
 .inv-check{font-size:13.5px;align-items:flex-start;line-height:1.4}
 .inv-check input{margin:0;flex:none}
-.inv-callout{background:var(--accent-wash);border-radius:var(--r-sm);padding:12px 14px 0;margin:0 0 16px}
-.inv-callout p{margin:0 0 12px;font-size:12.5px;line-height:1.5;color:var(--accent)}
+.inv-callout{background:var(--info-wash);border-radius:var(--r-sm);padding:12px 14px 0;margin:0 0 16px}
+.inv-callout p{margin:0 0 12px;font-size:12.5px;line-height:1.5;color:var(--info)}
 .inv-callout .input{background:var(--surface)}
 
 /* ── dialogs (on .modal-overlay / .modal-panel) ── */
@@ -112,7 +112,7 @@ tbody tr.inv-sub:hover{background:transparent}
 .inv-picker{position:relative;max-width:560px}
 .inv-picker-menu{
   position:absolute;z-index:60;top:calc(100% + 4px);left:0;right:0;max-height:300px;overflow-y:auto;
-  background:#fff;border:1px solid var(--border);border-radius:10px;box-shadow:0 12px 32px rgba(28,25,23,.18);padding:4px;
+  background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:var(--sh-menu);padding:4px;
   animation:menuIn .16s var(--ease);transform-origin:top center;
 }
 .inv-picker-opt{display:grid;gap:2px;padding:9px 10px;border-radius:8px;cursor:pointer}
@@ -132,7 +132,7 @@ tbody tr.inv-sub:hover{background:transparent}
 .inv-in-batch{width:150px}
 .inv-in-date{width:152px}
 .inv-in-cost{width:110px}
-.inv-line-bad>td{background:rgba(220,38,38,.04)}
+.inv-line-bad>td{background:color-mix(in srgb,var(--danger) 4%,transparent)}
 .inv-line-errs{margin:6px 0 0;padding-left:16px;color:var(--danger);font-size:12px;line-height:1.45;white-space:normal}
 
 /* ── location form ── */

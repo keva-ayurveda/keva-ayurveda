@@ -3,18 +3,24 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Engine default for the browser UI colour. At startup src/lib/theme.ts replaces it with the
+         theme's --theme-color, so a client sets it in public/brand-theme.css, not here. -->
     <meta name="theme-color" content="#151210" />
     <!-- Favicon: replace public/brand-logo.svg per client. For iOS Add to Home Screen also add a PNG
          and an apple-touch-icon link (iOS does not accept SVG there). -->
     <link rel="icon" type="image/svg+xml" href="/brand-logo.svg" />
     <title>%VITE_BRAND_NAME% Admin</title>
-    <!-- UI fonts for the admin shell. -->
+    <!-- Default UI fonts for the admin shell. A client theme can load its own with @import. -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Maven+Pro:wght@400..900&family=Montserrat:wght@400;500;600;700&display=swap"
     />
+    <!-- Per-client colours and fonts: replace public/brand-theme.css (see docs/CLIENT-SETUP.md).
+         It is served as-is, not bundled, and wins over the app CSS in dev and in the build because
+         the engine keeps its defaults in a cascade layer (src/admin.css). -->
+    <link rel="stylesheet" href="/brand-theme.css" />
   </head>
   <body>
     <div id="root"></div>
