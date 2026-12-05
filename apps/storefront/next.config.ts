@@ -1,6 +1,70 @@
 import type { NextConfig } from "next";
 
+/*
+ * Security headers (Keva platform plan, 04 §8).
+ *
+ * No nonces: the site uses Cache Components / Partial Prerendering, and nonce-based CSP forces
+ * every page to render dynamically (node_modules/next/dist/docs/01-app/02-guides/
+ * content-security-policy.md, "Static vs Dynamic Rendering with CSP"). So inline scripts need
+ * 'unsafe-inline', and the protection comes from the host allowlists.
+ *
+ * Rollout per 04 §7 T-11: the directives that cannot break the site are enforced now. The full
+ * policy ships as Report-Only; enforce it (move FULL_CSP into Content-Security-Policy) after a
+ * week with no violations in the browser console on staging.
+ */
+const isDev = process.env.NODE_ENV === "development";
+const origin = (url?: string) => {
+  try {
+    return url ? new URL(url).origin : "";
+  } catch {
+    return "";
+  }
+};
+const API = origin(process.env.NEXT_PUBLIC_API_URL);
+const SUPABASE = origin(process.env.NEXT_PUBLIC_SUPABASE_URL);
+const SUPABASE_WS = SUPABASE.replace(/^https:/, "wss:");
+const MEDIA = origin(process.env.NEXT_PUBLIC_MEDIA_URL);
+
+const ENFORCED_CSP = [
+  "frame-ancestors 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "upgrade-insecure-requests",
+].join("; ");
+
+const FULL_CSP = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://checkout.razorpay.com`,
+  "style-src 'self' 'unsafe-inline'",
+  `img-src 'self' blob: data: https://i.ytimg.com ${SUPABASE} ${MEDIA}`.replace(/\s+/g, " ").trim(),
+  "font-src 'self'",
+  `connect-src 'self' ${API} ${SUPABASE} ${SUPABASE_WS} https://lumberjack.razorpay.com`.replace(/\s+/g, " ").trim(),
+  "frame-src https://www.youtube-nocookie.com https://api.razorpay.com https://checkout.razorpay.com",
+  "frame-ancestors 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "upgrade-insecure-requests",
+].join("; ");
+
+const securityHeaders = [
+  { key: "Content-Security-Policy", value: ENFORCED_CSP },
+  { key: "Content-Security-Policy-Report-Only", value: FULL_CSP },
+  // 1 week first (04 §8); raise to max-age=63072000; includeSubDomains; preload once confirmed.
+  { key: "Strict-Transport-Security", value: "max-age=604800; includeSubDomains" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-Frame-Options", value: "SAMEORIGIN" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  // payment=(self) lets Razorpay's checkout use the Payment Request API from our pages.
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(self)" },
+];
+
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
+  async headers() {
+    return [{ source: "/(.*)", headers: securityHeaders }];
+  },
   // Engine packages ship raw TypeScript.
   transpilePackages: ["@store/storefront-kit", "@store/analytics"],
   // dev only: lets a phone on the same Wi-Fi load the dev server (Next 16 blocks other hosts by default)
