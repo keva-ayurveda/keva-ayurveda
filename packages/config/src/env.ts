@@ -39,9 +39,9 @@ export const serverEnvSchema = z.object({
    */
   API_BASE_URL: z.string().optional(),
   /**
-   * HMAC key for unsubscribe links. Falls back to SUPABASE_SERVICE_ROLE_KEY when unset — any
-   * stable server-only secret works as a signing key, and making this mandatory would mean
-   * welcome mail silently stops on a deploy where nobody remembered to set it.
+   * HMAC key for newsletter unsubscribe links (openssl rand -hex 32). No fallback to another
+   * secret: unset means welcome mail is skipped and unsubscribe links are refused, with a warning
+   * at boot. Changing it invalidates every unsubscribe link already sent.
    */
   NEWSLETTER_UNSUBSCRIBE_SECRET: z.string().optional(),
   MSG91_AUTH_KEY: z.string().optional(),
@@ -63,7 +63,18 @@ export const serverEnvSchema = z.object({
   WHATSAPP_VERIFY_TOKEN: z.string().optional(),
   WHATSAPP_API_VERSION: z.string().optional(),
   WHATSAPP_TEST_RECIPIENTS: z.string().optional(),
+  /**
+   * Shared rate-limit store: Render Key Value's internal URL. Required with more than one API
+   * instance — the default in-memory counters are per process, so N instances means N× the limit.
+   */
   REDIS_URL: z.string().optional(),
+  /**
+   * Reverse proxies in front of the API, counted from the server outwards; picks the real client
+   * out of X-Forwarded-For for rate limits and logs. Unset: 1 in production (Render), 0 otherwise.
+   */
+  TRUST_PROXY_HOPS: z.string().regex(/^(\d+|true|false)$/i).optional(),
+  /** Pino level for the API and MCP logs (default info). */
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).optional(),
   /**
    * Extra browser origins allowed past CORS, comma-separated. APP_BASE_URL/ADMIN_BASE_URL
    * carry the canonical origin each (and are deep-linked from email, so single-valued);

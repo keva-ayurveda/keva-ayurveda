@@ -125,11 +125,37 @@ export async function capturePaymentFailed(
   }
 }
 
-/** A request that ended in a 5xx, or a webhook that could not be processed. */
+/**
+ * A request that ended in a 5xx, or a webhook that could not be processed.
+ *
+ * Only identifiers leave the server: the route template, the error's class name and its code
+ * (a Fastify `FST_ERR_*`, a Postgres SQLSTATE such as `23505`). Never the message — driver and
+ * validation messages quote the offending values ("Key (email)=(…) already exists"), which would
+ * put customers' personal data into a third-party analytics store. The full error stays in the
+ * server log, where the logger's redaction applies.
+ */
 export function captureApiError(
-  p: { route: string; method: string; status: number; message?: string; kind?: string },
+  p: {
+    route: string;
+    method: string;
+    status: number;
+    kind?: string;
+    /** `err.code`, when the error carries one. */
+    code?: string | number;
+    /** `err.name` / constructor name, e.g. `PostgresError`, `TypeError`. */
+    errorClass?: string;
+    /** @deprecated Ignored — messages can carry personal data. Pass `code`/`errorClass`. */
+    message?: string;
+  },
   log?: Log,
 ): void {
+  // Codes and class names are short tokens; anything longer is not one of those and is dropped.
+  const token = (v: unknown) =>
+    typeof v === 'string' || typeof v === 'number'
+      ? /^[\w.:-]{1,64}$/.test(String(v))
+        ? String(v)
+        : null
+      : null;
   void captureServerEvent(
     'api_error',
     `api_${p.route}`,
@@ -138,7 +164,8 @@ export function captureApiError(
       method: p.method,
       status: p.status,
       kind: p.kind ?? 'unhandled',
-      message: (p.message ?? '').slice(0, 300),
+      error_code: token(p.code),
+      error_class: token(p.errorClass),
     },
     log,
   );

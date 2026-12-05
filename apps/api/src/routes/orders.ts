@@ -92,13 +92,27 @@ function trackingView(order: any) {
   };
 }
 
+/**
+ * `/v1/track` query. Strings only: `?contact=a&contact=b` arrives as an array, which used to reach
+ * `.trim()` and 500. Lengths are capped well above any real order number, email (RFC 5321: 254)
+ * or phone number, so an oversized value is refused before it reaches the database.
+ */
+const trackQuerySchema = z.object({
+  number: z.string().trim().min(1).max(40),
+  contact: z.string().trim().min(1).max(254),
+});
+
 export async function orderRoutes(app: FastifyInstance) {
-  // Guest order tracking — public, throttled. Match order number + phone OR email (Backend §7.1).
-  app.get<{ Querystring: { number?: string; contact?: string } }>('/v1/track', async (req, reply) => {
+  // Guest order tracking — public. Match order number + phone OR email (Backend §7.1).
+  // 10/min per IP: a correct guess returns an order's items and status, so this is the brake on
+  // enumerating order numbers against a known phone or email. Still GET for existing clients; the
+  // contact in the query string is kept out of logs by the request serializer (lib/log-redact.ts).
+  app.get('/v1/track', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
-    const number = (req.query.number ?? '').trim();
-    const contact = (req.query.contact ?? '').trim().toLowerCase();
-    if (!number || !contact) return reply.code(400).send({ error: 'order number and contact required' });
+    const parsed = trackQuerySchema.safeParse(req.query);
+    if (!parsed.success) return reply.code(400).send({ error: 'order number and contact required' });
+    const number = parsed.data.number;
+    const contact = parsed.data.contact.toLowerCase();
 
     const [order] = await db
       .select()
@@ -107,7 +121,10 @@ export async function orderRoutes(app: FastifyInstance) {
       .limit(1);
     if (!order) return reply.code(404).send({ error: 'not found' });
     const matches =
-      (order.email ?? '').toLowerCase() === contact || (order.phone ?? '') === req.query.contact?.trim();
+      (order.email ?? '').toLowerCase() === contact ||
+      // Phones are stored normalised (+91…) since checkout started normalising them; older rows
+      // may be raw. Compare both sides normalised so neither form misses.
+      (!!order.phone && normalizePhone(order.phone) !== null && normalizePhone(order.phone) === normalizePhone(parsed.data.contact));
     if (!matches) return reply.code(404).send({ error: 'not found' });
 
     const full = await serializeOrder(order.id);
