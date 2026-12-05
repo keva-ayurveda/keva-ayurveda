@@ -7,6 +7,8 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, inArray } from 'drizzle-orm';
 import { db, schema } from '@store/db';
+import { exclusiveTax, taxAddedToTotal } from '@store/core';
+import { heldUnits } from './inventory-rules';
 import { getSeller } from './seller';
 import { supabaseAdmin } from './supabase';
 
@@ -123,8 +125,38 @@ export interface PricedLine extends RequestedLine {
 }
 
 /**
- * Price the requested lines from the order's own item rows — never from client input. Refund is
- * the per-unit line value (post-discount, since order_items store the discounted line total).
+ * What returning `quantity` units of one order line refunds, in paise. The line's value is its
+ * price × quantity (order_items.total_amount, before discount) less its share of the order
+ * discount (discount_amount), plus its GST when the order added GST on top of prices (exclusive;
+ * inclusive prices already contain it). Shipping is not refunded, so neither is the GST on the
+ * line's shipping share: the GST added back is the line's goods GST, at its snapshot rate.
+ *
+ * Spread per unit in whole paise: every unit refunds the floor, and the line's last unit also
+ * takes the remainder, so returning all of a line (in one return or several) refunds exactly
+ * what was charged for its goods. `alreadyReturned` is the units of the line in earlier returns.
+ */
+export function returnLineRefund(
+  line: { quantity: number; totalAmount: number; discountAmount: number; taxAmount: number; taxRateBps: number | null },
+  opts: { taxAdded: boolean; alreadyReturned: number; quantity: number },
+): number {
+  if (line.quantity <= 0) return 0;
+  const goods = Math.max(0, line.totalAmount - line.discountAmount);
+  const tax = !opts.taxAdded
+    ? 0
+    : line.taxRateBps == null
+      ? line.taxAmount
+      : Math.min(line.taxAmount, exclusiveTax(goods, line.taxRateBps));
+  const value = goods + tax;
+  const perUnit = Math.floor(value / line.quantity);
+  const before = Math.max(0, opts.alreadyReturned);
+  const units = Math.max(0, Math.min(opts.quantity, line.quantity - before));
+  const remainder = before + units === line.quantity && units > 0 ? value - perUnit * line.quantity : 0;
+  return perUnit * units + remainder;
+}
+
+/**
+ * Price the requested lines from the order's own rows — never from client input (returnLineRefund).
+ * A line can be returned up to the units it actually held in stock (heldUnits), less earlier returns.
  */
 export async function priceReturnLines(
   orderId: string,
@@ -140,6 +172,20 @@ export async function priceReturnLines(
     .where(and(eq(schema.orderItems.orderId, orderId), inArray(schema.orderItems.id, ids)));
   if (items.length !== new Set(ids).size) return { error: 'invalid_items' };
 
+  const [order] = await db
+    .select({
+      subtotalAmount: schema.orders.subtotalAmount,
+      discountAmount: schema.orders.discountAmount,
+      shippingAmount: schema.orders.shippingAmount,
+      taxAmount: schema.orders.taxAmount,
+      totalAmount: schema.orders.totalAmount,
+    })
+    .from(schema.orders)
+    .where(eq(schema.orders.id, orderId))
+    .limit(1);
+  if (!order) return { error: 'invalid_items' };
+  const taxAdded = taxAddedToTotal(order);
+
   const alreadyReturned = await returnedQuantities(orderId);
   const byId = new Map(items.map((i) => [i.id, i]));
   const lines: PricedLine[] = [];
@@ -148,12 +194,14 @@ export async function priceReturnLines(
   for (const req of requested) {
     const item = byId.get(req.orderItemId);
     if (!item) return { error: 'invalid_items' };
-    const remaining = item.quantity - (alreadyReturned.get(item.id) ?? 0);
+    const before = alreadyReturned.get(item.id) ?? 0;
+    const remaining = heldUnits(item) - before;
     if (req.quantity < 1 || req.quantity > remaining) {
       return { error: 'quantity_exceeds_remaining' };
     }
-    const perUnit = Math.round(item.totalAmount / item.quantity);
-    const refundAmount = perUnit * req.quantity;
+    const refundAmount = returnLineRefund(item, { taxAdded, alreadyReturned: before, quantity: req.quantity });
+    // A line named twice in one request counts its first units as returned already.
+    alreadyReturned.set(item.id, before + req.quantity);
     total += refundAmount;
     lines.push({
       orderItemId: item.id,

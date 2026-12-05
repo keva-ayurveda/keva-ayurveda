@@ -1,9 +1,10 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { and, eq, gt, lt } from 'drizzle-orm';
+import { and, asc, eq, gt, lt } from 'drizzle-orm';
 import { db, schema } from '@store/db';
 import { loadAuthorizedCart, serializeCart } from '../lib/carts';
 import { releaseStock, reserveStock } from '../lib/inventory';
+import { heldUnits } from '../lib/inventory-rules';
 import {
   addressSchema,
   confirmOrderPaid,
@@ -345,10 +346,11 @@ export async function checkoutRoutes(app: FastifyInstance) {
           const staleItems = await tx
             .select()
             .from(schema.orderItems)
-            .where(eq(schema.orderItems.orderId, staleOrder.id));
+            .where(eq(schema.orderItems.orderId, staleOrder.id))
+            .orderBy(asc(schema.orderItems.variantId), asc(schema.orderItems.id));
           for (const it of staleItems) {
-            if (it.variantId) {
-              await releaseStock(tx, it.variantId, it.quantity, {
+            if (it.variantId && heldUnits(it) > 0) {
+              await releaseStock(tx, it.variantId, heldUnits(it), {
                 referenceType: 'order',
                 referenceId: staleOrder.id,
                 orderItemId: it.id,
@@ -366,7 +368,10 @@ export async function checkoutRoutes(app: FastifyInstance) {
             .where(eq(schema.payments.orderId, staleOrder.id));
         }
 
-        for (const l of snap.lines) {
+        // Variant order: the same lock order as the expiry job and payment confirmation, so two
+        // checkouts (or a checkout and the job) sharing variants cannot deadlock.
+        const byVariant = [...snap.lines].sort((a, b) => (a.variantId < b.variantId ? -1 : a.variantId > b.variantId ? 1 : 0));
+        for (const l of byVariant) {
           // The order does not exist yet, so the reservation is filed against the cart.
           const ok = await reserveStock(tx, l.variantId, l.quantity, { referenceType: 'cart', referenceId: cart.id });
           if (!ok) throw new OutOfStockError(l.variantId);
@@ -421,6 +426,13 @@ export async function checkoutRoutes(app: FastifyInstance) {
             .update(schema.prescriptions)
             .set({ orderId: order.id })
             .where(eq(schema.prescriptions.id, input.prescriptionId));
+          // The order's own prescription: its fulfilment hold follows this column, not
+          // prescriptions.order_id (which moves on when an approved one is reused). Set after the
+          // locked re-check, so the foreign key never holds the row before FOR UPDATE takes it.
+          await tx
+            .update(schema.orders)
+            .set({ prescriptionId: input.prescriptionId })
+            .where(eq(schema.orders.id, order.id));
         }
 
         /**

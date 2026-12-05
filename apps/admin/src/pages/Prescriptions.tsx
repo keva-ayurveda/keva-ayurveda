@@ -381,6 +381,10 @@ const RADIO_LABEL: React.CSSProperties = {
 };
 
 function SettingsCard() {
+  // Whether prescription-only items need a reviewed prescription is an owner decision
+  // (settings.payment on the API); managers see the settings read-only.
+  const { role } = useAuth();
+  const canEdit = role === 'owner';
   const { data: settings, error } = usePrescriptionSettings();
   const save = useSavePrescriptionSettings();
   const [mode, setMode] = useState<PrescriptionMode>('off');
@@ -415,45 +419,50 @@ function SettingsCard() {
       <h3 style={{ marginTop: 0 }}>Prescription checks</h3>
       <p className="muted" style={{ fontSize: 12, marginTop: 0 }}>
         Applies to products marked prescription-only. Customers must be signed in to upload a prescription.
+        {!canEdit && ' Only the store owner can change these settings.'}
       </p>
       {error && <div className="err">{prescriptionErrorMessage(error)}</div>}
-      <div className="field" role="radiogroup" aria-label="Mode">
-        {MODES.map((m) => (
-          <label key={m.value} style={RADIO_LABEL}>
-            <input
-              type="radio"
-              name="rx-mode"
-              value={m.value}
-              checked={mode === m.value}
-              onChange={() => setMode(m.value)}
-              style={{ marginTop: 3 }}
-            />
-            <span>
-              <b>{m.label}</b>
-              <span className="muted" style={{ display: 'block', fontSize: 12.5 }}>
-                {m.help}
+      <fieldset disabled={!canEdit} style={{ border: 'none', padding: 0, margin: 0 }}>
+        <div className="field" role="radiogroup" aria-label="Mode">
+          {MODES.map((m) => (
+            <label key={m.value} style={RADIO_LABEL}>
+              <input
+                type="radio"
+                name="rx-mode"
+                value={m.value}
+                checked={mode === m.value}
+                onChange={() => setMode(m.value)}
+                style={{ marginTop: 3 }}
+              />
+              <span>
+                <b>{m.label}</b>
+                <span className="muted" style={{ display: 'block', fontSize: 12.5 }}>
+                  {m.help}
+                </span>
               </span>
-            </span>
-          </label>
-        ))}
-      </div>
-      <div className="field" style={{ maxWidth: 220 }}>
-        <label htmlFor="rx-validity">Approval valid for (days)</label>
-        <input
-          id="rx-validity"
-          className="input"
-          type="number"
-          min={1}
-          max={730}
-          value={validityDays}
-          onChange={(e) => setValidityDays(e.target.value)}
-        />
-        {!daysValid && <span className="err-inline">Between 1 and 730 days.</span>}
-      </div>
+            </label>
+          ))}
+        </div>
+        <div className="field" style={{ maxWidth: 220 }}>
+          <label htmlFor="rx-validity">Approval valid for (days)</label>
+          <input
+            id="rx-validity"
+            className="input"
+            type="number"
+            min={1}
+            max={730}
+            value={validityDays}
+            onChange={(e) => setValidityDays(e.target.value)}
+          />
+          {!daysValid && <span className="err-inline">Between 1 and 730 days.</span>}
+        </div>
+      </fieldset>
       {msg && <div className={msg.ok ? 'ok' : 'err'}>{msg.text}</div>}
-      <button className="btn btn-primary" disabled={save.isPending || !daysValid || !settings}>
-        {save.isPending ? 'Saving…' : 'Save'}
-      </button>
+      {canEdit && (
+        <button className="btn btn-primary" disabled={save.isPending || !daysValid || !settings}>
+          {save.isPending ? 'Saving…' : 'Save'}
+        </button>
+      )}
     </form>
   );
 }

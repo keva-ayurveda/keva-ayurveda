@@ -5,10 +5,13 @@ import {
   computeLineTaxes,
   computeTotals,
   exclusiveTax,
+  formatINR,
   inclusiveTax,
+  taxAddedToTotal,
   type CartLineInput,
   type ResolvedDiscount,
 } from '@store/core';
+import { renderOrderConfirmation, type OrderConfirmationData } from './lib/emails/order-confirmation';
 
 /**
  * Per-line GST (docs/store-operations.md §3): discount and shipping shares, rounding, and that the
@@ -225,7 +228,7 @@ function rng(seed: number) {
 
 test('random carts: shares and taxes always add up to the order', () => {
   const rand = rng(20261205);
-  const RATES = [null, 0, 500, 1200, 1800, 2800];
+  const RATES = [null, 0, 300, 500, 1200, 1800, 2800, 4000];
   for (let run = 0; run < 2000; run++) {
     const n = 1 + Math.floor(rand() * 6);
     const lines: CartLineInput[] = Array.from({ length: n }, () => ({
@@ -253,6 +256,8 @@ test('random carts: shares and taxes always add up to the order', () => {
     assert.equal(sum(t.lineTaxes.map((l) => l.taxAmount)), t.taxAmount, ctx);
     const goods = t.subtotalAmount - t.discountAmount + t.shippingAmount;
     assert.equal(t.totalAmount, goods + (inclusive ? 0 : t.taxAmount), ctx);
+    // The order's own totals say whether GST was added on top: no setting snapshot needed.
+    assert.equal(taxAddedToTotal(t), !inclusive && t.taxAmount > 0, ctx);
     t.lineTaxes.forEach((l, i) => {
       const gross = lines[i]!.unitPriceAmount * lines[i]!.quantity;
       assert.ok(l.discountAmount >= 0 && l.discountAmount <= gross, ctx);
@@ -262,4 +267,47 @@ test('random carts: shares and taxes always add up to the order', () => {
       assert.equal(l.taxableAmount + (inclusive ? l.taxAmount : 0), share, ctx);
     });
   }
+});
+
+test('the 3% and 40% GST rates', () => {
+  assert.equal(exclusiveTax(10000, 300), 300);
+  assert.equal(inclusiveTax(10300, 300), 300);
+  assert.equal(exclusiveTax(10000, 4000), 4000);
+  assert.equal(inclusiveTax(14000, 4000), 4000);
+});
+
+test('an order says whether its GST was added on top of the prices', () => {
+  const base = { subtotalAmount: 20000, discountAmount: 1000, shippingAmount: 500 };
+  assert.equal(taxAddedToTotal({ ...base, taxAmount: 950, totalAmount: 19500 }), false); // inclusive
+  assert.equal(taxAddedToTotal({ ...base, taxAmount: 950, totalAmount: 20450 }), true); // exclusive
+  assert.equal(taxAddedToTotal({ ...base, taxAmount: 0, totalAmount: 19500 }), false); // no tax
+});
+
+const confirmation = (over: Partial<OrderConfirmationData>): OrderConfirmationData => ({
+  orderNumber: 'ORD-1001',
+  email: 'buyer@example.com',
+  paymentMethod: 'prepaid',
+  items: [{ productTitle: 'Item', variantTitle: null, quantity: 1, totalAmount: 100000 }],
+  subtotalAmount: 100000,
+  discountAmount: 0,
+  shippingAmount: 0,
+  taxAmount: 4762,
+  totalAmount: 100000,
+  codAmount: 0,
+  shippingAddress: { name: 'Asha Rao', line1: '1 Road', city: 'City', state: 'State', pincode: '560001' },
+  trackUrl: 'https://example.com/track',
+  ...over,
+});
+
+test('the confirmation email says GST is included only when prices include it', () => {
+  const incl = renderOrderConfirmation(confirmation({}));
+  assert.ok(incl.text.includes(`Total: ${formatINR(100000)} (includes ${formatINR(4762)} GST)`), incl.text);
+  assert.ok(incl.html.includes(`Includes ${formatINR(4762)} GST`));
+  assert.doesNotMatch(incl.text, /^GST:/m);
+
+  const excl = renderOrderConfirmation(confirmation({ taxAmount: 5000, totalAmount: 105000 }));
+  assert.doesNotMatch(excl.text, /includes/i);
+  assert.doesNotMatch(excl.html, /Includes/);
+  assert.ok(excl.text.includes(`\nGST: ${formatINR(5000)}\nTotal: ${formatINR(105000)}\n`), excl.text);
+  assert.match(excl.html, />GST</);
 });

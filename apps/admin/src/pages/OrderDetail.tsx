@@ -55,6 +55,17 @@ function errorCode(e: unknown): string | null {
   }
 }
 
+/**
+ * Why the API refuses to ship an order yet (409 from the fulfilment routes, and `fulfilmentHold`
+ * on the order), as sentences. docs/store-operations.md §1 and §4.
+ */
+const HOLD_MESSAGES: Record<string, string> = {
+  stock_shortfall:
+    'Held: some units were not in stock when this order was paid (after its reservation had expired). Receive stock, then choose Reserve again, or cancel and refund the order.',
+  prescription_pending: 'Held: its prescription has not been approved yet (Prescriptions page).',
+  prescription_rejected: 'Held: its prescription was rejected. Cancel and refund the order.',
+};
+
 export default function OrderDetail() {
   const { id } = useParams();
   const { data: order, error: loadError } = useOrder(id);
@@ -74,6 +85,24 @@ export default function OrderDetail() {
     try {
       await orderAction.mutateAsync({ action, body });
       setOk(done);
+    } catch (e) {
+      const code = errorCode(e);
+      setErr((code && HOLD_MESSAGES[code]) || String(e));
+    }
+  }
+
+  /** After restocking: reserve the units a late payment was short of, so the order can ship. */
+  async function reserveShortfall() {
+    setErr('');
+    setOk('');
+    try {
+      const res = (await orderAction.mutateAsync({ action: 'stock-shortfall/reserve', body: {} })) as {
+        reserved: number;
+        short: number;
+      };
+      if (res.short === 0) setOk('Every unit is reserved again. The order can ship.');
+      else if (res.reserved > 0) setOk(`${res.reserved} reserved again; ${res.short} still not in stock.`);
+      else setErr(`Still not in stock: ${res.short} unit${res.short === 1 ? '' : 's'}. Receive stock first.`);
     } catch (e) {
       setErr(String(e));
     }
@@ -121,7 +150,7 @@ export default function OrderDetail() {
       } else if (code === 'delhivery_not_configured') {
         setErr('Delhivery is not configured — set the API token and pickup location.');
       } else {
-        setErr(String(e));
+        setErr((code && HOLD_MESSAGES[code]) || String(e));
       }
     }
   }
@@ -230,6 +259,8 @@ export default function OrderDetail() {
   const hasDelhiveryShipment = (order.fulfillments ?? []).some(
     (f: any) => f.carrier === 'Delhivery' && f.trackingNumber,
   );
+  const hold: { error: string; units: number } | null = order.fulfilmentHold ?? null;
+  const shortUnits = (order.items ?? []).reduce((s: number, i: any) => s + (i.stockShortQty ?? 0), 0);
 
   return (
     <>
@@ -248,6 +279,19 @@ export default function OrderDetail() {
 
       {err && <div className="err">{err}</div>}
       {ok && <div className="ok">{ok}</div>}
+      {hold && order.status === 'open' && (
+        <div className="dup-note" role="status" style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+          <span style={{ flex: '1 1 320px' }}>
+            {HOLD_MESSAGES[hold.error] ?? `Held: ${hold.error}`}
+            {hold.error === 'stock_shortfall' && ` ${hold.units} unit${hold.units === 1 ? '' : 's'} short.`}
+          </span>
+          {shortUnits > 0 && (
+            <button className="btn btn-sm" disabled={busy} onClick={reserveShortfall}>
+              Reserve again
+            </button>
+          )}
+        </div>
+      )}
 
       <div className="detail-grid">
         <div>
@@ -265,7 +309,10 @@ export default function OrderDetail() {
                         </div>
                       </div>
                     </td>
-                    <td className="tabular">{i.quantity}×</td>
+                    <td className="tabular">
+                      {i.quantity}×
+                      {i.stockShortQty > 0 && <div className="stock-out">{i.stockShortQty} not in stock</div>}
+                    </td>
                     <td className="tabular">{inr(i.totalAmount)}</td>
                   </tr>
                 ))}

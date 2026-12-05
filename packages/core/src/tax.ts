@@ -123,3 +123,22 @@ export function computeLineTaxes(input: {
   });
   return { lines, taxAmount: lines.reduce((s, l) => s + l.taxAmount, 0) };
 }
+
+/**
+ * Whether an order's GST was added on top of its prices (the store charged tax-exclusive) rather
+ * than contained in them. Read from the totals checkout stored on the order, which computeTotals
+ * builds as subtotal − discount + shipping, plus the tax when exclusive, so no copy of the store
+ * setting is needed. With no tax the two read the same and this answers false.
+ */
+export function taxAddedToTotal(order: {
+  subtotalAmount: number;
+  discountAmount: number;
+  shippingAmount: number;
+  taxAmount: number;
+  totalAmount: number;
+}): boolean {
+  return (
+    order.taxAmount > 0 &&
+    order.totalAmount === order.subtotalAmount - order.discountAmount + order.shippingAmount + order.taxAmount
+  );
+}

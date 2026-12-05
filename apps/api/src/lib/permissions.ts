@@ -12,8 +12,10 @@ import type { staffRole } from '@store/db';
  * Least privilege, by role (the `staff_role` enum in packages/db/src/schema.ts):
  *   owner   — everything.
  *   manager — runs the store day to day and handles money (refunds, cancellations, discounts,
- *             catalogue and content, deletes), but cannot change who has access or the
- *             payment/delivery configuration (COD, tax, shipping rate, seller/pickup identity).
+ *             catalogue and content, deletes), but cannot change who has access, the
+ *             payment/delivery configuration (COD, tax, shipping rate, seller/pickup identity)
+ *             or compliance settings (a product's GST rate, lifting a product's prescription
+ *             requirement, the store's prescription checks).
  *   staff   — reads, plus fulfilment: ship, book/refresh the carrier, mark delivered, receive
  *             returned goods, re-send customer messages. No refunds, cancellations, discounts,
  *             deletes, catalogue edits, settings or staff management.
@@ -35,6 +37,11 @@ export const PERMISSIONS = {
   'self.use': ALL,
 
   'catalog.read': ALL,
+  /**
+   * Create and edit products. Setting or changing a product's GST rate, or turning its
+   * prescription requirement off, also needs 'settings.payment' (checked in the handler); turning
+   * it on does not.
+   */
   'product.create': MANAGERS,
   'product.update': MANAGERS,
   'product.delete': MANAGERS,
@@ -44,7 +51,10 @@ export const PERMISSIONS = {
   'customer.read': ALL,
 
   'order.read': ALL,
-  /** Manual tracking, Delhivery booking, tracking refresh, packing slip. */
+  /**
+   * Manual tracking, Delhivery booking, tracking refresh, packing slip, and reserving again the
+   * units a late payment was short of (so the order can ship).
+   */
   'order.ship': ALL,
   /** Mark delivered (for COD this also records the cash as collected). */
   'order.deliver': ALL,
@@ -76,7 +86,11 @@ export const PERMISSIONS = {
   'settings.read': ALL,
   /** Store policy that carries no payment or delivery risk (the returns window). */
   'settings.manage': MANAGERS,
-  /** Tax, COD limits, shipping rate and seller/pickup identity — where money and parcels go. */
+  /**
+   * Tax, COD limits, shipping rate and seller/pickup identity — where money and parcels go. Also
+   * the compliance switches: a product's GST rate, turning a product's prescription requirement
+   * off, and the store's prescription checks (PUT /v1/admin/prescriptions/settings).
+   */
   'settings.payment': OWNER,
 
   'staff.read': MANAGERS,

@@ -5,10 +5,12 @@
  */
 import { z } from 'zod';
 import { db, schema } from '@store/db';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { formatOrderNumber } from '@store/core';
 import { brand } from './brand';
-import { commitStock, restoreExpiredReservation, wasReservationExpired } from './inventory';
+import { commitStock, restoreExpiredReservation, wasReservationExpired, type DbTx } from './inventory';
+import { heldUnits } from './inventory-rules';
+import { prescriptionHold, type PrescriptionHold } from './prescriptions';
 import { sendOrderConfirmation } from './emails/order-confirmation';
 import { notifyOrderEventDetached } from './notifications';
 import { sendPurchaseEventDetached } from './meta-capi';
@@ -121,8 +123,8 @@ export async function confirmOrderPaid(
       .limit(1);
     if (!order) return 'missing';
     // A checkout voided by the reservation-expiry job (jobs/reservations.ts) can still be paid at
-    // the gateway. The money is real, so it is taken: stock is reserved again as far as it allows
-    // and any shortfall is recorded for staff (restoreExpiredReservation, below).
+    // the gateway. The money is real, so it is taken: stock is reserved again as far as it allows,
+    // any shortfall is stored on its lines and the order held for staff (restoreExpiredReservation).
     const paidAfterExpiry = order.paymentStatus === 'voided' && (await wasReservationExpired(tx, order.id));
     if (order.paymentStatus !== 'pending' && !paidAfterExpiry) return 'noop'; // already paid/failed/void — idempotent
 
@@ -145,15 +147,17 @@ export async function confirmOrderPaid(
     }
 
     const isCod = order.paymentMethod === 'cod';
-    // Units per line reserved again after expiry; only those may be committed.
-    const reReserved = paidAfterExpiry ? await restoreExpiredReservation(tx, order.id) : null;
+    if (paidAfterExpiry) await restoreExpiredReservation(tx, order.id);
     if (!isCod) {
+      // Read after any restore, so a line short after expiry commits only the units it holds.
+      // Variant order is the lock order the expiry job and checkout use too.
       const items = await tx
         .select()
         .from(schema.orderItems)
-        .where(eq(schema.orderItems.orderId, order.id));
+        .where(eq(schema.orderItems.orderId, order.id))
+        .orderBy(asc(schema.orderItems.variantId), asc(schema.orderItems.id));
       for (const it of items) {
-        const qty = reReserved ? (reReserved.get(it.id) ?? 0) : it.quantity;
+        const qty = heldUnits(it);
         if (it.variantId && qty > 0) {
           await commitStock(tx, it.variantId, qty, { referenceType: 'order', referenceId: order.id, orderItemId: it.id });
         }
@@ -246,6 +250,46 @@ export async function confirmOrderPaid(
     captureOrderConfirmedDetached(orderId, opts.log);
   }
   return result;
+}
+
+/** Why staff may not ship an order yet (409 `{ error }` from the fulfilment routes). */
+export type FulfilmentHold = PrescriptionHold | 'stock_shortfall';
+
+/**
+ * The one hold to report, given the order's prescription hold and the units its lines are short
+ * after a late payment. A rejected prescription first (the order can only be cancelled), then the
+ * stock shortfall, then a prescription still awaiting review.
+ */
+export function fulfilmentHoldOf(rx: PrescriptionHold | null, shortUnits: number): FulfilmentHold | null {
+  if (rx === 'prescription_rejected') return rx;
+  if (shortUnits > 0) return 'stock_shortfall';
+  return rx;
+}
+
+/** Units across an order's lines that a late payment could not reserve again. */
+export async function stockShortUnits(orderId: string, reader: Pick<DbTx, 'select'> = db): Promise<number> {
+  if (!reader) return 0;
+  const [row] = await reader
+    .select({ units: sql<number>`coalesce(sum(${schema.orderItems.stockShortQty}), 0)::int` })
+    .from(schema.orderItems)
+    .where(eq(schema.orderItems.orderId, orderId));
+  return Number(row?.units ?? 0);
+}
+
+/**
+ * Why an order may not be fulfilled (shipped, booked or marked delivered) yet, or null when it
+ * may: its own prescription is not approved (store-operations §4), or a late payment left lines
+ * short of stock (§1). `units` is the shortfall, for the message.
+ */
+export async function fulfilmentHold(
+  orderId: string,
+  reader: Pick<DbTx, 'select'> = db,
+): Promise<{ error: FulfilmentHold; units: number } | null> {
+  if (!reader) return null;
+  const rx = await prescriptionHold(orderId, reader);
+  const units = await stockShortUnits(orderId, reader);
+  const error = fulfilmentHoldOf(rx, units);
+  return error ? { error, units } : null;
 }
 
 export interface SerializeOrderOpts {

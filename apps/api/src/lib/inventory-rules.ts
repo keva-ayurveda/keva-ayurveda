@@ -48,7 +48,8 @@ export type InventoryErrorCode =
   | 'same_location'
   | 'variant_not_found'
   | 'location_not_found'
-  | 'batch_not_found';
+  | 'batch_not_found'
+  | 'stock_changed';
 
 const NOT_FOUND: readonly InventoryErrorCode[] = ['variant_not_found', 'location_not_found', 'batch_not_found'];
 const BAD_INPUT: readonly InventoryErrorCode[] = [
@@ -402,6 +403,23 @@ export function planTakes<T extends { capacity: number }>(places: T[], quantity:
 }
 
 /**
+ * planTakes for units that must all be found (commit and release of an order's reserved units):
+ * when the places hold fewer than `quantity`, nothing is planned and `code` is thrown. Applying
+ * less than asked would quietly take units held for other orders.
+ */
+export function planAll<T extends { capacity: number }>(
+  places: T[],
+  quantity: number,
+  code: InventoryErrorCode,
+  details: Record<string, unknown> = {},
+): { place: T; quantity: number }[] {
+  const takes = planTakes(places, quantity);
+  const held = takes.reduce((s, t) => s + t.quantity, 0);
+  if (held < Math.max(0, quantity)) throw new InventoryError(code, { ...details, requested: quantity, held });
+  return takes;
+}
+
+/**
  * Returned units go back into the lots the order item was sold from, in allocation order, each
  * up to what it supplied; the remainder (no allocations, or more returned than recorded) goes to
  * the newest lot.
@@ -621,4 +639,27 @@ export interface ShortfallLine {
 
 export function shortfallOf(lines: ShortfallLine[]): (ShortfallLine & { short: number })[] {
   return lines.filter((l) => l.reserved < l.ordered).map((l) => ({ ...l, short: l.ordered - l.reserved }));
+}
+
+/**
+ * Units of an order line held in stock: its quantity less the units a late payment could not
+ * reserve again (order_items.stock_short_qty). Every commit, release and restock of the line moves
+ * exactly this many, so an order never takes or gives back units it does not hold.
+ */
+export function heldUnits(line: { quantity: number; stockShortQty?: number | null }): number {
+  return Math.max(0, line.quantity - Math.max(0, line.stockShortQty ?? 0));
+}
+
+// ---------- product form ----------
+
+/**
+ * The product form's stock edit as a change: the figure typed less the figure the form loaded,
+ * so units orders took while the form was open stay taken. Null when that change would take the
+ * variant's available stock (across locations, as it is now) below zero: the caller refuses with
+ * 'stock_changed' and the form reloads.
+ */
+export function productFormDelta(nowAvailable: number, typed: number, loaded: number): number | null {
+  const delta = typed - loaded;
+  if (delta === 0) return 0;
+  return nowAvailable + delta < 0 ? null : delta;
 }

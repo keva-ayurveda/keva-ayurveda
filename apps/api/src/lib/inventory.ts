@@ -15,7 +15,7 @@
  * delta_unavailable over the lot's movements, read under the level lock.
  */
 import { randomUUID } from 'node:crypto';
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, sql } from 'drizzle-orm';
 import { db, schema } from '@store/db';
 import {
   InventoryError,
@@ -23,15 +23,18 @@ import {
   countDeltas,
   deltaProblem,
   fefoCapacity,
+  heldUnits,
   kindDeltas,
   lotDatesMatch,
   lotInputError,
   lotTier,
   movementQuantity,
   parseInventorySettings,
+  planAll,
   planFefo,
   planReturnLots,
   planTakes,
+  productFormDelta,
   reservableAt,
   shortfallOf,
   storeDate,
@@ -41,6 +44,7 @@ import {
   type ShortfallLine,
   type StockDeltas,
 } from './inventory-rules';
+import { prescriptionHold } from './prescriptions';
 
 export { InventoryError } from './inventory-rules';
 export type { InventoryErrorCode, InventorySettings, MovementKind } from './inventory-rules';
@@ -374,8 +378,12 @@ export async function reserveStock(tx: DbTx, variantId: string, qty: number, ctx
  * Confirm on payment (prepaid) or delivery (COD): the reserved units leave — committed and on
  * hand both go down. A batch-tracked variant draws them first-expiry first-out from sellable
  * lots, and records each lot used against `ctx.orderItemId` (order_item_allocations) for recalls
- * and returns. A paid order is never refused here: if the sellable lots ran out since it
- * reserved, short-dated and then expired lots cover it, and the movement says so.
+ * and returns. A paid order is not refused for want of lots: if the sellable lots ran out since
+ * it reserved, short-dated and then expired lots cover it, and the movement says so.
+ *
+ * `qty` must be units the caller's order holds (heldUnits): when the variant's committed figure
+ * is smaller, nothing moves and InventoryError 'insufficient_committed' is thrown, rather than
+ * quietly taking units reserved by other orders.
  */
 export async function commitStock(tx: DbTx, variantId: string, qty: number, ctx?: MovementContext): Promise<void> {
   if (qty <= 0) return;
@@ -389,7 +397,7 @@ export async function commitStock(tx: DbTx, variantId: string, qty: number, ctx?
   const today = storeDate();
   const places = sellingOrder(levels, locs).map((level) => ({ level, capacity: level.committed }));
 
-  for (const take of planTakes(places, qty)) {
+  for (const take of planAll(places, qty, 'insufficient_committed', { variantId })) {
     const level = take.place.level;
     await applyToLevel(tx, level, kindDeltas('commit', take.quantity));
     if (!settings) {
@@ -449,7 +457,11 @@ export async function commitStock(tx: DbTx, variantId: string, qty: number, ctx?
   }
 }
 
-/** Release a pre-payment reservation (expiry / failure / cancel before capture): committed → available. */
+/**
+ * Release a reservation (expiry / failure / cancel before capture or COD delivery): committed →
+ * available. Like commitStock, `qty` must be units the order holds: a smaller committed figure
+ * throws 'insufficient_committed' and changes nothing.
+ */
 export async function releaseStock(tx: DbTx, variantId: string, qty: number, ctx?: MovementContext): Promise<void> {
   if (qty <= 0) return;
   await variantFor(tx, variantId);
@@ -459,7 +471,7 @@ export async function releaseStock(tx: DbTx, variantId: string, qty: number, ctx
     levels.map((l) => l.locationId),
   );
   const places = sellingOrder(levels, locs).map((level) => ({ level, capacity: level.committed }));
-  for (const take of planTakes(places, qty)) {
+  for (const take of planAll(places, qty, 'insufficient_committed', { variantId })) {
     const d = kindDeltas('release', take.quantity);
     await applyToLevel(tx, take.place.level, d);
     await recordMovement(tx, { variantId, locationId: take.place.level.locationId, kind: 'release', deltas: d, ctx });
@@ -597,20 +609,26 @@ export const RESERVATION_EXPIRED_EVENT = 'reservation_expired';
  */
 export async function expireCheckoutReservation(tx: DbTx, orderId: string, minutes: number): Promise<number> {
   const items = await tx
-    .select({ id: schema.orderItems.id, variantId: schema.orderItems.variantId, quantity: schema.orderItems.quantity })
+    .select({
+      id: schema.orderItems.id,
+      variantId: schema.orderItems.variantId,
+      quantity: schema.orderItems.quantity,
+      stockShortQty: schema.orderItems.stockShortQty,
+    })
     .from(schema.orderItems)
     .where(eq(schema.orderItems.orderId, orderId))
     .orderBy(asc(schema.orderItems.variantId));
   let units = 0;
   for (const it of items) {
-    if (!it.variantId) continue;
-    await releaseStock(tx, it.variantId, it.quantity, {
+    const held = heldUnits(it);
+    if (!it.variantId || held <= 0) continue;
+    await releaseStock(tx, it.variantId, held, {
       referenceType: 'order',
       referenceId: orderId,
       orderItemId: it.id,
       note: `Checkout unpaid after ${minutes} minutes`,
     });
-    units += it.quantity;
+    units += held;
   }
   const now = new Date();
   await tx
@@ -643,19 +661,26 @@ export async function wasReservationExpired(tx: DbTx, orderId: string): Promise<
 
 /**
  * A payment landed for a checkout the expiry job already voided. The money is real, so the order
- * is reopened and its stock reserved again as far as stock allows. Lines that cannot be covered
- * are recorded as a 'stock_shortfall' order event (with the missing units per line) for staff to
- * restock or cancel; nothing is ever taken from another order's reservation. Returns the units
- * reserved per order item, which is all the caller may commit.
+ * is reopened and its stock reserved again as far as stock allows, line by line in variant order
+ * (the lock order). Units a line cannot cover are stored on it (order_items.stock_short_qty), so
+ * every later commit, release or restock moves only what the line holds (heldUnits), and recorded
+ * as a 'stock_shortfall' order event (with the missing units per line). The order is held from
+ * fulfilment until staff reserve them again after restocking, or cancel it; nothing is ever taken
+ * from another order's reservation.
+ *
+ * The order's own prescription (orders.prescription_id) is re-checked here too: the voided
+ * checkout let a pending prescription go, so another order may have taken it since. The event
+ * records the hold (`data.prescriptionHold`); the fulfilment routes enforce it.
+ *
+ * Returns the units still short across the order (0 when everything was reserved again).
  */
-export async function restoreExpiredReservation(tx: DbTx, orderId: string): Promise<Map<string, number>> {
+export async function restoreExpiredReservation(tx: DbTx, orderId: string): Promise<number> {
   const items = await tx
     .select({ id: schema.orderItems.id, variantId: schema.orderItems.variantId, quantity: schema.orderItems.quantity })
     .from(schema.orderItems)
     .where(eq(schema.orderItems.orderId, orderId))
-    .orderBy(asc(schema.orderItems.variantId));
+    .orderBy(asc(schema.orderItems.variantId), asc(schema.orderItems.id));
   const lines: ShortfallLine[] = [];
-  const reserved = new Map<string, number>();
   for (const it of items) {
     if (!it.variantId) continue;
     const got = await reserveUpTo(
@@ -665,7 +690,10 @@ export async function restoreExpiredReservation(tx: DbTx, orderId: string): Prom
       { referenceType: 'order', referenceId: orderId, orderItemId: it.id, note: 'Paid after the reservation expired' },
       true,
     );
-    reserved.set(it.id, got);
+    await tx
+      .update(schema.orderItems)
+      .set({ stockShortQty: it.quantity - got })
+      .where(eq(schema.orderItems.id, it.id));
     lines.push({ orderItemId: it.id, variantId: it.variantId, ordered: it.quantity, reserved: got });
   }
   await tx
@@ -674,23 +702,86 @@ export async function restoreExpiredReservation(tx: DbTx, orderId: string): Prom
     .where(eq(schema.orders.id, orderId));
   const short = shortfallOf(lines);
   const missing = short.reduce((s, l) => s + l.short, 0);
+  const rxHold = await prescriptionHold(orderId, tx);
   await tx.insert(schema.orderEvents).values(
     short.length
       ? {
           orderId,
           type: 'stock_shortfall',
-          message: `Paid after the reservation expired · ${missing} unit${missing === 1 ? '' : 's'} could not be reserved again; restock or cancel ${short.length === 1 ? 'the line' : 'those lines'}`,
+          message: `Paid after the reservation expired · ${missing} unit${missing === 1 ? '' : 's'} could not be reserved again; restock and reserve again, or cancel the order`,
           actor: 'system',
-          data: { lines: short },
+          data: { lines: short, ...(rxHold ? { prescriptionHold: rxHold } : {}) },
         }
       : {
           orderId,
           type: 'reservation_restored',
           message: 'Paid after the reservation expired · stock reserved again',
           actor: 'system',
+          ...(rxHold ? { data: { prescriptionHold: rxHold } } : {}),
         },
   );
-  return reserved;
+  return missing;
+}
+
+/**
+ * Staff resolve a late payment's shortfall once stock is back (POST
+ * /v1/admin/orders/:id/stock-shortfall/reserve): each short line reserves its missing units as far
+ * as stock allows, in variant order, never from another order. When the order's stock is already
+ * committed (`commit`: a paid prepaid order), the units are committed straight away, as they would
+ * have been at payment. The caller holds the order's row lock. Returns the units reserved now and
+ * the units still short.
+ */
+export async function reserveShortfall(
+  tx: DbTx,
+  orderId: string,
+  opts: { commit: boolean; actorUserId?: string | null },
+): Promise<{ reserved: number; short: number }> {
+  const items = await tx
+    .select({
+      id: schema.orderItems.id,
+      variantId: schema.orderItems.variantId,
+      stockShortQty: schema.orderItems.stockShortQty,
+    })
+    .from(schema.orderItems)
+    .where(and(eq(schema.orderItems.orderId, orderId), gt(schema.orderItems.stockShortQty, 0)))
+    .orderBy(asc(schema.orderItems.variantId), asc(schema.orderItems.id));
+  let reserved = 0;
+  let short = 0;
+  for (const it of items) {
+    // A deleted variant can never be reserved again: the order can only be cancelled.
+    const got = it.variantId
+      ? await reserveUpTo(
+          tx,
+          it.variantId,
+          it.stockShortQty,
+          {
+            referenceType: 'order',
+            referenceId: orderId,
+            orderItemId: it.id,
+            actorUserId: opts.actorUserId,
+            note: 'Shortfall reserved after restocking',
+          },
+          true,
+        )
+      : 0;
+    if (got > 0) {
+      if (opts.commit) {
+        await commitStock(tx, it.variantId!, got, {
+          referenceType: 'order',
+          referenceId: orderId,
+          orderItemId: it.id,
+          actorUserId: opts.actorUserId,
+        });
+      }
+      await tx
+        .update(schema.orderItems)
+        .set({ stockShortQty: it.stockShortQty - got })
+        .where(eq(schema.orderItems.id, it.id));
+    }
+    reserved += got;
+    short += it.stockShortQty - got;
+  }
+  return { reserved, short };
 }
 
 // ---------- staff operations ----------
@@ -1073,31 +1164,35 @@ export async function expireBatch(
 }
 
 /**
- * The product form's "available" field. `available` is the variant's total across locations, as
- * the product form shows it; the difference is applied at the default location (or
- * `ctx.locationId`) as an 'adjust' movement. Nothing changes when the total already matches. A
- * batch-tracked variant's stock only moves through receipts and adjustments with a lot, so a
- * changed figure is refused with 'batch_tracked'.
+ * The product form's stock field, as a change. The form sends the variant's available total it
+ * loaded (`loadedAvailable`) and the figure typed over it (`available`), only for a field the user
+ * edited; the difference is applied at the default location (or `ctx.locationId`) as an 'adjust'
+ * movement. Units orders reserved or sold while the form was open stay taken. Refused with
+ * 'stock_changed' when the change would take the variant's available total below zero as it is
+ * now, and with 'batch_tracked' for a batch-tracked variant (its stock moves only by lot).
  */
-export async function setAvailableFromProductForm(
+export async function adjustFromProductForm(
   tx: DbTx,
   variantId: string,
-  available: number,
+  input: { available: number; loadedAvailable: number },
   ctx?: MovementContext,
 ): Promise<void> {
+  const { available, loadedAvailable } = input;
   if (!Number.isInteger(available) || available < 0) throw new RangeError('available must be an integer ≥ 0');
+  if (!Number.isInteger(loadedAvailable) || loadedAvailable < 0) {
+    throw new RangeError('loadedAvailable must be an integer ≥ 0');
+  }
+  if (available === loadedAvailable) return;
   const variant = await variantFor(tx, variantId);
   const levels = await lockVariantLevels(tx, variantId);
   const total = levels.reduce((s, l) => s + l.available, 0);
-  const delta = available - total;
-  const locationId = ctx?.locationId ?? (await defaultLocationId(tx));
-  if (!locationId) {
-    if (delta === 0) return;
-    throw new InventoryError('location_not_found', { variantId });
-  }
-  const level = levels.find((l) => l.locationId === locationId) ?? (await lockLevelAt(tx, variantId, locationId));
-  if (delta === 0) return;
   if (variant.trackBatches) throw new InventoryError('batch_tracked', { variantId, available: total });
+  const delta = productFormDelta(total, available, loadedAvailable);
+  if (delta === null) throw new InventoryError('stock_changed', { variantId, available: total, loadedAvailable });
+  if (delta === 0) return;
+  const locationId = ctx?.locationId ?? (await defaultLocationId(tx));
+  if (!locationId) throw new InventoryError('location_not_found', { variantId });
+  const level = levels.find((l) => l.locationId === locationId) ?? (await lockLevelAt(tx, variantId, locationId));
   const d = kindDeltas('adjust', delta);
   await applyToLevel(tx, level, d);
   await recordMovement(tx, {

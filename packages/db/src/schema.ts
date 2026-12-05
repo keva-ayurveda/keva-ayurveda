@@ -18,6 +18,7 @@ import {
   index,
   uniqueIndex,
   check,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 
 // ---------- enums ----------
@@ -452,56 +453,67 @@ export const cartItems = pgTable(
 );
 
 // ---------- orders ----------
-export const orders = pgTable('orders', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  orderNumber: text('order_number').notNull().unique(),
-  cartId: uuid('cart_id').references(() => carts.id, { onDelete: 'set null' }),
-  customerId: uuid('customer_id').references(() => profiles.id, { onDelete: 'set null' }),
-  email: text('email'),
-  phone: text('phone'),
-  status: orderStatus('status').notNull().default('open'),
-  paymentMethod: paymentMethod('payment_method').notNull(),
-  paymentStatus: paymentStatus('payment_status').notNull().default('pending'),
-  fulfillmentStatus: fulfillmentStatus('fulfillment_status').notNull().default('unfulfilled'),
-  deliveryStatus: deliveryStatus('delivery_status').notNull().default('not_shipped'),
-  currency: text('currency').notNull().default('INR'),
-  subtotalAmount: integer('subtotal_amount').notNull(),
-  discountAmount: integer('discount_amount').notNull().default(0),
-  shippingAmount: integer('shipping_amount').notNull().default(0),
-  taxAmount: integer('tax_amount').notNull().default(0),
-  totalAmount: integer('total_amount').notNull(),
-  codAmount: integer('cod_amount').notNull().default(0),
-  shippingAddress: jsonb('shipping_address').notNull(),
-  billingAddress: jsonb('billing_address'),
-  channel: text('channel').default('online_store'),
-  /**
-   * Meta's own browser identifiers, snapshotted at checkout. `_fbp` identifies the browser;
-   * `_fbc` encodes the ad click that brought the shopper in and is the single strongest match
-   * signal a conversion can carry.
-   *
-   * Stored on the order rather than read from the request because the prepaid Purchase is
-   * reported from confirmOrderPaid, which runs under a Razorpay webhook where no customer
-   * request exists (see apps/api/src/lib/orders.ts). Reading them there would capture
-   * Razorpay's connection, not the shopper's. Captured once, at the only moment the customer's
-   * own browser is talking to us.
-   *
-   * Nullable throughout: a shopper who arrived organically has no `_fbc`, and one with an ad
-   * blocker has neither.
-   */
-  fbp: text('fbp'),
-  fbc: text('fbc'),
-  /**
-   * Consent snapshot taken at checkout. Separate from profiles.whatsapp_opt_in because most
-   * orders are from guests who have no profile, and because a later opt-out must not rewrite
-   * what the customer consented to at the time they ordered.
-   */
-  whatsappOptIn: boolean('whatsapp_opt_in').notNull().default(true),
-  notes: text('notes'),
-  placedAt: timestamp('placed_at', { withTimezone: true }),
-  cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
-  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-});
+export const orders = pgTable(
+  'orders',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orderNumber: text('order_number').notNull().unique(),
+    cartId: uuid('cart_id').references(() => carts.id, { onDelete: 'set null' }),
+    customerId: uuid('customer_id').references(() => profiles.id, { onDelete: 'set null' }),
+    email: text('email'),
+    phone: text('phone'),
+    status: orderStatus('status').notNull().default('open'),
+    paymentMethod: paymentMethod('payment_method').notNull(),
+    paymentStatus: paymentStatus('payment_status').notNull().default('pending'),
+    fulfillmentStatus: fulfillmentStatus('fulfillment_status').notNull().default('unfulfilled'),
+    deliveryStatus: deliveryStatus('delivery_status').notNull().default('not_shipped'),
+    currency: text('currency').notNull().default('INR'),
+    subtotalAmount: integer('subtotal_amount').notNull(),
+    discountAmount: integer('discount_amount').notNull().default(0),
+    shippingAmount: integer('shipping_amount').notNull().default(0),
+    taxAmount: integer('tax_amount').notNull().default(0),
+    totalAmount: integer('total_amount').notNull(),
+    codAmount: integer('cod_amount').notNull().default(0),
+    shippingAddress: jsonb('shipping_address').notNull(),
+    billingAddress: jsonb('billing_address'),
+    channel: text('channel').default('online_store'),
+    /**
+     * Meta's own browser identifiers, snapshotted at checkout. `_fbp` identifies the browser;
+     * `_fbc` encodes the ad click that brought the shopper in and is the single strongest match
+     * signal a conversion can carry.
+     *
+     * Stored on the order rather than read from the request because the prepaid Purchase is
+     * reported from confirmOrderPaid, which runs under a Razorpay webhook where no customer
+     * request exists (see apps/api/src/lib/orders.ts). Reading them there would capture
+     * Razorpay's connection, not the shopper's. Captured once, at the only moment the customer's
+     * own browser is talking to us.
+     *
+     * Nullable throughout: a shopper who arrived organically has no `_fbc`, and one with an ad
+     * blocker has neither.
+     */
+    fbp: text('fbp'),
+    fbc: text('fbc'),
+    /**
+     * Consent snapshot taken at checkout. Separate from profiles.whatsapp_opt_in because most
+     * orders are from guests who have no profile, and because a later opt-out must not rewrite
+     * what the customer consented to at the time they ordered.
+     */
+    whatsappOptIn: boolean('whatsapp_opt_in').notNull().default(true),
+    notes: text('notes'),
+    /**
+     * The prescription checkout accepted for this order (store-operations §4). Kept on the order
+     * because prescriptions.order_id moves to the latest order when an approved prescription is
+     * reused: the fulfilment hold follows this column, so each order is held on its own
+     * prescription's status.
+     */
+    prescriptionId: uuid('prescription_id').references((): AnyPgColumn => prescriptions.id, { onDelete: 'set null' }),
+    placedAt: timestamp('placed_at', { withTimezone: true }),
+    cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({ prescriptionIdx: index('orders_prescription_idx').on(t.prescriptionId) }),
+);
 
 export const orderItems = pgTable('order_items', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -523,6 +535,12 @@ export const orderItems = pgTable('order_items', {
   taxAmount: integer('tax_amount').notNull().default(0),
   /** Paise of the order discount allocated to this line. */
   discountAmount: integer('discount_amount').notNull().default(0),
+  /**
+   * Units of this line not held in stock: a payment that landed after the reservation expired
+   * could not reserve them again (store-operations §1). Stock is committed, released and restocked
+   * for quantity − stock_short_qty, and the order is held from fulfilment while any line is short.
+   */
+  stockShortQty: integer('stock_short_qty').notNull().default(0),
 });
 
 /**

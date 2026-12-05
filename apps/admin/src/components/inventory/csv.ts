@@ -119,6 +119,11 @@ export type MappedImport = {
   /** CSV line each row came from, parallel to `rows`. */
   lines: number[];
   problems: ImportProblem[];
+  /**
+   * Lines skipped without blocking the import, each with the reason: a row with no SKU (an
+   * export lists variants that have none) cannot be matched to a variant, so it is left out.
+   */
+  skipped: ImportProblem[];
   /** Rows dropped because their location column names a different location. */
   skippedOtherLocation: number;
   /** Header fields that were recognised, for the preview. */
@@ -129,7 +134,9 @@ export type MappedImport = {
 /**
  * Turns parsed CSV into import rows. The first row must be a header with at least `sku` and a
  * quantity column. When the file has a location column (an export does), rows naming another
- * location are skipped rather than applied to the chosen one.
+ * location are skipped rather than applied to the chosen one. Rows with a blank SKU are skipped
+ * too, each listed in `skipped` as a warning: they cannot be matched to a variant, and an export
+ * includes variants that have no SKU.
  */
 export function mapImportRows(
   parsed: { cells: string[]; line: number }[],
@@ -139,6 +146,7 @@ export function mapImportRows(
     rows: [],
     lines: [],
     problems: [],
+    skipped: [],
     skippedOtherLocation: 0,
     columns: [],
     headerError: null,
@@ -183,7 +191,7 @@ export function mapImportRows(
     const problem = (message: string) => out.problems.push({ line, sku, message });
 
     if (!sku) {
-      problem('SKU is blank.');
+      out.skipped.push({ line, sku, message: 'No SKU, so it cannot be matched to a variant.' });
       continue;
     }
     if (sku.length > MAX_SKU) {

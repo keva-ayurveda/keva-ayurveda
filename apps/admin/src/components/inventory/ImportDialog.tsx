@@ -127,8 +127,10 @@ export default function ImportDialog({
     <Dialog title="Import stock from CSV" onClose={onClose} busy={busy} wide>
       <p className="muted inv-dialog-help">
         Needs a header row with <code>sku</code> and <code>quantity</code>. Optional: <code>batch</code>,{' '}
-        <code>mfg_date</code>, <code>expiry_date</code>, <code>unit_cost</code> (rupees). An exported file works as it is:
-        its <code>on_hand</code> column is read as the quantity, and rows for other locations are skipped.
+        <code>mfg_date</code>, <code>expiry_date</code>, <code>unit_cost</code> (rupees). An exported file can be
+        imported back: its <code>on_hand</code> column is read as the quantity, and rows for other locations or with no
+        SKU are skipped and listed. A row for a batch-tracked variant needs a batch number, so fill in or delete exported
+        rows whose batch is empty for such variants.
       </p>
       {err && (
         <div className="err" role="alert">
@@ -210,6 +212,11 @@ export default function ImportDialog({
                     , {qty(mapped.skippedOtherLocation)} for other locations skipped
                   </>
                 )}
+                {mapped.skipped.length > 0 && (
+                  <>
+                    , {qty(mapped.skipped.length)} without a SKU skipped
+                  </>
+                )}
                 .
               </p>
               {mapped.rows.length > IMPORT_MAX_ROWS && (
@@ -228,6 +235,21 @@ export default function ImportDialog({
                       message: p.message,
                     }))}
                     more={mapped.problems.length - SHOWN_PROBLEMS}
+                  />
+                </>
+              )}
+
+              {mapped.skipped.length > 0 && (
+                <>
+                  <p className="muted">These lines are skipped and the rest can still be imported.</p>
+                  <ProblemTable
+                    rows={mapped.skipped.slice(0, SHOWN_PROBLEMS).map((p) => ({
+                      line: String(p.line),
+                      sku: p.sku,
+                      message: p.message,
+                    }))}
+                    more={mapped.skipped.length - SHOWN_PROBLEMS}
+                    heading="Note"
                   />
                 </>
               )}
@@ -312,9 +334,11 @@ export default function ImportDialog({
 function ProblemTable({
   rows,
   more,
+  heading = 'Problem',
 }: {
   rows: { line: string; sku: string; message: string }[];
   more: number;
+  heading?: string;
 }) {
   return (
     <div className="inv-scroll">
@@ -323,7 +347,7 @@ function ProblemTable({
           <tr>
             <th>Line</th>
             <th>SKU</th>
-            <th>Problem</th>
+            <th>{heading}</th>
           </tr>
         </thead>
         <tbody>

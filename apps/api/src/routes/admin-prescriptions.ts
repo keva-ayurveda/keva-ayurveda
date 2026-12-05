@@ -259,7 +259,9 @@ export async function prescriptionAdminRoutes(app: FastifyInstance) {
 
   app.get('/v1/admin/prescriptions/settings', perm('settings.read'), async () => loadPrescriptionSettings());
 
-  app.put('/v1/admin/prescriptions/settings', perm('settings.manage'), async (req, reply) => {
+  // Owner only (settings.payment): the mode decides whether prescription-only items can be sold
+  // without a reviewed prescription, a compliance decision like the tax settings.
+  app.put('/v1/admin/prescriptions/settings', perm('settings.payment'), async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
     const body = prescriptionSettingsSchema.safeParse(req.body);
     if (!body.success) return reply.code(400).send({ error: 'invalid', details: body.error.flatten() });

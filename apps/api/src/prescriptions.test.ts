@@ -8,8 +8,10 @@ import {
   newPrescriptionPath,
   orderHoldsPrescription,
   parsePrescriptionSettings,
+  prescriptionHoldOf,
   prescriptionUsable,
 } from './lib/prescriptions';
+import { fulfilmentHoldOf } from './lib/orders';
 
 /** The prescription gate's pure rules (docs/store-operations.md §4). No database needed. */
 
@@ -94,4 +96,22 @@ test('dates are IST calendar days', () => {
   assert.equal(istToday(new Date('2026-12-04T18:30:00Z')), '2026-12-05');
   assert.equal(addDays('2026-12-05', 180), '2027-06-03');
   assert.equal(addDays('2028-02-28', 1), '2028-02-29');
+});
+
+test("an order is held on its own prescription's status", () => {
+  assert.equal(prescriptionHoldOf('pending'), 'prescription_pending');
+  assert.equal(prescriptionHoldOf('rejected'), 'prescription_rejected');
+  assert.equal(prescriptionHoldOf('approved'), null);
+  // No prescription on the order (none needed when it was placed): not held for one.
+  assert.equal(prescriptionHoldOf(null), null);
+  assert.equal(prescriptionHoldOf(undefined), null);
+});
+
+test('fulfilment is held for a rejected prescription first, then a stock shortfall, then a pending review', () => {
+  assert.equal(fulfilmentHoldOf(null, 0), null);
+  assert.equal(fulfilmentHoldOf(null, 2), 'stock_shortfall');
+  assert.equal(fulfilmentHoldOf('prescription_pending', 0), 'prescription_pending');
+  assert.equal(fulfilmentHoldOf('prescription_pending', 1), 'stock_shortfall');
+  assert.equal(fulfilmentHoldOf('prescription_rejected', 0), 'prescription_rejected');
+  assert.equal(fulfilmentHoldOf('prescription_rejected', 3), 'prescription_rejected');
 });

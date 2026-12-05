@@ -18,6 +18,7 @@ import {
   effectiveThreshold,
   encodeCursor,
   fefoCapacity,
+  heldUnits,
   importRowError,
   inventoryErrorStatus,
   isIsoDate,
@@ -29,9 +30,11 @@ import {
   orderStockState,
   pageLimit,
   parseInventorySettings,
+  planAll,
   planFefo,
   planReturnLots,
   planTakes,
+  productFormDelta,
   replayMovements,
   reservableAt,
   shortfallOf,
@@ -488,6 +491,72 @@ test('a late payment reports only the lines it could not cover', () => {
     ]),
     [{ orderItemId: 'b', variantId: 'v2', ordered: 4, reserved: 1, short: 3 }],
   );
+});
+
+test('a line short after a late payment holds, and so commits, releases and restocks, only what it got', () => {
+  assert.equal(heldUnits({ quantity: 4 }), 4);
+  assert.equal(heldUnits({ quantity: 4, stockShortQty: 0 }), 4);
+  assert.equal(heldUnits({ quantity: 4, stockShortQty: 3 }), 1);
+  assert.equal(heldUnits({ quantity: 4, stockShortQty: 4 }), 0);
+  // Never negative, and a nonsense negative shortfall does not inflate the line.
+  assert.equal(heldUnits({ quantity: 2, stockShortQty: 5 }), 0);
+  assert.equal(heldUnits({ quantity: 2, stockShortQty: -1 }), 2);
+  assert.equal(heldUnits({ quantity: 3, stockShortQty: null }), 3);
+});
+
+test('late payment arithmetic: reserved + short = ordered, and the order releases exactly what it reserved', () => {
+  // 5 ordered, 2 available again after expiry: the line stores 3 short.
+  const [line] = shortfallOf([{ orderItemId: 'a', variantId: 'v', ordered: 5, reserved: 2 }]);
+  assert.equal(line!.short, 3);
+  const held = heldUnits({ quantity: 5, stockShortQty: line!.short });
+  assert.equal(held, 2);
+  // A level with this order's 2 units plus 4 reserved by others: cancelling releases 2, not 5.
+  let level: StockFigures = { onHand: 10, available: 4, committed: 6, unavailable: 0 };
+  const takes = planAll([{ capacity: level.committed }], held, 'insufficient_committed');
+  assert.deepEqual(
+    takes.map((t) => t.quantity),
+    [2],
+  );
+  level = applyDeltas(level, kindDeltas('release', held));
+  assert.deepEqual(level, { onHand: 10, available: 6, committed: 4, unavailable: 0 });
+  assert.ok(invariant(level));
+});
+
+test('commit and release must find every unit they are asked for', () => {
+  const places = [{ capacity: 2 }, { capacity: 3 }];
+  assert.deepEqual(
+    planAll(places, 4, 'insufficient_committed').map((t) => t.quantity),
+    [2, 2],
+  );
+  assert.deepEqual(planAll(places, 0, 'insufficient_committed'), []);
+  // Fewer held than asked: nothing is planned and the error names what was there.
+  assert.throws(
+    () => planAll(places, 6, 'insufficient_committed', { variantId: 'v1' }),
+    (err: unknown) =>
+      err instanceof InventoryError &&
+      err.code === 'insufficient_committed' &&
+      err.status === 409 &&
+      err.details.variantId === 'v1' &&
+      err.details.requested === 6 &&
+      err.details.held === 5,
+  );
+  // Negative capacities (legacy rows already off) count as nothing.
+  assert.throws(() => planAll([{ capacity: -3 }, { capacity: 1 }], 2, 'insufficient_committed'), InventoryError);
+});
+
+test('the product form applies the change the user typed, not the figure it loaded', () => {
+  // Loaded 10, typed 12: +2, whatever orders did meanwhile.
+  assert.equal(productFormDelta(10, 12, 10), 2);
+  assert.equal(productFormDelta(7, 12, 10), 2); // 3 sold while the form was open: they stay sold
+  // Loaded 10, typed 4: −6 is fine while at least 6 are still available.
+  assert.equal(productFormDelta(10, 4, 10), -6);
+  assert.equal(productFormDelta(6, 4, 10), -6);
+  // ...but not when orders took them: refused (stock_changed), not clamped.
+  assert.equal(productFormDelta(5, 4, 10), null);
+  assert.equal(productFormDelta(0, 0, 3), null);
+  // No change typed: nothing to apply, even if stock moved.
+  assert.equal(productFormDelta(2, 10, 10), 0);
+  assert.equal(inventoryErrorStatus('stock_changed'), 409);
 });
 
 // ---------- errors and routes ----------

@@ -24,10 +24,12 @@ import { startLockedInterval } from './locked-interval';
  * The late-payment race: the gateway can still capture a payment for an order this job voided
  * (the customer had the payment page open). confirmOrderPaid sees 'voided' plus the
  * 'reservation_expired' event and takes the payment anyway: it reopens the order and reserves
- * the stock again; if stock ran out meanwhile it commits what it could reserve and records a
- * 'stock_shortfall' order event listing the missing units per line, for staff to restock or
- * cancel and refund. It never takes units from another order's reservation, and figures never go
- * negative. Both sides hold the order row lock, so the job and a payment cannot interleave.
+ * the stock again; if stock ran out meanwhile it commits what it could reserve, stores the
+ * missing units on each line (order_items.stock_short_qty) and records a 'stock_shortfall' order
+ * event. The order is held from fulfilment until staff restock and reserve the units again
+ * (POST /v1/admin/orders/:id/stock-shortfall/reserve) or cancel and refund it. It never takes
+ * units from another order's reservation, and figures never go negative. Both sides hold the
+ * order row lock, so the job and a payment cannot interleave.
  */
 export async function expireUnpaidCheckouts(
   tx: DbTx,

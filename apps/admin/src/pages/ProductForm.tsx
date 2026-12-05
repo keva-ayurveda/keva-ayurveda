@@ -11,6 +11,7 @@ import {
   useSettings,
 } from '../lib/queries';
 import { usePrescriptionSettings } from '../lib/prescriptions-api';
+import { useAuth } from '../lib/auth';
 import SwatchSelect from '../components/SwatchSelect';
 import MultiOptionSelect from '../components/MultiOptionSelect';
 import MetafieldSelect from '../components/MetafieldSelect';
@@ -45,6 +46,8 @@ interface VRow {
   trackBatches: boolean;
   /** Stock as loaded, shown read-only for a batch-tracked variant (which sends no figure). */
   loadedAvailable: number | null;
+  /** The stock field was typed in: only then is a figure sent, as a change from `loadedAvailable`. */
+  stockEdited: boolean;
 }
 
 /** One axis 2 + axis 3 pairing, and its per-axis-1 variants. */
@@ -87,6 +90,7 @@ const emptyRow = (size: string, proto?: VRow, trackDefault = false): VRow => {
     lowStockThreshold: proto?.lowStockThreshold ?? null,
     trackBatches,
     loadedAvailable: null,
+    stockEdited: false,
   };
 };
 
@@ -147,6 +151,7 @@ function toGroups(vs: AdminVariant[], copy: boolean): VGroup[] {
       lowStockThreshold: v.lowStockThreshold ?? null,
       trackBatches: !!v.trackBatches,
       loadedAvailable: copy ? null : (v.available ?? 0),
+      stockEdited: false,
     });
   }
   return out.length ? out : [firstGroup()];
@@ -197,7 +202,7 @@ const CHECK_ROW: React.CSSProperties = {
 const HINT: React.CSSProperties = { display: 'block', fontSize: 12, marginTop: 2 };
 
 /** GST rates offered for a product, in basis points. The store rate is the empty choice. */
-const GST_CHOICES = [0, 500, 1200, 1800, 2800];
+const GST_CHOICES = [0, 300, 500, 1200, 1800, 2800, 4000];
 
 /** The value every item shares, 'mixed' when they differ, undefined for none. */
 function shared<T>(xs: T[]): T | 'mixed' | undefined {
@@ -213,6 +218,10 @@ const SAVE_ERRORS: Record<string, string> = {
     'A variant still has units in batches, so batch tracking cannot be switched off until those batches are empty.',
   batch_tracked:
     'Stock for a batch-tracked variant changes only by receiving or adjusting a batch, from Manage stock.',
+  stock_changed:
+    'Orders took stock from a variant while this page was open, so the change you typed would take it below zero. Reload the page and enter the stock again.',
+  forbidden:
+    "Only the store owner can change a product's GST rate or turn off prescription-only. Nothing was saved.",
 };
 
 function saveErrorMessage(e: unknown): string {
@@ -249,6 +258,10 @@ export default function ProductForm() {
   const { data: rxSettings } = usePrescriptionSettings();
   const saveProduct = useSaveProduct(id);
   const createCollection = useCreateCollection();
+  // A product's GST rate and lifting its prescription requirement are owner decisions
+  // (settings.payment on the API).
+  const { role } = useAuth();
+  const isOwner = role === 'owner';
 
   const [title, setTitle] = useState('');
   const [handle, setHandle] = useState('');
@@ -430,6 +443,12 @@ export default function ProductForm() {
     setAllRows((r) => ({ trackBatches: on, ...(on && r.loadedAvailable == null ? { available: '0' } : {}) }));
   const gstChoices =
     taxRate !== '' && !GST_CHOICES.includes(Number(taxRate)) ? [...GST_CHOICES, Number(taxRate)] : GST_CHOICES;
+  // Only the owner sets a product's own rate: a manager's new product (or copy) uses the store
+  // rate, and an existing product keeps the rate it has.
+  const effectiveTaxRate = isOwner || editing ? taxRate : '';
+  const taxNotCopied = duplicating && !isOwner && taxRate !== '';
+  // Prescription-only can be turned on by anyone who edits products, but off only by the owner.
+  const rxLocked = !isOwner && editing && !!product?.rxRequired && rxRequired;
 
   // Dropping a saved variant isn't cosmetic — the save deletes it, releases its stock and unlinks
   // it from past orders — so anything already persisted asks first. Unsaved rows go quietly.
@@ -503,9 +522,16 @@ export default function ProductForm() {
         priceAmount: Math.round(Number(r.price) * 100),
         compareAtAmount: r.compareAt ? Math.round(Number(r.compareAt) * 100) : null,
         sku: r.sku || null,
-        // A batch-tracked variant's stock moves only by batch: no figure is sent, so stock stays as
-        // it is even if orders moved it while the form was open.
-        available: r.trackBatches ? undefined : Number(r.available) || 0,
+        // Stock is sent as a change: an existing variant's figure only when the field was typed in,
+        // with the figure it loaded, so orders taken while the form was open stay taken. A new
+        // variant sends its opening stock. A batch-tracked variant's stock moves only by batch.
+        ...(r.trackBatches
+          ? {}
+          : r.id && r.loadedAvailable != null
+            ? r.stockEdited
+              ? { available: Number(r.available) || 0, loadedAvailable: r.loadedAvailable }
+              : {}
+            : { available: Number(r.available) || 0 }),
         isActive: r.isActive,
         costAmount: r.cost.trim() ? Math.round(Number(r.cost) * 100) : null,
         lowStockThreshold: r.lowStockThreshold,
@@ -546,7 +572,7 @@ export default function ProductForm() {
         media,
         tags,
         collectionIds,
-        taxRateBps: taxRate === '' ? null : Number(taxRate),
+        taxRateBps: effectiveTaxRate === '' ? null : Number(effectiveTaxRate),
         rxRequired,
         variants: toPayloadVariants(),
       });
@@ -869,7 +895,7 @@ export default function ProductForm() {
                           min="0"
                           aria-label="Stock"
                           value={r.available}
-                          onChange={(e) => setRow(gi, ri, { available: e.target.value })}
+                          onChange={(e) => setRow(gi, ri, { available: e.target.value, stockEdited: true })}
                           placeholder="10"
                         />
                       )}
@@ -898,8 +924,8 @@ export default function ProductForm() {
 
           <p className="muted" style={{ fontSize: 12, marginTop: 10, marginBottom: 0 }}>
             {A2 ? `Each ${lc(A2)} carries its own ${lc(A1)} run` : `Add each ${lc(A1)} you sell`} — tick values to add them, untick to remove. Stock is
-            the sellable count; editing it adjusts on-hand while preserving units already reserved by
-            open orders. Batch-tracked stock is changed from Manage stock.
+            the sellable count. Saving applies the change you typed (new figure minus the one shown), so
+            units ordered while this page was open stay sold. Batch-tracked stock is changed from Manage stock.
           </p>
         </div>
 
@@ -908,7 +934,13 @@ export default function ProductForm() {
           <div className="row">
             <div className="field">
               <label htmlFor="pf-gst">GST rate</label>
-              <select id="pf-gst" value={taxRate} onChange={(e) => setTaxRate(e.target.value)}>
+              <select
+                id="pf-gst"
+                value={effectiveTaxRate}
+                onChange={(e) => setTaxRate(e.target.value)}
+                disabled={!isOwner}
+                aria-describedby={!isOwner ? 'pf-gst-owner' : undefined}
+              >
                 <option value="">
                   Store default{storeSettings ? ` (${storeSettings.tax.gstRate}%)` : ''}
                 </option>
@@ -918,6 +950,13 @@ export default function ProductForm() {
                   </option>
                 ))}
               </select>
+              {!isOwner && (
+                <span id="pf-gst-owner" className="muted" style={HINT}>
+                  {taxNotCopied
+                    ? 'Not copied: only the store owner can set a product’s own rate. This copy uses the store default until they do.'
+                    : 'Only the store owner can change the GST rate.'}
+                </span>
+              )}
             </div>
             <div className="field">
               <label htmlFor="pf-low-stock">Low-stock alert at</label>
@@ -939,11 +978,17 @@ export default function ProductForm() {
             Orders keep the rate they were sold at. The low-stock alert applies to every variant; leave it
             blank to use the store default.
           </p>
-          <label style={CHECK_ROW}>
-            <input type="checkbox" checked={rxRequired} onChange={(e) => setRxRequired(e.target.checked)} />
+          <label style={{ ...CHECK_ROW, ...(rxLocked ? { cursor: 'default' } : {}) }}>
+            <input
+              type="checkbox"
+              checked={rxRequired}
+              disabled={rxLocked}
+              onChange={(e) => setRxRequired(e.target.checked)}
+            />
             <span>
               <b>Prescription-only</b>
               <span className="muted" style={HINT}>
+                {rxLocked ? 'Only the store owner can turn this off. ' : ''}
                 {rxSettings?.mode === 'upload'
                   ? 'Checkout asks the customer to upload a prescription, and the order ships after you approve it.'
                   : rxSettings?.mode === 'approved'

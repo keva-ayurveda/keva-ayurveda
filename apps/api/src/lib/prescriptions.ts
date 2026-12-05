@@ -7,7 +7,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { eq } from 'drizzle-orm';
+import { eq, or } from 'drizzle-orm';
 import { db, schema } from '@store/db';
 import type { DbTx } from './inventory';
 
@@ -134,6 +134,10 @@ type Reader = Pick<DbTx, 'select'>;
  * before the order transaction (to refuse early, before stock is reserved or an order number is
  * used) and again inside it with `lock`, which holds the row until commit so two checkouts cannot
  * both take the same pending prescription.
+ *
+ * "Held by a live order" looks at every order that took it (orders.prescription_id), not only the
+ * one prescriptions.order_id points at: a voided checkout revived by a late payment holds its
+ * prescription again even after another order was placed with it.
  */
 export async function checkPrescriptionForCheckout(
   reader: Reader,
@@ -150,39 +154,49 @@ export async function checkPrescriptionForCheckout(
     .where(eq(schema.prescriptions.id, opts.prescriptionId))
     .limit(1);
   const [row] = opts.lock ? await query.for('update') : await query;
-  let holder: OrderState | null = null;
-  if (row?.orderId) {
-    const [o] = await reader
-      .select({ status: schema.orders.status, paymentStatus: schema.orders.paymentStatus, cartId: schema.orders.cartId })
-      .from(schema.orders)
-      .where(eq(schema.orders.id, row.orderId))
-      .limit(1);
-    holder = o ?? null;
-  }
+  const holders: OrderState[] = row
+    ? await reader
+        .select({ status: schema.orders.status, paymentStatus: schema.orders.paymentStatus, cartId: schema.orders.cartId })
+        .from(schema.orders)
+        .where(
+          row.orderId
+            ? or(eq(schema.orders.prescriptionId, opts.prescriptionId), eq(schema.orders.id, row.orderId))
+            : eq(schema.orders.prescriptionId, opts.prescriptionId),
+        )
+    : [];
   return prescriptionUsable(row, {
     userId: opts.userId,
     mode: opts.mode,
     today: istToday(),
-    heldByLiveOrder: orderHoldsPrescription(holder, opts.cartId),
+    heldByLiveOrder: holders.some((o) => orderHoldsPrescription(o, opts.cartId)),
   });
 }
 
-/**
- * Why an order may not be fulfilled yet, or null when it may. An order is held while a
- * prescription attached to it is not approved, whatever the store's mode is now: an order taken
- * on an unreviewed prescription stays held until staff approve it or cancel the order.
- */
-export async function prescriptionHold(
-  orderId: string,
-): Promise<'prescription_pending' | 'prescription_rejected' | null> {
-  if (!db) return null;
-  const rows = await db
-    .select({ status: schema.prescriptions.status })
-    .from(schema.prescriptions)
-    .where(eq(schema.prescriptions.orderId, orderId));
-  if (rows.some((r) => r.status === 'rejected')) return 'prescription_rejected';
-  if (rows.some((r) => r.status === 'pending')) return 'prescription_pending';
+export type PrescriptionHold = 'prescription_pending' | 'prescription_rejected';
+
+/** The hold a prescription's status puts on its order: none once approved. */
+export function prescriptionHoldOf(status: 'pending' | 'approved' | 'rejected' | null | undefined): PrescriptionHold | null {
+  if (status === 'rejected') return 'prescription_rejected';
+  if (status === 'pending') return 'prescription_pending';
   return null;
+}
+
+/**
+ * Why an order may not be fulfilled yet for its prescription, or null when it may. An order is
+ * held while the prescription checkout accepted for it (orders.prescription_id) is not approved,
+ * whatever the store's mode is now: an order taken on an unreviewed prescription stays held until
+ * staff approve it or cancel the order. It follows the order's own column, not
+ * prescriptions.order_id, which moves on to the latest order when an approved one is reused.
+ */
+export async function prescriptionHold(orderId: string, reader: Reader | null = db): Promise<PrescriptionHold | null> {
+  if (!reader) return null;
+  const [row] = await reader
+    .select({ status: schema.prescriptions.status })
+    .from(schema.orders)
+    .innerJoin(schema.prescriptions, eq(schema.prescriptions.id, schema.orders.prescriptionId))
+    .where(eq(schema.orders.id, orderId))
+    .limit(1);
+  return prescriptionHoldOf(row?.status);
 }
 
 type PrescriptionRow = typeof schema.prescriptions.$inferSelect;

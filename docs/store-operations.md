@@ -34,6 +34,12 @@ caller's transaction, and writes one `inventory_movements` row with the signed d
 figure. Replaying a variant's movements reproduces its levels. Nothing else writes
 `inventory_levels`, `inventory_batches` or `inventory_movements`.
 
+`commit` and `release` move exactly the units asked for, or refuse with 409
+`insufficient_committed` (`{ variantId, requested, held }`) and change nothing: they never take
+fewer, and never units another order holds. A transaction that moves stock for several variants
+takes them in variant-id order (checkout, payment confirmation, late-payment restore, deliver,
+cancel, return receipt), so two such transactions cannot deadlock on each other's rows.
+
 | Kind | on_hand | available | committed | unavailable | Caused by |
 |---|---|---|---|---|---|
 | receive | +n | +n | | | Goods in (receipt) |
@@ -77,9 +83,31 @@ figure. Replaying a variant's movements reproduces its levels. Nothing else writ
   `FOR UPDATE SKIP LOCKED` and must still be `pending`, so a release happens once; checkout's
   own stale-order release locks the same rows.
 - Late payment: `confirmOrderPaid` accepts a `voided` order that carries `reservation_expired`.
-  It reopens the order, reserves again as far as stock allows, commits only what it got, and
-  writes `stock_shortfall` (`data.lines`: orderItemId, variantId, ordered, reserved, short) for staff, or
-  `reservation_restored` when nothing was short.
+  It reopens the order, reserves again as far as stock allows (lines in variant-id order), records
+  each line's missing units in `order_items.stock_short_qty`, commits only what it got, and writes
+  `stock_shortfall` (`data.lines`: orderItemId, variantId, ordered, reserved, short) for staff, or
+  `reservation_restored` when nothing was short. Either event's `data.prescriptionHold` is the
+  order's own prescription hold (§4) at that moment, or null; it is never in the message, which
+  customers can see.
+- A line holds `quantity − stock_short_qty` units. Every later commit, release, restock and
+  return of that line uses that figure, never `quantity`, so the short units are not taken
+  from, or given back to, stock that was never reserved for the order.
+- An order with any short units is held: both fulfilment routes and `POST /v1/admin/orders/:id/deliver`
+  answer 409 `{ error: 'stock_shortfall', units }` (units = the order's total short). Staff either
+  restock and reserve again, or cancel (cancel releases or restocks only the held units).
+- `POST /v1/admin/orders/:id/stock-shortfall/reserve` (`order.ship`, no body) reserves the short
+  units as far as stock allows now, in variant-id order, and commits them too when the order's
+  stock is already committed (paid prepaid). → `{ ok: true, reserved, short }` (short = units still
+  missing). Writes `stock_shortfall_reduced` or `stock_shortfall_resolved` when it reserved
+  anything; audited as `order.reserve_shortfall`. 404 for an unknown order, 409 `order_not_open`
+  for a cancelled order or one that holds no stock.
+- Delivery: "mark delivered" (`/deliver`) and the tracking sync (`lib/tracking.ts`) lock the
+  order row `FOR UPDATE` and re-read it, so COD stock is committed once whichever runs first;
+  the later one changes nothing (`/deliver` answers `{ ok: true }`, a sync reports
+  `unchanged`). A COD order whose stock is reserved (`pending` or `cod_pending`) commits its held
+  units on delivery. `/deliver` on a cancelled order is 409 `order_cancelled`; a carrier scan of a
+  cancelled order's parcel is recorded (delivery status and event) but never commits stock or
+  changes its status or payment.
 - `jobs/batch-expiry.ts` runs hourly the same way (200 lots per run).
 
 ### Settings (`settings` key `inventory`)
@@ -269,16 +297,27 @@ As implemented (beyond the shapes above):
   `same_location`, `opening_batch_required`, `invalid_cursor`), else 409. A receive error about a
   line also carries `line` (0-based, see above). Further codes: `unavailable_stock` and `opening_batch_required`
   (PATCH variant, turning tracking on), `batch_number_taken` (PATCH batch), `batch_tracked`
-  (product form stock on a tracked variant), `insufficient_committed`, `insufficient_on_hand`.
+  (product form stock on a tracked variant), `stock_changed` (product form stock, see below),
+  `insufficient_committed`, `insufficient_on_hand`.
 - PATCH batch body: `{ batchNumber?, mfgDate?, expiryDate?, supplier?, notes?, unitCostAmount? }`,
   no movement. Dates of an expired lot cannot change.
 - Counting a lot to its current figure still writes a zero-delta `count` movement (the count is
   recorded). Opening lots created by turning tracking on write a zero-delta `count` per location.
-- Product form stock (`routes/admin.ts`) sets the variant's total `available` across locations;
-  the difference is an `adjust` at the default location. `available` is optional: absent leaves
-  stock as it is. The admin omits it for batch-tracked variants (their stock moves only by lot), so
-  a save never trips on orders that moved stock while the form was open; a figure sent for one
-  that differs from its current total is refused (409 `batch_tracked`), an equal one is a no-op.
+- Product form stock (`PUT /v1/admin/products/:id/variants`, `routes/admin.ts`) is a change, not
+  a figure to store. Each variant may carry `available` (what the form shows now) with
+  `loadedAvailable` (the figure the form loaded). Absent `available` leaves stock alone; the admin
+  sends the pair only for variants whose stock field was edited, so a save never overwrites sales,
+  returns or receipts that moved stock while the form was open. The server applies
+  `available − loadedAvailable` as one `adjust` at the default location. If that would take the
+  variant's live available total below 0 it is refused, 409 `stock_changed`
+  `{ variantId, available, loadedAvailable }` (`available` here is the live total). The variants
+  save is one transaction, so any refusal leaves every variant as it was and saving again cannot
+  apply a change twice. Stock changes are applied after the variant rows, in variant-id order.
+  An existing variant sent with `available` but no `loadedAvailable` is 400
+  `{ error: 'invalid', field: 'loadedAvailable', variantId }`. A new variant's `available` is its
+  opening stock (`loadedAvailable` is taken as 0). A batch-tracked variant's stock moves only by lot:
+  the admin omits `available` for one, and a change sent for one is 409 `batch_tracked` (equal
+  figures are a no-op).
 - `totals.expiringSoon` counts lots (quantity > 0, not expired, expiry within
   `expiryWarningDays`); `stockValueAmount` is Σ on_hand × cost.
 - Recall (`batches/:id/orders`) also lists orders from lots with the same number for the same
@@ -289,11 +328,22 @@ As implemented (beyond the shapes above):
 - Import: SKUs match trimmed and case-insensitive. Row errors (1-based `row`, header not counted) add
   `unknown_sku`, `ambiguous_sku`, `invalid_quantity`, `duplicate_row` (same SKU and lot twice);
   `applied` is 0 whenever anything is rolled back, dry run included.
+- Import in the admin: before anything is sent, rows naming another location (when the file has a
+  location column) and rows with a blank SKU are skipped. Blank-SKU rows are listed by file line as
+  warnings that do not block the import (an export includes variants that have no SKU). A row for
+  a batch-tracked variant needs a batch number, so an exported row with an empty batch for such a
+  variant (one with no lots at that location) has to be filled in or deleted first.
 
 ## 3. Tax (BR-01, BR-02)
 
 - `products.tax_rate_bps` overrides the store-wide GST rate in `settings.tax`. HSN stays on the
-  variant.
+  variant. The API accepts 0–4000 bps (null = store rate); the product form offers 0, 3, 5, 12,
+  18, 28 and 40%.
+- A product's GST rate is the owner's call, like the store rate: creating a product with a
+  non-null `taxRateBps`, or changing it on `PATCH /v1/admin/products/:id`, needs
+  `settings.payment` on top of `product.create` / `product.update` (403 `forbidden`, audited as a
+  denial, otherwise). The admin disables the GST select for other roles with a hint, and a
+  duplicated product made by one of them starts on the store rate.
 - At checkout each order line snapshots `hsn_code`, `tax_rate_bps`, `tax_amount` and its share of
   the order discount (`discount_amount`). The order's `tax_amount` is the sum of its lines. These
   are never recalculated.
@@ -309,6 +359,11 @@ As implemented (beyond the shapes above):
     the order total includes it.
 - The quote's `totals.lineTaxes` lists, per cart line, `{ taxRateBps, discountAmount,
   shippingAmount, taxableAmount, taxAmount }`.
+- Whether an order's GST was added on top is read from the order's own totals, not today's
+  setting: `taxAddedToTotal` (`packages/core/src/tax.ts`) is true when `tax_amount > 0` and
+  `total = subtotal − discount + shipping + tax`. (Inclusive totals leave the tax out, so the two
+  cannot both hold.) Returns (§6) and the order confirmation email use it: an exclusive order's
+  email shows a separate GST row before the total; an inclusive one says the total includes GST.
 
 ## 4. Prescriptions (COM-09)
 
@@ -333,7 +388,7 @@ Nothing about a prescription goes to analytics, logs, push or message bodies.
 | GET `/v1/admin/prescriptions/:id/file` | prescription.read | 60-second signed URL (audited) |
 | POST `/v1/admin/prescriptions/:id/approve` | prescription.review | `{ validUntil? }` |
 | POST `/v1/admin/prescriptions/:id/reject` | prescription.review | `{ reason }` |
-| GET/PUT `/v1/admin/prescriptions/settings` | settings.read / settings.manage | Mode and validity |
+| GET/PUT `/v1/admin/prescriptions/settings` | settings.read / settings.payment | Mode and validity (changing them is owner only) |
 
 Checkout and fulfilment:
 
@@ -343,12 +398,26 @@ Checkout and fulfilment:
   be signed in. Errors (422): `prescription_required` `{ mode, signInRequired, items }` and
   `prescription_invalid` `{ mode, reason, items? }`, where `reason` is `not_found` (missing or not
   the buyer's), `rejected`, `expired`, `not_approved` (pending, in `approved` mode) or `in_use`.
-- The order is recorded on the prescription (`prescriptions.order_id`). A pending prescription
-  attached to an order that is not cancelled or voided cannot be used for another order; an
-  approved one can be reused until it expires (`order_id` then points at the latest order).
-- An order with an attached prescription that is not approved is held, whatever the mode is now:
-  `POST /v1/admin/orders/:id/fulfillment` and `/fulfillment/delhivery` answer 409
-  `prescription_pending` or `prescription_rejected`.
+- Checkout records the link both ways: `orders.prescription_id` (the order's own prescription,
+  set once, `ON DELETE SET NULL`) and `prescriptions.order_id` (the latest order that used it). A
+  pending prescription attached to an order that is not cancelled or voided cannot be used for
+  another order (`in_use`); the check looks at every order whose `prescription_id` is that
+  prescription, as well as the one `prescriptions.order_id` names. An approved one can be reused
+  until it expires (`order_id` then points at the latest order).
+- The hold follows `orders.prescription_id`, so reusing a prescription for a later order does not
+  release or move an earlier order's hold. An order whose prescription is not approved is held,
+  whatever the mode is now.
+- Fulfilment holds: `POST /v1/admin/orders/:id/fulfillment` and `/fulfillment/delhivery` answer
+  409 `{ error, units }` with `error` one of `prescription_rejected`, `stock_shortfall` (§1) or
+  `prescription_pending`, in that order of precedence; `units` is the order's short units (0 for
+  a prescription hold). `GET /v1/admin/orders/:id` returns the same object, or null, as
+  `fulfilmentHold`, and the admin shows it above the order with the action that clears it.
+- A late payment that revives an expired order (§1) re-checks the order's own prescription and
+  records the result in the event's `data.prescriptionHold`; the hold itself is read live, so it
+  applies whatever that check found.
+- Owner only (`settings.payment`): changing the prescription settings, and turning `rx_required`
+  off on a product (`PATCH /v1/admin/products/:id`; turning it on needs only `product.update`).
+  The admin disables these controls for other roles, with a hint.
 
 Customer shapes:
 
@@ -409,6 +478,15 @@ holding the same set: `/inventory?status=low|out` and `/inventory/batches?state=
 
 ## 6. Returns and payments
 
+- A return's refund is priced from the order line's checkout snapshots, never from client input
+  (`returnLineRefund`, `lib/returns.ts`). The line's value is `total_amount − discount_amount`
+  (price × quantity less its share of the order discount), plus, when the order added GST on top
+  (§3 `taxAddedToTotal`), the GST on those goods at the line's `tax_rate_bps`, capped at its
+  `tax_amount`. Shipping is not refunded, so neither is the GST on the line's shipping share.
+  Each unit refunds `floor(value / quantity)`; the unit that completes the line also takes the
+  remainder, so returning all of a line, in one return or several, refunds exactly its value. A
+  line can be returned up to the units it held (`quantity − stock_short_qty`, §1) less earlier
+  returns.
 - Return requests accept up to 5 photos (`return_requests.photos`), uploaded to the private
   `return-photos` bucket through signed upload URLs; staff view them through signed URLs.
 - Nightly payment reconciliation compares the gateway's captured payments and refunds for the
