@@ -831,6 +831,27 @@ export const featureFlags = pgTable('feature_flags', {
   updatedBy: uuid('updated_by'),
 });
 
+/**
+ * How a phone number gets its sign-in code: WhatsApp first, SMS once WhatsApp has failed for it
+ * (Meta error 131026, not on WhatsApp) or the customer asked for SMS. API-only (RLS on, no policy).
+ * Never stores the code itself.
+ */
+export const otpChannel = pgTable('otp_channel', {
+  /** Normalized: digits with country code, no "+" (lib/phone.ts). */
+  phone: text('phone').primaryKey(),
+  /** wamid of the last WhatsApp code sent, so a failed status can be traced back to this phone. */
+  lastMessageId: text('last_message_id'),
+  /** 'whatsapp' | 'sms'. Null means no preference yet (WhatsApp is tried). */
+  preferred: text('preferred'),
+  /** Why `preferred` was set: 'not_on_whatsapp' | 'user_choice'. */
+  reason: text('reason'),
+  /** When `preferred` was set; an SMS preference lapses after 30 days so WhatsApp is retried. */
+  preferredAt: timestamp('preferred_at', { withTimezone: true }),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  lastMessageIdx: index('otp_channel_last_message_idx').on(t.lastMessageId),
+}));
+
 export const shippingRates = pgTable('shipping_rates', {
   id: uuid('id').primaryKey().defaultRandom(),
   name: text('name').notNull(),

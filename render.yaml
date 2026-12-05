@@ -125,6 +125,14 @@ services:
         sync: false
       - key: WHATSAPP_VERIFY_TOKEN
         sync: false
+      - key: WHATSAPP_API_VERSION
+        sync: false
+      - key: WHATSAPP_TEST_RECIPIENTS
+        sync: false
+      - key: WHATSAPP_LOGIN_TEMPLATE
+        sync: false
+      - key: WHATSAPP_LOGIN_TEMPLATE_LANG
+        sync: false
 
       # Meta Conversions API (apps/api/src/lib/meta-capi.ts). Both must be present or every
       # server-side conversion is silently skipped — `configured()` returns null and the

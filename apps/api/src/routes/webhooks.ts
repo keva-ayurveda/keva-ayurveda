@@ -13,6 +13,7 @@ import {
   recordCodResponse,
   resolveOrderFromMessageContext,
 } from '../lib/notifications';
+import { applyOtpDeliveryStatus } from '../lib/otp-channel';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 function rawBodyOf(req: FastifyRequest): string | undefined {
@@ -264,10 +265,16 @@ export async function whatsappWebhookRoutes(app: FastifyInstance) {
           // Delivery receipts for messages we sent.
           for (const status of value.statuses ?? []) {
             const err = status.errors?.[0];
+            const errorCode = err?.code != null ? String(err.code) : undefined;
             await applyStatusCallback(status.id, status.status, {
-              errorCode: err?.code != null ? String(err.code) : undefined,
+              errorCode,
               errorMessage: err ? `${err.title ?? ''} ${err.message ?? ''}`.trim() : undefined,
             });
+            // A sign-in code that failed because the number isn't on WhatsApp: send that phone's
+            // next code by SMS.
+            if (await applyOtpDeliveryStatus(status.id, status.status, errorCode)) {
+              req.log.info({ errorCode }, 'whatsapp sign-in code failed; next code goes by SMS');
+            }
           }
 
           // Inbound customer messages — replies, and quick-reply button taps.

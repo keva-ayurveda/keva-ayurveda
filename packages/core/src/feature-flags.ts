@@ -16,6 +16,12 @@ export const FEATURE_FLAGS = {
       'Offer cash on delivery at checkout. When it is on, the COD limits and advance in Settings → COD apply.',
     defaultEnabled: false,
   },
+  whatsapp_login: {
+    label: 'WhatsApp sign-in codes',
+    description:
+      'Send phone sign-in codes on WhatsApp (approved "login_code" template). Off: codes go by SMS, if SMS is set up.',
+    defaultEnabled: false,
+  },
 } as const satisfies Record<string, { label: string; description: string; defaultEnabled: boolean }>;
 
 export type FeatureFlagKey = keyof typeof FEATURE_FLAGS;

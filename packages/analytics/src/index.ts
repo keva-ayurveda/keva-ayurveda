@@ -913,11 +913,11 @@ export const engagement = {
   },
 
   /** Sign-in funnel: code requested → code verified → signed in. Failures carry a short reason. */
-  authCodeRequested(p: { method: 'email_otp' | 'google'; resend?: boolean }): void {
-    trackPostHog('auth_code_requested', { method: p.method, resend: p.resend ?? false });
+  authCodeRequested(p: { method: 'email_otp' | 'phone_otp' | 'google'; resend?: boolean; channel?: 'sms' }): void {
+    trackPostHog('auth_code_requested', { method: p.method, resend: p.resend ?? false, ...(p.channel ? { channel: p.channel } : {}) });
   },
 
-  authFailed(p: { method: 'email_otp' | 'google'; stage: 'send' | 'verify' | 'oauth'; reason: string }): void {
+  authFailed(p: { method: 'email_otp' | 'phone_otp' | 'google'; stage: 'send' | 'verify' | 'oauth'; reason: string }): void {
     trackPostHog('auth_failed', { method: p.method, stage: p.stage, reason: p.reason });
   },
 

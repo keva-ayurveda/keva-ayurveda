@@ -1,7 +1,7 @@
-# Passwordless sign-in (email OTP + Google)
+# Passwordless sign-in (phone code on WhatsApp or SMS, email code, Google)
 
 The storefront has no password field. Customers sign in with a 6-digit one-time code sent
-to their email, or with Google. A first-time customer signing in *is* the signup — there is
+to their phone (on WhatsApp, or by SMS) or their email, or with Google. A first-time customer signing in *is* the signup — there is
 no separate registration step.
 
 Supabase Auth owns everything that matters: it generates the code, sets its expiry, counts
@@ -22,18 +22,61 @@ no `GOOGLE_*` env var to set. Google redirects to Supabase
 (`https://<project-ref>.supabase.co/auth/v1/callback`), and Supabase redirects to our
 `/auth/callback`, which must be on the Redirect URLs allowlist.
 
-> ## ⚠️ Phone OTP is currently disabled
->
-> Phone was the original primary channel. It is switched off in the storefront — `/auth`
-> offers email and Google only. The MSG91 delivery hook below is **left intact and still
-> deployed**, so re-enabling is a UI change plus flipping the Supabase Phone provider back
-> on; none of the DLT/MSG91 setup has to be redone.
->
-> To disable it fully, the Phone provider must also be off in
-> Supabase → Authentication → Providers. Removing the UI alone does not stop a direct API
-> call to `signInWithOtp({ phone })`.
->
-> Everything from here down describes that dormant path.
+## Phone codes: WhatsApp first, then SMS
+
+```
+storefront ──signInWithOtp({phone})──▶ Supabase Auth ──Send SMS hook──▶ API /v1/auth/hooks/send-sms
+                                                                          │
+                     whatsapp_login flag on + WhatsApp configured ────────┼──▶ WhatsApp "login_code" template
+                     (otherwise, or if WhatsApp throws) ──────────────────┴──▶ MSG91 SMS
+storefront ──verifyOtp({phone, token, type:'sms'})──▶ Supabase Auth ──▶ session
+```
+
+- The hook decides the channel (`chooseOtpChannel` in `apps/api/src/lib/otp-channel.ts`).
+  Supabase does not pass `channel: 'whatsapp'` on to a hook, so the storefront never sets it.
+- **Fallback order:** WhatsApp → SMS → email. If the WhatsApp send throws (bad template, timeout
+  after 3 s), the same code goes by SMS inside the hook's 5 s budget.
+- **"Not on WhatsApp"** only arrives later, as a `failed` status webhook with error `131026`.
+  The webhook then marks that phone `preferred='sms'` in `otp_channel` for 30 days, so the
+  *next* code goes by SMS. The hook never waits for delivery.
+- **"Didn't get it? Send by SMS":** the storefront calls `POST /v1/auth/otp-channel
+  {phone, channel:'sms'}` (3 per minute per IP, always answers `{ok:true}`), then asks for a new code.
+- `GET /v1/auth/channels` → `{whatsapp, sms}` tells the storefront whether to offer phone
+  sign-in at all, and whether to show the SMS link. With neither, it offers email and Google only.
+- With only one channel set up, an SMS preference is ignored rather than locking the customer out.
+- `otp_channel` never stores the code. Nothing logs it.
+
+### WhatsApp setup
+
+1. **Authentication template.** In WhatsApp Manager (or `POST /<WABA_ID>/message_templates`), create:
+
+   ```json
+   {"name":"login_code","language":"en","category":"authentication","message_send_ttl_seconds":300,
+    "components":[{"type":"body","add_security_recommendation":true},
+                  {"type":"footer","code_expiration_minutes":5},
+                  {"type":"buttons","buttons":[{"type":"otp","otp_type":"copy_code","text":"Copy code"}]}]}
+   ```
+
+   `scripts/whatsapp-login-template.mjs` sends exactly this (needs `WHATSAPP_WABA_ID` and
+   `WHATSAPP_ACCESS_TOKEN`). Approval is usually quick for authentication templates.
+2. Set `WHATSAPP_LOGIN_TEMPLATE` / `WHATSAPP_LOGIN_TEMPLATE_LANG` only if the name or language
+   differ from `login_code` / `en`.
+3. Turn on **Settings → Features → WhatsApp sign-in codes** in the admin (flag `whatsapp_login`).
+4. While `WHATSAPP_TEST_RECIPIENTS` is set, only those numbers get WhatsApp codes; everyone else
+   falls through to SMS (or gets no code if SMS isn't set up). Clear it at launch.
+5. **Meta limits:** a new business portfolio reaches 250 unique people per 24 h outside a chat
+   window, and sign-in codes count. Business verification raises it to 2,000.
+6. Authentication messages are billed per delivered message (India: about ₹0.115).
+
+### Supabase setup for phone codes
+
+- **Authentication → Providers → Phone:** on. OTP expiry 300 s (matches the template footer).
+- **Authentication → Hooks → Send SMS:** URL `https://<api-host>/v1/auth/hooks/send-sms`, secret in
+  `SUPABASE_SEND_SMS_HOOK_SECRET`. The hook must reach a public URL, so local development uses
+  Supabase's **test phone numbers** (Phone provider screen), which skip the hook.
+- **Authentication → Rate Limits:** raise *SMS messages per hour* from the default 30; it counts
+  hook sends, WhatsApp included.
+- Turn on CAPTCHA protection for sign-in before launch; every code costs money.
 
 ## Why a hook instead of a native provider
 
@@ -124,6 +167,11 @@ Root `.env` (API server) — also in `.env.example` and `render.yaml`:
 | `MSG91_OTP_VAR_NAME` | no | Defaults to `otp` |
 | `MSG91_SENDER_ID` | no | Defaults to the template's own sender |
 | `MSG91_TEST_RECIPIENTS` | no | Allowlist while testing; empty = send to everyone |
+| `WHATSAPP_LOGIN_TEMPLATE` | no | Defaults to `login_code` |
+| `WHATSAPP_LOGIN_TEMPLATE_LANG` | no | Defaults to `en` |
+
+WhatsApp itself needs the `WHATSAPP_*` variables already used for order updates. SMS is optional:
+with MSG91 unset, phone codes go on WhatsApp only.
 
 The storefront needs nothing new — it already has `NEXT_PUBLIC_SUPABASE_URL` and
 `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
@@ -138,12 +186,14 @@ and they retry forever.
 |---|---|---|
 | Missing/invalid/replayed signature | 401 | (never reaches a customer) |
 | `SUPABASE_SEND_SMS_HOOK_SECRET` unset | 500 | "We couldn't send the code right now." |
-| MSG91 not configured | 500 | same |
+| No channel can deliver (flag off and no MSG91, or number not allowlisted) | 503 | same; the storefront hides phone sign-in when `/v1/auth/channels` says neither |
+| WhatsApp send throws | falls back to SMS | the code arrives by SMS |
+| MSG91 not configured (and no WhatsApp) | 503 | same |
 | MSG91 rejected the template / bad number | 500 | same |
 | MSG91 timeout or 5xx | 429 | same, and Supabase allows a retry |
 
-Email OTP is completely independent of all of this — if MSG91 or the hook is down, the
-Email tab still works. That is the main reason the second option exists.
+Email OTP is completely independent of all of this — if WhatsApp, MSG91 or the hook is down, the
+email option still works. That is the main reason the second option exists.
 
 ## 5. Smoke test
 
