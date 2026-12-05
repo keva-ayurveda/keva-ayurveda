@@ -26,6 +26,9 @@ const GSTIN_RE = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 export default function Settings() {
   const { role } = useAuth();
   const canEdit = role === 'owner' || role === 'manager';
+  // Tax, COD, shipping and seller/pickup identity decide where money and parcels go — owner only
+  // (settings.payment on the API). Managers can still change the returns policy.
+  const canEditPayment = role === 'owner';
 
   const { data: settings, isLoading: loading, error: loadError } = useSettings();
   const saveSettings = useSaveSettings();
@@ -79,6 +82,13 @@ export default function Settings() {
       return;
     }
     try {
+      const returns = { enabled: returnsEnabled, windowDays: Number(returnWindow) };
+      if (!canEditPayment) {
+        // Sending the other sections, even unchanged, would be refused as a whole.
+        await saveSettings.mutateAsync({ returns });
+        setOk('Settings saved.');
+        return;
+      }
       await saveSettings.mutateAsync({
         tax: { gstRate: Number(gstRate), inclusive: taxInclusive },
         cod: {
@@ -89,7 +99,7 @@ export default function Settings() {
         },
         shipping: { rateAmount: Math.round(Number(shipRate) * 100), freePrepaid },
         seller: { ...seller, gstin: seller.gstin.toUpperCase() },
-        returns: { enabled: returnsEnabled, windowDays: Number(returnWindow) },
+        returns,
       });
       setOk('Settings saved.');
     } catch (e2) {
@@ -129,9 +139,16 @@ export default function Settings() {
       {!canEdit && (
         <p className="muted">You have read-only access. Ask an owner or manager to make changes.</p>
       )}
+      {canEdit && !canEditPayment && (
+        <p className="muted">
+          You can change the returns policy. Tax, COD, shipping, seller and return-address details
+          can only be changed by an owner.
+        </p>
+      )}
 
       <fieldset disabled={!canEdit || saving} style={{ border: 'none', padding: 0, margin: 0 }}>
         <form id="settings-form" onSubmit={save}>
+          <fieldset disabled={!canEditPayment} style={{ border: 'none', padding: 0, margin: 0 }}>
           <div className="card" style={{ padding: 24, marginBottom: 16 }}>
             <h3 style={{ marginTop: 0 }}>Tax (GST)</h3>
             <div className="row">
@@ -325,6 +342,7 @@ export default function Settings() {
               </div>
             </div>
           </div>
+          </fieldset>
 
           <div className="card" style={{ padding: 24, marginBottom: 16 }}>
             <h3 style={{ marginTop: 0 }}>Returns</h3>
@@ -365,6 +383,7 @@ export default function Settings() {
                 />
               </div>
             </div>
+            <fieldset disabled={!canEditPayment} style={{ border: 'none', padding: 0, margin: 0 }}>
             <div className="row">
               <div className="field">
                 <label>Return address line 1</label>
@@ -402,6 +421,7 @@ export default function Settings() {
                 />
               </div>
             </div>
+            </fieldset>
           </div>
 
         </form>

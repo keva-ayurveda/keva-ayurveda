@@ -35,14 +35,32 @@ export default function Staff() {
   async function invite(e: React.FormEvent) {
     e.preventDefault();
     setErr('');
-    try {
-      await inviteStaff.mutateAsync({ email, password, role });
+    const done = () => {
       setShowForm(false);
       setEmail('');
       setPassword('');
       setRole('staff');
+    };
+    try {
+      await inviteStaff.mutateAsync({ email, password, role });
+      done();
     } catch (e2) {
-      setErr(String(e2));
+      const msg = String(e2);
+      if (!msg.includes('user_exists')) return setErr(msg);
+      // The API refuses to silently turn an existing login (usually a customer) into staff.
+      // Promotion is an explicit, audited choice, and that person keeps their own password.
+      const promote = confirm(
+        `${email} already has an account (often a customer login). Give that account ${role} access? ` +
+          'They keep their existing password, not the one typed here, and must set up two-factor ' +
+          'authentication when they first sign in to the admin.',
+      );
+      if (!promote) return;
+      try {
+        await inviteStaff.mutateAsync({ email, role, promoteExisting: true });
+        done();
+      } catch (e3) {
+        setErr(String(e3));
+      }
     }
   }
 
@@ -72,10 +90,10 @@ export default function Staff() {
 
   async function resetPassword(m: AdminStaffMember) {
     const pw = window.prompt(
-      `New password for ${m.name} (min. 8 characters) — share it with them directly:`,
+      `New password for ${m.name} (12–72 characters) — share it with them directly:`,
     );
     if (!pw) return;
-    if (pw.length < 8) return setErr('Password must be at least 8 characters.');
+    if (pw.length < 12 || pw.length > 72) return setErr('Password must be 12 to 72 characters.');
     setBusyId(m.userId);
     setErr('');
     try {
@@ -149,10 +167,11 @@ export default function Staff() {
               <input
                 className="input"
                 type="text"
-                minLength={8}
+                minLength={12}
+                maxLength={72}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="min. 8 characters"
+                placeholder="12–72 characters"
                 required
               />
             </div>

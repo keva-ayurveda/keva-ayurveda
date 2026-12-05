@@ -5,10 +5,38 @@ import { db, schema } from '@store/db';
 import type { User } from '@supabase/supabase-js';
 import { supabaseAdmin } from './supabase';
 import { customerRouteAllowed, readCustomerAssertion } from './mcp';
+import { can, isPermission, type Permission } from './permissions';
+import { auditActor, writeAudit } from './audit';
 
 export interface StaffContext {
   userId: string;
   role: string;
+  /** From the verified Supabase user; null when the caller came through the MCP assertion. */
+  email: string | null;
+}
+
+/**
+ * STAFF_MFA_REQUIRED (default: required). Staff must have completed a TOTP challenge in this
+ * session — Supabase marks that as `aal: 'aal2'` in the access token. Set to 'false' only for
+ * local development or a store that has not rolled MFA out yet; any other value keeps it on.
+ */
+const STAFF_MFA_REQUIRED = process.env.STAFF_MFA_REQUIRED?.trim().toLowerCase() !== 'false';
+
+/**
+ * The `aal` claim of a Supabase access token. getUser() does not return it, so the payload is
+ * read directly. Decoding without checking the signature is safe *only* because this runs after
+ * supabaseAdmin.auth.getUser(token) has accepted the very same token — Supabase verified the
+ * signature and expiry there, so the claims are the ones it issued.
+ */
+function tokenAal(token: string): string | null {
+  const payload = token.split('.')[1];
+  if (!payload) return null;
+  try {
+    const claims = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as { aal?: unknown };
+    return typeof claims.aal === 'string' ? claims.aal : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -118,6 +146,7 @@ export async function requireStaff(req: FastifyRequest, reply: FastifyReply) {
   if (!db) return reply.code(503).send({ error: 'database not configured' });
 
   let userId: string | null = null;
+  let email: string | null = null;
   const viaMcp = req.headers['x-mcp-assertion'] !== undefined;
 
   if (viaMcp) {
@@ -132,7 +161,13 @@ export async function requireStaff(req: FastifyRequest, reply: FastifyReply) {
     if (!token || !supabaseAdmin) return reply.code(401).send({ error: 'unauthorized' });
     const { data, error } = await supabaseAdmin.auth.getUser(token);
     if (error || !data.user) return reply.code(401).send({ error: 'unauthorized' });
+    // A stolen or phished password alone must not open the admin. The MCP path above is exempt:
+    // it authenticates through its own OAuth flow, and its routes are a read-mostly allow-list.
+    if (STAFF_MFA_REQUIRED && tokenAal(token) !== 'aal2') {
+      return reply.code(403).send({ error: 'MFA_REQUIRED' });
+    }
     userId = data.user.id;
+    email = data.user.email ?? null;
   }
 
   const rows = await db
@@ -155,7 +190,56 @@ export async function requireStaff(req: FastifyRequest, reply: FastifyReply) {
   (req as FastifyRequest & { staff?: StaffContext }).staff = {
     userId: member.userId,
     role: member.role,
+    email,
   };
+}
+
+/**
+ * Check one permission for the signed-in staff member (after requireStaff). On refusal it sends
+ * 403 and records the attempt as a 'denied' audit row — a pattern of denials is how a misused or
+ * compromised low-privilege account shows up. Returns whether the caller may continue:
+ *
+ *   if (!(await requirePermission(req, reply, 'settings.payment'))) return reply;
+ */
+export async function requirePermission(
+  req: FastifyRequest,
+  reply: FastifyReply,
+  permission: Permission,
+): Promise<boolean> {
+  const staff = (req as FastifyRequest & { staff?: StaffContext }).staff;
+  if (staff && can(staff.role, permission)) return true;
+  if (db) {
+    try {
+      const params = (req.params ?? {}) as Record<string, string | undefined>;
+      await writeAudit(db, {
+        ...auditActor(req),
+        action: permission,
+        entityType: req.routeOptions?.url?.split('/')[3] ?? null,
+        entityId: params.id ?? params.userId ?? null,
+        outcome: 'denied',
+        changes: { method: req.method, route: req.routeOptions?.url ?? null },
+      });
+    } catch (err) {
+      // The refusal stands either way; a missing denial row is worth a log line, not a 500.
+      req.log.error({ err, permission }, 'audit write failed for denied permission');
+    }
+  }
+  reply.code(403).send({ error: 'forbidden', permission });
+  return false;
+}
+
+/**
+ * preHandler for the admin plugin — enforces the route's declared `config.permission`. A route
+ * with no (or an unknown) permission is refused here as a second line behind the startup check,
+ * so a mistake fails closed rather than open.
+ */
+export async function requireRoutePermission(req: FastifyRequest, reply: FastifyReply) {
+  const permission = req.routeOptions?.config?.permission;
+  if (!isPermission(permission)) {
+    req.log.error({ route: req.routeOptions?.url }, 'admin route has no declared permission');
+    return reply.code(403).send({ error: 'forbidden' });
+  }
+  if (!(await requirePermission(req, reply, permission))) return reply;
 }
 
 /**

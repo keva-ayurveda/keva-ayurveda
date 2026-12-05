@@ -10,7 +10,8 @@ export default function ChangePasswordModal({ onClose }: { onClose: () => void }
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setErr('');
-    if (password.length < 8) return setErr('Use at least 8 characters.');
+    // Same policy the API applies to staff passwords: 12+, and bcrypt ignores bytes past 72.
+    if (password.length < 12 || password.length > 72) return setErr('Use 12 to 72 characters.');
     if (password !== confirm) return setErr('Passwords don’t match.');
     setSaving(true);
     try {
@@ -38,7 +39,8 @@ export default function ChangePasswordModal({ onClose }: { onClose: () => void }
               autoFocus
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              minLength={8}
+              minLength={12}
+              maxLength={72}
               required
             />
           </div>
@@ -49,7 +51,8 @@ export default function ChangePasswordModal({ onClose }: { onClose: () => void }
               type="password"
               value={confirm}
               onChange={(e) => setConfirm(e.target.value)}
-              minLength={8}
+              minLength={12}
+              maxLength={72}
               required
             />
           </div>

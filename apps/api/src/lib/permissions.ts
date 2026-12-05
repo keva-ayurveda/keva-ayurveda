@@ -1,0 +1,105 @@
+import type { staffRole } from '@store/db';
+
+/**
+ * Staff permissions — the single answer to "may this role do this admin action?".
+ *
+ * Every /v1/admin route declares exactly one permission in its route config
+ * (`{ config: { permission: 'order.cancel' } }`); the admin plugin refuses to start if a route
+ * forgets (see adminRoutes' onRoute hook) and checks the caller's role before the handler runs.
+ * A handler may ask for a further permission when one route covers actions of different weight
+ * (settings: return policy vs payment/delivery config).
+ *
+ * Least privilege, by role (the `staff_role` enum in packages/db/src/schema.ts):
+ *   owner   — everything.
+ *   manager — runs the store day to day and handles money (refunds, cancellations, discounts,
+ *             catalogue and content, deletes), but cannot change who has access or the
+ *             payment/delivery configuration (COD, tax, shipping rate, seller/pickup identity).
+ *   staff   — reads, plus fulfilment: ship, book/refresh the carrier, mark delivered, receive
+ *             returned goods, re-send customer messages. No refunds, cancellations, discounts,
+ *             deletes, catalogue edits, settings or staff management.
+ *
+ * Industry-neutral on purpose: the permission names describe commerce operations, not a store.
+ */
+
+export type StaffRole = (typeof staffRole.enumValues)[number];
+
+/** Every role, lowest privilege last — mirrors the schema enum (the test asserts they match). */
+export const STAFF_ROLES = ['owner', 'manager', 'staff'] as const satisfies readonly StaffRole[];
+
+const ALL: readonly StaffRole[] = STAFF_ROLES;
+const MANAGERS: readonly StaffRole[] = ['owner', 'manager'];
+const OWNER: readonly StaffRole[] = ['owner'];
+
+export const PERMISSIONS = {
+  // Own session: identity, ⌘K search, the activity feed and its read marks.
+  'self.use': ALL,
+
+  'catalog.read': ALL,
+  'product.create': MANAGERS,
+  'product.update': MANAGERS,
+  'product.delete': MANAGERS,
+  'collection.manage': MANAGERS,
+  'collection.delete': MANAGERS,
+
+  'customer.read': ALL,
+
+  'order.read': ALL,
+  /** Manual tracking, Delhivery booking, tracking refresh, packing slip. */
+  'order.ship': ALL,
+  /** Mark delivered (for COD this also records the cash as collected). */
+  'order.deliver': ALL,
+  /** Re-send a customer message that failed. Writes its own notification_log row. */
+  'order.notify': ALL,
+  /** Void a booked waybill and put the order back to unfulfilled. */
+  'order.unship': MANAGERS,
+  'order.cancel': MANAGERS,
+  /** Order refunds and return settlements — anything that moves money back to a customer. */
+  'order.refund': MANAGERS,
+
+  'return.read': ALL,
+  /** Approve or reject a return request. */
+  'return.decide': MANAGERS,
+  /** Goods physically back — restock the sellable units. */
+  'return.receive': ALL,
+
+  'discount.read': ALL,
+  'discount.manage': MANAGERS,
+
+  'content.read': ALL,
+  'content.publish': MANAGERS,
+  'content.delete': MANAGERS,
+
+  'review.read': ALL,
+  'review.moderate': MANAGERS,
+  'review.delete': MANAGERS,
+
+  'settings.read': ALL,
+  /** Store policy that carries no payment or delivery risk (the returns window). */
+  'settings.manage': MANAGERS,
+  /** Tax, COD limits, shipping rate and seller/pickup identity — where money and parcels go. */
+  'settings.payment': OWNER,
+
+  'staff.read': MANAGERS,
+  'staff.manage': OWNER,
+
+  'audit.read': MANAGERS,
+} as const satisfies Record<string, readonly StaffRole[]>;
+
+export type Permission = keyof typeof PERMISSIONS;
+
+export function isPermission(value: unknown): value is Permission {
+  return typeof value === 'string' && Object.prototype.hasOwnProperty.call(PERMISSIONS, value);
+}
+
+/** Deny-by-default: an unknown role (or a role missing from the map) can do nothing. */
+export function can(role: string | null | undefined, permission: Permission): boolean {
+  if (!role) return false;
+  return (PERMISSIONS[permission] as readonly string[]).includes(role);
+}
+
+declare module 'fastify' {
+  interface FastifyContextConfig {
+    /** Required on every /v1/admin route — see lib/permissions.ts. */
+    permission?: Permission;
+  }
+}
