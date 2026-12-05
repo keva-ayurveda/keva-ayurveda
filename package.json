@@ -3,13 +3,16 @@
   "private": true,
   "packageManager": "pnpm@9.15.9",
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "scripts": {
     "dev": "turbo run dev",
     "build": "turbo run build",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "boundaries": "depcruise apps packages --config .dependency-cruiser.cjs --output-type err",
+    "check": "turbo run typecheck lint test && pnpm boundaries",
     "format": "prettier --write \"**/*.{ts,tsx,md,json,css}\"",
     "db:generate": "pnpm --filter @store/db generate",
     "db:migrate": "pnpm --filter @store/db migrate",
@@ -17,6 +20,7 @@
     "db:seed": "pnpm --filter @store/db seed"
   },
   "devDependencies": {
+    "dependency-cruiser": "^16",
     "prettier": "^3.4.2",
     "turbo": "^2.3.4",
     "typescript": "^5.7.3"

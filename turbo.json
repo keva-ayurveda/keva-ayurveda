@@ -12,6 +12,18 @@
     "lint": {},
     "typecheck": {
       "dependsOn": ["^build"]
+    },
+    "test": {
+      "dependsOn": ["^build"],
+      "outputs": []
+    },
+    "api#build": {
+      "dependsOn": ["^build"],
+      "outputs": []
+    },
+    "mcp#build": {
+      "dependsOn": ["^build"],
+      "outputs": []
     }
   }
 }

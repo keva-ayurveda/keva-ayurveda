@@ -24,6 +24,18 @@ Rules for working in this repo and in any client repo created from it.
 - Third-party accounts (Razorpay, Delhivery, domain, email, Meta, WhatsApp) belong to the client's own
   business from day one; secrets are never committed.
 
+## Architecture boundaries (enforced by `pnpm boundaries` in CI)
+
+- `packages/*` never import from `apps/*`, and apps never import each other's source.
+- Browser-facing code (`apps/storefront`, `apps/admin`, and the client-side packages `storefront-kit`, `ui`, `sdk`,
+  `analytics`, `core`) never imports `@store/db` or `@store/config`. Those hold DB access and server secrets.
+- `@store/core` depends on no other internal package, so pricing maths is identical on client and server.
+- Every `@store/*` import must be declared in that workspace's `package.json`.
+- The rules live in `.dependency-cruiser.cjs`. Change a rule there, not with an ignore comment.
+
 ## Commands
 
-`pnpm -r typecheck` · `pnpm --filter mcp test` · `pnpm db:generate` / `db:migrate` / `db:seed`
+`pnpm check` runs everything CI runs (typecheck, lint, test, boundaries) · `pnpm test` · `pnpm boundaries` ·
+`pnpm db:generate` / `db:migrate` / `db:seed`. Node 22 (`.nvmrc`).
+
+CI is `.github/workflows/ci.yml`: the same checks plus a gitleaks secret scan, on every PR and push to `main`.
