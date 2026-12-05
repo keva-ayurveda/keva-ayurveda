@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, gt, lt } from 'drizzle-orm';
 import { db, schema } from '@store/db';
 import { loadAuthorizedCart, serializeCart } from '../lib/carts';
 import { releaseStock, reserveStock } from '../lib/inventory';
@@ -9,12 +9,24 @@ import {
   confirmOrderPaid,
   ensureOrderSequence,
   nextOrderNumber,
+  phoneSchema,
 } from '../lib/orders';
+import {
+  DiscountUnavailableError,
+  checkDiscountAvailable,
+  redeemDiscount,
+} from '../lib/discount-redemptions';
 import { resolveServiceability } from '../lib/serviceability';
 import { sendOrderConfirmation } from '../lib/emails/order-confirmation';
 import { notifyOrderEventDetached } from '../lib/notifications';
 import { sendPurchaseEventDetached } from '../lib/meta-capi';
-import { razorpay, razorpayConfigured, razorpayKeyId, verifyPaymentSignature } from '../lib/razorpay';
+import {
+  fetchPayment,
+  razorpay,
+  razorpayConfigured,
+  razorpayKeyId,
+  verifyPaymentSignature,
+} from '../lib/razorpay';
 import { getAuthUser } from '../lib/auth';
 import { ensureProfile, backfillProfileContact } from '../lib/profiles';
 import { rememberCheckoutAddress } from '../lib/addresses';
@@ -24,8 +36,12 @@ class OutOfStockError extends Error {}
 /** Razorpay rejects INR orders below ₹1.00 (100 paise) outright — see §7.1 adapter. */
 const RAZORPAY_MIN_AMOUNT = 100;
 
-/** In-memory Idempotency-Key → orderId guard against double-submit (Redis in prod, Backend §15). */
-const idempotency = new Map<string, string>();
+/**
+ * Idempotency-Key responses live in the idempotency_keys table, scoped to the cart, so a
+ * double-submit returns the first attempt's order even when the retry lands on another instance
+ * or after a deploy. Keys older than this are treated as unseen.
+ */
+const IDEMPOTENCY_TTL_MS = 24 * 60 * 60 * 1000;
 
 type OrderRow = typeof schema.orders.$inferSelect;
 
@@ -83,6 +99,7 @@ export async function checkoutRoutes(app: FastifyInstance) {
     const snap = await serializeCart(cart.id, {
       paymentMethod: body.data.paymentMethod,
       code: body.data.code ?? null,
+      customer: { customerId: cart.customerId },
     });
     return {
       totals: snap.totals,
@@ -108,7 +125,7 @@ export async function checkoutRoutes(app: FastifyInstance) {
     // Required: it's the delivery channel for the order confirmation and the shipping/tracking
     // mail. An order we can't tell the customer about is a support ticket waiting to happen.
     email: z.string().email().max(254),
-    phone: z.string().min(6).max(20),
+    phone: phoneSchema,
     shippingAddress: addressSchema,
     billingAddress: addressSchema.nullable().optional(),
     paymentMethod: z.enum(['prepaid', 'cod']),
@@ -136,15 +153,8 @@ export async function checkoutRoutes(app: FastifyInstance) {
     }
     const input = parsed.data;
 
-    const idemKey = req.headers['idempotency-key'] as string | undefined;
-    if (idemKey && idempotency.has(idemKey)) {
-      const [existing] = await db
-        .select()
-        .from(schema.orders)
-        .where(eq(schema.orders.id, idempotency.get(idemKey)!))
-        .limit(1);
-      if (existing) return reply.send(await buildCheckoutResponse(existing));
-    }
+    const rawIdemKey = req.headers['idempotency-key'];
+    const idemKey = typeof rawIdemKey === 'string' && rawIdemKey.length <= 200 ? rawIdemKey : undefined;
 
     // Serviceability is a carrier round trip, resolving the buyer is a Supabase round trip, and
     // the order sequence is a DB round trip — none of the three depends on the cart, so they run
@@ -168,11 +178,44 @@ export async function checkoutRoutes(app: FastifyInstance) {
 
     const cart = await loadAuthorizedCart(req, input.cartId);
     if (!cart) return reply.code(404).send({ error: 'cart not found' });
+
+    // Replay check runs only after the cart is authorised, and the key is scoped to the cart, so
+    // a stored response (it carries the buyer's email and phone) is only ever returned to the
+    // cart's owner. It runs before the 'converted' check because a COD order converts the cart:
+    // its retry must get the original order back, not a 409.
+    const idemScope = `checkout:${cart.id}`;
+    if (idemKey) {
+      const [hit] = await db
+        .select()
+        .from(schema.idempotencyKeys)
+        .where(
+          and(
+            eq(schema.idempotencyKeys.scope, idemScope),
+            eq(schema.idempotencyKeys.key, idemKey),
+            gt(schema.idempotencyKeys.createdAt, new Date(Date.now() - IDEMPOTENCY_TTL_MS)),
+          ),
+        )
+        .limit(1);
+      if (hit) {
+        // Rebuilt from the order rather than replayed verbatim, so a retry after payment no
+        // longer hands back a Razorpay block for an order that's already paid.
+        const storedOrderId = (hit.response as { orderId?: unknown } | null)?.orderId;
+        const [existing] =
+          typeof storedOrderId === 'string'
+            ? await db.select().from(schema.orders).where(eq(schema.orders.id, storedOrderId)).limit(1)
+            : [];
+        return reply.send(existing ? await buildCheckoutResponse(existing) : hit.response);
+      }
+    }
+
     if (cart.status === 'converted') return reply.code(409).send({ error: 'cart already checked out' });
 
     const snap = await serializeCart(cart.id, {
       paymentMethod: input.paymentMethod,
       code: input.code ?? null,
+      // Lets pricing drop a code this buyer has already used up (usage_limit_per_customer).
+      // The authoritative check runs again inside the transaction below.
+      customer: { customerId: cart.customerId, email: input.email },
     });
     if (!snap.lines.length) return reply.code(400).send({ error: 'cart is empty' });
 
@@ -294,6 +337,27 @@ export async function checkoutRoutes(app: FastifyInstance) {
         if (!order) throw new Error('order insert failed');
         orderId = order.id;
 
+        /**
+         * Discount limits, checked authoritatively now that we hold a transaction (pricing's
+         * view is cached). A no-advance COD order commits right here, so its use is counted now
+         * and rolled back with the order if the limit is already spent. Everything else only
+         * commits when its payment lands (confirmOrderPaid counts it then); here we just refuse
+         * to send the customer to pay with a code that can no longer be honoured.
+         */
+        const appliedDiscountId = totals.appliedDiscounts[0]?.id;
+        if (appliedDiscountId) {
+          const redemptionCustomer = { customerId, email: input.email };
+          const limit =
+            input.paymentMethod === 'cod' && !codAdvanceRequired
+              ? await redeemDiscount(
+                  tx,
+                  { discountId: appliedDiscountId, orderId: order.id, ...redemptionCustomer },
+                  { enforce: true },
+                )
+              : await checkDiscountAvailable(tx, appliedDiscountId, redemptionCustomer);
+          if (limit) throw new DiscountUnavailableError(limit);
+        }
+
         await tx.insert(schema.orderItems).values(
           snap.lines.map((l) => ({
             orderId: order.id,
@@ -360,6 +424,9 @@ export async function checkoutRoutes(app: FastifyInstance) {
       });
     } catch (err) {
       if (err instanceof OutOfStockError) return reply.code(409).send({ error: 'out_of_stock' });
+      if (err instanceof DiscountUnavailableError) {
+        return reply.code(409).send({ error: 'discount_unavailable', reason: err.reason });
+      }
       req.log.error(err);
       const message = err instanceof Error ? err.message : 'checkout_failed';
       // A Razorpay failure shouldn't look like a server bug to the client.
@@ -367,7 +434,6 @@ export async function checkoutRoutes(app: FastifyInstance) {
       return reply.code(500).send({ error: 'checkout_failed' });
     }
 
-    if (idemKey) idempotency.set(idemKey, orderId);
     const [order] = await db.select().from(schema.orders).where(eq(schema.orders.id, orderId)).limit(1);
 
     // File the address (and any contact detail we didn't have) onto the customer's profile, so
@@ -424,39 +490,99 @@ export async function checkoutRoutes(app: FastifyInstance) {
       );
     }
 
-    return reply
-      .code(201)
-      .send(
-        await buildCheckoutResponse(
-          order!,
-          providerOrderId,
-          codAdvanceRequired ? codAdvanceAmount : input.paymentMethod === 'prepaid' ? totals.totalAmount : null,
-        ),
-      );
+    const response = await buildCheckoutResponse(
+      order!,
+      providerOrderId,
+      codAdvanceRequired ? codAdvanceAmount : input.paymentMethod === 'prepaid' ? totals.totalAmount : null,
+    );
+
+    if (idemKey) {
+      // Best-effort: the order is placed either way, and a failed write only means a retry with
+      // this key re-runs checkout (which voids this attempt if it's still unpaid). An expired row
+      // for the same key is overwritten; a live one is left alone.
+      try {
+        await db
+          .insert(schema.idempotencyKeys)
+          .values({ scope: idemScope, key: idemKey, response })
+          .onConflictDoUpdate({
+            target: [schema.idempotencyKeys.scope, schema.idempotencyKeys.key],
+            set: { response, createdAt: new Date() },
+            setWhere: lt(schema.idempotencyKeys.createdAt, new Date(Date.now() - IDEMPOTENCY_TTL_MS)),
+          });
+      } catch (err) {
+        req.log.error({ err, orderId }, 'failed to store idempotency key');
+      }
+    }
+
+    return reply.code(201).send(response);
   });
 
-  // Client-side confirmation from the Razorpay Checkout handler (verified; webhook is the backup).
+  /**
+   * Client-side confirmation from the Razorpay Checkout handler (the webhook is the backup).
+   *
+   * The handler's signature only proves that razorpayPaymentId was made against razorpayOrderId.
+   * It says nothing about which of *our* orders that is, or whether the money was captured, so
+   * both are checked before anything is marked paid: the Razorpay order id must be the one on
+   * this order's payment row, and Razorpay itself must report the payment captured, against that
+   * Razorpay order, for exactly the amount and currency we asked for. The amount is the payment
+   * row's — the full total for prepaid, only the advance for a COD order gated behind one.
+   */
   app.post('/v1/checkout/verify', async (req, reply) => {
     const body = z
       .object({
         orderId: z.string().uuid(),
-        razorpayOrderId: z.string(),
-        razorpayPaymentId: z.string(),
-        razorpaySignature: z.string(),
+        razorpayOrderId: z.string().min(1).max(64),
+        razorpayPaymentId: z.string().min(1).max(64),
+        razorpaySignature: z.string().min(1).max(256),
       })
       .safeParse(req.body);
     if (!body.success) return reply.code(400).send({ error: 'invalid' });
-    const ok = verifyPaymentSignature(
-      body.data.razorpayOrderId,
-      body.data.razorpayPaymentId,
-      body.data.razorpaySignature,
-    );
-    if (!ok) return reply.code(400).send({ error: 'invalid_signature' });
-    const result = await confirmOrderPaid(body.data.orderId, {
-      providerPaymentId: body.data.razorpayPaymentId,
-      method: 'razorpay',
+    if (!db) return reply.code(503).send({ error: 'database not configured' });
+    if (!razorpayConfigured) return reply.code(503).send({ error: 'prepaid_unavailable' });
+    const { orderId, razorpayOrderId, razorpayPaymentId, razorpaySignature } = body.data;
+
+    if (!verifyPaymentSignature(razorpayOrderId, razorpayPaymentId, razorpaySignature)) {
+      return reply.code(400).send({ error: 'invalid_signature' });
+    }
+
+    const [pay] = await db
+      .select()
+      .from(schema.payments)
+      .where(and(eq(schema.payments.orderId, orderId), eq(schema.payments.providerOrderId, razorpayOrderId)))
+      .limit(1);
+    if (!pay) return reply.code(400).send({ error: 'order_mismatch' });
+
+    let gateway;
+    try {
+      gateway = await fetchPayment(razorpayPaymentId);
+    } catch (err) {
+      req.log.error(err);
+      // Not the customer's fault, and the webhook will still confirm a real payment.
+      return reply.code(502).send({ error: 'payment_gateway_error' });
+    }
+    if (gateway.order_id !== razorpayOrderId) {
+      return reply.code(400).send({ error: 'payment_order_mismatch' });
+    }
+    if (gateway.amount !== pay.amount) return reply.code(400).send({ error: 'amount_mismatch' });
+    if ((gateway.currency ?? '').toUpperCase() !== pay.currency.toUpperCase()) {
+      return reply.code(400).send({ error: 'currency_mismatch' });
+    }
+    // Authorised but not yet auto-captured: not paid yet, and not an error either. The
+    // payment.captured webhook confirms the order once Razorpay captures it.
+    if (gateway.status === 'authorized') return reply.code(202).send({ status: 'pending' });
+    if (gateway.status !== 'captured') {
+      return reply.code(400).send({ error: 'payment_not_captured', status: gateway.status });
+    }
+
+    const result = await confirmOrderPaid(orderId, {
+      providerOrderId: razorpayOrderId,
+      providerPaymentId: razorpayPaymentId,
+      amount: gateway.amount,
+      currency: gateway.currency,
+      method: gateway.method ?? 'razorpay',
       log: { info: (msg) => req.log.info(msg), error: (e) => req.log.error(e) },
     });
+    if (result === 'mismatch') return reply.code(400).send({ error: 'payment_mismatch' });
     return { status: result };
   });
 }

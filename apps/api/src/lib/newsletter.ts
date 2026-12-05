@@ -13,19 +13,31 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
 /**
- * Any stable server-only secret is a valid HMAC key. Falling back to the service-role key keeps
- * welcome mail working on a deploy that never set the dedicated variable; the key itself is not
- * recoverable from the digest.
+ * A dedicated key, never a borrowed one. This used to fall back to SUPABASE_SERVICE_ROLE_KEY, which
+ * tied two unrelated secrets together: rotating the database key silently broke every unsubscribe
+ * link already in an inbox, and the most powerful credential the API holds was being used as an
+ * HMAC key in a public, unauthenticated endpoint. Unset now means signing is off — welcome mail is
+ * skipped (see emails/newsletter-welcome.ts) and unsubscribe links are refused — and
+ * warnIfUnsubscribeUnconfigured() says so once at boot.
  */
 function secret(): string | null {
-  return (
-    process.env.NEWSLETTER_UNSUBSCRIBE_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || null
-  );
+  return process.env.NEWSLETTER_UNSUBSCRIBE_SECRET?.trim() || null;
 }
 
 /** True when unsubscribe links can be signed — and therefore when marketing mail may be sent. */
 export function unsubscribeConfigured(): boolean {
   return !!secret();
+}
+
+/**
+ * Boot-time warning, so a deploy without the secret is visible in the first lines of the log
+ * rather than discovered when someone notices no welcome mail went out.
+ */
+export function warnIfUnsubscribeUnconfigured(log: { warn: (msg: string) => void }): void {
+  if (unsubscribeConfigured()) return;
+  log.warn(
+    'NEWSLETTER_UNSUBSCRIBE_SECRET is not set: newsletter welcome mail is disabled and unsubscribe links will be rejected. Set it to a random value (openssl rand -hex 32).',
+  );
 }
 
 function digest(email: string, key: string): string {

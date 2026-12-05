@@ -18,6 +18,7 @@
 import { createHash } from 'node:crypto';
 import { db, schema } from '@store/db';
 import { brand } from './brand';
+import { sensitiveCatalog } from './sensitive-catalog';
 import { eq, inArray } from 'drizzle-orm';
 
 const GRAPH_VERSION = 'v21.0';
@@ -39,6 +40,20 @@ const SITE_URL = brand.siteUrl;
  */
 const purchaseSourceUrl = (orderNumber: string) => `${SITE_URL}/checkout/confirmation/${orderNumber}`;
 
+/**
+ * Sensitive catalogue: a page path ("/products/diabetes-care-churna", "/search?q=piles") sent to
+ * Meta is a health disclosure tied to an ad profile. Keep the origin, which still satisfies
+ * Meta's event_source_url requirement, and drop everything after it.
+ */
+function sourceUrlFor(url: string): string {
+  if (!sensitiveCatalog) return url;
+  try {
+    return new URL(url).origin;
+  } catch {
+    return new URL(SITE_URL).origin;
+  }
+}
+
 type Log = { info: (msg: string) => void; error: (err: unknown) => void };
 
 /**
@@ -51,15 +66,21 @@ async function postEvents(
   label: string,
   log?: Log,
 ): Promise<void> {
+  /**
+   * The token rides in the body, not the query string. URLs end up in proxy logs, APM traces
+   * and fetch error messages; a request body does not. The Graph API accepts `access_token` as
+   * a body parameter on any POST.
+   */
   const body = {
     data: events,
+    access_token: cfg.token,
     ...(process.env.META_CAPI_TEST_CODE
       ? { test_event_code: process.env.META_CAPI_TEST_CODE }
       : {}),
   };
 
   const res = await fetch(
-    `https://graph.facebook.com/${GRAPH_VERSION}/${cfg.pixelId}/events?access_token=${encodeURIComponent(cfg.token)}`,
+    `https://graph.facebook.com/${GRAPH_VERSION}/${cfg.pixelId}/events`,
     {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -116,6 +137,12 @@ export interface ClientContext {
   fbc?: string | null;
   /** The page the event happened on. Falls back to the canonical URL when the caller has none. */
   sourceUrl?: string | null;
+  /**
+   * The shopper's ad-consent answer, when the caller knows it. On a sensitive catalogue the
+   * Purchase is only sent when this is true: the order row does not yet record consent, so a
+   * caller that cannot vouch for it sends nothing rather than a health purchase to Meta.
+   */
+  adsConsent?: boolean | null;
 }
 
 function configured(): { pixelId: string; token: string } | null {
@@ -139,6 +166,10 @@ export async function sendPurchaseEvent(
 ): Promise<void> {
   const cfg = configured();
   if (!cfg || !db) return;
+  if (sensitiveCatalog && client.adsConsent !== true) {
+    log?.info(`Meta CAPI Purchase skipped for order ${orderId}: sensitive catalogue, no ad consent on record`);
+    return;
+  }
 
   try {
     const [order] = await db
@@ -215,14 +246,15 @@ export async function sendPurchaseEvent(
           event_time: Math.floor((order.placedAt ?? new Date()).getTime() / 1000),
           event_id: order.orderNumber,
           action_source: 'website',
-          event_source_url: client.sourceUrl || purchaseSourceUrl(order.orderNumber),
+          event_source_url: sourceUrlFor(client.sourceUrl || purchaseSourceUrl(order.orderNumber)),
           user_data: userData,
           custom_data: {
             currency: order.currency ?? 'INR',
             value: Math.round(order.totalAmount) / 100,
-            content_type: 'product',
-            content_ids: contents.map((c) => c.id),
-            contents,
+            // Sensitive catalogue: the value and the count, never which products.
+            ...(sensitiveCatalog
+              ? {}
+              : { content_type: 'product', content_ids: contents.map((c) => c.id), contents }),
             num_items: contents.reduce((n, c) => n + c.quantity, 0),
             order_id: order.orderNumber,
           },
@@ -328,6 +360,15 @@ export async function sendSignalEvent(input: SignalEventInput, log?: Log): Promi
     if (client.fbc) userData.fbc = client.fbc;
     if (!client.fbp && !client.fbc) return;
 
+    /**
+     * Sensitive catalogue: product ids and search terms never reach Meta, whatever a (possibly
+     * stale or hand-written) client sent. The client wrapper already strips them; this is the
+     * copy of the rule that a client cannot skip.
+     */
+    if (sensitiveCatalog) {
+      input = { ...input, contents: [], searchString: null };
+    }
+
     const handles = input.contents.map((c) => c.id);
     const prices = await priceByHandle(handles);
 
@@ -359,7 +400,7 @@ export async function sendSignalEvent(input: SignalEventInput, log?: Log): Promi
       customData.currency = 'INR';
       customData.value = Math.round(value) / 100;
     }
-    if (input.eventName === 'InitiateCheckout') {
+    if (input.eventName === 'InitiateCheckout' && input.contents.length) {
       customData.num_items = input.contents.reduce((n, c) => n + c.quantity, 0);
     }
     if (input.searchString) customData.search_string = input.searchString;
@@ -372,7 +413,7 @@ export async function sendSignalEvent(input: SignalEventInput, log?: Log): Promi
           event_time: Math.floor(Date.now() / 1000),
           event_id: input.eventId,
           action_source: 'website',
-          event_source_url: input.sourceUrl || SITE_URL,
+          event_source_url: sourceUrlFor(input.sourceUrl || SITE_URL),
           user_data: userData,
           custom_data: customData,
         },

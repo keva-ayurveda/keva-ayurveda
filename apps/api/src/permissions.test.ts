@@ -1,0 +1,114 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import Fastify, { type FastifyInstance } from 'fastify';
+import { schema } from '@store/db';
+import { adminRoutes } from './routes/admin';
+import { PERMISSIONS, STAFF_ROLES, can, isPermission, type Permission } from './lib/permissions';
+
+/**
+ * Runs without a database or Supabase: the admin plugin only touches them inside handlers, so it
+ * can be registered on a bare Fastify instance and its routes read back through onRoute.
+ */
+async function collectAdminRoutes(): Promise<{ method: string; url: string; permission: unknown }[]> {
+  const app = Fastify();
+  const routes: { method: string; url: string; permission: unknown }[] = [];
+  app.addHook('onRoute', (r) => {
+    const methods = Array.isArray(r.method) ? r.method : [r.method];
+    for (const method of methods) {
+      routes.push({ method, url: r.url, permission: (r.config as { permission?: unknown } | undefined)?.permission });
+    }
+  });
+  await app.register(adminRoutes);
+  await app.ready();
+  await app.close();
+  return routes;
+}
+
+test('every /v1/admin route declares a permission that exists in the map', async () => {
+  const routes = await collectAdminRoutes();
+  const admin = routes.filter((r) => r.url.startsWith('/v1/admin'));
+  assert.ok(admin.length > 40, `expected the full admin surface, got ${admin.length} routes`);
+  const missing = admin.filter((r) => !isPermission(r.permission)).map((r) => `${r.method} ${r.url}`);
+  assert.deepEqual(missing, []);
+});
+
+test('the admin plugin refuses to register a route without a permission', async () => {
+  const app: FastifyInstance = Fastify();
+  await assert.rejects(async () => {
+    await app.register(async (child) => {
+      await adminRoutes(child);
+      child.get('/v1/admin/forgotten', async () => ({ ok: true }));
+    });
+    await app.ready();
+  }, /must declare config\.permission/);
+  await app.close().catch(() => {});
+});
+
+test('the role list matches the staff_role enum in the schema', () => {
+  assert.deepEqual([...STAFF_ROLES].sort(), [...schema.staffRole.enumValues].sort());
+});
+
+test('owner can do everything', () => {
+  for (const p of Object.keys(PERMISSIONS) as Permission[]) assert.equal(can('owner', p), true, p);
+});
+
+const STAFF_DENIED: Permission[] = [
+  'order.refund',
+  'order.cancel',
+  'order.unship',
+  'discount.manage',
+  'product.create',
+  'product.update',
+  'product.delete',
+  'collection.manage',
+  'collection.delete',
+  'content.publish',
+  'content.delete',
+  'review.moderate',
+  'review.delete',
+  'return.decide',
+  'settings.manage',
+  'settings.payment',
+  'staff.read',
+  'staff.manage',
+  'audit.read',
+];
+
+for (const p of STAFF_DENIED) {
+  test(`staff cannot ${p}`, () => assert.equal(can('staff', p), false));
+}
+
+const STAFF_ALLOWED: Permission[] = [
+  'self.use',
+  'catalog.read',
+  'order.read',
+  'order.ship',
+  'order.deliver',
+  'order.notify',
+  'customer.read',
+  'return.read',
+  'return.receive',
+  'discount.read',
+  'settings.read',
+  'content.read',
+  'review.read',
+];
+
+for (const p of STAFF_ALLOWED) {
+  test(`staff can ${p}`, () => assert.equal(can('staff', p), true));
+}
+
+test('manager cannot manage staff or payment/delivery settings, can do the rest', () => {
+  assert.equal(can('manager', 'staff.manage'), false);
+  assert.equal(can('manager', 'settings.payment'), false);
+  for (const p of Object.keys(PERMISSIONS) as Permission[]) {
+    if (p === 'staff.manage' || p === 'settings.payment') continue;
+    assert.equal(can('manager', p), true, p);
+  }
+});
+
+test('unknown or missing roles are denied', () => {
+  assert.equal(can(null, 'self.use'), false);
+  assert.equal(can('', 'self.use'), false);
+  assert.equal(can('admin', 'order.read'), false);
+});

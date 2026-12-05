@@ -9,6 +9,7 @@
  * files and the fifth one gets missed.
  */
 import { brand, siteHost } from '../brand';
+import { sensitiveCatalog } from '../sensitive-catalog';
 
 export const BRAND = {
   ink: brand.colors.ink,
@@ -113,8 +114,26 @@ export function addressText(addr: Address): string[] {
   ];
 }
 
-/** Line-item table. `money` is injected so this file stays free of currency concerns. */
+const itemCount = (items: Line[]) => items.reduce((n, i) => n + i.quantity, 0);
+const countLabel = (n: number) => (n === 1 ? '1 item' : `${n} items`);
+
+/**
+ * Line-item table. `money` is injected so this file stays free of currency concerns.
+ *
+ * Sensitive catalogue: one summary row — item count and the lines' total — instead of product
+ * names. An order email is read on lock screens, in shared inboxes and in notification previews;
+ * "Diabetes Care Churna ×2" there discloses a condition. The customer can see the lines on the
+ * order page after signing in. Every template goes through here, so none can forget the rule.
+ */
 export function itemsTable(items: Line[], money: (paise: number) => string): string {
+  if (sensitiveCatalog) {
+    const total = items.reduce((n, i) => n + i.totalAmount, 0);
+    return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+      <tr>
+        <td style="padding:12px 0;border-bottom:1px solid ${BRAND.line};font-size:14px;color:${BRAND.ink}">${esc(countLabel(itemCount(items)))}</td>
+        <td style="padding:12px 0;border-bottom:1px solid ${BRAND.line};font-size:14px;color:${BRAND.ink};text-align:right;white-space:nowrap">${esc(money(total))}</td>
+      </tr></table>`;
+  }
   const rows = items
     .map(
       (i) => `
@@ -133,6 +152,22 @@ export function itemsTable(items: Line[], money: (paise: number) => string): str
     )
     .join('');
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows}</table>`;
+}
+
+/**
+ * Plain-text twin of itemsTable, with the same sensitive-catalogue rule. `money` adds each
+ * line's amount; omit it for templates whose text body lists products without prices.
+ */
+export function itemsText(items: Line[], money?: (paise: number) => string): string[] {
+  if (sensitiveCatalog) {
+    const total = money ? ` — ${money(items.reduce((n, i) => n + i.totalAmount, 0))}` : '';
+    return [`  ${countLabel(itemCount(items))}${total}`];
+  }
+  return items.map(
+    (i) =>
+      `  ${i.quantity}× ${i.productTitle}${i.variantTitle ? ` (${i.variantTitle})` : ''}` +
+      (money ? ` — ${money(i.totalAmount)}` : ''),
+  );
 }
 
 export function totalRow(

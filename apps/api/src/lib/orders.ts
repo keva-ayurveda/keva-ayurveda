@@ -5,7 +5,7 @@
  */
 import { z } from 'zod';
 import { db, schema } from '@store/db';
-import { eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { formatOrderNumber } from '@store/core';
 import { brand } from './brand';
 import { commitStock } from './inventory';
@@ -13,15 +13,36 @@ import { sendOrderConfirmation } from './emails/order-confirmation';
 import { notifyOrderEventDetached } from './notifications';
 import { sendPurchaseEventDetached } from './meta-capi';
 import { captureOrderConfirmedDetached } from './posthog';
+import { normalizePhone } from './phone';
+import { redeemDiscount } from './discount-redemptions';
+
+/**
+ * A phone number as customers type it, stored as E.164 ("+919876543210"). Normalising on the way
+ * in means every consumer — WhatsApp, SMS, Meta matching, order lookup — sees one shape, and a
+ * value that can't be a real number is rejected at the form instead of failing at the courier.
+ */
+export const phoneSchema = z
+  .string()
+  .min(6)
+  .max(20)
+  .transform((raw, ctx) => {
+    const digits = normalizePhone(raw);
+    if (!digits) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Enter a valid phone number' });
+      return z.NEVER;
+    }
+    return `+${digits}`;
+  });
 
 export const addressSchema = z.object({
   name: z.string().min(1).max(120),
-  phone: z.string().min(6).max(20),
+  phone: phoneSchema,
   line1: z.string().min(1).max(200),
   line2: z.string().max(200).nullable().optional(),
   city: z.string().min(1).max(80),
   state: z.string().min(1).max(80),
-  pincode: z.string().regex(/^\d{6}$/, 'Enter a valid 6-digit PIN code'),
+  // Indian PIN codes never start with 0.
+  pincode: z.string().regex(/^[1-9]\d{5}$/, 'Enter a valid 6-digit PIN code'),
   country: z.string().default('IN'),
 });
 export type AddressInput = z.infer<typeof addressSchema>;
@@ -48,22 +69,47 @@ export async function nextOrderNumber(tx: Tx): Promise<string> {
 }
 
 /**
+ * The discount an order was priced with, read from the 'discount_applied' event checkout writes
+ * (its data is the AppliedDiscount[] from @store/core, which holds at most one entry).
+ */
+async function appliedDiscountIdOf(tx: Tx, orderId: string): Promise<string | null> {
+  const [ev] = await tx
+    .select({ data: schema.orderEvents.data })
+    .from(schema.orderEvents)
+    .where(and(eq(schema.orderEvents.orderId, orderId), eq(schema.orderEvents.type, 'discount_applied')))
+    .limit(1);
+  const applied = Array.isArray(ev?.data) ? (ev!.data as { id?: unknown }[]) : [];
+  const id = applied.find((d) => typeof d?.id === 'string')?.id;
+  return typeof id === 'string' ? id : null;
+}
+
+/**
  * Idempotent payment-confirmed transition, called by the verified webhook and (optimistically)
  * by the client verify callback. For prepaid this is the full amount — pending → paid, reserved
  * stock committed, sale final. For a COD order gated behind an advance (Backend §9) it is only
  * the token payment — pending → cod_pending, i.e. "confirmed, remainder due in cash" — so stock
  * stays merely reserved and is committed later at actual delivery (tracking.ts / admin.ts
  * deliver handler), exactly as an un-gated COD order always has.
+ *
+ * `providerOrderId` is required and must be the Razorpay order id this order's payment row was
+ * created with. A Razorpay signature only binds a payment to *a* Razorpay order; without this
+ * check one genuinely paid ₹1 payment could be replayed to mark any other pending order paid.
+ * When `amount` / `currency` are given (the gateway's view of the payment) they must match the
+ * payment row too. Any mismatch returns 'mismatch' and changes nothing.
  */
 export async function confirmOrderPaid(
   orderId: string,
   opts: {
+    providerOrderId: string;
     providerPaymentId?: string;
+    /** Paise, as reported by the gateway. */
+    amount?: number;
+    currency?: string;
     method?: string;
     raw?: unknown;
     log?: { info: (msg: string) => void; error: (err: unknown) => void };
-  } = {},
-): Promise<'confirmed' | 'noop' | 'missing'> {
+  },
+): Promise<'confirmed' | 'noop' | 'missing' | 'mismatch'> {
   if (!db) return 'missing';
   let confirmedMethod: 'prepaid' | 'cod' | null = null;
   const result = await db.transaction(async (tx) => {
@@ -75,6 +121,24 @@ export async function confirmOrderPaid(
       .limit(1);
     if (!order) return 'missing';
     if (order.paymentStatus !== 'pending') return 'noop'; // already paid/failed/void — idempotent
+
+    // Bind the payment to this order: it must have been made against the Razorpay order we
+    // created for it, for the amount we asked for.
+    const [pay] = await tx
+      .select()
+      .from(schema.payments)
+      .where(
+        and(
+          eq(schema.payments.orderId, order.id),
+          eq(schema.payments.providerOrderId, opts.providerOrderId),
+        ),
+      )
+      .limit(1);
+    if (!pay) return 'mismatch';
+    if (opts.amount != null && opts.amount !== pay.amount) return 'mismatch';
+    if (opts.currency != null && opts.currency.toUpperCase() !== pay.currency.toUpperCase()) {
+      return 'mismatch';
+    }
 
     const isCod = order.paymentMethod === 'cod';
     if (!isCod) {
@@ -106,7 +170,7 @@ export async function confirmOrderPaid(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         raw: (opts.raw as any) ?? null,
       })
-      .where(eq(schema.payments.orderId, order.id));
+      .where(eq(schema.payments.id, pay.id));
 
     await tx.insert(schema.orderEvents).values({
       orderId: order.id,
@@ -114,6 +178,28 @@ export async function confirmOrderPaid(
       message: isCod ? 'COD advance payment confirmed' : 'Payment confirmed',
       actor: 'system',
     });
+
+    // The order is now committed, so its discount counts as used. Money has already been
+    // taken at the discounted price, so an exhausted limit flags the order rather than
+    // failing it (see redeemDiscount).
+    const discountId = await appliedDiscountIdOf(tx, order.id);
+    if (discountId) {
+      const exceeded = await redeemDiscount(
+        tx,
+        { discountId, orderId: order.id, customerId: order.customerId, email: order.email },
+        { enforce: false },
+      );
+      if (exceeded) {
+        opts.log?.info(`discount ${discountId} over its ${exceeded} on paid order ${order.id}`);
+        await tx.insert(schema.orderEvents).values({
+          orderId: order.id,
+          type: 'discount_limit_exceeded',
+          message: `Discount used past its limit (${exceeded}) — paid before the limit was reached`,
+          actor: 'system',
+          data: { discountId, reason: exceeded },
+        });
+      }
+    }
 
     if (order.cartId) {
       await tx

@@ -65,6 +65,36 @@ export const razorpay: PaymentGateway = {
   },
 };
 
+/** The fields of a Razorpay payment entity that confirming an order depends on. */
+export interface RazorpayPayment {
+  id: string;
+  /** created | authorized | captured | refunded | failed */
+  status: string;
+  /** Paise. */
+  amount: number;
+  currency: string;
+  order_id: string | null;
+  method: string | null;
+}
+
+/**
+ * Fetch a payment straight from Razorpay. The checkout handler's signature only proves that
+ * this payment id belongs to this Razorpay order id; it says nothing about whether the money
+ * was actually captured, for how much, or in what currency. Those come from the gateway itself.
+ *
+ * createOrder doesn't set `payment_capture`, so capture follows the account's dashboard setting
+ * (automatic by default) and a payment can sit at 'authorized' for a moment before it flips to
+ * 'captured'. Callers treat 'authorized' as "not yet", not as paid.
+ */
+export async function fetchPayment(paymentId: string): Promise<RazorpayPayment> {
+  if (!razorpayConfigured) throw new Error('razorpay_not_configured');
+  const res = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(paymentId)}`, {
+    headers: { authorization: authHeader() },
+  });
+  if (!res.ok) throw new Error(`razorpay_payment_fetch_failed: ${res.status}`);
+  return (await res.json()) as RazorpayPayment;
+}
+
 /** Verify the checkout handler signature (razorpay_order_id|razorpay_payment_id) for optimistic UI. */
 export function verifyPaymentSignature(
   orderId: string,

@@ -15,6 +15,7 @@ import {
   heading,
   infoCard,
   itemsTable,
+  itemsText,
   paragraph,
   row,
   shell,
@@ -78,9 +79,7 @@ export function renderOrderShipped(d: OrderShippedData): {
     ...(d.carrier ? [`Carrier: ${d.carrier}`] : []),
     ...(d.trackingNumber ? [`Tracking number: ${d.trackingNumber}`] : []),
     ``,
-    ...d.items.map(
-      (i) => `  ${i.quantity}× ${i.productTitle}${i.variantTitle ? ` (${i.variantTitle})` : ''}`,
-    ),
+    ...itemsText(d.items),
     ``,
     `Delivering to:`,
     ...addressText(d.shippingAddress),

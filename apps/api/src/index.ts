@@ -3,6 +3,7 @@ import { captureApiError } from './lib/posthog';
 import { brand } from './lib/brand';
 import Fastify, { type FastifyError } from 'fastify';
 import cors from '@fastify/cors';
+import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
 import { parseServerEnv } from '@store/config/env';
 import { supabaseAdmin } from './lib/supabase';
@@ -22,9 +23,24 @@ import { mcpRoutes } from './routes/mcp';
 import { hasServiceKey } from './lib/mcp';
 import { startTrackingSync } from './lib/tracking';
 import { registerStorefrontCachePurge } from './lib/storefront-cache';
+import { loggerOptions } from './lib/log-redact';
+import { trustProxyFromEnv } from './lib/trust-proxy';
+import { registerRouteLimits, rateLimitStoreOptions } from './lib/rate-limit';
+import { warnIfUnsubscribeUnconfigured } from './lib/newsletter';
 
 const env = parseServerEnv();
-const app = Fastify({ logger: true });
+const app = Fastify({
+  // Request lines carry the path and route template, never the query string; credentials and
+  // contact details are redacted from anything logged. See lib/log-redact.ts.
+  logger: loggerOptions,
+  // So request.ip is the shopper, not Render's load balancer. See lib/trust-proxy.ts.
+  trustProxy: trustProxyFromEnv(),
+  // Fastify's default, pinned so it is a decision rather than an accident. The largest legitimate
+  // bodies (admin product saves, Razorpay webhooks) are a few KB; product images go from the admin
+  // browser straight to Supabase Storage, never through the API. Applies to the parser below too.
+  bodyLimit: 1_048_576,
+});
+warnIfUnsubscribeUnconfigured(app.log);
 
 // Preserve the raw request body so the Razorpay webhook can verify its HMAC (Backend §12).
 app.addContentTypeParser('application/json', { parseAs: 'string' }, (_req, body, done) => {
@@ -79,6 +95,31 @@ function corsOrigins(): string[] {
 const LAN_ORIGIN = /^http:\/\/(192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}):\d{2,5}$/;
 const devLanOrigins: RegExp[] = process.env.NODE_ENV === 'production' ? [] : [LAN_ORIGIN];
 
+/**
+ * Security headers. The API answers JSON to fetch() calls, plus one small HTML page (the newsletter
+ * unsubscribe confirmation, inline-styled, no script), so the CSP is deny-by-default with inline
+ * styles as the only allowance — nothing the API serves should ever run script, load a resource or
+ * be framed. HSTS is two years including subdomains. CORP `same-site` blocks other sites from
+ * embedding responses as no-cors resources; it does not affect CORS fetches, so the storefront and
+ * admin (including their vercel.app fallback origins) are governed by the CORS allowlist alone.
+ */
+await app.register(helmet, {
+  contentSecurityPolicy: {
+    useDefaults: false,
+    directives: {
+      defaultSrc: ["'none'"],
+      styleSrc: ["'unsafe-inline'"],
+      baseUri: ["'none'"],
+      formAction: ["'none'"],
+      frameAncestors: ["'none'"],
+    },
+  },
+  strictTransportSecurity: { maxAge: 63_072_000, includeSubDomains: true, preload: false },
+  frameguard: { action: 'deny' },
+  referrerPolicy: { policy: 'no-referrer' },
+  crossOriginResourcePolicy: { policy: 'same-site' },
+});
+
 await app.register(cors, {
   origin: [...corsOrigins(), ...devLanOrigins],
   credentials: true,
@@ -86,8 +127,16 @@ await app.register(cors, {
 });
 // The MCP service is exempt: every shopper's assistant reaches the API from its one server IP, so
 // a per-IP cap here would throttle all of them together. It enforces its own per-shopper,
-// per-admin and per-IP limits before calling (apps/mcp).
-await app.register(rateLimit, { max: 100, timeWindow: '1 minute', allowList: (req) => hasServiceKey(req) });
+// per-admin and per-IP limits before calling (apps/mcp). The exemption is inherited by every
+// per-route limit too. Checkout and admin-mutation limits are attached by URL in
+// lib/rate-limit.ts, whose onRoute hook has to exist before the plugin's own.
+registerRouteLimits(app);
+await app.register(rateLimit, {
+  max: 100,
+  timeWindow: '1 minute',
+  allowList: (req) => hasServiceKey(req),
+  ...rateLimitStoreOptions(app.log),
+});
 // Drops the storefront's cached catalogue pages after an admin write. Registered before the
 // routes so its onResponse hook is in place for all of them; it is a no-op for everything
 // that is not a successful catalogue mutation. See lib/storefront-cache.ts.
@@ -101,11 +150,13 @@ app.setErrorHandler((err: FastifyError, req, reply) => {
   const statusCode = err.statusCode && err.statusCode < 500 ? err.statusCode : 500;
   if (statusCode >= 500) {
     // Route pattern, not the URL: groups by endpoint and keeps ids and PINs out of the event.
+    // Class and code only — messages can quote customer data. See lib/posthog.ts.
     captureApiError({
       route: req.routeOptions?.url ?? 'unknown',
       method: req.method,
       status: statusCode,
-      message: err.message,
+      code: err.code,
+      errorClass: err.name || err.constructor?.name,
     });
     reply.code(500).send({ error: 'internal_error' });
   } else {

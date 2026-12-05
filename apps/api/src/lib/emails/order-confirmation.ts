@@ -16,6 +16,7 @@ import {
   heading,
   infoCard,
   itemsTable,
+  itemsText,
   paragraph,
   row,
   shell,
@@ -92,10 +93,7 @@ export function renderOrderConfirmation(d: OrderConfirmationData): {
       ? `Please keep ${formatINR(d.codAmount)} ready to pay the courier on delivery.`
       : `Your payment of ${formatINR(d.totalAmount)} has been received.`,
     ``,
-    ...d.items.map(
-      (i) =>
-        `  ${i.quantity}× ${i.productTitle}${i.variantTitle ? ` (${i.variantTitle})` : ''} — ${formatINR(i.totalAmount)}`,
-    ),
+    ...itemsText(d.items, formatINR),
     ``,
     `Subtotal: ${formatINR(d.subtotalAmount)}`,
     ...(d.discountAmount > 0 ? [`Discount: -${formatINR(d.discountAmount)}`] : []),

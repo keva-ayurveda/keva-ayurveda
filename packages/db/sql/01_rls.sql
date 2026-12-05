@@ -33,14 +33,29 @@ alter table public.admin_notification_reads enable row level security;
 -- MCP connector grants and spent OAuth codes: API (service role) only, so RLS on and no policies.
 alter table public.mcp_grants             enable row level security;
 alter table public.mcp_used_codes         enable row level security;
+-- CMS, shipping and returns. These were created without RLS, which with Supabase's default
+-- grants let anon/authenticated read and write them through PostgREST (zero a shipping rate,
+-- publish a page, dump return pickup addresses). Every reader is the API (Drizzle as the table
+-- owner, which bypasses RLS) — nothing in storefront-kit, the admin or a client storefront queries
+-- them over PostgREST — so the policies below are read-only and deliberately narrow.
+alter table public.pages                  enable row level security;
+alter table public.content_blocks         enable row level security;
+alter table public.shipping_rates         enable row level security;
+alter table public.return_requests        enable row level security;
+alter table public.return_items           enable row level security;
+-- API-only bookkeeping (coupon redemptions, request idempotency): RLS on, no policies.
+-- `if exists` so this file still applies on a database migrated before those tables existed.
+alter table if exists public.discount_redemptions enable row level security;
+alter table if exists public.idempotency_keys     enable row level security;
 
--- Catalog: public read of active/published; staff full control.
+-- Catalog: public read of active/published; staff read everything. No write policy: the admin
+-- writes only through the API (role checks + audit log), never PostgREST, so a `for all` staff
+-- policy would only let the lowest staff role bypass both. products_public_read already covers
+-- staff reads, so the old products_staff_all is dropped rather than narrowed.
 drop policy if exists products_public_read on public.products;
 create policy products_public_read on public.products
   for select using (status = 'active' or public.is_staff());
 drop policy if exists products_staff_all on public.products;
-create policy products_staff_all on public.products
-  for all using (public.is_staff()) with check (public.is_staff());
 
 drop policy if exists variants_public_read on public.variants;
 create policy variants_public_read on public.variants
@@ -60,9 +75,11 @@ create policy metafields_public_read on public.product_metafields for select usi
 drop policy if exists profiles_self_read on public.profiles;
 create policy profiles_self_read on public.profiles
   for select using (id = auth.uid() or public.is_staff());
+-- Row filter only; WHICH columns a user may change is limited by the column grant in
+-- 03_hardening.sql (full_name, phone, marketing_opt_in). with check stops re-keying the row.
 drop policy if exists profiles_self_update on public.profiles;
 create policy profiles_self_update on public.profiles
-  for update using (id = auth.uid());
+  for update using (id = auth.uid()) with check (id = auth.uid());
 drop policy if exists addresses_owner on public.addresses;
 create policy addresses_owner on public.addresses
   for all using (customer_id = auth.uid() or public.is_staff())
@@ -76,32 +93,25 @@ create policy wishlist_owner on public.wishlist_items
 
 -- Reviews: anyone reads approved rows (that is what the storefront renders); the
 -- author additionally sees their own pending/rejected review so the PDP can show
--- "your review is awaiting approval" instead of silently swallowing it. Authors may
--- write and edit only their own row and can never set their own moderation status —
--- status transitions happen server-side via the API's service role.
+-- "your review is awaiting approval" instead of silently swallowing it; staff read all.
+-- No write policies at all: reviews are created, edited and deleted only through the API
+-- (apps/api/src/routes/reviews.ts), which decides is_verified_purchase and status itself.
+-- The old author insert/update policies let a customer write status='approved' and
+-- is_verified_purchase=true straight through PostgREST.
 drop policy if exists reviews_public_read on public.product_reviews;
 create policy reviews_public_read on public.product_reviews
   for select using (status = 'approved' or customer_id = auth.uid() or public.is_staff());
 drop policy if exists reviews_author_write on public.product_reviews;
-create policy reviews_author_write on public.product_reviews
-  for insert with check (customer_id = auth.uid());
 drop policy if exists reviews_author_update on public.product_reviews;
-create policy reviews_author_update on public.product_reviews
-  for update using (customer_id = auth.uid()) with check (customer_id = auth.uid());
 drop policy if exists reviews_author_delete on public.product_reviews;
-create policy reviews_author_delete on public.product_reviews
-  for delete using (customer_id = auth.uid() or public.is_staff());
 drop policy if exists reviews_staff_all on public.product_reviews;
-create policy reviews_staff_all on public.product_reviews
-  for all using (public.is_staff()) with check (public.is_staff());
 
--- Orders: owning customer reads own; staff manage.
+-- Orders: owning customer reads own; staff read all (orders_read). Order changes go through the
+-- API only, so the old orders_staff_all write policy is dropped.
 drop policy if exists orders_read on public.orders;
 create policy orders_read on public.orders
   for select using (customer_id = auth.uid() or public.is_staff());
 drop policy if exists orders_staff_all on public.orders;
-create policy orders_staff_all on public.orders
-  for all using (public.is_staff()) with check (public.is_staff());
 drop policy if exists order_items_read on public.order_items;
 create policy order_items_read on public.order_items
   for select using (
@@ -135,8 +145,27 @@ create policy admin_notification_reads_own on public.admin_notification_reads
   for all using (staff_id = auth.uid() and public.is_staff())
   with check (staff_id = auth.uid() and public.is_staff());
 
--- Newsletter: anyone may subscribe (insert); staff read.
+-- Newsletter: subscribing goes through the API (POST /v1/newsletter, apps/api/src/routes/newsletter.ts),
+-- never PostgREST, so the old anon `insert with check (true)` policy is dropped; staff read.
 drop policy if exists newsletter_insert on public.newsletter_subscribers;
-create policy newsletter_insert on public.newsletter_subscribers for insert with check (true);
 drop policy if exists newsletter_staff_read on public.newsletter_subscribers;
 create policy newsletter_staff_read on public.newsletter_subscribers for select using (public.is_staff());
+
+-- CMS: published pages and active content blocks are public content; staff read drafts.
+drop policy if exists pages_public_read on public.pages;
+create policy pages_public_read on public.pages
+  for select using (status = 'published' or public.is_staff());
+drop policy if exists content_blocks_public_read on public.content_blocks;
+create policy content_blocks_public_read on public.content_blocks
+  for select using (is_active or public.is_staff());
+
+-- Shipping rates: the storefront gets quotes from the API, so no public read; staff read.
+drop policy if exists shipping_rates_staff on public.shipping_rates;
+create policy shipping_rates_staff on public.shipping_rates for select using (public.is_staff());
+
+-- Returns: staff read only. Customers see their returns through the API; a PostgREST owner policy
+-- would also expose staff_note (internal) and is not needed by any client.
+drop policy if exists return_requests_staff on public.return_requests;
+create policy return_requests_staff on public.return_requests for select using (public.is_staff());
+drop policy if exists return_items_staff on public.return_items;
+create policy return_items_staff on public.return_items for select using (public.is_staff());

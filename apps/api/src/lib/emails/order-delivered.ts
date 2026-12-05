@@ -13,6 +13,7 @@ import {
   eyebrow,
   heading,
   itemsTable,
+  itemsText,
   paragraph,
   row,
   shell,
@@ -65,9 +66,7 @@ export function renderOrderDelivered(d: OrderDeliveredData): {
     ...(d.isCod ? [`Thanks for paying ${formatINR(d.codAmount)} to the courier.`] : []),
     `If anything is not right, reply to this email within 7 days for a return or exchange.`,
     ``,
-    ...d.items.map(
-      (i) => `  ${i.quantity}× ${i.productTitle}${i.variantTitle ? ` (${i.variantTitle})` : ''}`,
-    ),
+    ...itemsText(d.items),
     ...textFooter(),
   ].join('\n');
 

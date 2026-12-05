@@ -347,7 +347,7 @@ export function useStaff() {
 export function useInviteStaff() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: { email: string; password: string; role: StaffRole }) =>
+    mutationFn: (input: { email: string; password?: string; role: StaffRole; promoteExisting?: boolean }) =>
       api.post('/v1/admin/staff', input),
     onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.staff }),
   });
@@ -398,7 +398,8 @@ export function useSettings() {
 export function useSaveSettings() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: AdminSettings) => api.patch('/v1/admin/settings', input),
+    // Partial: a manager may only send `returns` (the API refuses payment/delivery keys from them).
+    mutationFn: (input: Partial<AdminSettings>) => api.patch('/v1/admin/settings', input),
     onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.settings }),
   });
 }

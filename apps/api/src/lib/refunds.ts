@@ -3,7 +3,7 @@
  * flow. Prepaid goes back through Razorpay; COD has nothing to reverse at the gateway, so the
  * row is recorded as processed and settled out of band.
  */
-import { eq } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { db, schema } from '@store/db';
 import { razorpay, razorpayConfigured } from './razorpay';
 import { notifyOrderEventDetached } from './notifications';
@@ -27,32 +27,100 @@ export interface IssueRefundResult {
   needsReconciliation: boolean;
 }
 
+/**
+ * A refund the order can't take. `statusCode` is read by the API's error handler, so a caller
+ * that lets this propagate answers 4xx with the code as `error` rather than a 500.
+ */
+export class RefundError extends Error {
+  readonly statusCode: number;
+  constructor(
+    readonly code: 'order_not_found' | 'invalid_amount' | 'not_refundable' | 'amount_exceeds_refundable',
+    statusCode = 409,
+  ) {
+    super(code);
+    this.statusCode = statusCode;
+  }
+}
+
+type OrderRow = typeof schema.orders.$inferSelect;
+type PaymentRow = typeof schema.payments.$inferSelect;
+
+/**
+ * How much money we actually hold for this order, i.e. the most that can ever be refunded.
+ * Prepaid: the total, once paid. COD: the full total once the courier has collected (tracking
+ * flips it to 'paid'); before that, only an online advance that was captured, if there was one.
+ * Anything not yet paid (pending / failed / voided) or already fully refunded holds nothing.
+ */
+function capturedAmountOf(order: OrderRow, payment: PaymentRow | undefined): number {
+  const advance = payment?.status === 'captured' ? payment.amount : 0;
+  switch (order.paymentStatus) {
+    case 'paid':
+      return order.totalAmount;
+    case 'cod_pending':
+      return order.paymentMethod === 'cod' ? advance : 0;
+    case 'partially_refunded':
+      if (order.paymentMethod === 'prepaid') return order.totalAmount;
+      return order.deliveryStatus === 'delivered' ? order.totalAmount : advance;
+    default:
+      return 0;
+  }
+}
+
 export async function issueRefund(
   input: IssueRefundInput,
   log?: { error: (err: unknown) => void },
 ): Promise<IssueRefundResult> {
   if (!db) throw new Error('database not configured');
+  if (!Number.isInteger(input.amount) || input.amount <= 0) throw new RefundError('invalid_amount', 400);
 
-  const [order] = await db.select().from(schema.orders).where(eq(schema.orders.id, input.orderId)).limit(1);
-  if (!order) throw new Error('order_not_found');
+  /**
+   * Validate and record the refund under a row lock on the order, so two staff clicking refund
+   * at once (or a double-submitted form) can't each pass the balance check and together refund
+   * more than was paid. The new row is inserted 'pending' inside the lock, and pending rows count
+   * against the balance, so the second request sees the first one's claim. The gateway call
+   * happens after commit — holding the lock across a network round trip isn't worth it.
+   */
+  const { order, payment, refund } = await db.transaction(async (tx) => {
+    const [order] = await tx
+      .select()
+      .from(schema.orders)
+      .where(eq(schema.orders.id, input.orderId))
+      .for('update')
+      .limit(1);
+    if (!order) throw new RefundError('order_not_found', 404);
 
-  const [payment] = await db
-    .select()
-    .from(schema.payments)
-    .where(eq(schema.payments.orderId, order.id))
-    .limit(1);
+    const [payment] = await tx
+      .select()
+      .from(schema.payments)
+      .where(eq(schema.payments.orderId, order.id))
+      .limit(1);
 
-  const [refund] = await db
-    .insert(schema.refunds)
-    .values({
-      orderId: order.id,
-      paymentId: payment?.id ?? null,
-      amount: input.amount,
-      reason: input.reason ?? null,
-      status: 'pending',
-      createdBy: input.staffId,
-    })
-    .returning();
+    const captured = capturedAmountOf(order, payment);
+    if (captured <= 0) throw new RefundError('not_refundable');
+
+    const [claimed] = await tx
+      .select({ total: sql<number>`coalesce(sum(${schema.refunds.amount}), 0)::int` })
+      .from(schema.refunds)
+      .where(
+        and(eq(schema.refunds.orderId, order.id), inArray(schema.refunds.status, ['pending', 'processed'])),
+      );
+    if (input.amount > captured - Number(claimed?.total ?? 0)) {
+      throw new RefundError('amount_exceeds_refundable');
+    }
+
+    const [refund] = await tx
+      .insert(schema.refunds)
+      .values({
+        orderId: order.id,
+        paymentId: payment?.id ?? null,
+        amount: input.amount,
+        reason: input.reason ?? null,
+        status: 'pending',
+        createdBy: input.staffId,
+      })
+      .returning();
+    return { order, payment, refund };
+  });
 
   let status: 'processed' | 'pending' = 'processed';
   let needsReconciliation = false;

@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { AuthProvider, useAuth } from './lib/auth';
 import Layout from './components/Layout';
 import Login from './pages/Login';
+import Mfa from './pages/Mfa';
 import Products from './pages/Products';
 import ProductForm from './pages/ProductForm';
 import Orders from './pages/Orders';
@@ -34,11 +35,13 @@ function BootSplash() {
 }
 
 function Protected({ children }: { children: ReactNode }) {
-  const { session, loading, configured } = useAuth();
+  const { session, loading, configured, mfaPending } = useAuth();
   if (!configured)
     return <div className="center">Set VITE_SUPABASE_* in apps/admin/.env.local, then reload.</div>;
   if (loading) return <BootSplash />;
   if (!session) return <Navigate to="/login" replace />;
+  // A password alone does not open the shell: the TOTP step must be done for this session.
+  if (mfaPending) return <Navigate to="/mfa" replace />;
   return <Layout>{children}</Layout>;
 }
 
@@ -55,6 +58,7 @@ export default function App() {
         <BrowserRouter>
           <Routes>
             <Route path="/login" element={<Login />} />
+            <Route path="/mfa" element={<Mfa />} />
             <Route
               path="/"
               element={

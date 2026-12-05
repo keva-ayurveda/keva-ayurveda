@@ -16,7 +16,58 @@ import { buildShopServer } from './shop-tools';
  *   POST /shop/mcp      shoppers, no sign-in — browse, size, delivery, track, cart link
  *   POST /account/mcp   shoppers, OAuth (email code + consent) — the above plus own orders/wishlist
  */
-const app = Fastify({ logger: true, trustProxy: true });
+
+/**
+ * Logging: a copy of apps/api/src/lib/log-redact.ts (this service has no workspace dependencies on
+ * purpose — keep the two in step). The request line is method, path without the query string,
+ * route template, id and client address: OAuth redirects carry codes, state and PKCE values in the
+ * query, and none of it belongs in a log. `redact` covers objects a handler logs itself.
+ */
+const SENSITIVE_KEYS = ['otp', 'token', 'phone', 'email', 'password', 'secret', 'accessToken', 'refreshToken'];
+const loggerOptions = {
+  level: process.env.LOG_LEVEL || 'info',
+  redact: {
+    paths: [
+      'req.headers.authorization',
+      'req.headers.cookie',
+      'req.headers["x-cart-token"]',
+      'res.headers["set-cookie"]',
+      ...SENSITIVE_KEYS,
+      ...SENSITIVE_KEYS.map((k) => `*.${k}`),
+    ],
+    censor: '[redacted]',
+  },
+  serializers: {
+    req(req: FastifyRequest) {
+      const q = req.url.indexOf('?');
+      return {
+        method: req.method,
+        url: q === -1 ? req.url : req.url.slice(0, q),
+        route: req.routeOptions?.url,
+        id: req.id,
+        remoteAddress: req.ip,
+      };
+    },
+  },
+};
+
+/**
+ * Which X-Forwarded-For entry is the caller (same rule as the API's lib/trust-proxy.ts). Trusting
+ * every hop let a caller pick its own `req.ip` by sending a forged header, which made the per-IP
+ * limits on /shop/mcp optional. TRUST_PROXY_HOPS counts proxies from the server outwards; Render
+ * has one, the production default. A function, because Fastify 5.12+ reads a bare number as
+ * "trust nothing".
+ */
+function trustProxyFromEnv(): false | ((addr: string, hop: number) => boolean) {
+  const raw = process.env.TRUST_PROXY_HOPS?.trim().toLowerCase();
+  const hops = !raw ? (process.env.NODE_ENV === 'production' ? 1 : 0) : raw === 'false' ? 0 : raw === 'true' ? 1 : Number(raw);
+  if (!Number.isInteger(hops) || hops < 0 || hops > 10) {
+    throw new Error(`TRUST_PROXY_HOPS must be an integer from 0 to 10 (got "${process.env.TRUST_PROXY_HOPS}")`);
+  }
+  return hops === 0 ? false : (_addr, hop) => hop < hops;
+}
+
+const app = Fastify({ logger: loggerOptions, trustProxy: trustProxyFromEnv() });
 
 // Public endpoints carry no cookies, so a permissive origin is safe and lets browser-based
 // clients (MCP Inspector) connect. Authorisation is the bearer token, not the origin.

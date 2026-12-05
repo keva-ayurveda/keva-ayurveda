@@ -1,8 +1,10 @@
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { and, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
 import { db, schema } from '@store/db';
-import { requireStaff, type StaffContext } from '../lib/auth';
+import { requirePermission, requireRoutePermission, requireStaff, type StaffContext } from '../lib/auth';
+import { isPermission, type Permission } from '../lib/permissions';
+import { auditAfter, auditInTx } from '../lib/audit';
 import {
   buildActivityFeed,
   markAllNotificationsRead,
@@ -58,6 +60,30 @@ function formatLocation(a: unknown): string | null {
 function staffOf(req: FastifyRequest): StaffContext {
   return (req as FastifyRequest & { staff?: StaffContext }).staff!;
 }
+
+/** Route options declaring the one permission a route needs — see lib/permissions.ts. */
+const perm = (permission: Permission) => ({ config: { permission } });
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Every path parameter in this plugin (`:id`, `:userId`) is a uuid primary key. Rejecting
+ * anything else up front turns a malformed id into a 400 instead of a Postgres cast error (500)
+ * and keeps arbitrary strings out of queries and audit rows. A new non-uuid parameter must use a
+ * name other than `id` that does not end in `Id`.
+ */
+async function requireUuidParams(req: FastifyRequest, reply: FastifyReply) {
+  const params = (req.params ?? {}) as Record<string, unknown>;
+  for (const [name, value] of Object.entries(params)) {
+    if (!/(^id|Id)$/.test(name)) continue;
+    if (typeof value !== 'string' || !UUID_RE.test(value)) {
+      return reply.code(400).send({ error: 'invalid', field: name });
+    }
+  }
+}
+
+/** Cap on free-text search input — long patterns cost ILIKE scans and serve no admin need. */
+const SEARCH_MAX = 100;
 
 const variantInput = z.object({
   id: z.string().uuid().optional(),
@@ -281,6 +307,30 @@ const DEFAULT_SETTINGS = {
   returns: { windowDays: 7, enabled: true },
 };
 
+/**
+ * Staff password policy. 12+ characters because a staff login reaches refunds and customer data;
+ * at most 72 because bcrypt (Supabase Auth's hash) silently ignores everything past 72 bytes, so
+ * a longer password would only look stronger than it is.
+ */
+const STAFF_PASSWORD = z.string().min(12).max(72);
+
+/**
+ * Supabase Auth user id for an email. The admin API has no lookup by email, so this pages
+ * through listUsers; bounded so a very large user base cannot turn one invite into a crawl.
+ */
+async function findAuthUserIdByEmail(email: string): Promise<string | null> {
+  if (!supabaseAdmin) return null;
+  const perPage = 1000;
+  for (let page = 1; page <= 50; page++) {
+    const { data, error } = await supabaseAdmin.auth.admin.listUsers({ page, perPage });
+    if (error || !data) return null;
+    const hit = data.users.find((u) => u.email?.toLowerCase() === email);
+    if (hit) return hit.id;
+    if (data.users.length < perPage) return null;
+  }
+  return null;
+}
+
 /** Count active owners, optionally excluding one — guards the last-owner from being locked out. */
 async function activeOwnerCount(excludeUserId?: string): Promise<number> {
   if (!db) return 0;
@@ -292,10 +342,23 @@ async function activeOwnerCount(excludeUserId?: string): Promise<number> {
 }
 
 export async function adminRoutes(app: FastifyInstance) {
+  // A route without a declared permission would be open to every staff role. Refuse to start
+  // instead: this hook runs as each route below is registered, so the mistake surfaces at boot
+  // (and in permissions.test.ts), never in production traffic.
+  app.addHook('onRoute', (route) => {
+    const permission = (route.config as { permission?: unknown } | undefined)?.permission;
+    if (!isPermission(permission)) {
+      const methods = Array.isArray(route.method) ? route.method.join(',') : route.method;
+      throw new Error(`admin route ${methods} ${route.url} must declare config.permission (lib/permissions.ts)`);
+    }
+  });
+  // Order matters: who you are (and MFA), then whether your role may do this, then input shape.
   app.addHook('preHandler', requireStaff);
+  app.addHook('preHandler', requireRoutePermission);
+  app.addHook('preHandler', requireUuidParams);
 
   // Current staff member's identity + role — lets the admin UI gate owner/manager-only actions.
-  app.get('/v1/admin/me', async (req) => {
+  app.get('/v1/admin/me', perm('self.use'), async (req) => {
     const staff = staffOf(req);
     if (!db) return staff;
     const [profile] = await db
@@ -312,9 +375,10 @@ export async function adminRoutes(app: FastifyInstance) {
   });
 
   // Global search — products, collections, orders, customers (for the ⌘K palette).
-  app.get<{ Querystring: { q?: string } }>('/v1/admin/search', async (req) => {
+  app.get<{ Querystring: { q?: string } }>('/v1/admin/search', perm('order.read'), async (req, reply) => {
     const empty = { products: [], collections: [], orders: [], customers: [] };
     const q = (req.query.q ?? '').trim();
+    if (q.length > SEARCH_MAX) return reply.code(400).send({ error: 'query too long', max: SEARCH_MAX });
     if (!db || q.length < 1) return empty;
     const like = `%${q}%`;
 
@@ -379,7 +443,7 @@ export async function adminRoutes(app: FastifyInstance) {
   });
 
   // List (all statuses) with min price, variant count + total sellable inventory.
-  app.get('/v1/admin/products', async () => {
+  app.get('/v1/admin/products', perm('catalog.read'), async () => {
     if (!db) return [];
     const prods = await db
       .select()
@@ -415,7 +479,7 @@ export async function adminRoutes(app: FastifyInstance) {
     });
   });
 
-  app.get<{ Params: { id: string } }>('/v1/admin/products/:id', async (req, reply) => {
+  app.get<{ Params: { id: string } }>('/v1/admin/products/:id', perm('catalog.read'), async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
     const [product] = await db
       .select()
@@ -466,7 +530,7 @@ export async function adminRoutes(app: FastifyInstance) {
   });
 
   // Create product + options + variants + inventory.
-  app.post('/v1/admin/products', async (req, reply) => {
+  app.post('/v1/admin/products', perm('product.create'), async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
     const parsed = productInput.safeParse(req.body);
     if (!parsed.success) {
@@ -534,7 +598,7 @@ export async function adminRoutes(app: FastifyInstance) {
   });
 
   // Update product fields / status.
-  app.patch<{ Params: { id: string } }>('/v1/admin/products/:id', async (req, reply) => {
+  app.patch<{ Params: { id: string } }>('/v1/admin/products/:id', perm('product.update'), async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
     const body = z
       .object({
@@ -565,7 +629,7 @@ export async function adminRoutes(app: FastifyInstance) {
   });
 
   // Sync variants + stock for an existing product (add / edit / remove + set sellable stock).
-  app.put<{ Params: { id: string } }>('/v1/admin/products/:id/variants', async (req, reply) => {
+  app.put<{ Params: { id: string } }>('/v1/admin/products/:id/variants', perm('product.update'), async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
     const [product] = await db
       .select()
@@ -640,7 +704,7 @@ export async function adminRoutes(app: FastifyInstance) {
   });
 
   // Delete a product — safe: keep order history (null variant refs), drop cart lines, then cascade.
-  app.delete<{ Params: { id: string } }>('/v1/admin/products/:id', async (req, reply) => {
+  app.delete<{ Params: { id: string } }>('/v1/admin/products/:id', perm('product.delete'), async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
     const [product] = await db
       .select()
@@ -660,11 +724,17 @@ export async function adminRoutes(app: FastifyInstance) {
     }
     // Cascades variants, inventory_levels, product_media, product_options, metafields, collection_products.
     await db.delete(schema.products).where(eq(schema.products.id, product.id));
+    await auditAfter(req, {
+      action: 'product.delete',
+      entityType: 'product',
+      entityId: product.id,
+      changes: { before: { title: product.title, handle: product.handle, status: product.status } },
+    });
     return reply.code(204).send();
   });
 
   // Vocabulary and suggestions for the product form: the store's catalogue profile ∪ values already in the catalogue.
-  app.get('/v1/admin/product-options', async () => {
+  app.get('/v1/admin/product-options', perm('catalog.read'), async () => {
     const profile = catalogProfile;
     const merge = (base: string[], extra: (string | null)[]) =>
       Array.from(new Set([...base, ...extra.filter((x): x is string => !!x && x.trim().length > 0)])).sort(
@@ -707,7 +777,7 @@ export async function adminRoutes(app: FastifyInstance) {
 
   // ---------------- Collections ----------------
   // List with product counts (list order: position, then title).
-  app.get('/v1/admin/collections', async () => {
+  app.get('/v1/admin/collections', perm('catalog.read'), async () => {
     if (!db) return [];
     const cols = await db
       .select()
@@ -731,7 +801,7 @@ export async function adminRoutes(app: FastifyInstance) {
   });
 
   // Detail with its member products (in curated order).
-  app.get<{ Params: { id: string } }>('/v1/admin/collections/:id', async (req, reply) => {
+  app.get<{ Params: { id: string } }>('/v1/admin/collections/:id', perm('catalog.read'), async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
     const [col] = await db
       .select()
@@ -756,7 +826,7 @@ export async function adminRoutes(app: FastifyInstance) {
     return { ...col, products };
   });
 
-  app.post('/v1/admin/collections', async (req, reply) => {
+  app.post('/v1/admin/collections', perm('collection.manage'), async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
     const body = z
       .object({
@@ -798,7 +868,7 @@ export async function adminRoutes(app: FastifyInstance) {
     }
   });
 
-  app.patch<{ Params: { id: string } }>('/v1/admin/collections/:id', async (req, reply) => {
+  app.patch<{ Params: { id: string } }>('/v1/admin/collections/:id', perm('collection.manage'), async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
     const body = z
       .object({
@@ -819,21 +889,34 @@ export async function adminRoutes(app: FastifyInstance) {
     return { ok: true };
   });
 
-  app.delete<{ Params: { id: string } }>('/v1/admin/collections/:id', async (req, reply) => {
+  app.delete<{ Params: { id: string } }>('/v1/admin/collections/:id', perm('collection.delete'), async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
     const [col] = await db
-      .select({ id: schema.collections.id })
+      .select({ id: schema.collections.id, title: schema.collections.title, handle: schema.collections.handle })
       .from(schema.collections)
       .where(eq(schema.collections.id, req.params.id))
       .limit(1);
     if (!col) return reply.code(404).send({ error: 'not found' });
     // collection_products rows cascade (FK onDelete cascade).
     await db.delete(schema.collections).where(eq(schema.collections.id, col.id));
+    await auditAfter(req, {
+      action: 'collection.delete',
+      entityType: 'collection',
+      entityId: col.id,
+      changes: { before: { title: col.title, handle: col.handle } },
+    });
     return reply.code(204).send();
   });
 
   // ---------------- Orders ----------------
-  app.get<{ Querystring: { status?: string; payment?: string } }>('/v1/admin/orders', async (req) => {
+  const ordersQuery = z.object({
+    status: z.enum(schema.orderStatus.enumValues).optional(),
+    payment: z.enum(schema.paymentStatus.enumValues).optional(),
+  });
+
+  app.get<{ Querystring: { status?: string; payment?: string } }>('/v1/admin/orders', perm('order.read'), async (req, reply) => {
+    const query = ordersQuery.safeParse(req.query);
+    if (!query.success) return reply.code(400).send({ error: 'invalid', details: query.error.flatten() });
     if (!db) return [];
     const rows = await db
       .select()
@@ -842,8 +925,8 @@ export async function adminRoutes(app: FastifyInstance) {
       .limit(200);
     const filtered = rows.filter(
       (o) =>
-        (!req.query.status || o.status === req.query.status) &&
-        (!req.query.payment || o.paymentStatus === req.query.payment),
+        (!query.data.status || o.status === query.data.status) &&
+        (!query.data.payment || o.paymentStatus === query.data.payment),
     );
     return filtered.map((o) => ({
       id: o.id,
@@ -860,7 +943,7 @@ export async function adminRoutes(app: FastifyInstance) {
     }));
   });
 
-  app.get<{ Params: { id: string } }>('/v1/admin/orders/:id', async (req, reply) => {
+  app.get<{ Params: { id: string } }>('/v1/admin/orders/:id', perm('order.read'), async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
     const order = await serializeOrder(req.params.id);
     if (!order) return reply.code(404).send({ error: 'not found' });
@@ -868,7 +951,7 @@ export async function adminRoutes(app: FastifyInstance) {
   });
 
   // Customers: registered accounts (profiles) with lifetime order stats. Staff accounts excluded.
-  app.get('/v1/admin/customers', async () => {
+  app.get('/v1/admin/customers', perm('customer.read'), async () => {
     if (!db) return [];
     const rows = await db
       .select({
@@ -922,7 +1005,7 @@ export async function adminRoutes(app: FastifyInstance) {
   });
 
   // Customer detail: profile + saved addresses + full order history (support drill-down, Backend §customers).
-  app.get<{ Params: { id: string } }>('/v1/admin/customers/:id', async (req, reply) => {
+  app.get<{ Params: { id: string } }>('/v1/admin/customers/:id', perm('customer.read'), async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
     const [customer] = await db
       .select()
@@ -969,7 +1052,7 @@ export async function adminRoutes(app: FastifyInstance) {
   });
 
   // Fulfil: attach carrier + tracking, mark shipped (manual fulfilment at MVP, Backend §3.7).
-  app.post<{ Params: { id: string } }>('/v1/admin/orders/:id/fulfillment', async (req, reply) => {
+  app.post<{ Params: { id: string } }>('/v1/admin/orders/:id/fulfillment', perm('order.ship'), async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
     const body = z
       .object({
@@ -1006,14 +1089,14 @@ export async function adminRoutes(app: FastifyInstance) {
   });
 
   // Customer-notification timeline for one order — what we sent, and whether it landed.
-  app.get<{ Params: { id: string } }>('/v1/admin/orders/:id/notifications', async (req, reply) => {
+  app.get<{ Params: { id: string } }>('/v1/admin/orders/:id/notifications', perm('order.read'), async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
     return { notifications: await listOrderNotifications(req.params.id) };
   });
 
   // Deliberate re-send after a failure (bad number corrected, template fixed). Bypasses the
   // dedupe guard, so it's staff-only and always audited by the notification_log row it writes.
-  app.post<{ Params: { id: string } }>('/v1/admin/orders/:id/notifications/resend', async (req, reply) => {
+  app.post<{ Params: { id: string } }>('/v1/admin/orders/:id/notifications/resend', perm('order.notify'), async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
     const body = z
       .object({
@@ -1036,7 +1119,7 @@ export async function adminRoutes(app: FastifyInstance) {
   });
 
   // Fulfil via Delhivery: books a real shipment (waybill) instead of a manually-typed tracking number.
-  app.post<{ Params: { id: string } }>('/v1/admin/orders/:id/fulfillment/delhivery', async (req, reply) => {
+  app.post<{ Params: { id: string } }>('/v1/admin/orders/:id/fulfillment/delhivery', perm('order.ship'), async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
     if (!delhiveryConfigured || !delhiveryPickupLocation) {
       return reply.code(503).send({ error: 'delhivery_not_configured' });
@@ -1135,7 +1218,7 @@ export async function adminRoutes(app: FastifyInstance) {
 
   // Cancel a booked waybill. Delhivery only allows this before the parcel enters their network,
   // so a failure here is expected once it's been picked up — the order stays shipped.
-  app.post<{ Params: { id: string } }>('/v1/admin/orders/:id/fulfillment/cancel', async (req, reply) => {
+  app.post<{ Params: { id: string } }>('/v1/admin/orders/:id/fulfillment/cancel', perm('order.unship'), async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
     if (!delhiveryConfigured) return reply.code(503).send({ error: 'delhivery_not_configured' });
     const [order] = await db.select().from(schema.orders).where(eq(schema.orders.id, req.params.id)).limit(1);
@@ -1179,7 +1262,7 @@ export async function adminRoutes(app: FastifyInstance) {
   });
 
   // Packing slip / shipping label data for printing.
-  app.get<{ Params: { id: string } }>('/v1/admin/orders/:id/label', async (req, reply) => {
+  app.get<{ Params: { id: string } }>('/v1/admin/orders/:id/label', perm('order.ship'), async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
     if (!delhiveryConfigured) return reply.code(503).send({ error: 'delhivery_not_configured' });
     const [fulfillment] = await db
@@ -1202,7 +1285,7 @@ export async function adminRoutes(app: FastifyInstance) {
 
   // Pull the live status for an order's shipment from Delhivery on demand (the poller does this
   // on a schedule; this is the "refresh now" path from the order screen).
-  app.post<{ Params: { id: string } }>('/v1/admin/orders/:id/tracking/sync', async (req, reply) => {
+  app.post<{ Params: { id: string } }>('/v1/admin/orders/:id/tracking/sync', perm('order.ship'), async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
     if (!delhiveryConfigured) return reply.code(503).send({ error: 'delhivery_not_configured' });
     try {
@@ -1219,7 +1302,7 @@ export async function adminRoutes(app: FastifyInstance) {
   });
 
   // Mark delivered: for COD, collect cash (→ paid) and commit reserved stock (Backend §8.2).
-  app.post<{ Params: { id: string } }>('/v1/admin/orders/:id/deliver', async (req, reply) => {
+  app.post<{ Params: { id: string } }>('/v1/admin/orders/:id/deliver', perm('order.deliver'), async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
     const [order] = await db.select().from(schema.orders).where(eq(schema.orders.id, req.params.id)).limit(1);
     if (!order) return reply.code(404).send({ error: 'not found' });
@@ -1258,7 +1341,7 @@ export async function adminRoutes(app: FastifyInstance) {
   });
 
   // Cancel: restock and mark cancelled (refund handled separately for captured prepaid).
-  app.post<{ Params: { id: string } }>('/v1/admin/orders/:id/cancel', async (req, reply) => {
+  app.post<{ Params: { id: string } }>('/v1/admin/orders/:id/cancel', perm('order.cancel'), async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
     const [order] = await db.select().from(schema.orders).where(eq(schema.orders.id, req.params.id)).limit(1);
     if (!order) return reply.code(404).send({ error: 'not found' });
@@ -1285,6 +1368,12 @@ export async function adminRoutes(app: FastifyInstance) {
         message: 'Order cancelled · inventory restocked',
         actor: staffOf(req).userId,
       });
+      await auditInTx(tx, req, {
+        action: 'order.cancel',
+        entityType: 'order',
+        entityId: order.id,
+        changes: { before: { status: order.status, paymentStatus: order.paymentStatus }, after: { status: 'cancelled' } },
+      });
     });
     notifyOrderEventDetached(order.id, 'order_cancelled', req.log);
     mailDetached(() => sendOrderCancelled(order.id, req.log), req.log);
@@ -1292,12 +1381,9 @@ export async function adminRoutes(app: FastifyInstance) {
   });
 
   // Refund (role-gated): record refund, hit Razorpay for captured prepaid, flip payment_status.
-  app.post<{ Params: { id: string } }>('/v1/admin/orders/:id/refund', async (req, reply) => {
+  app.post<{ Params: { id: string } }>('/v1/admin/orders/:id/refund', perm('order.refund'), async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
     const staff = staffOf(req);
-    if (staff.role !== 'owner' && staff.role !== 'manager') {
-      return reply.code(403).send({ error: 'forbidden' });
-    }
     const body = z
       .object({ amount: z.number().int().positive(), reason: z.string().max(200).optional() })
       .safeParse(req.body);
@@ -1315,11 +1401,18 @@ export async function adminRoutes(app: FastifyInstance) {
       },
       { error: (err) => req.log.error(err) },
     );
+    await auditAfter(req, {
+      action: 'order.refund',
+      entityType: 'order',
+      entityId: order.id,
+      reason: body.data.reason ?? null,
+      changes: { amount: body.data.amount, result },
+    });
     return { ok: true, ...result };
   });
 
   // ---------------- Returns (reverse logistics) ----------------
-  app.get<{ Querystring: { status?: string } }>('/v1/admin/returns', async (req) => {
+  app.get<{ Querystring: { status?: string } }>('/v1/admin/returns', perm('return.read'), async (req) => {
     if (!db) return [];
     const status = req.query.status;
     const valid = schema.returnStatus.enumValues;
@@ -1347,7 +1440,7 @@ export async function adminRoutes(app: FastifyInstance) {
     return rows;
   });
 
-  app.get<{ Params: { id: string } }>('/v1/admin/returns/:id', async (req, reply) => {
+  app.get<{ Params: { id: string } }>('/v1/admin/returns/:id', perm('return.read'), async (req, reply) => {
     const ret = await serializeReturn(req.params.id);
     if (!ret) return reply.code(404).send({ error: 'not found' });
     return ret;
@@ -1358,7 +1451,7 @@ export async function adminRoutes(app: FastifyInstance) {
    * books the reverse pickup so the customer gets a waybill; otherwise the return sits at
    * 'approved' for manual collection rather than failing the whole action.
    */
-  app.post<{ Params: { id: string } }>('/v1/admin/returns/:id/approve', async (req, reply) => {
+  app.post<{ Params: { id: string } }>('/v1/admin/returns/:id/approve', perm('return.decide'), async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
     const [ret] = await db
       .select()
@@ -1434,12 +1527,18 @@ export async function adminRoutes(app: FastifyInstance) {
           : `Return approved · manual pickup${bookingError ? ' (carrier booking failed)' : ''}`,
         actor: staffOf(req).userId,
       });
+      await auditInTx(tx, req, {
+        action: 'return.approve',
+        entityType: 'return',
+        entityId: ret.id,
+        changes: { orderId: order.id, waybill, bookingError },
+      });
     });
 
     return { ok: true, waybill, trackingUrl, bookingError };
   });
 
-  app.post<{ Params: { id: string } }>('/v1/admin/returns/:id/reject', async (req, reply) => {
+  app.post<{ Params: { id: string } }>('/v1/admin/returns/:id/reject', perm('return.decide'), async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
     const body = z.object({ note: z.string().max(500).optional() }).safeParse(req.body ?? {});
     if (!body.success) return reply.code(400).send({ error: 'invalid' });
@@ -1469,6 +1568,13 @@ export async function adminRoutes(app: FastifyInstance) {
         message: `Return rejected${body.data.note ? ` · ${body.data.note}` : ''}`,
         actor: staffOf(req).userId,
       });
+      await auditInTx(tx, req, {
+        action: 'return.reject',
+        entityType: 'return',
+        entityId: ret.id,
+        reason: body.data.note ?? null,
+        changes: { orderId: ret.orderId, before: { status: ret.status } },
+      });
     });
     return { ok: true };
   });
@@ -1477,7 +1583,7 @@ export async function adminRoutes(app: FastifyInstance) {
    * Goods are physically back. Sellable units go to stock; anything marked damaged is received
    * but deliberately not restocked, so inventory never counts unsellable returns as available.
    */
-  app.post<{ Params: { id: string } }>('/v1/admin/returns/:id/receive', async (req, reply) => {
+  app.post<{ Params: { id: string } }>('/v1/admin/returns/:id/receive', perm('return.receive'), async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
     const body = z
       .object({
@@ -1535,12 +1641,9 @@ export async function adminRoutes(app: FastifyInstance) {
   });
 
   // Settle the return. Same money bar as order refunds: owner/manager only.
-  app.post<{ Params: { id: string } }>('/v1/admin/returns/:id/refund', async (req, reply) => {
+  app.post<{ Params: { id: string } }>('/v1/admin/returns/:id/refund', perm('order.refund'), async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
     const staff = staffOf(req);
-    if (staff.role !== 'owner' && staff.role !== 'manager') {
-      return reply.code(403).send({ error: 'forbidden' });
-    }
     const body = z
       .object({ amount: z.number().int().positive().optional() })
       .safeParse(req.body ?? {});
@@ -1577,17 +1680,24 @@ export async function adminRoutes(app: FastifyInstance) {
       .update(schema.returnRequests)
       .set({ status: 'refunded', refundAmount: amount, closedAt: new Date(), updatedAt: new Date() })
       .where(eq(schema.returnRequests.id, ret.id));
+    await auditAfter(req, {
+      action: 'order.refund',
+      entityType: 'return',
+      entityId: ret.id,
+      reason: `Return · ${ret.reason}`,
+      changes: { orderId: order.id, amount, requestedAmount: ret.refundAmount, result },
+    });
 
     return { ok: true, ...result };
   });
 
   // ---------------- Discounts ----------------
-  app.get('/v1/admin/discounts', async () => {
+  app.get('/v1/admin/discounts', perm('discount.read'), async () => {
     if (!db) return [];
     return db.select().from(schema.discounts).orderBy(desc(schema.discounts.createdAt));
   });
 
-  app.post('/v1/admin/discounts', async (req, reply) => {
+  app.post('/v1/admin/discounts', perm('discount.manage'), async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
     const body = z
       .object({
@@ -1621,6 +1731,12 @@ export async function adminRoutes(app: FastifyInstance) {
         })
         .returning();
       invalidatePricingCache();
+      await auditAfter(req, {
+        action: 'discount.create',
+        entityType: 'discount',
+        entityId: row?.id ?? null,
+        changes: { after: body.data },
+      });
       return reply.code(201).send(row);
     } catch (err) {
       req.log.error(err);
@@ -1628,7 +1744,7 @@ export async function adminRoutes(app: FastifyInstance) {
     }
   });
 
-  app.patch<{ Params: { id: string } }>('/v1/admin/discounts/:id', async (req, reply) => {
+  app.patch<{ Params: { id: string } }>('/v1/admin/discounts/:id', perm('discount.manage'), async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
     const body = z
       .object({
@@ -1646,17 +1762,27 @@ export async function adminRoutes(app: FastifyInstance) {
     const patch: Record<string, unknown> = { ...rest };
     if (startsAt !== undefined) patch.startsAt = startsAt ? new Date(startsAt) : null;
     if (endsAt !== undefined) patch.endsAt = endsAt ? new Date(endsAt) : null;
+    const [before] = await db.select().from(schema.discounts).where(eq(schema.discounts.id, req.params.id)).limit(1);
+    if (!before) return reply.code(404).send({ error: 'not found' });
     await db.update(schema.discounts).set(patch).where(eq(schema.discounts.id, req.params.id));
     invalidatePricingCache();
+    await auditAfter(req, {
+      action: 'discount.update',
+      entityType: 'discount',
+      entityId: before.id,
+      changes: {
+        before: Object.fromEntries(Object.keys(body.data).map((k) => [k, (before as Record<string, unknown>)[k]])),
+        after: body.data,
+      },
+    });
     return { ok: true };
   });
 
   // ---------------- Staff (team) ----------------
   // List with joined profile info. View: owner/manager. Mutate: owner only (access control is
   // the single most sensitive action in the admin — kept tighter than everything else).
-  app.get('/v1/admin/staff', async (req, reply) => {
+  app.get('/v1/admin/staff', perm('staff.read'), async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
-    if (staffOf(req).role === 'staff') return reply.code(403).send({ error: 'forbidden' });
     const rows = await db
       .select({
         userId: schema.staffMembers.userId,
@@ -1672,53 +1798,81 @@ export async function adminRoutes(app: FastifyInstance) {
     return rows.map((r) => ({ ...r, name: r.fullName?.trim() || r.email || 'Unknown' }));
   });
 
-  // Invite a staff member: create (or reuse) their Supabase login, then grant admin access.
-  app.post('/v1/admin/staff', async (req, reply) => {
+  /**
+   * Invite a staff member: create their Supabase login, then grant admin access.
+   *
+   * An email that already has a login (typically a customer account) is refused with
+   * 409 user_exists. Silently promoting it would hand admin access to whoever controls that
+   * account, under credentials the owner never chose. The owner can re-send with
+   * `promoteExisting: true` to grant access deliberately; the person then keeps their own
+   * password (we never overwrite it) and must enrol MFA on their first admin sign-in.
+   */
+  app.post('/v1/admin/staff', perm('staff.manage'), async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
-    if (staffOf(req).role !== 'owner') return reply.code(403).send({ error: 'forbidden' });
     if (!supabaseAdmin) return reply.code(503).send({ error: 'auth not configured' });
     const body = z
       .object({
-        email: z.string().email(),
-        password: z.string().min(8),
-        role: z.enum(['owner', 'manager', 'staff']).default('staff'),
+        email: z.string().trim().toLowerCase().email().max(254),
+        password: STAFF_PASSWORD.optional(),
+        role: z.enum(schema.staffRole.enumValues).default('staff'),
+        promoteExisting: z.boolean().optional(),
       })
+      .refine((b) => b.promoteExisting || !!b.password, { message: 'password required', path: ['password'] })
       .safeParse(req.body);
     if (!body.success) return reply.code(400).send({ error: 'invalid', details: body.error.flatten() });
+    const { email, role, promoteExisting } = body.data;
 
-    const { data, error } = await supabaseAdmin.auth.admin.createUser({
-      email: body.data.email,
-      password: body.data.password,
-      email_confirm: true,
-    });
-    let userId = data?.user?.id;
-    if (error) {
-      const { data: list } = await supabaseAdmin.auth.admin.listUsers();
-      userId = list?.users.find((u) => u.email === body.data.email)?.id;
-      if (!userId) {
+    let userId: string | null = null;
+    let promoted = false;
+    if (!promoteExisting) {
+      const { data, error } = await supabaseAdmin.auth.admin.createUser({
+        email,
+        password: body.data.password!,
+        email_confirm: true,
+      });
+      if (error) {
+        if (error.code === 'email_exists' || error.code === 'user_already_exists') {
+          return reply.code(409).send({ error: 'user_exists' });
+        }
         req.log.error(error);
         return reply.code(409).send({ error: 'could_not_create_staff_user' });
       }
+      userId = data.user?.id ?? null;
+    } else {
+      userId = await findAuthUserIdByEmail(email);
+      if (!userId) return reply.code(404).send({ error: 'user_not_found' });
+      promoted = true;
     }
+    if (!userId) return reply.code(409).send({ error: 'could_not_create_staff_user' });
+
+    const [existing] = await db
+      .select()
+      .from(schema.staffMembers)
+      .where(eq(schema.staffMembers.userId, userId))
+      .limit(1);
+    // Changing an existing member's role belongs to PATCH /staff/:userId, which carries the
+    // last-owner and self-demotion guards; the invite path must not become a way around them.
+    if (existing) return reply.code(409).send({ error: 'already_staff', isActive: existing.isActive });
 
     const [row] = await db
       .insert(schema.staffMembers)
-      .values({ userId: userId!, role: body.data.role, isActive: true })
-      .onConflictDoUpdate({
-        target: schema.staffMembers.userId,
-        set: { role: body.data.role, isActive: true },
-      })
+      .values({ userId, role, isActive: true })
       .returning();
+    await auditAfter(req, {
+      action: promoted ? 'staff.promote_existing' : 'staff.create',
+      entityType: 'staff',
+      entityId: userId,
+      changes: { after: { email, role } },
+    });
     return reply.code(201).send(row);
   });
 
   // Update a staff member's role / active flag — blocked from self-lockout and orphaning access.
-  app.patch<{ Params: { userId: string } }>('/v1/admin/staff/:userId', async (req, reply) => {
+  app.patch<{ Params: { userId: string } }>('/v1/admin/staff/:userId', perm('staff.manage'), async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
     const staff = staffOf(req);
-    if (staff.role !== 'owner') return reply.code(403).send({ error: 'forbidden' });
     const body = z
-      .object({ role: z.enum(['owner', 'manager', 'staff']).optional(), isActive: z.boolean().optional() })
+      .object({ role: z.enum(schema.staffRole.enumValues).optional(), isActive: z.boolean().optional() })
       .safeParse(req.body);
     if (!body.success) return reply.code(400).send({ error: 'invalid' });
     const targetId = req.params.userId;
@@ -1728,29 +1882,38 @@ export async function adminRoutes(app: FastifyInstance) {
     if (targetId === staff.userId && body.data.isActive === false) {
       return reply.code(400).send({ error: 'cannot deactivate yourself' });
     }
+    const [current] = await db
+      .select()
+      .from(schema.staffMembers)
+      .where(eq(schema.staffMembers.userId, targetId))
+      .limit(1);
+    if (!current) return reply.code(404).send({ error: 'not found' });
     const losesOwner = (body.data.role && body.data.role !== 'owner') || body.data.isActive === false;
-    if (losesOwner) {
-      const [current] = await db
-        .select()
-        .from(schema.staffMembers)
-        .where(eq(schema.staffMembers.userId, targetId))
-        .limit(1);
-      if (current?.role === 'owner' && (await activeOwnerCount(targetId)) === 0) {
-        return reply.code(400).send({ error: 'at least one active owner is required' });
-      }
+    if (losesOwner && current.role === 'owner' && (await activeOwnerCount(targetId)) === 0) {
+      return reply.code(400).send({ error: 'at least one active owner is required' });
     }
     await db.update(schema.staffMembers).set(body.data).where(eq(schema.staffMembers.userId, targetId));
+    const action =
+      body.data.isActive === false
+        ? 'staff.deactivate'
+        : body.data.role && body.data.role !== current.role
+          ? 'staff.role_change'
+          : 'staff.update';
+    await auditAfter(req, {
+      action,
+      entityType: 'staff',
+      entityId: targetId,
+      changes: { before: { role: current.role, isActive: current.isActive }, after: body.data },
+    });
     return { ok: true };
   });
 
   // Set a new password for a staff member who's locked out (they set their own from the account
   // menu normally — this is the owner-assisted path when that isn't possible).
-  app.post<{ Params: { userId: string } }>('/v1/admin/staff/:userId/reset-password', async (req, reply) => {
+  app.post<{ Params: { userId: string } }>('/v1/admin/staff/:userId/reset-password', perm('staff.manage'), async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
-    const staff = staffOf(req);
-    if (staff.role !== 'owner') return reply.code(403).send({ error: 'forbidden' });
     if (!supabaseAdmin) return reply.code(503).send({ error: 'auth not configured' });
-    const body = z.object({ password: z.string().min(8) }).safeParse(req.body);
+    const body = z.object({ password: STAFF_PASSWORD }).safeParse(req.body);
     if (!body.success) return reply.code(400).send({ error: 'invalid', details: body.error.flatten() });
     const [current] = await db
       .select()
@@ -1765,14 +1928,15 @@ export async function adminRoutes(app: FastifyInstance) {
       req.log.error(error);
       return reply.code(400).send({ error: 'could_not_reset_password' });
     }
+    // The password itself is never recorded — only that it was reset, and by whom.
+    await auditAfter(req, { action: 'staff.password_reset', entityType: 'staff', entityId: current.userId });
     return { ok: true };
   });
 
   // Revoke admin access — deletes the staff_members row only; the Supabase login is kept intact.
-  app.delete<{ Params: { userId: string } }>('/v1/admin/staff/:userId', async (req, reply) => {
+  app.delete<{ Params: { userId: string } }>('/v1/admin/staff/:userId', perm('staff.manage'), async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
     const staff = staffOf(req);
-    if (staff.role !== 'owner') return reply.code(403).send({ error: 'forbidden' });
     if (req.params.userId === staff.userId) return reply.code(400).send({ error: 'cannot remove yourself' });
     const [current] = await db
       .select()
@@ -1784,13 +1948,20 @@ export async function adminRoutes(app: FastifyInstance) {
       return reply.code(400).send({ error: 'at least one active owner is required' });
     }
     await db.delete(schema.staffMembers).where(eq(schema.staffMembers.userId, req.params.userId));
+    await auditAfter(req, {
+      action: 'staff.remove',
+      entityType: 'staff',
+      entityId: current.userId,
+      changes: { before: { role: current.role, isActive: current.isActive } },
+    });
     return reply.code(204).send();
   });
 
   // ---------------- Settings ----------------
-  // Store config: GST, COD limits, shipping. View: any staff. Mutate: owner/manager (financial —
-  // same bar as refunds).
-  app.get('/v1/admin/settings', async () => {
+  // Store config: GST, COD limits, shipping. View: any staff. Mutate: managers may change the
+  // returns policy; tax, COD, shipping rate and seller/pickup identity decide where money and
+  // parcels go, so those keys additionally need settings.payment (owner).
+  app.get('/v1/admin/settings', perm('settings.read'), async () => {
     if (!db) return DEFAULT_SETTINGS;
     const rows = await db.select().from(schema.settings);
     const map = Object.fromEntries(rows.map((r) => [r.key, r.value as Record<string, unknown>]));
@@ -1813,10 +1984,8 @@ export async function adminRoutes(app: FastifyInstance) {
     };
   });
 
-  app.patch('/v1/admin/settings', async (req, reply) => {
+  app.patch('/v1/admin/settings', perm('settings.manage'), async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
-    const staff = staffOf(req);
-    if (staff.role !== 'owner' && staff.role !== 'manager') return reply.code(403).send({ error: 'forbidden' });
     const body = z
       .object({
         tax: z.object({ gstRate: z.number().min(0).max(100), inclusive: z.boolean() }).partial().optional(),
@@ -1860,10 +2029,17 @@ export async function adminRoutes(app: FastifyInstance) {
       .safeParse(req.body);
     if (!body.success) return reply.code(400).send({ error: 'invalid', details: body.error.flatten() });
 
+    const PAYMENT_KEYS = ['tax', 'cod', 'shipping', 'seller'] as const;
+    if (PAYMENT_KEYS.some((k) => body.data[k] !== undefined)) {
+      if (!(await requirePermission(req, reply, 'settings.payment'))) return reply;
+    }
+
+    const before: Record<string, unknown> = {};
     for (const key of ['tax', 'cod', 'seller', 'returns'] as const) {
       const patch = body.data[key];
       if (!patch) continue;
       const [existing] = await db.select().from(schema.settings).where(eq(schema.settings.key, key)).limit(1);
+      before[key] = existing?.value ?? null;
       const merged = { ...(existing?.value as object), ...patch };
       await db
         .insert(schema.settings)
@@ -1876,6 +2052,7 @@ export async function adminRoutes(app: FastifyInstance) {
         .from(schema.shippingRates)
         .where(eq(schema.shippingRates.isActive, true))
         .limit(1);
+      before.shipping = rate ? { rateAmount: rate.rateAmount, freePrepaid: rate.freePrepaid } : null;
       if (rate) {
         await db.update(schema.shippingRates).set(body.data.shipping).where(eq(schema.shippingRates.id, rate.id));
       } else {
@@ -1888,6 +2065,12 @@ export async function adminRoutes(app: FastifyInstance) {
       }
     }
     invalidatePricingCache();
+    await auditAfter(req, {
+      action: 'settings.update',
+      entityType: 'settings',
+      entityId: Object.keys(before).join(','),
+      changes: { before, after: body.data },
+    });
     return { ok: true };
   });
 
@@ -1898,7 +2081,9 @@ export async function adminRoutes(app: FastifyInstance) {
       .min(1)
       .regex(/^[a-z0-9-]+$/, 'slug must be lowercase, digits and hyphens'),
     title: z.string().min(1).max(160),
-    body: z.string().nullable().optional(),
+    // Rich-text HTML from the editor. 200k characters is far beyond any real policy page or
+    // article, and stops a runaway paste (or a hostile client) from storing megabytes per row.
+    body: z.string().max(200_000).nullable().optional(),
     seoTitle: z.string().max(160).nullable().optional(),
     seoDescription: z.string().max(300).nullable().optional(),
     status: z.enum(['draft', 'published']).default('draft'),
@@ -1926,19 +2111,19 @@ export async function adminRoutes(app: FastifyInstance) {
     return { ...input, publishedAt: new Date() };
   }
 
-  app.get('/v1/admin/pages', async () => {
+  app.get('/v1/admin/pages', perm('content.read'), async () => {
     if (!db) return [];
     return db.select().from(schema.pages).orderBy(schema.pages.slug);
   });
 
-  app.get<{ Params: { id: string } }>('/v1/admin/pages/:id', async (req, reply) => {
+  app.get<{ Params: { id: string } }>('/v1/admin/pages/:id', perm('content.read'), async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
     const [page] = await db.select().from(schema.pages).where(eq(schema.pages.id, req.params.id)).limit(1);
     if (!page) return reply.code(404).send({ error: 'not found' });
     return page;
   });
 
-  app.post('/v1/admin/pages', async (req, reply) => {
+  app.post('/v1/admin/pages', perm('content.publish'), async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
     const body = pageInput.safeParse(req.body);
     if (!body.success) return reply.code(400).send({ error: 'invalid', details: body.error.flatten() });
@@ -1951,7 +2136,7 @@ export async function adminRoutes(app: FastifyInstance) {
     }
   });
 
-  app.patch<{ Params: { id: string } }>('/v1/admin/pages/:id', async (req, reply) => {
+  app.patch<{ Params: { id: string } }>('/v1/admin/pages/:id', perm('content.publish'), async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
     const body = pageInput.partial().safeParse(req.body);
     if (!body.success) return reply.code(400).send({ error: 'invalid' });
@@ -1969,9 +2154,20 @@ export async function adminRoutes(app: FastifyInstance) {
     return { ok: true };
   });
 
-  app.delete<{ Params: { id: string } }>('/v1/admin/pages/:id', async (req, reply) => {
+  app.delete<{ Params: { id: string } }>('/v1/admin/pages/:id', perm('content.delete'), async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
-    await db.delete(schema.pages).where(eq(schema.pages.id, req.params.id));
+    const [page] = await db
+      .delete(schema.pages)
+      .where(eq(schema.pages.id, req.params.id))
+      .returning({ id: schema.pages.id, slug: schema.pages.slug, title: schema.pages.title, type: schema.pages.type });
+    if (page) {
+      await auditAfter(req, {
+        action: 'page.delete',
+        entityType: 'page',
+        entityId: page.id,
+        changes: { before: { slug: page.slug, title: page.title, type: page.type } },
+      });
+    }
     return reply.code(204).send();
   });
 
@@ -1984,12 +2180,12 @@ export async function adminRoutes(app: FastifyInstance) {
     position: z.number().int().optional(),
   });
 
-  app.get('/v1/admin/content-blocks', async () => {
+  app.get('/v1/admin/content-blocks', perm('content.read'), async () => {
     if (!db) return [];
     return db.select().from(schema.contentBlocks).orderBy(schema.contentBlocks.position);
   });
 
-  app.post('/v1/admin/content-blocks', async (req, reply) => {
+  app.post('/v1/admin/content-blocks', perm('content.publish'), async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
     const body = contentBlockInput.safeParse(req.body);
     if (!body.success || body.data.data === undefined) return reply.code(400).send({ error: 'invalid' });
@@ -2006,7 +2202,7 @@ export async function adminRoutes(app: FastifyInstance) {
     return reply.code(201).send(row);
   });
 
-  app.patch<{ Params: { id: string } }>('/v1/admin/content-blocks/:id', async (req, reply) => {
+  app.patch<{ Params: { id: string } }>('/v1/admin/content-blocks/:id', perm('content.publish'), async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
     const body = contentBlockInput.partial().safeParse(req.body);
     if (!body.success) return reply.code(400).send({ error: 'invalid' });
@@ -2016,9 +2212,20 @@ export async function adminRoutes(app: FastifyInstance) {
     return { ok: true };
   });
 
-  app.delete<{ Params: { id: string } }>('/v1/admin/content-blocks/:id', async (req, reply) => {
+  app.delete<{ Params: { id: string } }>('/v1/admin/content-blocks/:id', perm('content.delete'), async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
-    await db.delete(schema.contentBlocks).where(eq(schema.contentBlocks.id, req.params.id));
+    const [block] = await db
+      .delete(schema.contentBlocks)
+      .where(eq(schema.contentBlocks.id, req.params.id))
+      .returning({ id: schema.contentBlocks.id, key: schema.contentBlocks.key, type: schema.contentBlocks.type });
+    if (block) {
+      await auditAfter(req, {
+        action: 'content_block.delete',
+        entityType: 'content_block',
+        entityId: block.id,
+        changes: { before: { key: block.key, type: block.type } },
+      });
+    }
     return reply.code(204).send();
   });
 
@@ -2029,20 +2236,28 @@ export async function adminRoutes(app: FastifyInstance) {
    * a decision — reviews from verified purchasers are auto-approved on submit and only
    * show up here when explicitly filtered for.
    */
+  const reviewsQuery = z.object({
+    status: z.string().max(20).optional(),
+    productId: z.string().uuid().optional(),
+  });
+
   app.get<{ Querystring: { status?: string; productId?: string } }>(
     '/v1/admin/reviews',
-    async (req) => {
+    perm('review.read'),
+    async (req, reply) => {
+      const query = reviewsQuery.safeParse(req.query);
+      if (!query.success) return reply.code(400).send({ error: 'invalid', details: query.error.flatten() });
       if (!db) return [];
       const valid = schema.reviewStatus.enumValues;
       const isValidStatus = (s: string): s is (typeof valid)[number] =>
         (valid as readonly string[]).includes(s);
       const filters = [];
-      const status = req.query.status;
+      const status = query.data.status;
       if (status && status !== 'all' && isValidStatus(status)) {
         filters.push(eq(schema.productReviews.status, status));
       }
-      if (req.query.productId) {
-        filters.push(eq(schema.productReviews.productId, req.query.productId));
+      if (query.data.productId) {
+        filters.push(eq(schema.productReviews.productId, query.data.productId));
       }
       return db
         .select({
@@ -2072,7 +2287,7 @@ export async function adminRoutes(app: FastifyInstance) {
   );
 
   /** Counts per status — drives the queue badge without pulling every row. */
-  app.get('/v1/admin/reviews/counts', async () => {
+  app.get('/v1/admin/reviews/counts', perm('review.read'), async () => {
     if (!db) return { pending: 0, approved: 0, rejected: 0 };
     const rows = await db
       .select({ status: schema.productReviews.status, n: sql<number>`count(*)::int` })
@@ -2088,7 +2303,7 @@ export async function adminRoutes(app: FastifyInstance) {
     staffReply: z.string().trim().max(2000).nullable().optional(),
   });
 
-  app.patch<{ Params: { id: string } }>('/v1/admin/reviews/:id', async (req, reply) => {
+  app.patch<{ Params: { id: string } }>('/v1/admin/reviews/:id', perm('review.moderate'), async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
     const body = reviewPatch.safeParse(req.body);
     if (!body.success) return reply.code(400).send({ error: 'invalid' });
@@ -2103,20 +2318,76 @@ export async function adminRoutes(app: FastifyInstance) {
       patch.staffReplyAt = reply_ ? new Date() : null;
     }
 
+    const [before] = await db
+      .select({ status: schema.productReviews.status, staffReply: schema.productReviews.staffReply })
+      .from(schema.productReviews)
+      .where(eq(schema.productReviews.id, req.params.id))
+      .limit(1);
+    if (!before) return reply.code(404).send({ error: 'not found' });
     const [row] = await db
       .update(schema.productReviews)
       .set(patch)
       .where(eq(schema.productReviews.id, req.params.id))
       .returning();
     if (!row) return reply.code(404).send({ error: 'not found' });
+    await auditAfter(req, {
+      action: 'review.moderate',
+      entityType: 'review',
+      entityId: row.id,
+      changes: { before, after: body.data },
+    });
     return row;
   });
 
-  app.delete<{ Params: { id: string } }>('/v1/admin/reviews/:id', async (req, reply) => {
+  app.delete<{ Params: { id: string } }>('/v1/admin/reviews/:id', perm('review.delete'), async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
-    await db.delete(schema.productReviews).where(eq(schema.productReviews.id, req.params.id));
+    const [review] = await db
+      .delete(schema.productReviews)
+      .where(eq(schema.productReviews.id, req.params.id))
+      .returning({
+        id: schema.productReviews.id,
+        productId: schema.productReviews.productId,
+        rating: schema.productReviews.rating,
+        status: schema.productReviews.status,
+      });
+    if (review) {
+      await auditAfter(req, {
+        action: 'review.delete',
+        entityType: 'review',
+        entityId: review.id,
+        changes: { before: { productId: review.productId, rating: review.rating, status: review.status } },
+      });
+    }
     return reply.code(204).send();
   });
+
+  // ---------- audit trail ----------
+
+  const auditQuery = z.object({
+    limit: z.coerce.number().int().min(1).max(200).optional(),
+    entity: z.string().max(40).optional(),
+    entityId: z.string().uuid().optional(),
+  });
+
+  /** Newest-first staff audit rows (writes, refunds, access changes, denied attempts). */
+  app.get<{ Querystring: { limit?: string; entity?: string; entityId?: string } }>(
+    '/v1/admin/audit',
+    perm('audit.read'),
+    async (req, reply) => {
+      const q = auditQuery.safeParse(req.query);
+      if (!q.success) return reply.code(400).send({ error: 'invalid', details: q.error.flatten() });
+      if (!db) return [];
+      const filters = [];
+      if (q.data.entity) filters.push(eq(schema.auditLog.entity, q.data.entity));
+      if (q.data.entityId) filters.push(eq(schema.auditLog.entityId, q.data.entityId));
+      return db
+        .select()
+        .from(schema.auditLog)
+        .where(filters.length ? and(...filters) : undefined)
+        .orderBy(desc(schema.auditLog.createdAt))
+        .limit(q.data.limit ?? 100);
+    },
+  );
 
   // ---------- notifications (admin activity feed) ----------
 
@@ -2142,6 +2413,7 @@ export async function adminRoutes(app: FastifyInstance) {
    */
   app.get<{ Querystring: { limit?: string; types?: string } }>(
     '/v1/admin/notifications',
+    perm('self.use'),
     async (req, reply) => {
       const q = feedQuery.safeParse(req.query);
       if (!q.success) return reply.code(400).send({ error: 'invalid' });
@@ -2161,7 +2433,7 @@ export async function adminRoutes(app: FastifyInstance) {
   const readBody = z.object({ keys: z.array(z.string().min(1).max(200)).max(500) });
 
   /** Mark specific items read — what clicking a single notification does. */
-  app.post('/v1/admin/notifications/read', async (req, reply) => {
+  app.post('/v1/admin/notifications/read', perm('self.use'), async (req, reply) => {
     const body = readBody.safeParse(req.body);
     if (!body.success) return reply.code(400).send({ error: 'invalid' });
     await markNotificationsRead(staffOf(req).userId, body.data.keys);
@@ -2169,7 +2441,7 @@ export async function adminRoutes(app: FastifyInstance) {
   });
 
   /** Mark everything read by moving this staff member's watermark to now. */
-  app.post('/v1/admin/notifications/read-all', async (req) => {
+  app.post('/v1/admin/notifications/read-all', perm('self.use'), async (req) => {
     const seenAt = await markAllNotificationsRead(staffOf(req).userId);
     return { seenAt };
   });
