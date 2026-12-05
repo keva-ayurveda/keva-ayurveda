@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { db, schema } from '@store/db';
-import { eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 
 /** Public catalog endpoints (read-only). Storefront may also read Supabase directly via RLS. */
 export async function catalogRoutes(app: FastifyInstance) {
@@ -15,7 +15,10 @@ export async function catalogRoutes(app: FastifyInstance) {
     if (!prods.length) return [];
 
     const ids = prods.map((p) => p.id);
-    const vars = await db.select().from(schema.variants).where(inArray(schema.variants.productId, ids));
+    const vars = await db
+      .select({ productId: schema.variants.productId, priceAmount: schema.variants.priceAmount, compareAtAmount: schema.variants.compareAtAmount })
+      .from(schema.variants)
+      .where(and(inArray(schema.variants.productId, ids), eq(schema.variants.isActive, true)));
 
     return prods.map((p) => {
       const pv = vars.filter((v) => v.productId === p.id);
@@ -45,6 +48,8 @@ export async function catalogRoutes(app: FastifyInstance) {
         available: sql<number>`COALESCE(SUM(${schema.inventoryLevels.available}), 0)::int`,
       })
       .from(schema.variants)
+      // Only sellable variants of published products: a draft's variant ids stay private.
+      .innerJoin(schema.products, and(eq(schema.products.id, schema.variants.productId), eq(schema.products.status, 'active')))
       .leftJoin(schema.inventoryLevels, eq(schema.inventoryLevels.variantId, schema.variants.id))
       .where(eq(schema.variants.isActive, true))
       .groupBy(schema.variants.id);
@@ -54,18 +59,58 @@ export async function catalogRoutes(app: FastifyInstance) {
     return { variants };
   });
 
-  // PDP: a single product with variants + media.
+  /**
+   * PDP: one ACTIVE product with its active variants and media. Fields are listed explicitly: this
+   * route is public and connects as the table owner (no RLS), so `select()` would hand out drafts and
+   * every back-office column (cost price, stock planning, HSN, parcel sizes) as soon as a migration
+   * adds one. Keep this list in step with the anon column grants on variants in 03_hardening.sql.
+   */
   app.get<{ Params: { handle: string } }>('/v1/products/:handle', async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
+    const p = schema.products;
     const [product] = await db
-      .select()
-      .from(schema.products)
-      .where(eq(schema.products.handle, req.params.handle))
+      .select({
+        id: p.id,
+        title: p.title,
+        handle: p.handle,
+        description: p.description,
+        productType: p.productType,
+        vendor: p.vendor,
+        category: p.category,
+        tags: p.tags,
+        seoTitle: p.seoTitle,
+        seoDescription: p.seoDescription,
+        taxRateBps: p.taxRateBps,
+        rxRequired: p.rxRequired,
+        publishedAt: p.publishedAt,
+        updatedAt: p.updatedAt,
+      })
+      .from(p)
+      .where(and(eq(p.handle, req.params.handle), eq(p.status, 'active')))
       .limit(1);
     if (!product) return reply.code(404).send({ error: 'not found' });
 
-    const variants = await db.select().from(schema.variants).where(eq(schema.variants.productId, product.id));
-    const media = await db.select().from(schema.productMedia).where(eq(schema.productMedia.productId, product.id));
+    const v = schema.variants;
+    const variants = await db
+      .select({
+        id: v.id,
+        sku: v.sku,
+        priceAmount: v.priceAmount,
+        compareAtAmount: v.compareAtAmount,
+        option1: v.option1,
+        option2: v.option2,
+        option3: v.option3,
+        position: v.position,
+      })
+      .from(v)
+      .where(and(eq(v.productId, product.id), eq(v.isActive, true)))
+      .orderBy(asc(v.position));
+    const m = schema.productMedia;
+    const media = await db
+      .select({ id: m.id, variantId: m.variantId, color: m.color, storagePath: m.storagePath, alt: m.alt, width: m.width, height: m.height, position: m.position })
+      .from(m)
+      .where(eq(m.productId, product.id))
+      .orderBy(asc(m.position));
     return { ...product, variants, media };
   });
 }
