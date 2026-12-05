@@ -535,15 +535,20 @@ export default function OrderDetail() {
                   Cancel order
                 </button>
               )}
+              {!hasDelhiveryShipment && !canDeliver && !canCancel && (
+                <p className="muted" style={{ margin: 0 }}>
+                  Nothing to do for an order in this state.
+                </p>
+              )}
             </div>
           </div>
 
           {canRefund && (
             <div className="card" style={{ padding: 20 }}>
               <h3 className="sec-title" style={{ marginTop: 0 }}>
-              <Wallet className="sec-ico" size={18} aria-hidden="true" />
-              Refund (owner/manager)
-            </h3>
+                <Wallet className="sec-ico" size={18} aria-hidden="true" />
+                Refund (owner/manager)
+              </h3>
               <div className="row">
                 <div className="field">
                   <label>Amount ₹</label>

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { MessageCircle } from 'lucide-react';
 import { useOrderNotifications, type OrderNotification } from '../lib/queries';
 
 /**
@@ -77,7 +78,10 @@ export default function OrderNotifications({
 
   return (
     <div className="card" style={{ padding: 20, marginBottom: 16 }}>
-      <h3 style={{ marginTop: 0 }}>WhatsApp updates</h3>
+      <h3 className="sec-title" style={{ marginTop: 0 }}>
+        <MessageCircle className="sec-ico" size={18} aria-hidden="true" />
+        WhatsApp updates
+      </h3>
 
       {optedOut && (
         <p className="notif-note">
