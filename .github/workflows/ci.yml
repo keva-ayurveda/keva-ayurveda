@@ -1,5 +1,9 @@
 # Runs on every pull request and every push to main, in the engine and in every client repo
-# created from it. Checks: typecheck, lint, tests, architecture boundaries, and a secret scan.
+# created from it. Checks: typecheck, lint, tests, architecture boundaries, RLS coverage,
+# dependency advisories and a secret scan.
+#
+# Actions are pinned to commit SHAs (a moved tag cannot change what runs here); Dependabot
+# (.github/dependabot.yml) proposes the bumps. The comment after each SHA is the release it is.
 name: CI
 
 on:
@@ -20,15 +24,21 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4 # version comes from "packageManager" in package.json
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1 (version from "packageManager")
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm turbo run typecheck lint test
       - run: pnpm boundaries
+      - name: Every table has row-level security
+        run: node scripts/check-rls.mjs
+      - name: Dependency advisories (blocks on critical; high is reported and fixed within 7 days)
+        run: |
+          pnpm audit --prod --audit-level high || echo "::warning::pnpm audit reports high-severity advisories (see log)"
+          pnpm audit --prod --audit-level critical
 
   secrets:
     name: Secret scan (gitleaks)
@@ -36,14 +46,17 @@ jobs:
     timeout-minutes: 10
     env:
       GITLEAKS_VERSION: 8.30.1
+      # sha256 of gitleaks_8.30.1_linux_x64.tar.gz from the release's checksums.txt
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # scan the full history, not only the last commit
-      - name: Install gitleaks
+      - name: Install gitleaks (checksum verified)
         run: |
           curl -sSfL -o gitleaks.tgz \
             "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tgz" | sha256sum -c -
           tar -xzf gitleaks.tgz gitleaks
       - name: Scan
         run: ./gitleaks git . --redact --verbose --exit-code 1

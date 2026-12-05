@@ -55,9 +55,11 @@ module.exports = {
     {
       name: 'no-circular',
       severity: 'error',
-      comment: 'Circular imports make module load order fragile. Extract the shared piece.',
+      comment:
+        'Circular imports make module load order fragile. Extract the shared piece. Cycles that ' +
+        'pass only through `import type` are erased at compile time and are allowed.',
       from: {},
-      to: { circular: true },
+      to: { circular: true, viaOnly: { dependencyTypesNot: ['type-only'] } },
     },
   ],
   options: {

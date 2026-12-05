@@ -62,6 +62,21 @@ services:
       # Product editor vocabulary: generic | apparel | jewellery | furniture | beauty | health. See docs/CLIENT-SETUP.md.
       - key: CATALOG_PROFILE
         value: generic
+      # Privacy mode for catalogues whose product names reveal health conditions: no product
+      # names/URLs to Meta, item counts instead of item tables in emails. Blank = on when
+      # CATALOG_PROFILE=health.
+      - key: SENSITIVE_CATALOG
+        value: ""
+      # Staff must sign in with TOTP MFA (aal2) to use the admin API. Only set "false" locally.
+      - key: STAFF_MFA_REQUIRED
+        value: "true"
+      # Signs newsletter unsubscribe links. Generated once; changing it breaks links already sent.
+      - key: NEWSLETTER_UNSUBSCRIBE_SECRET
+        generateValue: true
+      # Render Key Value internal URL: rate-limit counters shared across instances. Required once
+      # the API runs more than one instance; blank = per-instance memory.
+      - key: REDIS_URL
+        sync: false
 
       - key: REVALIDATE_SECRET
         sync: false
