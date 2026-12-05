@@ -100,7 +100,8 @@ const variantInput = z.object({
   priceAmount: z.number().int().nonnegative(),
   compareAtAmount: z.number().int().nonnegative().nullable().optional(),
   sku: z.string().nullable().optional(),
-  available: z.number().int().nonnegative().default(0),
+  /** Total available across locations. Absent leaves stock as it is (batch-tracked variants). */
+  available: z.number().int().nonnegative().optional(),
   isActive: z.boolean().optional(),
   // Shipping/customs — drives what we declare to the carrier (weight + volumetric billing).
   weightGrams: z.number().int().positive().max(50000).nullable().optional(),
@@ -336,7 +337,8 @@ async function replaceCollectionProducts(collectionId: string, productIds: strin
  * The product form's sellable count for a variant (its total across locations). The difference
  * is applied at the default location as an 'adjust' movement through lib/inventory.ts, so
  * reservations are respected and the ledger records it. A batch-tracked variant refuses a
- * changed figure (InventoryError 'batch_tracked'): its stock moves through receipts.
+ * changed figure (InventoryError 'batch_tracked'): its stock moves through receipts. The routes
+ * skip this when the form sends no `available` (it omits it for batch-tracked variants).
  */
 async function setVariantStock(variantId: string, available: number, actorUserId: string) {
   await db!.transaction((tx) =>
@@ -636,7 +638,7 @@ export async function adminRoutes(app: FastifyInstance) {
           })
           .returning();
         if (!variant) continue;
-        if (loc) await setVariantStock(variant.id, v.available, staffOf(req).userId);
+        if (loc && v.available !== undefined) await setVariantStock(variant.id, v.available, staffOf(req).userId);
       }
       return reply.code(201).send({ id: product.id });
     } catch (err) {
@@ -767,7 +769,7 @@ export async function adminRoutes(app: FastifyInstance) {
               ...stockFieldsOf(v, false),
             })
             .where(eq(schema.variants.id, v.id));
-          if (loc) await setVariantStock(v.id, v.available, staffOf(req).userId);
+          if (loc && v.available !== undefined) await setVariantStock(v.id, v.available, staffOf(req).userId);
         } else {
           const [nv] = await db
             .insert(schema.variants)
@@ -785,7 +787,7 @@ export async function adminRoutes(app: FastifyInstance) {
               ...stockFieldsOf(v, true),
             })
             .returning();
-          if (nv && loc) await setVariantStock(nv.id, v.available, staffOf(req).userId);
+          if (nv && loc && v.available !== undefined) await setVariantStock(nv.id, v.available, staffOf(req).userId);
         }
       }
     } catch (err) {
@@ -2104,7 +2106,12 @@ export async function adminRoutes(app: FastifyInstance) {
   // parcels go, so those keys additionally need settings.payment (owner).
   app.get('/v1/admin/settings', perm('settings.read'), async () => {
     if (!db) return DEFAULT_SETTINGS;
-    const rows = await db.select().from(schema.settings);
+    // Daily reconciliation reports also live in `settings` (reconciliation:<date>); they are not
+    // store config and grow by one row a day, so leave them out.
+    const rows = await db
+      .select()
+      .from(schema.settings)
+      .where(sql`${schema.settings.key} not like 'reconciliation:%'`);
     const map = Object.fromEntries(rows.map((r) => [r.key, r.value as Record<string, unknown>]));
     const [rate] = await db
       .select()

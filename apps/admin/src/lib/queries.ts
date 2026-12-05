@@ -83,8 +83,11 @@ export interface SaveProductVariantInput {
   priceAmount: number;
   compareAtAmount: number | null;
   sku: string | null;
-  /** For a batch-tracked variant, send the loaded figure unchanged: its stock moves only by batch. */
-  available: number;
+  /**
+   * Total available across locations. Omitted for a batch-tracked variant: its stock moves only by
+   * batch, and an omitted figure leaves stock as it is (orders may move it while the form is open).
+   */
+  available?: number;
   isActive: boolean;
   costAmount?: number | null;
   lowStockThreshold?: number | null;

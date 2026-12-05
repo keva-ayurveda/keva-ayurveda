@@ -39,6 +39,7 @@ import {
   storeDayStart,
   toCsv,
   variantTitleOf,
+  withReceiveLine,
   type ImportErrorCode,
   type InventorySettings,
   type MovementKind,
@@ -520,16 +521,20 @@ export async function inventoryAdminRoutes(app: FastifyInstance) {
     const threshold = sql<number>`coalesce(${V.lowStockThreshold}, ${settings.lowStockThreshold}::int)`;
 
     const base: SQL[] = [];
-    if (q) base.push(or(ilike(P.title, likePattern(q)), ilike(V.sku, likePattern(q)))!);
+    if (q) {
+      const like = likePattern(q);
+      base.push(
+        or(ilike(P.title, like), ilike(V.sku, like), ilike(V.option1, like), ilike(V.option2, like), ilike(V.option3, like))!,
+      );
+    }
     if (trackBatches) base.push(eq(V.trackBatches, trackBatches === 'true'));
+    // Low and out (the status filter and the totals) count only what is on sale: active variants
+    // of products that are not archived. The dashboard stock block (admin-reports.ts) uses the same rule.
+    const onSale = sql`(${V.isActive} and ${P.status} <> 'archived')`;
+    const isLow = sql`(${onSale} and ${available} > 0 and ${available} <= ${threshold})`;
+    const isOut = sql`(${onSale} and ${available} <= 0)`;
     const statusCond =
-      status === 'low'
-        ? sql`(${available} > 0 and ${available} <= ${threshold})`
-        : status === 'out'
-          ? sql`${available} <= 0`
-          : status === 'in_stock'
-            ? sql`${available} > 0`
-            : undefined;
+      status === 'low' ? isLow : status === 'out' ? isOut : status === 'in_stock' ? sql`${available} > 0` : undefined;
     const cursorCond = cursor
       ? sql`(${P.title}, ${V.position}, ${V.id}) > (${String(cursor[0])}, ${Number(cursor[1])}::int, ${String(cursor[2])}::uuid)`
       : undefined;
@@ -595,8 +600,8 @@ export async function inventoryAdminRoutes(app: FastifyInstance) {
       .with(lv)
       .select({
         variants: sql<number>`count(*)::int`,
-        lowStock: sql<number>`(count(*) filter (where ${available} > 0 and ${available} <= ${threshold}))::int`,
-        outOfStock: sql<number>`(count(*) filter (where ${available} <= 0))::int`,
+        lowStock: sql<number>`(count(*) filter (where ${isLow}))::int`,
+        outOfStock: sql<number>`(count(*) filter (where ${isOut}))::int`,
         stockValueAmount: sql<string>`coalesce(sum(${onHand}::bigint * coalesce(${V.costAmount}, 0)), 0)::bigint`,
       })
       .from(V)
@@ -713,7 +718,7 @@ export async function inventoryAdminRoutes(app: FastifyInstance) {
               { referenceType: 'receipt', referenceId: receiptId, actorUserId: staff.userId, note },
             );
           } catch (err) {
-            if (err instanceof InventoryError) throw new InventoryError(err.code, { ...err.details, line: index });
+            if (err instanceof InventoryError) throw withReceiveLine(err, index);
             throw err;
           }
           units += line.quantity;

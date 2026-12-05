@@ -289,7 +289,12 @@ export async function checkoutRoutes(app: FastifyInstance) {
 
     if (input.paymentMethod === 'cod') {
       if (!totals.config.codEnabled) return reply.code(422).send({ error: 'cod_disabled' });
-      if (!service.cod) return reply.code(422).send({ error: 'cod_not_serviceable_at_pincode' });
+      if (!service.cod) {
+        // 'fallback' with COD off means the carrier is configured but did not answer: COD may well
+        // be available at this pincode, so say "try again or pay online", not "never here".
+        const error = service.source === 'fallback' ? 'cod_temporarily_unavailable' : 'cod_not_serviceable_at_pincode';
+        return reply.code(422).send({ error });
+      }
       if (totals.totalAmount < totals.config.codMinAmount) {
         return reply.code(422).send({ error: 'cod_under_minimum', minAmount: totals.config.codMinAmount });
       }

@@ -24,6 +24,8 @@ const TABS: { label: string; value: Tab }[] = [
 ];
 
 const DAY_OPTIONS = [30, 60, 90, 180, 365];
+/** The API's ceiling for `withinDays`. */
+const MAX_DAYS = 3650;
 
 const COLS = ['Batch', 'Product', 'Location', 'Expires', 'Time left', 'Units', 'State', ''];
 
@@ -38,11 +40,12 @@ export default function Batches() {
   const { data: settings } = useInventorySettings();
   const { data: locations = [] } = useLocations();
 
-  const rawTab = params.get('tab');
+  // `state` matches the API's parameter; the dashboard links here with ?state=expiring|expired.
+  const rawTab = params.get('state');
   const tab: Tab = isTab(rawTab) ? rawTab : 'expiring';
   const warnDays = settings?.expiryWarningDays ?? 90;
   const daysParam = Number(params.get('days'));
-  const withinDays = Number.isInteger(daysParam) && daysParam > 0 ? daysParam : warnDays;
+  const withinDays = Number.isInteger(daysParam) && daysParam > 0 && daysParam <= MAX_DAYS ? daysParam : warnDays;
   const locationId = params.get('location') ?? '';
   const q = params.get('q') ?? '';
 
@@ -106,7 +109,7 @@ export default function Batches() {
               type="button"
               className={`btn ${tab === t.value ? 'btn-primary' : 'btn-ghost'}`}
               aria-pressed={tab === t.value}
-              onClick={() => setParam('tab', t.value === 'expiring' ? '' : t.value)}
+              onClick={() => setParam('state', t.value === 'expiring' ? '' : t.value)}
             >
               {t.label}
             </button>

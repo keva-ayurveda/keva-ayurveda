@@ -108,6 +108,9 @@ export function normaliseDate(raw: string): string | null {
 
 /** The API's ceiling for one row's quantity. */
 const MAX_QUANTITY = 1_000_000;
+/** The API's longest SKU and batch number; a longer one would fail the whole request. */
+const MAX_SKU = 100;
+const MAX_BATCH = 64;
 
 export type ImportProblem = { line: number; sku: string; message: string };
 
@@ -183,6 +186,10 @@ export function mapImportRows(
       problem('SKU is blank.');
       continue;
     }
+    if (sku.length > MAX_SKU) {
+      problem(`SKU is longer than ${MAX_SKU} characters.`);
+      continue;
+    }
     const qtyText = get(cells, idx.quantity).replace(/,/g, '');
     const min = opts.mode === 'count' ? 0 : 1;
     if (!/^\d+$/.test(qtyText) || Number(qtyText) < min || Number(qtyText) > MAX_QUANTITY) {
@@ -196,6 +203,10 @@ export function mapImportRows(
     const row: ImportRow = { sku, quantity: Number(qtyText) };
 
     const batch = get(cells, idx.batchNumber);
+    if (batch.length > MAX_BATCH) {
+      problem(`Batch number is longer than ${MAX_BATCH} characters.`);
+      continue;
+    }
     if (batch) row.batchNumber = batch;
 
     const mfg = normaliseDate(get(cells, idx.mfgDate));
@@ -247,4 +258,12 @@ export function mapImportRows(
     out.lines.push(line);
   }
   return out;
+}
+
+/**
+ * The CSV line an import error points at. The API's `row` is 1-based over the rows sent (the
+ * header is never sent), so row n is `rows[n - 1]`, which came from `lines[n - 1]`.
+ */
+export function fileLineOf(mapped: Pick<MappedImport, 'lines'>, row: number): number | null {
+  return Number.isInteger(row) && row >= 1 ? (mapped.lines[row - 1] ?? null) : null;
 }

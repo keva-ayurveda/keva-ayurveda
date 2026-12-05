@@ -89,6 +89,15 @@ export class InventoryError extends Error {
   }
 }
 
+/**
+ * A goods-in refusal, tagged with the 0-based index of the receipt line it is about (`line`), so
+ * the admin can mark that line. Location refusals are about the whole receipt and stay untagged.
+ */
+export function withReceiveLine(err: InventoryError, line: number): InventoryError {
+  if (err.code === 'location_not_found' || err.code === 'location_inactive') return err;
+  return new InventoryError(err.code, { ...err.details, line });
+}
+
 // ---------- movement deltas ----------
 
 /**

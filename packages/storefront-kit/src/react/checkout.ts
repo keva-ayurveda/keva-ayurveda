@@ -36,6 +36,8 @@ export function checkoutErrorInfo(err: unknown): CheckoutErrorInfo {
     return m('Cash on Delivery isn’t available right now. Please choose “Pay online” to place your order.', { switchTo: 'prepaid' });
   if (api === 'cod_not_serviceable_at_pincode')
     return m('Cash on Delivery isn’t available for your PIN code. Please choose “Pay online” instead.', { switchTo: 'prepaid' });
+  if (api === 'cod_temporarily_unavailable')
+    return m('We couldn’t confirm Cash on Delivery for your PIN code just now. Please choose “Pay online”, or try again in a few minutes.', { switchTo: 'prepaid' });
   if (api === 'prepaid_unavailable') return m('Online payment isn’t working at the moment. Please choose Cash on Delivery, or try again in a little while.');
   if (api === 'below_minimum_order')
     return m(`Online payment needs an order of at least ${inr(e?.body?.minAmount ?? 100)}. Add another item to your cart, or choose Cash on Delivery.`);

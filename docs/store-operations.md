@@ -95,7 +95,10 @@ figure. Replaying a variant's movements reproduces its levels. Nothing else writ
 ```
 
 A variant's `low_stock_threshold` overrides the store default. Low means
-`0 < available ≤ threshold`; out means `available ≤ 0`.
+`0 < available ≤ threshold`; out means `available ≤ 0`. Low and out are counted only for what is
+on sale: active variants of products that are not archived (draft products count). The same rule
+drives the stock list's `status=low|out` filter and totals and the dashboard's stock block, so the
+dashboard's figures match the list its links open.
 
 ## 2. Inventory API
 
@@ -144,6 +147,10 @@ type InventoryRow = {
 };
 
 // GET /v1/admin/inventory?q=&locationId=&status=all|low|out|in_stock&trackBatches=true|false&cursor=&limit=
+// q matches product title, option values or SKU. With locationId, every figure (rows, levels,
+// nextExpiry, totals) is for that location only. totals cover every variant matching q,
+// locationId and trackBatches across all pages; `status` narrows the rows but not the totals, so
+// the low and out counts stay visible while one of them is selected.
 type InventoryList = {
   items: InventoryRow[]; nextCursor: string | null;
   totals: { variants: number; lowStock: number; outOfStock: number; expiringSoon: number; stockValueAmount: number };
@@ -180,7 +187,8 @@ type InventoryDetail = {
   totals: { onHand: number; available: number; committed: number; unavailable: number };
   levels: Level[];
   batches: Batch[];               // quantity > 0 first, then emptied lots (most recent 20)
-  recentMovements: Movement[];    // newest first, 50
+  recentMovements: Movement[];    // newest first, 50; no cursor: older ones come from
+                                  // GET /movements?variantId= read from the start
 };
 
 // GET /v1/admin/inventory/movements?variantId=&locationId=&kind=&referenceType=&from=&to=&cursor=&limit=
@@ -203,7 +211,9 @@ type ReceiveInput = {
   }>;                                                     // 1–200 lines
 };
 // → { receiptId: string; lines: number; units: number }
-// Errors: batch_required, expiry_required, batch_expired, batch_dates_mismatch, location_inactive
+// Errors: batch_required, expiry_required, batch_expired, batch_dates_mismatch, location_inactive.
+// A refusal about one line carries `line`: its 0-based index in `lines` as sent. Location
+// refusals (location_inactive, location_not_found) are about the whole receipt and carry none.
 
 // POST /v1/admin/inventory/adjust
 type AdjustInput = {
@@ -238,6 +248,8 @@ type ImportInput = {
 };
 // → { applied: number; errors: Array<{ row: number; sku: string; error: string }> }
 // All-or-nothing: any error and nothing is applied (dryRun reports the same errors).
+// `row` is 1-based over `rows` as sent: row n is rows[n - 1]. The CSV header is never sent, so it
+// is not counted; the admin maps row n back to the file line that row came from.
 
 type Location = {
   id: string; name: string; code: string | null; address: Record<string, string> | null;
@@ -254,8 +266,8 @@ As implemented (beyond the shapes above):
 
 - Errors are `{ error: code, ...details }`; 404 for `*_not_found`, 400 for input codes
   (`batch_required`, `expiry_required`, `batch_expired`, `batch_dates_mismatch`, `invalid_date`,
-  `same_location`, `opening_batch_required`, `invalid_cursor`), else 409. A receive error also
-  carries `line` (0-based). Further codes: `unavailable_stock` and `opening_batch_required`
+  `same_location`, `opening_batch_required`, `invalid_cursor`), else 409. A receive error about a
+  line also carries `line` (0-based, see above). Further codes: `unavailable_stock` and `opening_batch_required`
   (PATCH variant, turning tracking on), `batch_number_taken` (PATCH batch), `batch_tracked`
   (product form stock on a tracked variant), `insufficient_committed`, `insufficient_on_hand`.
 - PATCH batch body: `{ batchNumber?, mfgDate?, expiryDate?, supplier?, notes?, unitCostAmount? }`,
@@ -263,14 +275,18 @@ As implemented (beyond the shapes above):
 - Counting a lot to its current figure still writes a zero-delta `count` movement (the count is
   recorded). Opening lots created by turning tracking on write a zero-delta `count` per location.
 - Product form stock (`routes/admin.ts`) sets the variant's total `available` across locations;
-  the difference is an `adjust` at the default location.
+  the difference is an `adjust` at the default location. `available` is optional: absent leaves
+  stock as it is. The admin omits it for batch-tracked variants (their stock moves only by lot), so
+  a save never trips on orders that moved stock while the form was open; a figure sent for one
+  that differs from its current total is refused (409 `batch_tracked`), an equal one is a no-op.
 - `totals.expiringSoon` counts lots (quantity > 0, not expired, expiry within
   `expiryWarningDays`); `stockValueAmount` is Σ on_hand × cost.
 - Recall (`batches/:id/orders`) also lists orders from lots with the same number for the same
   variant at other locations (a lot keeps its number when transferred).
 - Export: one row per lot for batch-tracked variants (the level's figures split across lots),
-  one row per level otherwise. CRLF line ends.
-- Import: SKUs match trimmed and case-insensitive. Row errors (1-based `row`) add
+  one row per level otherwise. CRLF line ends. `Content-Disposition: attachment;
+  filename="inventory-<IST date>.csv"`, exposed to the admin's origin through CORS.
+- Import: SKUs match trimmed and case-insensitive. Row errors (1-based `row`, header not counted) add
   `unknown_sku`, `ambiguous_sku`, `invalid_quantity`, `duplicate_row` (same SKU and lot twice);
   `applied` is 0 whenever anything is rolled back, dry run included.
 
@@ -385,6 +401,11 @@ type ReportSummary = {
 
 Sessions and traffic come from PostHog and are not part of this endpoint. Figures must match
 the database within 1%.
+
+`stock` uses the §1 low/out rule (active variants of products that are not archived) and the
+batch states of `GET /inventory/batches`. The admin dashboard links each figure to the list
+holding the same set: `/inventory?status=low|out` and `/inventory/batches?state=expiring|expired`
+(both pages read those parameters on load).
 
 ## 6. Returns and payments
 

@@ -224,6 +224,7 @@ export type TransferInput = {
   note?: string;
 };
 
+/** The API also takes `notes` and `unitCostAmount`; this screen edits the fields below. */
 export type UpdateBatchInput = {
   batchNumber?: string;
   mfgDate?: string | null;
@@ -268,6 +269,7 @@ export type ImportInput = {
 
 export type ImportResult = {
   applied: number;
+  /** `row` is 1-based: the position in the `rows` sent (the CSV header is not sent, so not counted). */
   errors: Array<{ row: number; sku: string; error: string }>;
 };
 
@@ -304,6 +306,10 @@ export type LocationInput = {
 export const SEARCH_MAX = 100;
 export const RECEIVE_MAX_LINES = 200;
 export const IMPORT_MAX_ROWS = 2000;
+/** Text lengths the API accepts (longer is refused as `invalid`). */
+export const BATCH_NUMBER_MAX = 64;
+export const SUPPLIER_MAX = 120;
+export const NOTE_MAX = 500;
 const PAGE = 50;
 
 // ---------- errors ----------
@@ -333,14 +339,15 @@ export function parseApiError(e: unknown): {
 const ERROR_MESSAGES: Record<string, string> = {
   batch_required: 'This variant is batch-tracked. Choose or enter a batch.',
   expiry_required: 'Enter an expiry date for this batch.',
-  batch_expired: 'That batch is already past its expiry date, so it cannot be received.',
+  batch_expired:
+    'That batch is past its expiry date. An expired batch cannot be received, added to, counted or have its dates changed; write its units off instead.',
   batch_dates_mismatch:
     'A batch with this number already exists at this location with different dates. Use the same manufacture and expiry dates, or a different batch number.',
   location_inactive: 'That location is inactive. Reactivate it or choose another location.',
   insufficient_available:
     'There are not enough available units for this. Committed and unavailable units cannot be used.',
   insufficient_unavailable:
-    'There are not enough unavailable units to write off. Only units already marked damaged or expired can be written off.',
+    'Not enough units are marked unavailable (damaged or expired). Only those units can be written off, and a count cannot go below them.',
   same_location: 'Choose a destination that is different from the source location.',
   batches_hold_stock: 'Batch tracking cannot be turned off while any batch still holds units.',
   opening_batch_required:
@@ -352,8 +359,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   code_taken: 'Another location already uses this code.',
   batch_number_taken: 'Another batch of this variant at this location already uses that number.',
   unknown_sku: 'No variant has this SKU.',
-  sku_not_found: 'No variant has this SKU.',
-  duplicate_sku: 'This SKU appears more than once in the file.',
+  ambiguous_sku: 'More than one variant has this SKU (ignoring upper and lower case). Make the SKUs unique first.',
   invalid_quantity: 'The quantity is not a valid number for this mode.',
   invalid_date:
     'A date was not accepted. Use real dates; the manufacture date cannot be in the future or after the expiry date.',
@@ -367,7 +373,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   location_not_found: 'That location no longer exists.',
   batch_not_found: 'That batch no longer exists.',
   invalid: 'Some of the values were not accepted. Check the form and try again.',
-  invalid_input: 'Some of the values were not accepted. Check the form and try again.',
+  invalid_cursor: 'The list changed while loading more. Reload the page.',
   'query too long': `Search text can be at most ${SEARCH_MAX} characters.`,
   unauthorized: 'Your session has ended. Sign in again.',
   MFA_REQUIRED: 'Complete two-factor sign-in, then try again.',

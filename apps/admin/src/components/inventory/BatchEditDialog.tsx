@@ -1,6 +1,8 @@
 import { useId, useState } from 'react';
 import {
+  BATCH_NUMBER_MAX,
   inventoryErrorMessage,
+  SUPPLIER_MAX,
   useInventorySettings,
   useUpdateBatch,
   type Batch,
@@ -30,6 +32,8 @@ export default function BatchEditDialog({
   const [expiryDate, setExpiryDate] = useState(batch.expiryDate ?? '');
   const [supplier, setSupplier] = useState(batch.supplier ?? '');
   const [err, setErr] = useState('');
+  // The API refuses date changes once the expiry job has moved the lot (expiredAt set).
+  const datesLocked = !!batch.expiredAt;
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -68,6 +72,7 @@ export default function BatchEditDialog({
         <p className="muted inv-dialog-help">
           For fixing a typo or a wrong date. {batch.locationName} holds {batch.quantity} unit{batch.quantity === 1 ? '' : 's'} of
           this batch.
+          {datesLocked && ' Its dates cannot change: the batch has already been expired.'}
         </p>
         {err && (
           <div className="err" role="alert">
@@ -80,7 +85,7 @@ export default function BatchEditDialog({
             id={`${id}-num`}
             className="input"
             value={batchNumber}
-            maxLength={100}
+            maxLength={BATCH_NUMBER_MAX}
             onChange={(e) => setBatchNumber(e.target.value)}
             autoFocus
             required
@@ -95,6 +100,7 @@ export default function BatchEditDialog({
               type="date"
               max={todayIst()}
               value={mfgDate}
+              disabled={datesLocked}
               onChange={(e) => setMfgDate(e.target.value)}
             />
           </div>
@@ -106,6 +112,7 @@ export default function BatchEditDialog({
               type="date"
               min={mfgDate || undefined}
               value={expiryDate}
+              disabled={datesLocked}
               onChange={(e) => setExpiryDate(e.target.value)}
             />
           </div>
@@ -116,7 +123,7 @@ export default function BatchEditDialog({
             id={`${id}-sup`}
             className="input"
             value={supplier}
-            maxLength={200}
+            maxLength={SUPPLIER_MAX}
             onChange={(e) => setSupplier(e.target.value)}
           />
         </div>

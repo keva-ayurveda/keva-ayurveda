@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
+  BATCH_NUMBER_MAX,
   inventoryErrorMessage,
   parseApiError,
   useInventoryDetail,
@@ -533,7 +534,7 @@ function SettingsPanel({
                   id={`${id}-ob`}
                   className="input"
                   value={openingBatch}
-                  maxLength={100}
+                  maxLength={BATCH_NUMBER_MAX}
                   onChange={(e) => setOpeningBatch(e.target.value)}
                   required
                 />

@@ -178,7 +178,7 @@ export default function Inventory() {
           label="Expiring soon"
           value={totals ? qty(totals.expiringSoon) : null}
           tone={totals && totals.expiringSoon > 0 ? 'low' : undefined}
-          to="/inventory/batches"
+          to={`/inventory/batches${locationId ? `?location=${encodeURIComponent(locationId)}` : ''}`}
         />
         <Stat label="Stock value" value={totals ? inrWhole(totals.stockValueAmount) : null} />
       </div>

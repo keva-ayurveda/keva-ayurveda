@@ -1,9 +1,12 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
+  BATCH_NUMBER_MAX,
   inventoryErrorMessage,
+  NOTE_MAX,
   parseApiError,
   RECEIVE_MAX_LINES,
+  SUPPLIER_MAX,
   useInventoryDetail,
   useInventorySettings,
   useLocations,
@@ -210,12 +213,12 @@ export default function ReceiveStock() {
         },
         onError: (e2) => {
           const message = inventoryErrorMessage(e2);
-          // Point at the line when the API says which one it refused.
+          // Point at the line the API refused: `line` is its 0-based index in the lines sent, which
+          // are these lines in order. (A variant can be on several lines, one per lot, so the
+          // variant id alone cannot say which.) Location refusals carry no line.
           const { body } = parseApiError(e2);
-          const vid = typeof body?.variantId === 'string' ? body.variantId : null;
-          const idx = typeof body?.line === 'number' ? body.line : typeof body?.index === 'number' ? body.index : null;
-          const target =
-            (vid && lines.find((l) => l.variant.variantId === vid)) || (idx !== null ? lines[idx] : undefined);
+          const idx = typeof body?.line === 'number' ? body.line : null;
+          const target = idx !== null ? lines[idx] : undefined;
           if (target) setLineErrors({ [target.key]: [message] });
           setErr(target ? `${message} See the line marked below.` : message);
         },
@@ -279,7 +282,7 @@ export default function ReceiveStock() {
                 id={`${id}-sup`}
                 className="input"
                 value={supplier}
-                maxLength={200}
+                maxLength={SUPPLIER_MAX}
                 onChange={(e) => setSupplier(e.target.value)}
               />
             </div>
@@ -296,7 +299,7 @@ export default function ReceiveStock() {
           </div>
           <div className="field" style={{ marginBottom: 0 }}>
             <label htmlFor={`${id}-note`}>Note (optional)</label>
-            <textarea id={`${id}-note`} rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
+            <textarea id={`${id}-note`} rows={2} maxLength={NOTE_MAX} value={note} onChange={(e) => setNote(e.target.value)} />
           </div>
         </div>
 
@@ -403,7 +406,7 @@ export default function ReceiveStock() {
                                   className="input inv-in-batch"
                                   aria-label={`Batch number for ${name}, line ${i + 1}`}
                                   aria-describedby={described}
-                                  maxLength={100}
+                                  maxLength={BATCH_NUMBER_MAX}
                                   value={l.batchNumber}
                                   onChange={(e) => patch(l.key, { batchNumber: e.target.value })}
                                 />

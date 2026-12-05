@@ -3,8 +3,5 @@
   "compilerOptions": {
     "types": ["node"]
   },
-  "include": ["src/**/*.ts"],
-  // seed.ts predates this typecheck and has noUncheckedIndexedAccess errors (`.returning()` rows
-  // used without a check). Remove this exclude once it is fixed.
-  "exclude": ["src/seed.ts"]
+  "include": ["src/**/*.ts"]
 }

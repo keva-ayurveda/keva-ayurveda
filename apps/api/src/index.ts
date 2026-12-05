@@ -126,6 +126,8 @@ await app.register(cors, {
   origin: [...corsOrigins(), ...devLanOrigins],
   credentials: true,
   allowedHeaders: ['authorization', 'content-type', 'x-cart-token', 'idempotency-key'],
+  // The admin reads the file name of a CSV export (GET /v1/admin/inventory/export).
+  exposedHeaders: ['content-disposition'],
 });
 // The MCP service is exempt: every shopper's assistant reaches the API from its one server IP, so
 // a per-IP cap here would throttle all of them together. It enforces its own per-shopper,

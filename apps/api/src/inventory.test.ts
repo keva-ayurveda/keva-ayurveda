@@ -41,6 +41,7 @@ import {
   storeDayStart,
   toCsv,
   variantTitleOf,
+  withReceiveLine,
   type MovementKind,
   type StockFigures,
 } from './lib/inventory-rules';
@@ -502,6 +503,20 @@ test('inventory errors map to 400, 404 or 409', () => {
   const err = new InventoryError('insufficient_available', { available: 2 });
   assert.equal(err.status, 409);
   assert.deepEqual(err.body(), { error: 'insufficient_available', available: 2 });
+});
+
+test('a goods-in refusal names the 0-based line it is about; location refusals name none', () => {
+  const lineErr = withReceiveLine(new InventoryError('batch_required', { variantId: 'v1' }), 2);
+  assert.equal(lineErr.status, 400);
+  assert.deepEqual(lineErr.body(), { error: 'batch_required', variantId: 'v1', line: 2 });
+  assert.deepEqual(withReceiveLine(new InventoryError('batch_dates_mismatch', { batchNumber: 'L1' }), 0).body(), {
+    error: 'batch_dates_mismatch',
+    batchNumber: 'L1',
+    line: 0,
+  });
+  const inactive = new InventoryError('location_inactive', { locationId: 'l1' });
+  assert.equal(withReceiveLine(inactive, 3), inactive);
+  assert.deepEqual(withReceiveLine(new InventoryError('location_not_found'), 1).body(), { error: 'location_not_found' });
 });
 
 test('the inventory API has every contract endpoint with its permission', async () => {

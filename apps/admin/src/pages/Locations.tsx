@@ -238,6 +238,10 @@ function LocationDialog({
     const n = name.trim();
     if (!n) return setErr('Enter a name for the location.');
     const c = code.trim();
+    // Same rule as the API (otherwise refused as `invalid`).
+    if (c && !/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(c)) {
+      return setErr('The code can use letters, digits, - and _ only, and must start with a letter or digit.');
+    }
     const cleaned: Record<string, string> = {};
     // Keep keys this form does not edit, so saving never drops address data set elsewhere.
     for (const [k, v] of Object.entries(address)) if (v && v.trim()) cleaned[k] = v.trim();

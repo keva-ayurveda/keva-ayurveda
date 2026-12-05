@@ -43,7 +43,7 @@ interface VRow {
   lowStockThreshold: number | null;
   /** Stock moves only by batch, on the inventory page; the form shows it read-only. */
   trackBatches: boolean;
-  /** Stock as loaded. A batch-tracked variant sends this back unchanged. */
+  /** Stock as loaded, shown read-only for a batch-tracked variant (which sends no figure). */
   loadedAvailable: number | null;
 }
 
@@ -503,8 +503,9 @@ export default function ProductForm() {
         priceAmount: Math.round(Number(r.price) * 100),
         compareAtAmount: r.compareAt ? Math.round(Number(r.compareAt) * 100) : null,
         sku: r.sku || null,
-        // A batch-tracked variant's stock moves only by batch, so the loaded figure goes back as-is.
-        available: r.trackBatches ? (r.loadedAvailable ?? 0) : Number(r.available) || 0,
+        // A batch-tracked variant's stock moves only by batch: no figure is sent, so stock stays as
+        // it is even if orders moved it while the form was open.
+        available: r.trackBatches ? undefined : Number(r.available) || 0,
         isActive: r.isActive,
         costAmount: r.cost.trim() ? Math.round(Number(r.cost) * 100) : null,
         lowStockThreshold: r.lowStockThreshold,

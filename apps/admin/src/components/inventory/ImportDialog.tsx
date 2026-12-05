@@ -8,7 +8,7 @@ import {
   type Location,
 } from '../../lib/inventory-api';
 import Dialog from './Dialog';
-import { mapImportRows, parseCsv, type MappedImport } from './csv';
+import { fileLineOf, mapImportRows, parseCsv, type MappedImport } from './csv';
 import { fmtDate, inr, qty } from './format';
 
 type Mode = 'count' | 'receive';
@@ -112,13 +112,10 @@ export default function ImportDialog({
     );
   }
 
-  /** The API's `row` is an index into the rows sent; find the CSV line it came from by SKU. */
-  function csvLine(row: number, sku: string): string {
-    if (!mapped) return String(row);
-    for (const i of [row - 1, row]) {
-      if (mapped.rows[i]?.sku === sku) return String(mapped.lines[i]);
-    }
-    return `row ${row}`;
+  /** The CSV line an error's `row` (1-based over the rows sent) came from. */
+  function csvLine(row: number): string {
+    const line = mapped ? fileLineOf(mapped, row) : null;
+    return line === null ? `row ${row}` : String(line);
   }
 
   const busy = importer.isPending;
@@ -280,7 +277,7 @@ export default function ImportDialog({
           </p>
           <ProblemTable
             rows={check.errors.slice(0, SHOWN_PROBLEMS).map((e) => ({
-              line: csvLine(e.row, e.sku),
+              line: csvLine(e.row),
               sku: e.sku,
               message: describeCode(e.error),
             }))}
