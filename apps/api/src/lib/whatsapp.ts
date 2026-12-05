@@ -60,6 +60,8 @@ export interface SendTemplateInput {
    * ends in a variable — passing it to a static-URL button is rejected with code 132000.
    */
   buttonUrlParam?: string;
+  /** Aborts the request, e.g. to stay inside the Supabase Send SMS hook's 5 s budget. */
+  signal?: AbortSignal;
 }
 
 export interface SendTemplateResult {
@@ -160,6 +162,7 @@ export async function sendTemplate(input: SendTemplateInput): Promise<SendTempla
       authorization: `Bearer ${token}`,
       'content-type': 'application/json',
     },
+    signal: input.signal,
     body: JSON.stringify({
       messaging_product: 'whatsapp',
       recipient_type: 'individual',

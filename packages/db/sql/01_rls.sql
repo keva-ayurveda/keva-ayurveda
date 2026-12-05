@@ -166,6 +166,10 @@ create policy settings_staff on public.settings for select using (public.is_staf
 alter table public.feature_flags enable row level security;
 drop policy if exists feature_flags_read on public.feature_flags;
 create policy feature_flags_read on public.feature_flags for select using (true);
+
+-- otp_channel: which channel (WhatsApp or SMS) a phone gets its sign-in code on. API-only: RLS on and
+-- no policy, so anon and customers can neither read which phones exist nor steer another phone's codes.
+alter table public.otp_channel enable row level security;
 drop policy if exists audit_staff on public.audit_log;
 create policy audit_staff on public.audit_log for select using (public.is_staff());
 

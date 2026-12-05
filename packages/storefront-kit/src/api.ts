@@ -367,7 +367,15 @@ export function createStoreApi(config: StoreApiConfig) {
     get: (slug: string) => request<Article>(`/v1/articles/${encodeURIComponent(slug)}`),
   };
 
-  return { request, mediaUrl, cart, checkout, orders, account, wishlist, reviews, newsletter, pages, journal };
+  const auth = {
+    /** Which channels can deliver a phone sign-in code right now. Neither: offer email and Google only. */
+    channels: () => request<{ whatsapp: boolean; sms: boolean }>('/v1/auth/channels'),
+    /** Send this phone's next code by SMS ("Didn't get it on WhatsApp?"). Always resolves `{ok:true}`. */
+    otpChannel: (phone: string, channel: 'sms') =>
+      request<{ ok: boolean }>('/v1/auth/otp-channel', { body: { phone, channel } }),
+  };
+
+  return { request, mediaUrl, cart, checkout, orders, account, wishlist, reviews, newsletter, pages, journal, auth };
 }
 
 export type StoreApi = ReturnType<typeof createStoreApi>;
