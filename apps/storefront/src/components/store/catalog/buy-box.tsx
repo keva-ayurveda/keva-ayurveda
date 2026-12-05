@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useId, useMemo, useState } from "react";
-import { ArrowRight, CircleAlert, CircleCheck, LoaderCircle, Minus, Plus, ShoppingBag } from "lucide-react";
+import { ArrowRight, CircleAlert, CircleCheck, LoaderCircle, Minus, Plus, ShoppingCartPlus } from "lucide-react";
 import { getVariantStock, stockMessage } from "@store/storefront-kit";
 import { useCart } from "@store/storefront-kit/react";
 import { cn } from "@/lib/cn";
@@ -251,7 +251,7 @@ export function BuyBox({
           {status.kind === "adding" ? (
             <LoaderCircle aria-hidden className="size-5 animate-spin motion-reduce:animate-none" />
           ) : (
-            <ShoppingBag aria-hidden className="size-5" strokeWidth={1.8} />
+            <ShoppingCartPlus aria-hidden className="size-5" strokeWidth={1.8} />
           )}
           {status.kind === "adding" ? "Adding…" : available ? "Add to cart" : "Out of stock"}
         </button>

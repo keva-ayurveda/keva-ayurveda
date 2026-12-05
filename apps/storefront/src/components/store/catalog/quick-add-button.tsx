@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Popover } from "@base-ui/react/popover";
-import { Check, CircleAlert, LoaderCircle, ShoppingBag } from "lucide-react";
+import { Check, CircleAlert, LoaderCircle, ShoppingCartPlus } from "lucide-react";
 import { stockMessage } from "@store/storefront-kit";
 import { useCart } from "@store/storefront-kit/react";
 import type { CardVariant } from "@/lib/catalog";
@@ -118,7 +118,7 @@ export function QuickAddButton({
     ) : status === "error" && !open ? (
       <CircleAlert aria-hidden className="size-5" strokeWidth={1.8} />
     ) : (
-      <ShoppingBag aria-hidden className="size-5" strokeWidth={1.8} />
+      <ShoppingCartPlus aria-hidden className="size-[22px]" strokeWidth={2} />
     );
 
   return (
@@ -197,7 +197,7 @@ export function QuickAddButton({
                               {busy ? (
                                 <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" strokeWidth={1.8} />
                               ) : can ? (
-                                <ShoppingBag className="size-4 text-gold-700" strokeWidth={1.8} />
+                                <ShoppingCartPlus className="size-4 text-gold-700" strokeWidth={1.8} />
                               ) : null}
                             </span>
                           </span>

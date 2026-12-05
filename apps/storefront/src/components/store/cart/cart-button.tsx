@@ -1,6 +1,6 @@
 "use client";
 
-import { ShoppingBag } from "lucide-react";
+import { ShoppingCart } from "lucide-react";
 import { useCart } from "@store/storefront-kit/react";
 import { cn } from "@/lib/cn";
 
@@ -20,7 +20,7 @@ export function CartButton({ className }: { className?: string }) {
         className,
       )}
     >
-      <ShoppingBag aria-hidden className="size-5" strokeWidth={1.7} />
+      <ShoppingCart aria-hidden className="size-5" strokeWidth={1.7} />
       {count > 0 && (
         <span
           aria-hidden

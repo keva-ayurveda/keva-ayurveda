@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { ArrowRight, ShoppingBag } from "lucide-react";
+import { ArrowRight, ShoppingCart } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 /** Nothing in the cart yet: say so kindly and point to the shop. */
@@ -18,7 +18,7 @@ export function EmptyCart({
   return (
     <div className={cn("flex flex-col items-center px-6 py-12 text-center", className)}>
       <span className="grid size-16 place-items-center rounded-full bg-sage-100 text-gold-700">
-        <ShoppingBag aria-hidden className="size-7" strokeWidth={1.5} />
+        <ShoppingCart aria-hidden className="size-7" strokeWidth={1.5} />
       </span>
       <p className="mt-5 font-display text-xl font-medium text-forest-950">{title}</p>
       <p className="mt-2 max-w-xs text-sm leading-relaxed text-ink-soft">{children}</p>
