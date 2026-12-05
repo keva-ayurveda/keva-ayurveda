@@ -1,94 +1,93 @@
 /*
-  brand-theme.css: the admin's per-client theme
-  ==============================================
+  Keva: admin theme. Copy to apps/admin/public/brand-theme.css in the Keva client repo.
+  Written against the commerce-engine admin token contract (see the engine's default
+  public/brand-theme.css and docs/CLIENT-SETUP.md, "Theme the admin").
 
-  The engine ships this file with comments only, so the admin uses its default look. A client repo
-  replaces it, like public/brand-logo.svg. Keep your own copy if an engine merge conflicts here.
+  Storefront palette used: ivory #ECF4E8, cream #E1EFDB, sage #93DA97, forest #0D1F17 (950),
+  olive #5E8F36 (500) / #3C6B22 (700), clay #3F5547. Fonts: Outfit (display), Work Sans (body).
 
-  HOW IT WINS
-  index.html loads this file as a plain stylesheet (not bundled). The engine keeps its default
-  tokens in a cascade layer (`@layer theme` in src/admin.css), and an unlayered rule always beats a
-  layered one, so this file wins in `vite dev` and in the build alike. Write your values in
-  `:root:root { }`. The doubled selector out-ranks the engine's `:root` on specificity too, which
-  keeps the theme working even if an engine change ever moves a token out of the layer.
+  Mapping decisions:
+  - Sidebar, login and boot screens: forest 950. Its accent (active bar, sign-out, spinner) is
+    sage, the only brand green bright enough to read on forest.
+  - Page: a lighter green-ivory than the storefront's ivory (#F4F8F1), so long tables stay calm;
+    cards, inputs and menus stay white. Ivory #ECF4E8 is the chip/pill/hover fill.
+  - Accent: olive 700 #3C6B22. Olive 500 fails white-on-accent (3.85:1), so it is used only for
+    chart marks, where 3:1 is the bar.
+  - Success is teal (#0E6F66), not green, so "Active"/"Paid" badges never read as the olive brand
+    accent. Warning is an AA amber; danger a clear red.
 
-  Only the tokens below are a supported contract. Engine class names can change between releases.
+  WCAG 2.x contrast, AA thresholds: 4.5:1 for text, 3:1 for UI marks. Washes are composited over
+  white at the token's mix (accent 10%, success 13%, warning 10%, danger 12%); sidebar washes
+  over forest (hover 5%, active 8%, search 4%).
 
-  FONTS
-  To change fonts, put an @import at the very top of the file, before any other rule, and set
-  --sans and --display. The admin's Content-Security-Policy allows Google Fonts
-  (fonts.googleapis.com / fonts.gstatic.com) and fonts served from the admin's own origin.
-
-  EXAMPLE
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
-    :root:root {
-      --accent: #1D4ED8; --accent-hover: #1E40AF;
-      --sidebar: #0F172A;
-      --sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    }
-
-  CHECK CONTRAST (WCAG AA): --ink and --muted on --paper and --surface at 4.5:1 or more,
-  --on-accent on --accent at 4.5:1, --sidebar-text / --sidebar-link / --sidebar-text-muted on
-  --sidebar at 4.5:1, and --chart-1 on --surface at 3:1.
-
-  EVERY TOKEN, WITH ITS ENGINE DEFAULT
-  ------------------------------------
-  Base palette
-    --paper            #FAFAF9   page background, table header row
-    --surface          #FFFFFF   cards, inputs, menus, dialogs
-    --sand             #F1ECE3   chips, pills, segmented control, skeleton base, hover fills
-    --border           #D6D3D1   solid borders on form controls, menus and groups
-    --ink              #1C1917   text; also the base of hairlines, neutral washes and shadows
-    --muted            #6b6459   secondary text and labels
-    --accent           #A16207   primary buttons, links, selection, focus ring, active states
-    --accent-hover     #845009   primary button hover
-    --on-accent        #FFFFFF   text and icons on an accent fill
-    --on-ink           #FFFFFF   text and icons on an ink fill (checked boxes, image overlays)
-    --success          #3F7D5A   live, paid, in stock, read
-    --danger           #DC2626   failed, out of stock, destructive actions
-    --warning          #A16207   needs attention: pending/draft badges, low stock, notices
-    --info             var(--accent)   in flight / for information: delivered badge, callouts
-
-  Surfaces with a tint of their own
-    --row-hover        #FBF8F2   table row and feed row hover
-    --skel-shine       #F8F5EF   highlight that sweeps across loading skeletons
-    --scrim            rgba(12,10,9,.5)   backdrop behind dialogs and the search palette
-
-  Sidebar (also the login and boot screens)
-    --sidebar             #151210   background
-    --sidebar-text        #B9AE9C   default text
-    --sidebar-text-strong #F1EADD   wordmark, hovered search; base of the sidebar hairlines
-    --sidebar-text-muted  #7E7365   signed-in footer, shortcut hints, boot caption
-    --sidebar-link        #9C917F   nav links and the search button at rest
-    --sidebar-link-hover  #EDE4D5   nav link on hover
-    --sidebar-link-active #F7F1E6   current page's nav link
-    --sidebar-accent      var(--accent)   active-link bar, footer links, login glow, boot spinner
-    --sidebar-overlay     #FFFFFF   hover/active washes (mixed at 4-20%); dark on a light sidebar
-
-  Charts (dashboard)
-    --chart-1          var(--accent)         the data series: line, area, columns, meters, ranks
-    --chart-1-hover    var(--accent-hover)   hovered column
-
-  Browser UI
-    --theme-color      var(--sidebar)   copied into <meta name="theme-color"> at startup
-
-  Fonts
-    --sans             'Montserrat', system sans   body and UI text
-    --display          'Maven Pro', system sans    page titles and section headings
-
-  Shadows (the scale is tinted by --shadow)
-    --shadow           var(--ink)
-    --sh-xs --sh-sm --sh-md --sh-lg --sh-menu   built from --shadow; rarely worth overriding
-    --sh-dialog        0 24px 64px rgba(0,0,0,.35)   dialogs and the search palette
-    --sh-login         0 32px 80px rgba(0,0,0,.5), 0 2px 8px rgba(0,0,0,.3)   login card
-
-  Derived. These follow the base colours, so you normally leave them alone:
-    --line (ink 12%), --line-soft (ink 7%), --ink-soft (ink 62%),
-    --accent-wash (accent 10%), --warning-wash (warning 10%), --info-wash (info 10%),
-    --success-wash (success 13%), --danger-wash (danger 12%), --chart-track (chart-1 10%)
-
-  Not themed on purpose: product-colour swatches (they show the product's real colour), the MFA QR
-  code's white quiet zone, the printed shipping label, the Google-style search preview, and the
-  fixed content hues in the rich-text colour menu. Its Ink, Slate and Accent swatches read
-  --ink, --muted and --accent.
+  --ink on --paper                           #0D1F17 on #F4F8F1  15.95:1  AA (needs 4.5:1)
+  --ink on --surface                         #0D1F17 on #FFFFFF  17.14:1  AA (needs 4.5:1)
+  --muted on --paper                         #3F5547 on #F4F8F1   7.51:1  AA (needs 4.5:1)
+  --muted on --surface                       #3F5547 on #FFFFFF   8.07:1  AA (needs 4.5:1)
+  --muted on --sand (chips, filters)         #3F5547 on #ECF4E8   7.18:1  AA (needs 4.5:1)
+  --on-accent #FFF on --accent               #FFFFFF on #3C6B22   6.33:1  AA (needs 4.5:1)
+  --on-accent #FFF on --accent-hover         #FFFFFF on #2F561A   8.51:1  AA (needs 4.5:1)
+  --accent text on --surface                 #3C6B22 on #FFFFFF   6.33:1  AA (needs 4.5:1)
+  --accent text on --paper                   #3C6B22 on #F4F8F1   5.89:1  AA (needs 4.5:1)
+  --accent on --accent-wash (over surface)   #3C6B22 on #ECF0E9   5.49:1  AA (needs 4.5:1)
+  --success on --success-wash                #0E6F66 on #E0ECEB   4.98:1  AA (needs 4.5:1)
+  --warning on --warning-wash                #8F5906 on #F4EEE6   5.06:1  AA (needs 4.5:1)
+  --danger on --danger-wash                  #B91C1C on #F7E4E4   5.29:1  AA (needs 4.5:1)
+  --danger on --surface                      #B91C1C on #FFFFFF   6.47:1  AA (needs 4.5:1)
+  --chart-1 marks on --surface (UI)          #5E8F36 on #FFFFFF   3.85:1  AA (needs 3:1)
+  --accent focus ring on --paper (UI)        #3C6B22 on #F4F8F1   5.89:1  AA (needs 3:1)
+  --sidebar-text on --sidebar                #B9CCBE on #0D1F17  10.15:1  AA (needs 4.5:1)
+  --sidebar-text-strong on --sidebar         #ECF4E8 on #0D1F17  15.24:1  AA (needs 4.5:1)
+  --sidebar-text-muted on --sidebar          #8FA597 on #0D1F17   6.53:1  AA (needs 4.5:1)
+  --sidebar-link on --sidebar                #A9BFAF on #0D1F17   8.78:1  AA (needs 4.5:1)
+  --sidebar-link-hover on hover wash (5%)    #E1EFDB on #192A23  12.58:1  AA (needs 4.5:1)
+  --sidebar-link-active on active wash (8%)  #F4F9F1 on #20312A  12.82:1  AA (needs 4.5:1)
+  --sidebar-link on search field (4%)        #A9BFAF on #172820   7.91:1  AA (needs 4.5:1)
+  --sidebar-accent on --sidebar              #93DA97 on #0D1F17  10.38:1  AA (needs 4.5:1)
 */
+/* Fonts: must stay the first rule in the file (comments may precede it). */
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@500..700&family=Work+Sans:wght@400;500;600;700&display=swap');
+
+:root:root {
+  /* base palette */
+  --paper: #F4F8F1;
+  --surface: #FFFFFF;
+  --sand: #ECF4E8;
+  --border: #C9D6CC;
+  --ink: #0D1F17;
+  --muted: #3F5547;
+  --accent: #3C6B22;
+  --accent-hover: #2F561A;
+  --on-accent: #FFFFFF;
+  --on-ink: #FFFFFF;
+  --success: #0E6F66;
+  --danger: #B91C1C;
+  --warning: #8F5906;
+  /* --info follows --accent (delivered badge, callouts in olive) */
+
+  /* tinted surfaces */
+  --row-hover: #F6FAF3;
+  --skel-shine: #F5F9F2;
+  --scrim: rgba(13, 31, 23, .5);
+
+  /* sidebar, login, boot */
+  --sidebar: #0D1F17;
+  --sidebar-text: #B9CCBE;
+  --sidebar-text-strong: #ECF4E8;
+  --sidebar-text-muted: #8FA597;
+  --sidebar-link: #A9BFAF;
+  --sidebar-link-hover: #E1EFDB;
+  --sidebar-link-active: #F4F9F1;
+  --sidebar-accent: #93DA97;
+  /* --sidebar-overlay stays white: the sidebar is dark */
+
+  /* charts */
+  --chart-1: #5E8F36;
+  --chart-1-hover: #3C6B22;
+
+  /* browser UI follows --sidebar (forest) by default */
+
+  /* fonts */
+  --sans: 'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --display: 'Outfit', 'Work Sans', -apple-system, sans-serif;
+}
