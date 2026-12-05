@@ -287,7 +287,7 @@ The schema must also reject a flow without a `start` node.
 
 **What to implement**
 - **Flag** `whatsapp_bot` (off by default).
-- **Migration `0005_whatsapp_bot`** (`pnpm db:generate --name whatsapp_bot`), plus the flag's seed INSERT copied
+- **Migration `0006_whatsapp_bot`** (`pnpm db:generate --name whatsapp_bot`), plus the flag's seed INSERT copied
   from 0004. Three tables, all API-only RLS with no policies (the answers hold health concerns), added to
   `01_rls.sql`:
   - **`wa_sessions`**: `userId` text primary key (the BSUID), `phone` text null, `name` text null, `node` text,
@@ -415,8 +415,7 @@ The schema must also reject a flow without a `start` node.
    - `notifyOrderEvent` returns `outcome:'skipped'` with reason `event_disabled` when the event isn't in the list.
    - Add a toggle list in Admin → Settings, behind `settings.manage`.
 4. **STOP works for guests.**
-   - Add table `whatsapp_opt_outs (phone text primary key, optedOutAt, source)` to migration 0005 (or 0006 if 0005 has
-     shipped), API-only RLS, keyed by `normalizePhone`.
+   - Add table `whatsapp_opt_outs (phone text primary key, optedOutAt, source)` to the next free migration after 0006, API-only RLS, keyed by `normalizePhone`.
    - `applyOptOut` also upserts here.
    - `notifyOrderEvent` checks it before sending.
    - A "START" keyword removes the row. Add `OPT_IN_KEYWORDS`.
@@ -458,7 +457,7 @@ The schema must also reject a flow without a `start` node.
 - Put Keva's wording in `docs/whatsapp-templates.md`.
 - Store message text in logs.
 
-## Phase 6: WhatsApp login codes (engine)
+## Phase 6: WhatsApp login codes (engine) (done 2026-12-06, engine `b89965d`)
 
 > **How this serves the primary goal:** sign-in codes arrive on the same WhatsApp number. A customer without WhatsApp
 > still gets a code.
@@ -522,7 +521,7 @@ The schema must also reject a flow without a `start` node.
 - Use `user.phone` from the hook payload.
 - Use a utility or marketing template for codes.
 
-## Phase 7: Keva sign-in and account pages (client repo)
+## Phase 7: Keva sign-in and account pages (client repo) (done 2026-12-06, Keva `2331268`)
 
 > **How this serves the primary goal:** Keva has no login today, so this phase gives customers the place where they
 > sign in with a WhatsApp code and see their orders.
