@@ -117,7 +117,8 @@ function Section({ step, title, children }: { step: number; title: string; child
   );
 }
 
-function PinStatus({ pin, city }: { pin: PinCheck; city: string }) {
+/** `codOffered`: false while the store has COD switched off, so the PIN check doesn't advertise it. */
+function PinStatus({ pin, city, codOffered }: { pin: PinCheck; city: string; codOffered: boolean }) {
   let body: ReactNode = null;
   if (pin.state === "checking") {
     body = (
@@ -147,14 +148,16 @@ function PinStatus({ pin, city }: { pin: PinCheck; city: string }) {
           <Truck aria-hidden className="size-4" />
           We deliver to {where}
         </span>
-        <span
-          className={cn(
-            "rounded-full px-2.5 py-0.5 text-xs font-medium",
-            pin.result.cod ? "bg-sage-100 text-forest-900" : "bg-cream text-ink-soft",
-          )}
-        >
-          {pin.result.cod ? "Cash on Delivery available" : "Online payment only"}
-        </span>
+        {codOffered && (
+          <span
+            className={cn(
+              "rounded-full px-2.5 py-0.5 text-xs font-medium",
+              pin.result.cod ? "bg-sage-100 text-forest-900" : "bg-cream text-ink-soft",
+            )}
+          >
+            {pin.result.cod ? "Cash on Delivery available" : "Online payment only"}
+          </span>
+        )}
       </span>
     );
   }
@@ -652,7 +655,7 @@ export function CheckoutForm() {
                   ))}
                 </SelectField>
               </div>
-              <PinStatus pin={pin} city={draft.city} />
+              <PinStatus pin={pin} city={draft.city} codOffered={availability.cod.offered} />
             </Section>
 
             <Section step={3} title="Payment">

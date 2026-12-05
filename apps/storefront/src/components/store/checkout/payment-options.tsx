@@ -11,7 +11,8 @@ import type { PinCheck } from "./use-serviceability";
 
 export interface MethodAvailability {
   prepaid: { ok: boolean; reason?: string };
-  cod: { ok: boolean; reason?: string };
+  /** `offered: false` when the store has COD switched off (feature flag): the option isn't shown at all. */
+  cod: { ok: boolean; reason?: string; offered: boolean };
 }
 
 /**
@@ -19,7 +20,7 @@ export interface MethodAvailability {
  * shopper is told before pressing Pay rather than after. The API still has the final word.
  */
 export function methodAvailability(prepaid: Quote | null, cod: Quote | null, pin: PinCheck): MethodAvailability {
-  const out: MethodAvailability = { prepaid: { ok: true }, cod: { ok: true } };
+  const out: MethodAvailability = { prepaid: { ok: true }, cod: { ok: true, offered: true } };
   const service = pin.state === "done" ? pin.result : null;
 
   if (prepaid && !prepaid.razorpayAvailable) {
@@ -28,23 +29,30 @@ export function methodAvailability(prepaid: Quote | null, cod: Quote | null, pin
     out.prepaid = { ok: false, reason: "Not available for this PIN code." };
   }
 
+  // Whether the store offers COD at all is store-wide, so either quote can say so (no flash of a
+  // COD option that then disappears while the COD quote is still loading).
+  const config = (cod ?? prepaid)?.totals.config;
+  if (config && !config.codEnabled) {
+    out.cod = { ok: false, offered: false, reason: "Cash on Delivery isn’t offered." };
+    return out;
+  }
   const t = cod?.totals;
   if (!t) return out;
-  if (!t.config.codEnabled) out.cod = { ok: false, reason: "Not offered at the moment." };
-  else if (codAdvance(t) > 0 && cod && !cod.razorpayAvailable)
-    out.cod = { ok: false, reason: "Not available right now." };
+  if (codAdvance(t) > 0 && cod && !cod.razorpayAvailable)
+    out.cod = { ok: false, offered: true, reason: "Not available right now." };
   else if (service && service.serviceable && !service.cod)
     out.cod = {
       ok: false,
+      offered: true,
       reason:
         service.source === "fallback"
           ? "We can’t confirm it for this PIN code right now. Please pay online, or try again shortly."
           : "Not available for this PIN code.",
     };
   else if (t.totalAmount > t.config.codMaxAmount)
-    out.cod = { ok: false, reason: `Available for orders up to ${formatInr(t.config.codMaxAmount)}.` };
+    out.cod = { ok: false, offered: true, reason: `Available for orders up to ${formatInr(t.config.codMaxAmount)}.` };
   else if (t.totalAmount < t.config.codMinAmount)
-    out.cod = { ok: false, reason: `Available for orders of ${formatInr(t.config.codMinAmount)} or more.` };
+    out.cod = { ok: false, offered: true, reason: `Available for orders of ${formatInr(t.config.codMinAmount)} or more.` };
   return out;
 }
 
@@ -124,7 +132,8 @@ export function PaymentOptions({
   cod: Quote | null;
   availability: MethodAvailability;
 }) {
-  const saving = prepaid && cod ? cod.totals.totalAmount - prepaid.totals.totalAmount : 0;
+  const codOffered = availability.cod.offered;
+  const saving = codOffered && prepaid && cod ? cod.totals.totalAmount - prepaid.totals.totalAmount : 0;
   const advance = cod ? codAdvance(cod.totals) : 0;
 
   return (
@@ -144,20 +153,22 @@ export function PaymentOptions({
             ? "UPI, cards, netbanking and wallets, secured by Razorpay."
             : availability.prepaid.reason}
         </Option>
-        <Option
-          value="cod"
-          checked={method === "cod"}
-          disabled={!availability.cod.ok}
-          onSelect={onChange}
-          icon={<Banknote className="size-6" strokeWidth={1.5} />}
-          title="Cash on Delivery"
-        >
-          {!availability.cod.ok
-            ? availability.cod.reason
-            : advance > 0 && cod
-              ? `Pay ${formatInr(advance)} online now to confirm the order, and ${formatInr(cod.totals.totalAmount - advance)} in cash when it arrives.`
-              : "Pay in cash when your order arrives."}
-        </Option>
+        {codOffered && (
+          <Option
+            value="cod"
+            checked={method === "cod"}
+            disabled={!availability.cod.ok}
+            onSelect={onChange}
+            icon={<Banknote className="size-6" strokeWidth={1.5} />}
+            title="Cash on Delivery"
+          >
+            {!availability.cod.ok
+              ? availability.cod.reason
+              : advance > 0 && cod
+                ? `Pay ${formatInr(advance)} online now to confirm the order, and ${formatInr(cod.totals.totalAmount - advance)} in cash when it arrives.`
+                : "Pay in cash when your order arrives."}
+          </Option>
+        )}
       </div>
     </fieldset>
   );
