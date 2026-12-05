@@ -176,7 +176,7 @@ export function Header() {
       </div>
 
       <Container className={cn("flex items-center justify-between transition-all duration-500", scrolled ? "h-14" : "h-16")}>
-        <Logo />
+        <Logo eager />
         {/* With the shop on, "Shop" and the cart button need ~120px more: tighten the item padding
             (store only) so nothing wraps. Without the store the header is exactly as before. */}
         <nav

@@ -1,25 +1,38 @@
+import Image from "next/image";
 import Link from "next/link";
-import { Leaf } from "lucide-react";
 import { cn } from "@/lib/cn";
 
-export function Logo({ tone = "dark", className }: { tone?: "dark" | "light"; className?: string }) {
-  const light = tone === "light";
+/**
+ * Keva's own wordmark, taken from kevaayurveda.com (trimmed of transparent padding).
+ * `dark` is the full-colour logo for light backgrounds; `light` has white lettering for dark ones.
+ * The source files are 72px tall, so they stay sharp up to h-9 (36px) on 2x screens.
+ */
+const LOGOS = {
+  dark: { src: "/brand/keva-ayurveda-logo.png", width: 371, height: 72 },
+  light: { src: "/brand/keva-ayurveda-logo-light.png", width: 365, height: 72 },
+} as const;
+
+export function Logo({
+  tone = "dark",
+  eager = false,
+  className,
+}: {
+  tone?: "dark" | "light";
+  /** Above-the-fold placements (the header) load straight away instead of lazily. */
+  eager?: boolean;
+  className?: string;
+}) {
+  const logo = LOGOS[tone];
   return (
-    <Link href="/" aria-label="Keva Ayurveda — home" className={cn("inline-flex items-center gap-2.5", className)}>
-      <span
-        className={cn(
-          "grid size-9 place-items-center rounded-full",
-          "bg-sage text-forest-950",
-        )}
-      >
-        <Leaf aria-hidden className="size-4.5" strokeWidth={1.6} />
-      </span>
-      <span className={cn("font-display text-2xl font-medium leading-none tracking-tight", light ? "text-white" : "text-forest-900")}>
-        Keva
-        <span className={cn("ml-1.5 text-[0.62em] font-sans font-medium uppercase tracking-[0.28em]", light ? "text-sage" : "text-gold-700")}>
-          Ayurveda
-        </span>
-      </span>
+    <Link href="/" aria-label="Keva Ayurveda — home" className={cn("inline-flex shrink-0 items-center", className)}>
+      <Image
+        src={logo.src}
+        width={logo.width}
+        height={logo.height}
+        alt="Keva Ayurveda"
+        loading={eager ? "eager" : "lazy"}
+        className="h-8 w-auto sm:h-9"
+      />
     </Link>
   );
 }
