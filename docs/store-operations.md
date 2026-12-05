@@ -61,6 +61,26 @@ figure. Replaying a variant's movements reproduces its levels. Nothing else writ
 - The expiry job moves each lot past its expiry date to unavailable once (`expired_at`).
 - A lot cannot be received already expired. Receiving an existing lot number at the same
   location adds to it; its dates must match.
+- A lot's unavailable units are the sum of `delta_unavailable` over its movements (no column).
+  `expire` moves the lot's still-sellable units, capped at the level's `available`.
+- If no lot is outside `minShelfLifeDays`, a paid order still commits from short-dated, then
+  expired, lots and notes it on the movement (the money is already taken).
+- `return_restock` / `return_damaged` go back into the lots the line was sold from
+  (allocations), else the newest lot at that location, else a copy of the newest lot elsewhere.
+
+### Reservations (BR-03)
+
+- `jobs/reservations.ts` runs every minute under `pg_try_advisory_xact_lock`. A `pending`
+  order older than `reservationMinutes` with no authorized or captured payment is voided
+  (`status` cancelled, `paymentStatus` voided, open payments failed, order event
+  `reservation_expired`) and its stock released, one savepoint per order. Orders are taken
+  `FOR UPDATE SKIP LOCKED` and must still be `pending`, so a release happens once; checkout's
+  own stale-order release locks the same rows.
+- Late payment: `confirmOrderPaid` accepts a `voided` order that carries `reservation_expired`.
+  It reopens the order, reserves again as far as stock allows, commits only what it got, and
+  writes `stock_shortfall` (`data.lines`: orderItemId, variantId, ordered, reserved, short) for staff, or
+  `reservation_restored` when nothing was short.
+- `jobs/batch-expiry.ts` runs hourly the same way (200 lots per run).
 
 ### Settings (`settings` key `inventory`)
 
@@ -230,6 +250,30 @@ type Location = {
 // Errors: location_has_stock (deactivate with on hand > 0), default_location (deactivate default), code_taken
 ```
 
+As implemented (beyond the shapes above):
+
+- Errors are `{ error: code, ...details }`; 404 for `*_not_found`, 400 for input codes
+  (`batch_required`, `expiry_required`, `batch_expired`, `batch_dates_mismatch`, `invalid_date`,
+  `same_location`, `opening_batch_required`, `invalid_cursor`), else 409. A receive error also
+  carries `line` (0-based). Further codes: `unavailable_stock` and `opening_batch_required`
+  (PATCH variant, turning tracking on), `batch_number_taken` (PATCH batch), `batch_tracked`
+  (product form stock on a tracked variant), `insufficient_committed`, `insufficient_on_hand`.
+- PATCH batch body: `{ batchNumber?, mfgDate?, expiryDate?, supplier?, notes?, unitCostAmount? }`,
+  no movement. Dates of an expired lot cannot change.
+- Counting a lot to its current figure still writes a zero-delta `count` movement (the count is
+  recorded). Opening lots created by turning tracking on write a zero-delta `count` per location.
+- Product form stock (`routes/admin.ts`) sets the variant's total `available` across locations;
+  the difference is an `adjust` at the default location.
+- `totals.expiringSoon` counts lots (quantity > 0, not expired, expiry within
+  `expiryWarningDays`); `stockValueAmount` is Σ on_hand × cost.
+- Recall (`batches/:id/orders`) also lists orders from lots with the same number for the same
+  variant at other locations (a lot keeps its number when transferred).
+- Export: one row per lot for batch-tracked variants (the level's figures split across lots),
+  one row per level otherwise. CRLF line ends.
+- Import: SKUs match trimmed and case-insensitive. Row errors (1-based `row`) add
+  `unknown_sku`, `ambiguous_sku`, `invalid_quantity`, `duplicate_row` (same SKU and lot twice);
+  `applied` is 0 whenever anything is rolled back, dry run included.
+
 ## 3. Tax (BR-01, BR-02)
 
 - `products.tax_rate_bps` overrides the store-wide GST rate in `settings.tax`. HSN stays on the
@@ -237,6 +281,18 @@ type Location = {
 - At checkout each order line snapshots `hsn_code`, `tax_rate_bps`, `tax_amount` and its share of
   the order discount (`discount_amount`). The order's `tax_amount` is the sum of its lines. These
   are never recalculated.
+- The maths is `computeLineTaxes` in `packages/core/src/tax.ts`, shared by the cart quote and
+  checkout, so the quoted and charged amounts match:
+  - The order discount is split across lines in proportion to their value (price × quantity),
+    largest remainder, so the shares add up to the discount exactly.
+  - Shipping, when charged, is split the same way by each line's discounted value and taxed at
+    that line's rate (shipping goes with the goods). A line's `tax_amount` includes the tax on its
+    shipping share.
+  - Tax is rounded per line, half up, to the paisa. Inclusive (`settings.tax.inclusive`):
+    `amount × r / (10000 + r)` is inside the price. Exclusive: `amount × r / 10000` is added, and
+    the order total includes it.
+- The quote's `totals.lineTaxes` lists, per cart line, `{ taxRateBps, discountAmount,
+  shippingAmount, taxableAmount, taxAmount }`.
 
 ## 4. Prescriptions (COM-09)
 
@@ -262,6 +318,44 @@ Nothing about a prescription goes to analytics, logs, push or message bodies.
 | POST `/v1/admin/prescriptions/:id/approve` | prescription.review | `{ validUntil? }` |
 | POST `/v1/admin/prescriptions/:id/reject` | prescription.review | `{ reason }` |
 | GET/PUT `/v1/admin/prescriptions/settings` | settings.read / settings.manage | Mode and validity |
+
+Checkout and fulfilment:
+
+- `POST /v1/checkout/quote` returns `prescriptionMode`: `'upload' | 'approved' | null` (null when
+  the gate is off or no line needs one). Cart lines carry `rxRequired`.
+- `POST /v1/checkout` takes `prescriptionId`. Prescriptions belong to an account, so the buyer must
+  be signed in. Errors (422): `prescription_required` `{ mode, signInRequired, items }` and
+  `prescription_invalid` `{ mode, reason, items? }`, where `reason` is `not_found` (missing or not
+  the buyer's), `rejected`, `expired`, `not_approved` (pending, in `approved` mode) or `in_use`.
+- The order is recorded on the prescription (`prescriptions.order_id`). A pending prescription
+  attached to an order that is not cancelled or voided cannot be used for another order; an
+  approved one can be reused until it expires (`order_id` then points at the latest order).
+- An order with an attached prescription that is not approved is held, whatever the mode is now:
+  `POST /v1/admin/orders/:id/fulfillment` and `/fulfillment/delhivery` answer 409
+  `prescription_pending` or `prescription_rejected`.
+
+Customer shapes:
+
+```ts
+// POST /v1/prescriptions/upload-url { contentType: 'application/pdf' | 'image/jpeg' | 'image/png' | 'image/webp'; sizeBytes? }
+// → { path, signedUrl, token, maxBytes, allowedTypes }   path = '<userId>/<uuid>.<ext>', chosen by the server
+// POST /v1/prescriptions { path } → 201 CustomerPrescription & { usable }
+//   Errors: invalid_path (not the caller's folder), file_missing, file_too_large, file_type_mismatch,
+//   already_registered (409), prescriptions_disabled (409 while the mode is off)
+// GET /v1/prescriptions → { mode, items: Array<CustomerPrescription & { orderNumber: string | null; usable: boolean }> }
+type CustomerPrescription = {
+  id: string; status: 'pending' | 'approved' | 'rejected'; mimeType: string; sizeBytes: number | null;
+  createdAt: string; reviewedAt: string | null; validUntil: string | null;
+  rejectionReason: string | null; orderId: string | null;
+};
+```
+
+Staff shapes: the queue is `GET /v1/admin/prescriptions?status=pending|approved|rejected|all&cursor=&limit=`
+→ `{ items, nextCursor, counts: { pending, approved, rejected } }`, pending oldest first, the rest
+newest first. A decision can be changed (approve a rejected one, revoke an approval; 409
+`already_approved` / `already_rejected` for no change), and each one is audited with what it
+replaced. `validUntil` defaults to today (IST) plus `validityDays` and must fall between today and
+two years ahead. The rejection reason (1–200 characters) is shown to the customer.
 
 ## 5. Reports (ADM-07)
 
@@ -299,3 +393,42 @@ the database within 1%.
 - Nightly payment reconciliation compares the gateway's captured payments and refunds for the
   previous IST day with the `payments` and `refunds` tables and reports every difference
   (`GET /v1/admin/reconciliation?date=`, permission `report.read`).
+
+### Return photos (customer, signed in)
+
+`POST /v1/orders/:id/returns/photos` `{ contentType: 'image/jpeg'|'image/png'|'image/webp'|'image/heic', sizeBytes? }`
+→ 201 `{ path, signedUrl, token, maxBytes, maxPhotos, allowedTypes }`. Only for the caller's own
+order while it is returnable (422 with the eligibility reason otherwise); 20 per 10 minutes per
+customer. The server picks `path` (`<userId>/<orderId>/<uuid>.<ext>`); the browser uploads the
+file to `signedUrl` (or `uploadToSignedUrl(path, token, file)`), then sends the paths as
+`photos: string[]` (max 5) on `POST /v1/orders/:id/returns`. Each path must be the caller's, for
+that order, present in storage, ≤ 8 MB and of the type its extension says: otherwise 422
+`invalid_photo | photo_missing | photo_too_large | photo_type_mismatch` (503 `storage_unavailable`).
+Returns carry `photoUrls: { path, url }[]`, signed for 5 minutes (the customer's view signs only
+their own folder).
+
+### Reconciliation
+
+`GET /v1/admin/reconciliation?date=YYYY-MM-DD` (default yesterday; up to yesterday, 366 days
+back) returns the stored report, or runs one when none is stored. `POST
+/v1/admin/reconciliation/run { date }` runs it again and replaces the stored report (audited as
+`reconciliation.run`). Both `report.read`. Stored in `settings` under `reconciliation:<date>`.
+409 `reconciliation_running`, 502 `gateway_error`, 400 `invalid_date`.
+
+```ts
+type ReconciliationResponse = { date: string; configured: boolean; report: ReconciliationReport | null };
+type ReconciliationReport = {
+  date: string; from: string; to: string; generatedAt: string;  // window is IST midnight–midnight
+  gateway: Totals; database: Totals;                            // Totals: { payments, capturedAmount, refunds, refundedAmount }
+  counts: Record<DifferenceKind, number>; totalDifferences: number;
+  differences: Difference[]; truncated: boolean;                // at most 500 stored
+};
+type DifferenceKind =
+  | 'missing_in_db' | 'missing_at_gateway' | 'amount_mismatch' | 'status_mismatch'
+  | 'refund_missing_in_db' | 'refund_missing_at_gateway' | 'refund_amount_mismatch' | 'refund_status_mismatch';
+type Difference = {
+  kind: DifferenceKind; paymentId: string | null; refundId: string | null; gatewayOrderId: string | null;
+  orderId: string | null; orderNumber: string | null; gatewayAmount: number | null; dbAmount: number | null;
+  gatewayStatus: string | null; dbStatus: string | null; note: string | null;
+};
+```

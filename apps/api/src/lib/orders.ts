@@ -8,7 +8,7 @@ import { db, schema } from '@store/db';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { formatOrderNumber } from '@store/core';
 import { brand } from './brand';
-import { commitStock } from './inventory';
+import { commitStock, restoreExpiredReservation, wasReservationExpired } from './inventory';
 import { sendOrderConfirmation } from './emails/order-confirmation';
 import { notifyOrderEventDetached } from './notifications';
 import { sendPurchaseEventDetached } from './meta-capi';
@@ -120,7 +120,11 @@ export async function confirmOrderPaid(
       .for('update')
       .limit(1);
     if (!order) return 'missing';
-    if (order.paymentStatus !== 'pending') return 'noop'; // already paid/failed/void — idempotent
+    // A checkout voided by the reservation-expiry job (jobs/reservations.ts) can still be paid at
+    // the gateway. The money is real, so it is taken: stock is reserved again as far as it allows
+    // and any shortfall is recorded for staff (restoreExpiredReservation, below).
+    const paidAfterExpiry = order.paymentStatus === 'voided' && (await wasReservationExpired(tx, order.id));
+    if (order.paymentStatus !== 'pending' && !paidAfterExpiry) return 'noop'; // already paid/failed/void — idempotent
 
     // Bind the payment to this order: it must have been made against the Razorpay order we
     // created for it, for the amount we asked for.
@@ -141,13 +145,18 @@ export async function confirmOrderPaid(
     }
 
     const isCod = order.paymentMethod === 'cod';
+    // Units per line reserved again after expiry; only those may be committed.
+    const reReserved = paidAfterExpiry ? await restoreExpiredReservation(tx, order.id) : null;
     if (!isCod) {
       const items = await tx
         .select()
         .from(schema.orderItems)
         .where(eq(schema.orderItems.orderId, order.id));
       for (const it of items) {
-        if (it.variantId) await commitStock(tx, it.variantId, it.quantity);
+        const qty = reReserved ? (reReserved.get(it.id) ?? 0) : it.quantity;
+        if (it.variantId && qty > 0) {
+          await commitStock(tx, it.variantId, qty, { referenceType: 'order', referenceId: order.id, orderItemId: it.id });
+        }
       }
     }
 

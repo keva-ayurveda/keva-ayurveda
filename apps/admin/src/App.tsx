@@ -29,6 +29,7 @@ import ReceiveStock from './pages/ReceiveStock';
 import Locations from './pages/Locations';
 import Batches from './pages/Batches';
 import Prescriptions from './pages/Prescriptions';
+import Reconciliation from './pages/Reconciliation';
 import { BRAND_NAME } from './lib/brand';
 
 /** Branded boot state — the auth check runs before any shell exists to skeleton. */
@@ -95,6 +96,14 @@ export default function App() {
               element={
                 <Protected>
                   <Dashboard />
+                </Protected>
+              }
+            />
+            <Route
+              path="/reconciliation"
+              element={
+                <Protected>
+                  <Reconciliation />
                 </Protected>
               }
             />

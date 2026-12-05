@@ -95,7 +95,17 @@ export async function syncOrderTracking(
           .select()
           .from(schema.orderItems)
           .where(eq(schema.orderItems.orderId, order.id));
-        for (const it of items) if (it.variantId) await commitStock(tx, it.variantId, it.quantity);
+        for (const it of items) {
+          // actor is a staff user id on a manual sync, 'system' on the poller (recorded as null).
+          if (it.variantId) {
+            await commitStock(tx, it.variantId, it.quantity, {
+              referenceType: 'order',
+              referenceId: order.id,
+              orderItemId: it.id,
+              actorUserId: actor,
+            });
+          }
+        }
       }
       await tx
         .update(schema.orders)

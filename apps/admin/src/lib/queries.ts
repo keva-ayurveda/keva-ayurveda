@@ -83,8 +83,12 @@ export interface SaveProductVariantInput {
   priceAmount: number;
   compareAtAmount: number | null;
   sku: string | null;
+  /** For a batch-tracked variant, send the loaded figure unchanged: its stock moves only by batch. */
   available: number;
   isActive: boolean;
+  costAmount?: number | null;
+  lowStockThreshold?: number | null;
+  trackBatches?: boolean;
 }
 
 export interface SaveProductInput {
@@ -99,6 +103,9 @@ export interface SaveProductInput {
   media: MediaItem[];
   tags: string[];
   collectionIds: string[];
+  /** GST in basis points; null uses the store rate. */
+  taxRateBps: number | null;
+  rxRequired: boolean;
   variants: SaveProductVariantInput[];
 }
 

@@ -8,7 +8,9 @@ import {
   useProductOptions,
   useProducts,
   useSaveProduct,
+  useSettings,
 } from '../lib/queries';
+import { usePrescriptionSettings } from '../lib/prescriptions-api';
 import SwatchSelect from '../components/SwatchSelect';
 import MultiOptionSelect from '../components/MultiOptionSelect';
 import MetafieldSelect from '../components/MetafieldSelect';
@@ -36,6 +38,13 @@ interface VRow {
   sku: string;
   available: string; // stock
   isActive: boolean;
+  cost: string; // rupees ('' = not recorded)
+  /** Null uses the store default; the product-level field writes every row when edited. */
+  lowStockThreshold: number | null;
+  /** Stock moves only by batch, on the inventory page; the form shows it read-only. */
+  trackBatches: boolean;
+  /** Stock as loaded. A batch-tracked variant sends this back unchanged. */
+  loadedAvailable: number | null;
 }
 
 /** One axis 2 + axis 3 pairing, and its per-axis-1 variants. */
@@ -59,35 +68,46 @@ const DEFAULT_STOCK = '10';
 type AxisDefaults = [string, string, string];
 const NO_DEFAULTS: AxisDefaults = ['', '', ''];
 
-/** A newly ticked axis-1 value. Price/MRP carry over from a sibling; stock and SKU never do. */
-const emptyRow = (size: string, proto?: VRow): VRow => ({
-  size,
-  price: proto?.price ?? DEFAULT_PRICE,
-  compareAt: proto?.compareAt ?? '',
-  // A SKU identifies exactly one variant, so a new size always starts without one.
-  sku: '',
-  available: DEFAULT_STOCK,
-  isActive: true,
-});
+/**
+ * A newly ticked axis-1 value. Price, MRP, cost, low-stock alert and batch tracking carry over from
+ * a sibling; stock and SKU never do. Without a sibling, batch tracking follows the catalogue profile.
+ */
+const emptyRow = (size: string, proto?: VRow, trackDefault = false): VRow => {
+  const trackBatches = proto?.trackBatches ?? trackDefault;
+  return {
+    size,
+    price: proto?.price ?? DEFAULT_PRICE,
+    compareAt: proto?.compareAt ?? '',
+    // A SKU identifies exactly one variant, so a new size always starts without one.
+    sku: '',
+    // A batch-tracked variant gets its stock by receiving a batch, never from this form.
+    available: trackBatches ? '0' : DEFAULT_STOCK,
+    isActive: true,
+    cost: proto?.cost ?? '',
+    lowStockThreshold: proto?.lowStockThreshold ?? null,
+    trackBatches,
+    loadedAvailable: null,
+  };
+};
 
 /** The single group a brand-new product starts from (profile defaults, or blank). */
-const firstGroup = (d: AxisDefaults = NO_DEFAULTS): VGroup => ({
+const firstGroup = (d: AxisDefaults = NO_DEFAULTS, trackDefault = false): VGroup => ({
   key: newKey(),
   colour: d[1],
   fabric: d[2],
-  rows: [emptyRow(d[0])],
+  rows: [emptyRow(d[0], undefined, trackDefault)],
 });
 
 /**
  * The next group. It inherits the previous group's axis-3 value, axis-1 run and price — the usual case
  * is "same product, new colour" — but axis 2 is left blank so it can't silently collide.
  */
-const nextGroup = (proto?: VGroup, d: AxisDefaults = NO_DEFAULTS): VGroup => ({
+const nextGroup = (proto?: VGroup, d: AxisDefaults = NO_DEFAULTS, trackDefault = false): VGroup => ({
   key: newKey(),
   colour: '',
   fabric: proto?.fabric ?? d[2],
   rows: (proto?.rows.length ? proto.rows.map((r) => r.size) : [d[0]]).map((s) =>
-    emptyRow(s, proto?.rows[0]),
+    emptyRow(s, proto?.rows[0], trackDefault),
   ),
 });
 
@@ -120,8 +140,13 @@ function toGroups(vs: AdminVariant[], copy: boolean): VGroup[] {
       price: String(Math.round(v.priceAmount / 100)),
       compareAt: v.compareAtAmount ? String(Math.round(v.compareAtAmount / 100)) : '',
       sku: v.sku || '',
-      available: String(v.available ?? 0),
+      // A copy is a new variant: a batch-tracked one starts empty and is stocked by receiving.
+      available: copy && v.trackBatches ? '0' : String(v.available ?? 0),
       isActive: v.isActive,
+      cost: v.costAmount != null ? String(v.costAmount / 100) : '',
+      lowStockThreshold: v.lowStockThreshold ?? null,
+      trackBatches: !!v.trackBatches,
+      loadedAvailable: copy ? null : (v.available ?? 0),
     });
   }
   return out.length ? out : [firstGroup()];
@@ -161,6 +186,46 @@ const blankFrom = (d?: ProductOptions['defaults']) => ({
 });
 const BLANK = blankFrom();
 
+const CHECK_ROW: React.CSSProperties = {
+  display: 'flex',
+  gap: 10,
+  alignItems: 'flex-start',
+  marginBottom: 12,
+  fontSize: 13.5,
+  cursor: 'pointer',
+};
+const HINT: React.CSSProperties = { display: 'block', fontSize: 12, marginTop: 2 };
+
+/** GST rates offered for a product, in basis points. The store rate is the empty choice. */
+const GST_CHOICES = [0, 500, 1200, 1800, 2800];
+
+/** The value every item shares, 'mixed' when they differ, undefined for none. */
+function shared<T>(xs: T[]): T | 'mixed' | undefined {
+  if (!xs.length) return undefined;
+  return xs.every((x) => x === xs[0]) ? xs[0] : 'mixed';
+}
+
+/** Save errors the API answers with a code, as sentences (store-operations §1–2). */
+const SAVE_ERRORS: Record<string, string> = {
+  opening_batch_required:
+    'A variant already has units on hand, so batch tracking cannot be switched on here. Use Manage stock on that variant: its units on hand become an opening batch.',
+  batches_hold_stock:
+    'A variant still has units in batches, so batch tracking cannot be switched off until those batches are empty.',
+  batch_tracked:
+    'Stock for a batch-tracked variant changes only by receiving or adjusting a batch, from Manage stock.',
+};
+
+function saveErrorMessage(e: unknown): string {
+  const m = /^\d{3}:\s*([\s\S]*)$/.exec(e instanceof Error ? e.message : String(e));
+  try {
+    const code = (JSON.parse(m?.[1] ?? '') as { error?: unknown }).error;
+    if (typeof code === 'string' && SAVE_ERRORS[code]) return SAVE_ERRORS[code]!;
+  } catch {
+    // not a JSON error body
+  }
+  return String(e);
+}
+
 export default function ProductForm() {
   const { id } = useParams();
   const [params] = useSearchParams();
@@ -180,6 +245,8 @@ export default function ProductForm() {
   const { data: allProducts = [] } = useProducts();
   const { data: fetchedOpts } = useProductOptions();
   const { data: collections = [] } = useCollections<AdminCollection[]>();
+  const { data: storeSettings } = useSettings();
+  const { data: rxSettings } = usePrescriptionSettings();
   const saveProduct = useSaveProduct(id);
   const createCollection = useCreateCollection();
 
@@ -196,6 +263,9 @@ export default function ProductForm() {
   const [media, setMedia] = useState<MediaItem[]>([]);
   const [tags, setTags] = useState<string[]>([]);
   const [collectionIds, setCollectionIds] = useState<string[]>([]);
+  // GST rate in basis points as a string; '' uses the store rate.
+  const [taxRate, setTaxRate] = useState('');
+  const [rxRequired, setRxRequired] = useState(false);
   const [opts, setOpts] = useState<ProductOptions | null>(null);
   const [err, setErr] = useState('');
   // The store's option axes (names, suggestions). Until the profile loads, a single neutral axis.
@@ -206,6 +276,8 @@ export default function ProductForm() {
   const lc = (x: string) => x.toLowerCase();
   const axisDefaults: AxisDefaults = [axes[0]?.defaultValue ?? '', axes[1]?.defaultValue ?? '', axes[2]?.defaultValue ?? ''];
   const blank = blankFrom(fetchedOpts?.defaults);
+  // Batch and expiry tracking for new variants, from the store's catalogue profile.
+  const trackDefault = !!fetchedOpts?.defaults.trackBatches;
   // Shipping/customs — one set per product, applied to all of its variants.
   const [weightGrams, setWeightGrams] = useState(BLANK.weightGrams);
   const [lengthCm, setLengthCm] = useState(BLANK.lengthCm);
@@ -228,7 +300,9 @@ export default function ProductForm() {
     setCategory('');
     setDescription('');
     setStatus('draft');
-    setGroups([firstGroup(axisDefaults)]);
+    setGroups([firstGroup(axisDefaults, trackDefault)]);
+    setTaxRate('');
+    setRxRequired(false);
     setMetafields({});
     setMedia([]);
     setTags([]);
@@ -266,6 +340,8 @@ export default function ProductForm() {
     // A copy is never ready to go live as-is, so it always starts as a draft.
     setStatus(copy ? 'draft' : product.status);
     setGroups(toGroups(product.variants, copy));
+    setTaxRate(product.taxRateBps == null ? '' : String(product.taxRateBps));
+    setRxRequired(!!product.rxRequired);
     const first = product.variants[0];
     if (first) {
       setWeightGrams(String(first.weightGrams ?? BLANK.weightGrams));
@@ -316,7 +392,7 @@ export default function ProductForm() {
       gs.map((g, j) => {
         if (j !== gi) return g;
         const kept = new Map(g.rows.map((r) => [r.size, r]));
-        return { ...g, rows: sizes.map((s) => kept.get(s) ?? emptyRow(s, g.rows[0])) };
+        return { ...g, rows: sizes.map((s) => kept.get(s) ?? emptyRow(s, g.rows[0], trackDefault)) };
       }),
     );
 
@@ -337,7 +413,23 @@ export default function ProductForm() {
     );
   const addColour = (c: string) => addAxisValue(1, c);
   const addSize = (v: string) => addAxisValue(0, v);
-  const addGroup = () => setGroups((gs) => [...gs, nextGroup(gs[gs.length - 1], axisDefaults)]);
+  const addGroup = () =>
+    setGroups((gs) => [...gs, nextGroup(gs[gs.length - 1], axisDefaults, trackDefault)]);
+
+  // Low-stock alert and batch tracking are stored per variant but edited once for the product:
+  // the field shows the value every variant shares, and editing it writes every variant.
+  const allRows = groups.flatMap((g) => g.rows);
+  const lowStockShared = shared(allRows.map((r) => r.lowStockThreshold));
+  const trackShared = shared(allRows.map((r) => r.trackBatches));
+  const setAllRows = (patch: (r: VRow) => Partial<VRow>) =>
+    setGroups((gs) => gs.map((g) => ({ ...g, rows: g.rows.map((r) => ({ ...r, ...patch(r) })) })));
+  const setLowStockAll = (v: string) =>
+    setAllRows(() => ({ lowStockThreshold: v.trim() === '' ? null : Math.max(0, Math.floor(Number(v)) || 0) }));
+  // A new variant switched to batch tracking starts at 0: its stock arrives by receiving a batch.
+  const setTrackAll = (on: boolean) =>
+    setAllRows((r) => ({ trackBatches: on, ...(on && r.loadedAvailable == null ? { available: '0' } : {}) }));
+  const gstChoices =
+    taxRate !== '' && !GST_CHOICES.includes(Number(taxRate)) ? [...GST_CHOICES, Number(taxRate)] : GST_CHOICES;
 
   // Dropping a saved variant isn't cosmetic — the save deletes it, releases its stock and unlinks
   // it from past orders — so anything already persisted asks first. Unsaved rows go quietly.
@@ -411,8 +503,12 @@ export default function ProductForm() {
         priceAmount: Math.round(Number(r.price) * 100),
         compareAtAmount: r.compareAt ? Math.round(Number(r.compareAt) * 100) : null,
         sku: r.sku || null,
-        available: Number(r.available) || 0,
+        // A batch-tracked variant's stock moves only by batch, so the loaded figure goes back as-is.
+        available: r.trackBatches ? (r.loadedAvailable ?? 0) : Number(r.available) || 0,
         isActive: r.isActive,
+        costAmount: r.cost.trim() ? Math.round(Number(r.cost) * 100) : null,
+        lowStockThreshold: r.lowStockThreshold,
+        trackBatches: r.trackBatches,
         // Variants of one product barely vary in packed size, so these are set per product and
         // written to every variant — enough for the carrier to bill volumetric weight correctly.
         weightGrams: num(weightGrams),
@@ -449,11 +545,13 @@ export default function ProductForm() {
         media,
         tags,
         collectionIds,
+        taxRateBps: taxRate === '' ? null : Number(taxRate),
+        rxRequired,
         variants: toPayloadVariants(),
       });
       nav('/');
     } catch (e2) {
-      setErr(String(e2));
+      setErr(saveErrorMessage(e2));
     }
   }
 
@@ -703,6 +801,7 @@ export default function ProductForm() {
                     <div>{A1}</div>
                     <div>Price ₹</div>
                     <div>MRP ₹</div>
+                    <div>Cost ₹</div>
                     <div>SKU</div>
                     <div>Stock</div>
                     <div>Active</div>
@@ -731,20 +830,48 @@ export default function ProductForm() {
                       />
                       <input
                         className="input"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        aria-label="Cost price"
+                        title="What one unit costs you. Used for stock value and margin; never shown to customers."
+                        value={r.cost}
+                        onChange={(e) => setRow(gi, ri, { cost: e.target.value })}
+                        placeholder="—"
+                      />
+                      <input
+                        className="input"
                         aria-label="SKU"
                         value={r.sku}
                         onChange={(e) => setRow(gi, ri, { sku: e.target.value })}
                         placeholder="SKU"
                       />
-                      <input
-                        className="input"
-                        type="number"
-                        min="0"
-                        aria-label="Stock"
-                        value={r.available}
-                        onChange={(e) => setRow(gi, ri, { available: e.target.value })}
-                        placeholder="10"
-                      />
+                      {r.trackBatches ? (
+                        // Batch-tracked: stock is received and adjusted by batch, never typed here.
+                        <div
+                          style={{ display: 'flex', flexDirection: 'column', fontSize: 12, lineHeight: 1.3 }}
+                          title="Tracked by batch: receive or adjust stock from Manage stock"
+                        >
+                          <span className="tabular" style={{ fontSize: 13.5, fontWeight: 600 }}>
+                            {r.loadedAvailable ?? 0}
+                          </span>
+                          {r.id && r.loadedAvailable != null ? (
+                            <Link to={`/inventory/${r.id}`}>Manage stock</Link>
+                          ) : (
+                            <span className="muted">Receive after saving</span>
+                          )}
+                        </div>
+                      ) : (
+                        <input
+                          className="input"
+                          type="number"
+                          min="0"
+                          aria-label="Stock"
+                          value={r.available}
+                          onChange={(e) => setRow(gi, ri, { available: e.target.value })}
+                          placeholder="10"
+                        />
+                      )}
                       <label className="vcheck">
                         <input
                           type="checkbox"
@@ -771,8 +898,77 @@ export default function ProductForm() {
           <p className="muted" style={{ fontSize: 12, marginTop: 10, marginBottom: 0 }}>
             {A2 ? `Each ${lc(A2)} carries its own ${lc(A1)} run` : `Add each ${lc(A1)} you sell`} — tick values to add them, untick to remove. Stock is
             the sellable count; editing it adjusts on-hand while preserving units already reserved by
-            open orders.
+            open orders. Batch-tracked stock is changed from Manage stock.
           </p>
+        </div>
+
+        <div className="card" style={{ padding: 24, marginBottom: 16 }}>
+          <h3 style={{ marginTop: 0 }}>Tax &amp; stock control</h3>
+          <div className="row">
+            <div className="field">
+              <label htmlFor="pf-gst">GST rate</label>
+              <select id="pf-gst" value={taxRate} onChange={(e) => setTaxRate(e.target.value)}>
+                <option value="">
+                  Store default{storeSettings ? ` (${storeSettings.tax.gstRate}%)` : ''}
+                </option>
+                {gstChoices.map((bps) => (
+                  <option key={bps} value={String(bps)}>
+                    {bps / 100}%
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="pf-low-stock">Low-stock alert at</label>
+              <input
+                id="pf-low-stock"
+                className="input"
+                type="number"
+                min="0"
+                value={typeof lowStockShared === 'number' ? String(lowStockShared) : ''}
+                onChange={(e) => setLowStockAll(e.target.value)}
+                placeholder={lowStockShared === 'mixed' ? 'Varies by variant' : 'Store default'}
+              />
+            </div>
+          </div>
+          <p className="muted" style={{ fontSize: 12, marginTop: -4, marginBottom: 16 }}>
+            {storeSettings?.tax.inclusive === false
+              ? 'GST is added to the price at checkout.'
+              : 'Prices include GST; the rate decides how much of each sale is tax.'}{' '}
+            Orders keep the rate they were sold at. The low-stock alert applies to every variant; leave it
+            blank to use the store default.
+          </p>
+          <label style={CHECK_ROW}>
+            <input type="checkbox" checked={rxRequired} onChange={(e) => setRxRequired(e.target.checked)} />
+            <span>
+              <b>Prescription-only</b>
+              <span className="muted" style={HINT}>
+                {rxSettings?.mode === 'upload'
+                  ? 'Checkout asks the customer to upload a prescription, and the order ships after you approve it.'
+                  : rxSettings?.mode === 'approved'
+                    ? 'Checkout needs a prescription you have already approved.'
+                    : 'Prescription checks are off for this store, so this has no effect until they are turned on (Prescriptions page).'}
+              </span>
+            </span>
+          </label>
+          <label style={{ ...CHECK_ROW, marginBottom: 0 }}>
+            <input
+              type="checkbox"
+              checked={trackShared === true}
+              ref={(el) => {
+                if (el) el.indeterminate = trackShared === 'mixed';
+              }}
+              onChange={(e) => setTrackAll(e.target.checked)}
+            />
+            <span>
+              <b>Track batches and expiry dates</b>
+              <span className="muted" style={HINT}>
+                {trackShared === 'mixed'
+                  ? 'Some variants are tracked by batch and some are not. Ticking this applies to all of them.'
+                  : 'Stock is received with a batch number and expiry date and sold earliest expiry first. Variants that already hold stock are switched from Manage stock.'}
+              </span>
+            </span>
+          </label>
         </div>
 
         <div className="card" style={{ padding: 24, marginBottom: 16 }}>

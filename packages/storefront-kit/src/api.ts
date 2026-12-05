@@ -87,6 +87,11 @@ export interface CheckoutInput {
   /** Meta's `_fbp` / `_fbc`, so the server-side Conversions API copy can be attributed. */
   fbp?: string;
   fbc?: string;
+  /**
+   * The signed-in buyer's own prescription, when the cart has a prescription-only item and the
+   * store's prescription gate is on (the quote's `prescriptionMode` is not null).
+   */
+  prescriptionId?: string;
 }
 
 export interface Serviceability {

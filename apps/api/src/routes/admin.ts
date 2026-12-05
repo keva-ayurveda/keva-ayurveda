@@ -13,7 +13,15 @@ import {
 } from '../lib/activity';
 import { serializeOrder } from '../lib/orders';
 import { invalidatePricingCache } from '../lib/pricing';
-import { commitStock, restock } from '../lib/inventory';
+import {
+  InventoryError,
+  commitStock,
+  releaseStock,
+  restock,
+  returnDamaged,
+  setAvailableFromProductForm,
+} from '../lib/inventory';
+import { orderStockState } from '../lib/inventory-rules';
 import { razorpay, razorpayConfigured } from '../lib/razorpay';
 import {
   cancelShipment,
@@ -44,6 +52,7 @@ import { supabaseAdmin } from '../lib/supabase';
 import { brand } from '../lib/brand';
 import { catalogProfile } from '../lib/catalog-profile';
 import { perm, staffOf } from '../lib/admin-route';
+import { prescriptionHold } from '../lib/prescriptions';
 import { inventoryAdminRoutes } from './admin-inventory';
 import { reportAdminRoutes } from './admin-reports';
 import { prescriptionAdminRoutes } from './admin-prescriptions';
@@ -99,6 +108,11 @@ const variantInput = z.object({
   breadthCm: z.number().int().positive().max(200).nullable().optional(),
   heightCm: z.number().int().positive().max(200).nullable().optional(),
   hsnCode: z.string().max(12).nullable().optional(),
+  // Stock management (docs/store-operations.md §1). Paise per unit; never shown to customers.
+  costAmount: z.number().int().nonnegative().max(1_000_000_000).nullable().optional(),
+  /** Null uses settings.inventory.lowStockThreshold. */
+  lowStockThreshold: z.number().int().nonnegative().max(1_000_000).nullable().optional(),
+  trackBatches: z.boolean().optional(),
 });
 
 /** Shipping columns shared by the create and update paths — undefined leaves the DB default. */
@@ -110,6 +124,51 @@ function shippingFieldsOf(v: z.infer<typeof variantInput>) {
     heightCm: v.heightCm ?? undefined,
     hsnCode: v.hsnCode ?? null,
   };
+}
+
+/**
+ * Stock-management columns. An absent field leaves an existing variant's value as it is; a new
+ * variant tracks batches when the store's catalogue profile says so, unless the form says otherwise.
+ */
+function stockFieldsOf(v: z.infer<typeof variantInput>, isNew: boolean) {
+  return {
+    costAmount: v.costAmount,
+    lowStockThreshold: v.lowStockThreshold,
+    trackBatches: v.trackBatches ?? (isNew ? (catalogProfile.defaults.trackBatches ?? false) : undefined),
+  };
+}
+
+/**
+ * Batch tracking can be switched from the product form only while it changes nothing on the
+ * shelf: on, with no units on hand; off, with no lot holding units. Otherwise the lots would stop
+ * adding up to on-hand, so the switch belongs on the inventory page, which records an opening lot
+ * (PATCH /v1/admin/inventory/:variantId). Returns the refusal for the first variant that cannot
+ * switch, or null.
+ */
+async function trackBatchesRefusal(
+  changes: { variantId: string; trackBatches: boolean }[],
+): Promise<{ error: 'opening_batch_required' | 'batches_hold_stock'; variantId: string } | null> {
+  if (!db || !changes.length) return null;
+  const ids = changes.map((c) => c.variantId);
+  const [levels, lots] = await Promise.all([
+    db
+      .select({ variantId: schema.inventoryLevels.variantId, onHand: schema.inventoryLevels.onHand })
+      .from(schema.inventoryLevels)
+      .where(inArray(schema.inventoryLevels.variantId, ids)),
+    db
+      .select({ variantId: schema.inventoryBatches.variantId, quantity: schema.inventoryBatches.quantity })
+      .from(schema.inventoryBatches)
+      .where(inArray(schema.inventoryBatches.variantId, ids)),
+  ]);
+  for (const c of changes) {
+    if (c.trackBatches && levels.some((l) => l.variantId === c.variantId && l.onHand > 0)) {
+      return { error: 'opening_batch_required', variantId: c.variantId };
+    }
+    if (!c.trackBatches && lots.some((b) => b.variantId === c.variantId && b.quantity > 0)) {
+      return { error: 'batches_hold_stock', variantId: c.variantId };
+    }
+  }
+  return null;
 }
 
 // Shopify-style category metafields: key → list of taxonomy values (jsonb). Values the admin
@@ -141,6 +200,10 @@ const productInput = z.object({
   status: z.enum(['draft', 'active', 'archived']).default('draft'),
   metafields: metafieldsInput.optional(),
   media: mediaInput.optional(),
+  /** GST in basis points (1800 = 18%); null uses the store rate (store-operations §3). */
+  taxRateBps: z.number().int().min(0).max(2800).nullable().optional(),
+  /** Prescription-only: enforced at checkout only when the store's prescription gate is on. */
+  rxRequired: z.boolean().optional(),
   variants: z.array(variantInput).min(1),
 });
 
@@ -270,31 +333,15 @@ async function replaceCollectionProducts(collectionId: string, productIds: strin
 }
 
 /**
- * Set the sellable count for a variant at the default location while preserving the
- * `available = on_hand − committed − unavailable` invariant (existing reservations are respected).
+ * The product form's sellable count for a variant (its total across locations). The difference
+ * is applied at the default location as an 'adjust' movement through lib/inventory.ts, so
+ * reservations are respected and the ledger records it. A batch-tracked variant refuses a
+ * changed figure (InventoryError 'batch_tracked'): its stock moves through receipts.
  */
-async function setVariantStock(variantId: string, available: number, locationId: string) {
-  const [lvl] = await db!
-    .select()
-    .from(schema.inventoryLevels)
-    .where(
-      and(
-        eq(schema.inventoryLevels.variantId, variantId),
-        eq(schema.inventoryLevels.locationId, locationId),
-      ),
-    )
-    .limit(1);
-  const committed = lvl?.committed ?? 0;
-  const unavailable = lvl?.unavailable ?? 0;
-  const onHand = available + committed + unavailable;
-  if (lvl) {
-    await db!
-      .update(schema.inventoryLevels)
-      .set({ available, onHand, updatedAt: new Date() })
-      .where(eq(schema.inventoryLevels.id, lvl.id));
-  } else {
-    await db!.insert(schema.inventoryLevels).values({ variantId, locationId, available, onHand });
-  }
+async function setVariantStock(variantId: string, available: number, actorUserId: string) {
+  await db!.transaction((tx) =>
+    setAvailableFromProductForm(tx, variantId, available, { actorUserId, referenceType: 'manual' }),
+  );
 }
 
 const DEFAULT_SETTINGS = {
@@ -556,6 +603,8 @@ export async function adminRoutes(app: FastifyInstance) {
           tags: cleanTags(input.tags) ?? [],
           status: input.status,
           publishedAt: input.status === 'active' ? new Date() : null,
+          taxRateBps: input.taxRateBps ?? null,
+          rxRequired: input.rxRequired ?? false,
         })
         .returning();
       if (!product) return reply.code(500).send({ error: 'insert failed' });
@@ -583,20 +632,15 @@ export async function adminRoutes(app: FastifyInstance) {
             isActive: v.isActive ?? true,
             position: i,
             ...shippingFieldsOf(v),
+            ...stockFieldsOf(v, true),
           })
           .returning();
         if (!variant) continue;
-        if (loc) {
-          await db.insert(schema.inventoryLevels).values({
-            variantId: variant.id,
-            locationId: loc.id,
-            available: v.available,
-            onHand: v.available,
-          });
-        }
+        if (loc) await setVariantStock(variant.id, v.available, staffOf(req).userId);
       }
       return reply.code(201).send({ id: product.id });
     } catch (err) {
+      if (err instanceof InventoryError) return reply.code(err.status).send(err.body());
       req.log.error(err);
       return reply.code(409).send({ error: 'could not create (handle may already exist)' });
     }
@@ -617,6 +661,8 @@ export async function adminRoutes(app: FastifyInstance) {
         status: z.enum(['draft', 'active', 'archived']).optional(),
         metafields: metafieldsInput.optional(),
         media: mediaInput.optional(),
+        taxRateBps: z.number().int().min(0).max(2800).nullable().optional(),
+        rxRequired: z.boolean().optional(),
       })
       .safeParse(req.body);
     if (!body.success) return reply.code(400).send({ error: 'invalid' });
@@ -626,10 +672,39 @@ export async function adminRoutes(app: FastifyInstance) {
     if (tags !== undefined) patch.tags = cleanTags(tags) ?? [];
     if (fields.status === 'active') patch.publishedAt = new Date();
 
+    // The GST rate changes what customers are charged and the prescription flag what checkout
+    // demands, so a change to either is audited with the value it replaced.
+    const [compliance] =
+      fields.taxRateBps !== undefined || fields.rxRequired !== undefined
+        ? await db
+            .select({ taxRateBps: schema.products.taxRateBps, rxRequired: schema.products.rxRequired })
+            .from(schema.products)
+            .where(eq(schema.products.id, req.params.id))
+            .limit(1)
+        : [];
+
     await db.update(schema.products).set(patch).where(eq(schema.products.id, req.params.id));
     await replaceCategoryMetafields(req.params.id, metafields);
     await replaceCollections(req.params.id, collectionIds);
     await replaceMedia(req.params.id, media);
+    if (
+      compliance &&
+      ((fields.taxRateBps !== undefined && fields.taxRateBps !== compliance.taxRateBps) ||
+        (fields.rxRequired !== undefined && fields.rxRequired !== compliance.rxRequired))
+    ) {
+      await auditAfter(req, {
+        action: 'product.update',
+        entityType: 'product',
+        entityId: req.params.id,
+        changes: {
+          before: compliance,
+          after: {
+            taxRateBps: fields.taxRateBps === undefined ? compliance.taxRateBps : fields.taxRateBps,
+            rxRequired: fields.rxRequired ?? compliance.rxRequired,
+          },
+        },
+      });
+    }
     return { ok: true };
   });
 
@@ -652,6 +727,18 @@ export async function adminRoutes(app: FastifyInstance) {
       .where(eq(schema.variants.productId, product.id));
     const existingIds = new Set(existing.map((v) => v.id));
     const keepIds = new Set(parsed.data.variants.map((v) => v.id).filter(Boolean) as string[]);
+
+    // Refused before anything is written, so a blocked batch-tracking switch leaves the product as it was.
+    const existingById = new Map(existing.map((v) => [v.id, v]));
+    const batchRefusal = await trackBatchesRefusal(
+      parsed.data.variants.flatMap((v) => {
+        const cur = v.id ? existingById.get(v.id) : undefined;
+        return cur && v.trackBatches !== undefined && v.trackBatches !== cur.trackBatches
+          ? [{ variantId: cur.id, trackBatches: v.trackBatches }]
+          : [];
+      }),
+    );
+    if (batchRefusal) return reply.code(409).send(batchRefusal);
 
     // Remove variants dropped from the payload — null out order history, drop cart lines, delete.
     const toDelete = existing.filter((v) => !keepIds.has(v.id)).map((v) => v.id);
@@ -677,9 +764,10 @@ export async function adminRoutes(app: FastifyInstance) {
               isActive: v.isActive ?? true,
               position: i,
               ...shippingFieldsOf(v),
+              ...stockFieldsOf(v, false),
             })
             .where(eq(schema.variants.id, v.id));
-          if (loc) await setVariantStock(v.id, v.available, loc.id);
+          if (loc) await setVariantStock(v.id, v.available, staffOf(req).userId);
         } else {
           const [nv] = await db
             .insert(schema.variants)
@@ -694,12 +782,14 @@ export async function adminRoutes(app: FastifyInstance) {
               isActive: v.isActive ?? true,
               position: i,
               ...shippingFieldsOf(v),
+              ...stockFieldsOf(v, true),
             })
             .returning();
-          if (nv && loc) await setVariantStock(nv.id, v.available, loc.id);
+          if (nv && loc) await setVariantStock(nv.id, v.available, staffOf(req).userId);
         }
       }
     } catch (err) {
+      if (err instanceof InventoryError) return reply.code(err.status).send(err.body());
       req.log.error(err);
       return reply.code(409).send({ error: 'duplicate variant (same option values) or SKU' });
     }
@@ -1069,6 +1159,9 @@ export async function adminRoutes(app: FastifyInstance) {
     if (!body.success) return reply.code(400).send({ error: 'invalid' });
     const [order] = await db.select().from(schema.orders).where(eq(schema.orders.id, req.params.id)).limit(1);
     if (!order) return reply.code(404).send({ error: 'not found' });
+    // Held while its prescription awaits review (store-operations §4).
+    const rxHold = await prescriptionHold(order.id);
+    if (rxHold) return reply.code(409).send({ error: rxHold });
 
     await db.insert(schema.fulfillments).values({
       orderId: order.id,
@@ -1131,6 +1224,9 @@ export async function adminRoutes(app: FastifyInstance) {
     }
     const [order] = await db.select().from(schema.orders).where(eq(schema.orders.id, req.params.id)).limit(1);
     if (!order) return reply.code(404).send({ error: 'not found' });
+    // Held while its prescription awaits review (store-operations §4).
+    const rxHold = await prescriptionHold(order.id);
+    if (rxHold) return reply.code(409).send({ error: rxHold });
 
     // Booking is not idempotent at Delhivery's end — a second call mints a second waybill and a
     // second pickup we'd be billed for. Guard on both an already-recorded shipment and a call
@@ -1318,7 +1414,15 @@ export async function adminRoutes(app: FastifyInstance) {
           .select()
           .from(schema.orderItems)
           .where(eq(schema.orderItems.orderId, order.id));
-        for (const it of items) if (it.variantId) await commitStock(tx, it.variantId, it.quantity);
+        for (const it of items) {
+          if (!it.variantId) continue;
+          await commitStock(tx, it.variantId, it.quantity, {
+            referenceType: 'order',
+            referenceId: order.id,
+            orderItemId: it.id,
+            actorUserId: staffOf(req).userId,
+          });
+        }
       }
       await tx
         .update(schema.orders)
@@ -1352,18 +1456,31 @@ export async function adminRoutes(app: FastifyInstance) {
     if (!order) return reply.code(404).send({ error: 'not found' });
     if (order.status === 'cancelled') return { ok: true };
 
-    await db.transaction(async (tx) => {
+    const cancelled = await db.transaction(async (tx) => {
+      // Re-read under the row lock: the reservation-expiry job or a payment may have moved it on.
+      const [current] = await tx.select().from(schema.orders).where(eq(schema.orders.id, order.id)).for('update');
+      if (!current || current.status === 'cancelled') return false;
       const items = await tx
         .select()
         .from(schema.orderItems)
         .where(eq(schema.orderItems.orderId, order.id));
-      for (const it of items) if (it.variantId) await restock(tx, it.variantId, it.quantity);
+      // Unpaid (and undelivered COD) orders only hold a reservation: release it. Paid orders'
+      // units already left on hand: restock them (into the lots they were sold from).
+      const held = orderStockState(current.paymentStatus);
+      for (const it of items) {
+        if (!it.variantId || held === 'none') continue;
+        const stockCtx = { referenceType: 'order', referenceId: order.id, orderItemId: it.id, actorUserId: staffOf(req).userId };
+        if (held === 'reserved') await releaseStock(tx, it.variantId, it.quantity, stockCtx);
+        else await restock(tx, it.variantId, it.quantity, stockCtx);
+      }
       await tx
         .update(schema.orders)
         .set({
           status: 'cancelled',
           cancelledAt: new Date(),
           fulfillmentStatus: 'restocked',
+          // An unpaid checkout is voided, so a payment arriving later is not taken as a sale.
+          ...(current.paymentStatus === 'pending' ? { paymentStatus: 'voided' as const } : {}),
           updatedAt: new Date(),
         })
         .where(eq(schema.orders.id, order.id));
@@ -1379,7 +1496,9 @@ export async function adminRoutes(app: FastifyInstance) {
         entityId: order.id,
         changes: { before: { status: order.status, paymentStatus: order.paymentStatus }, after: { status: 'cancelled' } },
       });
+      return true;
     });
+    if (!cancelled) return { ok: true };
     notifyOrderEventDetached(order.id, 'order_cancelled', req.log);
     mailDetached(() => sendOrderCancelled(order.id, req.log), req.log);
     return { ok: true };
@@ -1586,7 +1705,7 @@ export async function adminRoutes(app: FastifyInstance) {
 
   /**
    * Goods are physically back. Sellable units go to stock; anything marked damaged is received
-   * but deliberately not restocked, so inventory never counts unsellable returns as available.
+   * as unavailable stock ('return_damaged'), so inventory never counts it as available.
    */
   app.post<{ Params: { id: string } }>('/v1/admin/returns/:id/receive', perm('return.receive'), async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
@@ -1618,9 +1737,26 @@ export async function adminRoutes(app: FastifyInstance) {
       .where(eq(schema.returnItems.returnId, ret.id));
 
     await db.transaction(async (tx) => {
+      // Locked and re-checked, so a double-submitted receive cannot put the goods back twice.
+      const [current] = await tx
+        .select({ status: schema.returnRequests.status })
+        .from(schema.returnRequests)
+        .where(eq(schema.returnRequests.id, ret.id))
+        .for('update');
+      if (current?.status === 'received' || current?.status === 'refunded') return;
       for (const line of lines) {
         const isDamaged = damaged.has(line.id);
-        if (!isDamaged && line.variantId) await restock(tx, line.variantId, line.quantity);
+        if (line.variantId) {
+          // Back into the lots the line was sold from; damaged units are kept as unavailable.
+          const stockCtx = {
+            referenceType: 'return',
+            referenceId: ret.id,
+            orderItemId: line.orderItemId,
+            actorUserId: staffOf(req).userId,
+          };
+          if (isDamaged) await returnDamaged(tx, line.variantId, line.quantity, stockCtx);
+          else await restock(tx, line.variantId, line.quantity, stockCtx);
+        }
         await tx
           .update(schema.returnItems)
           .set({ restocked: !isDamaged })

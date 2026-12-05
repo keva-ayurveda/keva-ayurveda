@@ -3,6 +3,9 @@
  * Imported by both the storefront (preview math) and the API (authoritative math)
  * so pricing/discount logic never drifts between client and server.
  */
+import { computeLineTaxes, type LineTax } from './tax';
+
+export * from './tax';
 
 export type Paise = number; // integer INR minor units — never floats
 export type UUID = string;
@@ -91,6 +94,8 @@ export interface FlagProvider {
 export interface CartLineInput {
   unitPriceAmount: Paise;
   quantity: number;
+  /** The product's GST rate in basis points; null or absent uses the store rate. */
+  taxRateBps?: number | null;
 }
 
 /** A discount already resolved against the DB & eligibility rules (Backend §11). */
@@ -114,8 +119,13 @@ export interface TotalsInput {
   shippingBaseAmount: Paise;
   /** waive shipping when method === 'prepaid'. */
   freeShippingOnPrepaid: boolean;
-  /** GST basis points; prices are GST-inclusive so this only breaks out the tax component (500 = 5%). */
+  /** Store-wide GST in basis points (500 = 5%), for lines whose product has no rate of its own. */
   gstRateBps: number;
+  /**
+   * Prices include GST (default): the tax is only broken out of the total. When false, prices
+   * exclude it and the line taxes are added to the total.
+   */
+  taxInclusive?: boolean;
 }
 
 export interface AppliedDiscount {
@@ -129,13 +139,15 @@ export interface Totals {
   subtotalAmount: Paise;
   discountAmount: Paise;
   shippingAmount: Paise;
-  /** GST already included in totalAmount — surfaced for the invoice only (Backend §9.6). */
+  /** GST in totalAmount: the sum of `lineTaxes` (contained in it when inclusive, added when exclusive). */
   taxAmount: Paise;
   totalAmount: Paise;
   /** amount to collect on delivery (= total for COD, else 0). */
   codAmount: Paise;
   appliedDiscounts: AppliedDiscount[];
   freeShipping: boolean;
+  /** Per-line rate, discount share and tax, in the order of `lines` (see ./tax.ts). */
+  lineTaxes: LineTax[];
 }
 
 /**
@@ -170,11 +182,16 @@ export function computeTotals(input: TotalsInput): Totals {
   if (input.paymentMethod === 'prepaid' && input.freeShippingOnPrepaid) freeShipping = true;
   const shippingAmount = freeShipping ? 0 : input.shippingBaseAmount;
 
-  const totalAmount = subtotalAmount - discountAmount + shippingAmount;
-  const taxAmount =
-    input.gstRateBps > 0
-      ? Math.round((totalAmount * input.gstRateBps) / (10000 + input.gstRateBps))
-      : 0;
+  const inclusive = input.taxInclusive ?? true;
+  const tax = computeLineTaxes({
+    lines: input.lines.map((l) => ({ amount: l.unitPriceAmount * l.quantity, taxRateBps: l.taxRateBps })),
+    discountAmount,
+    shippingAmount,
+    defaultRateBps: input.gstRateBps,
+    inclusive,
+  });
+  const taxAmount = tax.taxAmount;
+  const totalAmount = subtotalAmount - discountAmount + shippingAmount + (inclusive ? 0 : taxAmount);
   const codAmount = input.paymentMethod === 'cod' ? totalAmount : 0;
 
   return {
@@ -186,6 +203,7 @@ export function computeTotals(input: TotalsInput): Totals {
     codAmount,
     appliedDiscounts,
     freeShipping,
+    lineTaxes: tax.lines,
   };
 }
 

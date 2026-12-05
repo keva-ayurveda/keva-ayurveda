@@ -4,11 +4,14 @@
  * effectively static, so caching keeps checkout off the carrier's rate limit.
  *
  * Fail-open by design: when Delhivery is unconfigured or the call fails we fall back to the
- * previous MVP rule (any valid 6-digit PIN, all payment modes), so a carrier outage degrades
- * to manual fulfilment instead of blocking every checkout.
+ * previous MVP rule (any valid 6-digit PIN), so a carrier outage degrades to manual fulfilment
+ * instead of blocking every checkout. One exception: cash on delivery. COD is only offered where
+ * the delivery partner says it collects cash (COM-10), so while a configured carrier cannot be
+ * asked, the fallback is prepaid-only. With no carrier configured at all there is no partner list
+ * to honour, and COD is governed by the store's own setting and value cap alone.
  */
 import { normalizeINState, titleCasePlace } from '@store/core';
-import { checkPincodeServiceability, delhiveryConfigured } from './delhivery';
+import { checkPincodeServiceability, delhiveryConfigured, type PincodeServiceability } from './delhivery';
 
 export interface Serviceability {
   pincode: string;
@@ -30,8 +33,8 @@ export function isValidPincode(pincode: string): boolean {
   return /^\d{6}$/.test(pincode);
 }
 
-/** Carrier unavailable → assume deliverable; fulfilment falls back to manual carrier entry. */
-function fallback(pincode: string): Serviceability {
+/** No carrier configured → assume deliverable; fulfilment uses manual carrier entry. */
+export function fallback(pincode: string): Serviceability {
   return {
     pincode,
     serviceable: true,
@@ -41,6 +44,15 @@ function fallback(pincode: string): Serviceability {
     state: null,
     source: 'fallback',
   };
+}
+
+/**
+ * Carrier configured but unreachable (down, timed out, rate-limited). Prepaid stays open — the
+ * shipment can be booked once the carrier is back — but COD waits for the carrier's own yes for
+ * this PIN instead of being taken on trust. Not cached, so COD returns with the carrier.
+ */
+export function carrierUnavailable(pincode: string): Serviceability {
+  return { ...fallback(pincode), cod: false };
 }
 
 function unserviceable(pincode: string, source: Serviceability['source']): Serviceability {
@@ -66,23 +78,26 @@ export async function resolveServiceability(pincode: string): Promise<Serviceabi
 
   let value: Serviceability;
   try {
-    const pc = await checkPincodeServiceability(pincode);
-    value = pc
-      ? {
-          pincode,
-          // Delhivery flags prepaid/COD independently; deliverable at all means either is on.
-          serviceable: pc.prepaid || pc.cod,
-          cod: pc.cod,
-          prepaid: pc.prepaid,
-          city: pc.city ? cleanCity(pc.city) : null,
-          state: normalizeINState(pc.stateCode),
-          source: 'delhivery',
-        }
-      : unserviceable(pincode, 'delhivery');
+    value = fromCarrier(pincode, await checkPincodeServiceability(pincode));
   } catch {
-    // Carrier down or rate-limited — don't punish the customer, and don't cache the miss.
-    return fallback(pincode);
+    // Carrier down or rate-limited — don't punish a prepaid customer, and don't cache the miss.
+    return carrierUnavailable(pincode);
   }
   cache.set(pincode, { at: Date.now(), value });
   return value;
+}
+
+/** The carrier's answer for a PIN; null means it does not serve the PIN at all. */
+export function fromCarrier(pincode: string, pc: PincodeServiceability | null): Serviceability {
+  if (!pc) return unserviceable(pincode, 'delhivery');
+  return {
+    pincode,
+    // Delhivery flags prepaid/COD independently; deliverable at all means either is on.
+    serviceable: pc.prepaid || pc.cod,
+    cod: pc.cod,
+    prepaid: pc.prepaid,
+    city: pc.city ? cleanCity(pc.city) : null,
+    state: normalizeINState(pc.stateCode),
+    source: 'delhivery',
+  };
 }

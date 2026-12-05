@@ -30,8 +30,26 @@ import {
 import { getAuthUser } from '../lib/auth';
 import { ensureProfile, backfillProfileContact } from '../lib/profiles';
 import { rememberCheckoutAddress } from '../lib/addresses';
+import {
+  checkPrescriptionForCheckout,
+  loadPrescriptionSettings,
+  type PrescriptionMode,
+  type PrescriptionRejection,
+} from '../lib/prescriptions';
 
 class OutOfStockError extends Error {}
+
+/** The prescription stopped being usable between the pre-check and the order transaction. */
+class PrescriptionInvalidError extends Error {
+  constructor(readonly reason: PrescriptionRejection) {
+    super('prescription_invalid');
+  }
+}
+
+/** Is the prescription gate on for these lines? Settings are read only when a line needs one. */
+async function prescriptionModeFor(lines: { rxRequired: boolean }[]): Promise<PrescriptionMode> {
+  return lines.some((l) => l.rxRequired) ? (await loadPrescriptionSettings()).mode : 'off';
+}
 
 /** Razorpay rejects INR orders below ₹1.00 (100 paise) outright — see §7.1 adapter. */
 const RAZORPAY_MIN_AMOUNT = 100;
@@ -101,12 +119,16 @@ export async function checkoutRoutes(app: FastifyInstance) {
       code: body.data.code ?? null,
       customer: { customerId: cart.customerId },
     });
+    const rxMode = await prescriptionModeFor(snap.lines);
     return {
       totals: snap.totals,
       lines: snap.lines,
       itemCount: snap.itemCount,
       discountError: snap.discountError ?? null,
       razorpayAvailable: razorpayConfigured,
+      // Checkout will ask for `prescriptionId` (signed-in buyers only): 'upload' takes a pending
+      // one, 'approved' needs an approved, unexpired one. Null when no line needs one.
+      prescriptionMode: rxMode === 'off' ? null : rxMode,
     };
   });
 
@@ -142,6 +164,11 @@ export async function checkoutRoutes(app: FastifyInstance) {
      */
     fbp: z.string().max(200).optional(),
     fbc: z.string().max(500).optional(),
+    /**
+     * The buyer's own prescription (GET /v1/prescriptions), needed when the cart holds a
+     * prescription-only item and the store's prescription gate is on (store-operations §4).
+     */
+    prescriptionId: z.string().uuid().optional(),
   });
 
   // Create the order: recompute authoritatively, reserve stock, create Razorpay order / place COD.
@@ -226,6 +253,32 @@ export async function checkoutRoutes(app: FastifyInstance) {
         .send({ error: 'out_of_stock', items: oos.map((l) => ({ variantId: l.variantId, title: l.productTitle })) });
     }
 
+    /**
+     * Prescription gate (store-operations §4). Off unless the store turns it on, and only read
+     * when a line is prescription-only. Prescriptions belong to an account, so a guest is asked
+     * to sign in. Checked here so a bad id is refused before stock is reserved or an order number
+     * used; re-checked under a row lock inside the order transaction below.
+     */
+    const rxMode = await prescriptionModeFor(snap.lines);
+    let rxBuyerId: string | null = null;
+    if (rxMode !== 'off') {
+      const items = snap.lines.filter((l) => l.rxRequired).map((l) => ({ variantId: l.variantId, title: l.productTitle }));
+      const buyer = await authPromise;
+      if (!buyer || !input.prescriptionId) {
+        return reply.code(422).send({ error: 'prescription_required', mode: rxMode, signInRequired: !buyer, items });
+      }
+      const check = await checkPrescriptionForCheckout(db, {
+        prescriptionId: input.prescriptionId,
+        userId: buyer.id,
+        mode: rxMode,
+        cartId: cart.id,
+      });
+      if (!check.ok) {
+        return reply.code(422).send({ error: 'prescription_invalid', mode: rxMode, reason: check.reason, items });
+      }
+      rxBuyerId = buyer.id;
+    }
+
     const totals = snap.totals;
     // Carrier-backed serviceability, so we never take an order we can't actually ship (fails
     // open if Delhivery is unreachable — see lib/serviceability).
@@ -280,14 +333,23 @@ export async function checkoutRoutes(app: FastifyInstance) {
         const stale = await tx
           .select()
           .from(schema.orders)
-          .where(and(eq(schema.orders.cartId, cart.id), eq(schema.orders.paymentStatus, 'pending')));
+          .where(and(eq(schema.orders.cartId, cart.id), eq(schema.orders.paymentStatus, 'pending')))
+          // Locked, so the reservation-expiry job and this retry never both release one order.
+          .for('update');
         for (const staleOrder of stale) {
           const staleItems = await tx
             .select()
             .from(schema.orderItems)
             .where(eq(schema.orderItems.orderId, staleOrder.id));
           for (const it of staleItems) {
-            if (it.variantId) await releaseStock(tx, it.variantId, it.quantity);
+            if (it.variantId) {
+              await releaseStock(tx, it.variantId, it.quantity, {
+                referenceType: 'order',
+                referenceId: staleOrder.id,
+                orderItemId: it.id,
+                note: 'Checkout retried',
+              });
+            }
           }
           await tx
             .update(schema.orders)
@@ -300,7 +362,8 @@ export async function checkoutRoutes(app: FastifyInstance) {
         }
 
         for (const l of snap.lines) {
-          const ok = await reserveStock(tx, l.variantId, l.quantity);
+          // The order does not exist yet, so the reservation is filed against the cart.
+          const ok = await reserveStock(tx, l.variantId, l.quantity, { referenceType: 'cart', referenceId: cart.id });
           if (!ok) throw new OutOfStockError(l.variantId);
         }
         const orderNumber = await nextOrderNumber(tx);
@@ -337,6 +400,24 @@ export async function checkoutRoutes(app: FastifyInstance) {
         if (!order) throw new Error('order insert failed');
         orderId = order.id;
 
+        // Prescription gate, re-checked with the row locked (any stale attempt on this cart is
+        // voided above, which frees a pending prescription it held), then attached: a pending
+        // prescription holds this order from fulfilment until staff approve it.
+        if (rxMode !== 'off' && rxBuyerId && input.prescriptionId) {
+          const rx = await checkPrescriptionForCheckout(tx, {
+            prescriptionId: input.prescriptionId,
+            userId: rxBuyerId,
+            mode: rxMode,
+            cartId: cart.id,
+            lock: true,
+          });
+          if (!rx.ok) throw new PrescriptionInvalidError(rx.reason);
+          await tx
+            .update(schema.prescriptions)
+            .set({ orderId: order.id })
+            .where(eq(schema.prescriptions.id, input.prescriptionId));
+        }
+
         /**
          * Discount limits, checked authoritatively now that we hold a transaction (pricing's
          * view is cached). A no-advance COD order commits right here, so its use is counted now
@@ -359,7 +440,7 @@ export async function checkoutRoutes(app: FastifyInstance) {
         }
 
         await tx.insert(schema.orderItems).values(
-          snap.lines.map((l) => ({
+          snap.lines.map((l, i) => ({
             orderId: order.id,
             variantId: l.variantId,
             productTitle: l.productTitle,
@@ -369,6 +450,11 @@ export async function checkoutRoutes(app: FastifyInstance) {
             unitPriceAmount: l.unitPriceAmount,
             totalAmount: l.lineTotal,
             imageUrl: l.imagePath,
+            // Tax snapshot (BR-02), from the same quote that set the order total; never recalculated.
+            hsnCode: l.hsnCode,
+            taxRateBps: totals.lineTaxes[i]!.taxRateBps,
+            taxAmount: totals.lineTaxes[i]!.taxAmount,
+            discountAmount: totals.lineTaxes[i]!.discountAmount,
           })),
         );
 
@@ -426,6 +512,9 @@ export async function checkoutRoutes(app: FastifyInstance) {
       if (err instanceof OutOfStockError) return reply.code(409).send({ error: 'out_of_stock' });
       if (err instanceof DiscountUnavailableError) {
         return reply.code(409).send({ error: 'discount_unavailable', reason: err.reason });
+      }
+      if (err instanceof PrescriptionInvalidError) {
+        return reply.code(422).send({ error: 'prescription_invalid', mode: rxMode, reason: err.reason });
       }
       req.log.error(err);
       const message = err instanceof Error ? err.message : 'checkout_failed';
