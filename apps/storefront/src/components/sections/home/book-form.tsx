@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { cn } from "@/lib/cn";
 import { clinics } from "@/content/site";
-import { STORE_ENABLED, storeApi } from "@/lib/store";
+import { BOOKINGS_ENABLED, storeApi } from "@/lib/store";
 
 const WHATSAPP_BOOKING = "918050080058";
 
@@ -38,7 +38,7 @@ const input = {
  * - glass: frosted, tinted glass for use over the banner photos (they stay visible through it)
  * - solid: light card for use on the page background (mobile / tablet)
  * Submit saves the request to the admin's Appointments page (POST /v1/appointments); the clinic confirms it
- * on WhatsApp. While the shop API is off (STORE_ENABLED false) it opens WhatsApp pre-filled instead, and if
+ * on WhatsApp. While bookings are off (BOOKINGS_ENABLED false) it opens WhatsApp pre-filled instead, and if
  * the API refuses or can't be reached it offers that WhatsApp link, so no request is lost.
  */
 export function BookForm({ variant = "solid", className, hideTitle, onSent }: { variant?: Variant; className?: string; hideTitle?: boolean; onSent?: () => void }) {
@@ -57,7 +57,7 @@ export function BookForm({ variant = "solid", className, hideTitle, onSent }: { 
     const form = e.currentTarget;
     const d = Object.fromEntries(new FormData(form)) as Record<string, string>;
 
-    if (!STORE_ENABLED) {
+    if (!BOOKINGS_ENABLED) {
       // Opened in the submit handler itself, so the browser doesn't block the new tab.
       window.open(whatsappLink(d), "_blank", "noopener,noreferrer");
       setStatus("whatsapp");
