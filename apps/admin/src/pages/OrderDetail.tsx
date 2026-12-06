@@ -125,7 +125,7 @@ export default function OrderDetail() {
     } catch (e) {
       const code = errorCode(e);
       if (code === 'skipped') {
-        setErr(`${label} was not sent. The customer has opted out, has no usable phone number, or is outside the test-recipient allowlist.`);
+        setErr(`${label} was not sent. The customer has opted out, has no usable phone number, or is outside the test-recipient allowlist. The WhatsApp updates card shows which.`);
       } else if (code === 'not_configured') {
         setErr('WhatsApp is not configured on this environment.');
       } else if (code === 'failed') {

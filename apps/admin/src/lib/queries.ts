@@ -43,6 +43,7 @@ export const queryKeys = {
   staff: ['staff'] as const,
   settings: ['settings'] as const,
   featureFlags: ['feature-flags'] as const,
+  whatsappOrderEvents: ['whatsapp', 'order-events'] as const,
   pages: ['pages'] as const,
   page: (id: string) => ['pages', id] as const,
   contentBlocks: ['content-blocks'] as const,
@@ -436,6 +437,30 @@ export function useSetFeatureFlag() {
     mutationFn: ({ key, enabled }: { key: string; enabled: boolean }) =>
       api.patch(`/v1/admin/feature-flags/${encodeURIComponent(key)}`, { enabled }),
     onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.featureFlags }),
+  });
+}
+
+// ---------- WhatsApp order updates ----------
+
+/** Which order events message the customer automatically (settings key whatsapp_order_events). */
+export interface WhatsAppOrderEvents {
+  events: string[];
+  /** Every event the engine can send, in display order. */
+  all: string[];
+}
+
+export function useWhatsAppOrderEvents() {
+  return useQuery({
+    queryKey: queryKeys.whatsappOrderEvents,
+    queryFn: () => api.get<WhatsAppOrderEvents>('/v1/admin/whatsapp/order-events'),
+  });
+}
+
+export function useSaveWhatsAppOrderEvents() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (events: string[]) => api.put<WhatsAppOrderEvents>('/v1/admin/whatsapp/order-events', { events }),
+    onSuccess: (saved) => qc.setQueryData(queryKeys.whatsappOrderEvents, saved),
   });
 }
 

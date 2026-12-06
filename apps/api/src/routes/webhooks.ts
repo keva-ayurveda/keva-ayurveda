@@ -7,7 +7,9 @@ import { razorpay } from '../lib/razorpay';
 import { confirmOrderPaid } from '../lib/orders';
 import { whatsappAppSecret } from '../lib/whatsapp';
 import {
+  OPT_IN_KEYWORDS,
   OPT_OUT_KEYWORDS,
+  applyOptIn,
   applyOptOut,
   applyStatusCallback,
   recordCodResponse,
@@ -317,6 +319,18 @@ export async function whatsappWebhookRoutes(app: FastifyInstance) {
                 req.log.info({ from: maskPhone(from), applied }, 'whatsapp opt-out received');
               } else {
                 req.log.info({ user: maskId(message.from_user_id) }, 'whatsapp opt-out without a phone; nothing to apply');
+              }
+              continue;
+            }
+
+            // START undoes a STOP for this phone (guest or account). Like STOP it never reaches the bot,
+            // so a flow's reset keywords can't include these words.
+            if (OPT_IN_KEYWORDS.includes(normalized)) {
+              if (from) {
+                const applied = await applyOptIn(from);
+                req.log.info({ from: maskPhone(from), applied }, 'whatsapp opt-in received');
+              } else {
+                req.log.info({ user: maskId(message.from_user_id) }, 'whatsapp opt-in without a phone; nothing to apply');
               }
               continue;
             }

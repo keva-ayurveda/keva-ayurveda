@@ -40,6 +40,9 @@ test('compliance and shortfall routes declare the permission the contract gives 
   assert.equal(permissionOf('GET', '/v1/admin/prescriptions/settings'), 'settings.read');
   // Reserving a late payment's missing units again is part of getting the order shipped (§1).
   assert.equal(permissionOf('POST', '/v1/admin/orders/:id/stock-shortfall/reserve'), 'order.ship');
+  // Which WhatsApp order updates send: owners and managers, like the returns policy.
+  assert.equal(permissionOf('GET', '/v1/admin/whatsapp/order-events'), 'settings.read');
+  assert.equal(permissionOf('PUT', '/v1/admin/whatsapp/order-events'), 'settings.manage');
 });
 
 test('the admin plugin refuses to register a route without a permission', async () => {

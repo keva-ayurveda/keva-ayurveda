@@ -178,6 +178,10 @@ alter table public.wa_sessions enable row level security;
 alter table public.wa_outbox enable row level security;
 alter table public.appointments enable row level security;
 
+-- whatsapp_opt_outs: phones that replied STOP to WhatsApp updates (guests included). API-only: RLS on and
+-- no policy, so anon and customers can neither list which phones exist nor opt someone else in or out.
+alter table public.whatsapp_opt_outs enable row level security;
+
 drop policy if exists audit_staff on public.audit_log;
 create policy audit_staff on public.audit_log for select using (public.is_staff());
 

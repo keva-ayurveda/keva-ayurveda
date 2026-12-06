@@ -143,7 +143,7 @@ A Keva customer uses **one** official WhatsApp number for everything:
 | Activity feed | `buildActivityFeed`, `push(type, …)`; copy `message_failed` | `apps/api/src/lib/activity.ts` L227-346 |
 | Admin routes | `perm()`, `staffOf(req)`, `PERMISSIONS`, `auditAfter`; register inside `adminRoutes` | `routes/admin.ts` L414-432; `lib/permissions.ts`; `lib/audit.ts` |
 | Tests | `node:test` and `node:assert/strict`, `tsx --test src/*.test.ts` (top-level files only, no DB mocks) | `apps/api/src/prescriptions.test.ts` |
-| Database | `pnpm db:generate --name x`, then hand-written SQL appended; `pnpm db:sql`; `scripts/check-rls.mjs` gates CI. The next migration number is **0006** (0005 = otp_channel, shipped 2026-12-06 with Phases 6-7). | `packages/db` |
+| Database | `pnpm db:generate --name x`, then hand-written SQL appended; `pnpm db:sql`; `scripts/check-rls.mjs` gates CI. The next migration number is **0008** (0005 = otp_channel, 0006 = whatsapp_bot, 0007 = whatsapp_opt_outs; all 2026-12-06). | `packages/db` |
 | Keva track page | Reads `?number=` already | Keva `apps/storefront/src/app/track/page.tsx` L15 |
 
 ### Allowed APIs: Meta Cloud API
@@ -203,7 +203,7 @@ Docs are at `developers.facebook.com/documentation/business-messaging/whatsapp/�
 
 ---
 
-## Phase 1: WhatsApp send layer
+## Phase 1: WhatsApp send layer (done 2026-12-06)
 
 > **How this serves the primary goal:** menu answers, buttons, media and booking confirmations are session messages,
 > and the engine can only send templates today.
@@ -229,7 +229,7 @@ In `apps/api/src/lib/whatsapp-messages.ts` (a new sibling of `whatsapp.ts`):
 - Add a WhatsApp SDK.
 - Set both `id` and `link` on one media object.
 
-## Phase 2: Menu file and pure runner (support Q&A and booking)
+## Phase 2: Menu file and pure runner (support Q&A and booking) (done 2026-12-06)
 
 > **How this serves the primary goal:** each store's predefined questions and answers, and its booking path, become
 > data that one engine runs without code changes.
@@ -280,7 +280,7 @@ The schema must also reject a flow without a `start` node.
 - Read the DB or send messages from `runner.ts`.
 - Put Keva's wording in engine fixtures.
 
-## Phase 3: Incoming messages, storage and outbox
+## Phase 3: Incoming messages, storage and outbox (done 2026-12-06)
 
 > **How this serves the primary goal:** turns each customer tap into the right reply and a saved booking. It answers
 > Meta fast, never replies twice and keeps messages in order.
@@ -384,7 +384,7 @@ The schema must also reject a flow without a `start` node.
 - Expose appointment data through a public GET.
 - Give `appointments` a staff-read RLS policy.
 
-## Phase 5: Order updates finished, and appointment reminders
+## Phase 5: Order updates finished, and appointment reminders (items 1-5, 7, 8 done 2026-12-06; item 6 reminders pending)
 
 > **How this serves the primary goal:** order updates and reminders reach the customer on the same number. Their
 > templates are recorded and created by script, and STOP works for guests. Fewer, clearer messages keep the chat
@@ -415,7 +415,7 @@ The schema must also reject a flow without a `start` node.
    - `notifyOrderEvent` returns `outcome:'skipped'` with reason `event_disabled` when the event isn't in the list.
    - Add a toggle list in Admin → Settings, behind `settings.manage`.
 4. **STOP works for guests.**
-   - Add table `whatsapp_opt_outs (phone text primary key, optedOutAt, source)` to the next free migration after 0006, API-only RLS, keyed by `normalizePhone`.
+   - Add table `whatsapp_opt_outs (phone text primary key, optedOutAt, source)` to the next free migration after 0006 (shipped as `0007_whatsapp_opt_outs`), API-only RLS, keyed by `normalizePhone`.
    - `applyOptOut` also upserts here.
    - `notifyOrderEvent` checks it before sending.
    - A "START" keyword removes the row. Add `OPT_IN_KEYWORDS`.
