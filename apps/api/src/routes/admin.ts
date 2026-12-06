@@ -59,6 +59,7 @@ import { prescriptionAdminRoutes } from './admin-prescriptions';
 import { reconciliationAdminRoutes } from './admin-reconciliation';
 import { featureFlagAdminRoutes } from './admin-features';
 import { whatsappAdminRoutes } from './admin-whatsapp';
+import { appointmentAdminRoutes } from './admin-appointments';
 import { FOREIGN_MEDIA_ERROR, foreignMediaUrls } from '../lib/media-url';
 
 /** Orders with a Delhivery booking mid-flight — blocks a double-click from minting two waybills. */
@@ -432,6 +433,7 @@ export async function adminRoutes(app: FastifyInstance) {
   await app.register(reconciliationAdminRoutes);
   await app.register(featureFlagAdminRoutes);
   await app.register(whatsappAdminRoutes);
+  await app.register(appointmentAdminRoutes);
 
   // Current staff member's identity + role — lets the admin UI gate owner/manager-only actions.
   app.get('/v1/admin/me', perm('self.use'), async (req) => {
@@ -2703,6 +2705,7 @@ export async function adminRoutes(app: FastifyInstance) {
     'customer_signup',
     'newsletter_signup',
     'message_failed',
+    'appointment_requested',
   ] as const;
 
   const feedQuery = z.object({

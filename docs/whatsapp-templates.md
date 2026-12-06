@@ -91,10 +91,14 @@ Buttons: none required; optional quick reply "Need help?".
 Buttons: quick replies "Confirm order" and "Cancel order", exactly. A tap is recorded on the order
 timeline for staff; it never cancels the order by itself.
 
-## Appointments (planned)
+## Appointments
 
-The sender for these isn't built yet. When it is, it sends these variables in this order, each through
-the same 30-character `clean()`.
+`appointment_confirmed` goes when staff confirm (or move) an appointment in the admin and the customer
+hasn't messaged in the last 24 hours; inside that window the menu's own `confirmation.text` is sent instead.
+`appointment_reminder` is sent by the reminder job when Settings → Appointment reminders is on
+(`apps/api/src/lib/appointment-notify.ts`). Both send these variables in this order, each through the same
+30-character `clean()`. The location falls back to `BRAND_NAME` when the appointment has none, and the date
+and time read like "Mon 7 Dec, 11:00 am" (India time).
 
 | Template | Category | Variables, in order | Buttons |
 |---|---|---|---|

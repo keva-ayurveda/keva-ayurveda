@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs';
  * What the engine sends for each template it knows (apps/api/src/lib/notifications.ts buildParams,
  * routes/auth-hooks.ts). A template with a different variable count or URL button is rejected by
  * Meta at send time (error 132000), so the file is checked against this before anything is created.
- * Appointment entries describe the planned sender: [location, date-time].
+ * Appointment entries match lib/appointment-notify.ts: [location, date-time].
  */
 const ENGINE_EXPECTS = {
   order_confirmation: { params: 5, urlButton: true },

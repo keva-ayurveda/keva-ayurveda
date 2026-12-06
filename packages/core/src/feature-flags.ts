@@ -28,6 +28,12 @@ export const FEATURE_FLAGS = {
       'Answer incoming WhatsApp messages with the store menu (Settings key "whatsapp_bot") and save bookings to Appointments.',
     defaultEnabled: false,
   },
+  appointments: {
+    label: 'Website bookings',
+    description:
+      'Take appointment requests through the storefront booking form and list them in Appointments. Off: the form is refused. Bookings from the WhatsApp menu follow "WhatsApp menu and bookings" instead.',
+    defaultEnabled: false,
+  },
 } as const satisfies Record<string, { label: string; description: string; defaultEnabled: boolean }>;
 
 export type FeatureFlagKey = keyof typeof FEATURE_FLAGS;

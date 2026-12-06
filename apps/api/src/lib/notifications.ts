@@ -604,7 +604,7 @@ export async function applyStatusCallback(
  * caller reports 'failed' without claiming the dedupe key, so we never message a phone whose
  * opt-out we couldn't check, and a later trigger or Resend can still send.
  */
-async function isPhoneOptedOut(phone: string): Promise<boolean> {
+export async function isPhoneOptedOut(phone: string): Promise<boolean> {
   if (!db) return false;
   try {
     const [row] = await db

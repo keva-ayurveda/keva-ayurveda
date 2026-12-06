@@ -327,7 +327,7 @@ The schema must also reject a flow without a `start` node.
 - Key anything on `message.from`.
 - Send a step's messages in parallel.
 
-## Phase 4: Appointments in the admin, and the website form
+## Phase 4: Appointments in the admin, and the website form (done 2026-12-06)
 
 > **How this serves the primary goal:** staff see every WhatsApp and website booking in one place and confirm it with
 > one click, and the customer is told on WhatsApp.
@@ -353,6 +353,10 @@ The schema must also reject a flow without a `start` node.
    - Rate limit `{max: 5, timeWindow: '1 minute'}` (copy `/v1/track`, `routes/orders.ts` L118-141). Insert with
      `source:'website'`, `kind:'appointment'`.
    - Returns `{ok:true}` only.
+   - Behind the opt-in feature flag `appointments` (seeded off in migration `0008_appointments_flag`). While it is off
+     the endpoint answers `404 {error:'not_found'}`; the storefront hides the form from `GET /v1/features`.
+     WhatsApp menu bookings follow `whatsapp_bot` instead, and the admin Appointments page and nav entry show while
+     either flag is on.
    - Add `appointments.create(input)` to `packages/storefront-kit/src/api.ts`, next to `orders.track`.
 4. **Activity type `appointment_requested`** in all six places that change together:
    - `activity.ts`: `ActivityType`, a source query and a `push`, copying `message_failed`;
@@ -370,7 +374,7 @@ The schema must also reject a flow without a `start` node.
 6. **Menu management.**
    - `GET` and `PUT /v1/admin/whatsapp-bot/flow` with `perm('settings.manage')`. The PUT validates with the Phase 2
      schema and clears the cache.
-   - CLI `apps/api/scripts/whatsapp-flow.ts <file.json>`.
+   - CLI `apps/api/scripts/whatsapp-flow.ts <file.json> [--dry-run]` (`pnpm --filter api whatsapp:flow`).
    - No visual editor.
 
 **Verification**
@@ -384,7 +388,7 @@ The schema must also reject a flow without a `start` node.
 - Expose appointment data through a public GET.
 - Give `appointments` a staff-read RLS policy.
 
-## Phase 5: Order updates finished, and appointment reminders (items 1-5, 7, 8 done 2026-12-06; item 6 reminders pending)
+## Phase 5: Order updates finished, and appointment reminders (done 2026-12-06)
 
 > **How this serves the primary goal:** order updates and reminders reach the customer on the same number. Their
 > templates are recorded and created by script, and STOP works for guests. Fewer, clearer messages keep the chat
@@ -423,8 +427,8 @@ The schema must also reject a flow without a `start` node.
    row with `status:'skipped'` and the reason in `errorMessage`. The admin card already shows skip reasons.
 6. **Appointment reminders.**
    - Job `jobs/appointment-reminders.ts` (`startLockedInterval`, every 10 min).
-   - For `appointments` that are `confirmed` with `confirmedFor` between now+23 h and now+25 h and no reminder sent
-     yet, send the `appointment_reminder` utility template: location and date-time, through `clean()`.
+   - For `appointments` that are `confirmed` with `confirmedFor` in (now+h−1 h, now+h] for each `h` in
+     `hoursBefore`, and no reminder logged for that `h` and time yet, send the `appointment_reminder` utility template: location and date-time, through `clean()`.
    - Record the send in `appointments.answers._notifications`.
    - Hours come from settings key `whatsapp_reminders: {enabled, hoursBefore: number[]}`, default
      `{enabled:false, hoursBefore:[24]}`.

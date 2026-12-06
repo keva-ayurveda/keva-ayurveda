@@ -43,6 +43,14 @@ test('compliance and shortfall routes declare the permission the contract gives 
   // Which WhatsApp order updates send: owners and managers, like the returns policy.
   assert.equal(permissionOf('GET', '/v1/admin/whatsapp/order-events'), 'settings.read');
   assert.equal(permissionOf('PUT', '/v1/admin/whatsapp/order-events'), 'settings.manage');
+  // Appointments: every role reads (to call customers back); owners and managers confirm and close.
+  assert.equal(permissionOf('GET', '/v1/admin/appointments'), 'appointment.read');
+  assert.equal(permissionOf('PATCH', '/v1/admin/appointments/:id'), 'appointment.manage');
+  // The WhatsApp menu and reminder settings: read by all, changed by owners and managers.
+  assert.equal(permissionOf('GET', '/v1/admin/whatsapp-bot/flow'), 'settings.read');
+  assert.equal(permissionOf('PUT', '/v1/admin/whatsapp-bot/flow'), 'settings.manage');
+  assert.equal(permissionOf('GET', '/v1/admin/whatsapp/reminders'), 'settings.read');
+  assert.equal(permissionOf('PUT', '/v1/admin/whatsapp/reminders'), 'settings.manage');
 });
 
 test('the admin plugin refuses to register a route without a permission', async () => {
@@ -90,6 +98,7 @@ const STAFF_DENIED: Permission[] = [
   'report.read',
   'prescription.read',
   'prescription.review',
+  'appointment.manage',
 ];
 
 for (const p of STAFF_DENIED) {
@@ -110,6 +119,7 @@ const STAFF_ALLOWED: Permission[] = [
   'settings.read',
   'content.read',
   'review.read',
+  'appointment.read',
 ];
 
 for (const p of STAFF_ALLOWED) {
