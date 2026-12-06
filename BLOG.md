@@ -5,6 +5,7 @@ The blog is built in this repo, not in the commerce engine. Part of it lives ins
 exactly what the blog adds there, so the hooks can be re-applied after an engine merge conflict.
 
 Plan: `docs/plans/2026-12-05-blog-migration.md`. API shapes: `docs/plans/blog-contract.md`.
+Files to delete once the site is live: `docs/remove-after-launch.md`.
 
 ## Blog-only files (never conflict with the engine)
 
