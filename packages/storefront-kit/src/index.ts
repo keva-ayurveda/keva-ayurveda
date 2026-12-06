@@ -6,3 +6,5 @@ export * from './money';
 export * from './stock';
 export * from './structured-data';
 export * from './feed';
+export * from './blog';
+export * from './blog-html';

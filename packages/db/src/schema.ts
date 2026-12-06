@@ -1043,3 +1043,6 @@ export const prescriptions = pgTable(
     statusIdx: index('prescriptions_status_idx').on(t.status),
   }),
 );
+
+// Blog tables (Keva-owned, see BLOG.md).
+export * from './schema-blog';

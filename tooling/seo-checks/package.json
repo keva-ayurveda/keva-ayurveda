@@ -1,0 +1,20 @@
+{
+  "name": "@keva/seo-checks",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Redirect checker and WordPress-vs-new SEO parity check",
+  "scripts": {
+    "check:redirects": "tsx src/check-redirects.ts",
+    "check:parity": "tsx src/seo-parity.ts",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "tsx --test 'src/**/*.test.ts'"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@types/node": "^20.17.12",
+    "dotenv": "^16.4.7",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3"
+  }
+}

@@ -91,6 +91,9 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Trailing slashes are handled in src/proxy.ts, so an old WordPress URL (`/2026/10/03/post/`) reaches its
+  // new address in one redirect instead of two.
+  skipTrailingSlashRedirect: true,
   async headers() {
     return [{ source: "/(.*)", headers: securityHeaders }];
   },
