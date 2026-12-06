@@ -1,0 +1,89 @@
+{
+  "defaultLanguage": "en_US",
+  "templates": [
+    {
+      "name": "order_confirmation",
+      "category": "utility",
+      "body": "Namaste {{1}}, thank you for your {{2}} with Keva Ayurveda. Your order number is {{3}}. We are packing {{4}} for dispatch. Estimated delivery: {{5}}.",
+      "bodyExamples": ["Asha", "purchase", "KV-10042", "2 items", "12 Dec 2026"],
+      "buttons": [
+        { "type": "url", "text": "Track order", "url": "<APP_BASE_URL>/track?number={{1}}", "example": "KV-10042" },
+        { "type": "quick_reply", "text": "Need help?" }
+      ]
+    },
+    {
+      "name": "delivery_update",
+      "category": "utility",
+      "body": "Namaste {{1}}, your Keva Ayurveda order {{2}} has left our {{3}} and is on its way to you. Your tracking ID is {{4}}.",
+      "bodyExamples": ["Asha", "KV-10042", "warehouse", "1234567890123"],
+      "buttons": [
+        { "type": "url", "text": "Track order", "url": "<APP_BASE_URL>/track?number={{1}}", "example": "KV-10042" },
+        { "type": "quick_reply", "text": "Need help?" }
+      ]
+    },
+    {
+      "name": "out_for_delivery",
+      "category": "utility",
+      "body": "Your Keva Ayurveda order {{1}} is out for delivery and should reach you {{2}}.",
+      "bodyExamples": ["KV-10042", "today"],
+      "buttons": [
+        { "type": "url", "text": "Track order", "url": "<APP_BASE_URL>/track?number={{1}}", "example": "KV-10042" }
+      ]
+    },
+    {
+      "name": "order_delivered",
+      "category": "utility",
+      "body": "Namaste {{1}}, your Keva Ayurveda order {{2}} has been delivered. If anything is wrong with it, reply to this message and our team will help.",
+      "bodyExamples": ["Asha", "KV-10042"],
+      "buttons": [
+        { "type": "url", "text": "View order", "url": "<APP_BASE_URL>/track?number={{1}}", "example": "KV-10042" },
+        { "type": "quick_reply", "text": "Need help?" }
+      ]
+    },
+    {
+      "name": "order_cancelled",
+      "category": "utility",
+      "body": "Namaste {{1}}, your Keva Ayurveda order {{2}} has been cancelled. If you paid online, the amount will reach your original payment method within {{3}} business days.",
+      "bodyExamples": ["Asha", "KV-10042", "5-7"],
+      "buttons": [{ "type": "quick_reply", "text": "Need help?" }]
+    },
+    {
+      "name": "refund_initiated",
+      "category": "utility",
+      "body": "Namaste {{1}}, we have started a refund of {{2}} for your Keva Ayurveda order {{3}}. It should reach your original payment method within {{4}} business days.",
+      "bodyExamples": ["Asha", "₹1,299", "KV-10042", "5-7"],
+      "buttons": [{ "type": "quick_reply", "text": "Need help?" }]
+    },
+    {
+      "name": "cod_confirm",
+      "category": "utility",
+      "body": "Namaste {{1}}, please confirm your Cash on Delivery order {{2}} for {{3}} from Keva Ayurveda. Tap a button below so we can dispatch it.",
+      "bodyExamples": ["Asha", "KV-10042", "₹1,299"],
+      "buttons": [
+        { "type": "quick_reply", "text": "Confirm order" },
+        { "type": "quick_reply", "text": "Cancel order" }
+      ]
+    },
+    {
+      "name": "appointment_confirmed",
+      "category": "utility",
+      "body": "Your consultation at {{1}} is confirmed for {{2}}. Please arrive 10 minutes early. Reply to this message if you need to change it.",
+      "bodyExamples": ["Keva Ayurveda", "15 Dec 2026, 11:30 am"]
+    },
+    {
+      "name": "appointment_reminder",
+      "category": "utility",
+      "body": "Reminder: your consultation at {{1}} is on {{2}}. Reply to this message if you need to change it.",
+      "bodyExamples": ["Keva Ayurveda", "15 Dec 2026, 11:30 am"]
+    },
+    {
+      "name": "login_code",
+      "language": "en",
+      "category": "authentication",
+      "codeExpirationMinutes": 5,
+      "messageSendTtlSeconds": 300,
+      "addSecurityRecommendation": true,
+      "buttonText": "Copy code"
+    }
+  ]
+}
