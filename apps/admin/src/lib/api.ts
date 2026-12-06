@@ -314,6 +314,63 @@ export interface ReviewCounts {
   rejected: number;
 }
 
+export type AppointmentStatus = 'new' | 'confirmed' | 'completed' | 'no_show' | 'cancelled';
+export type AppointmentKind = 'appointment' | 'enquiry' | 'callback';
+
+/** One line of `answers._notifications`: what the customer was sent about this appointment. */
+export interface AppointmentNotificationEntry {
+  key: string;
+  kind: 'confirmation' | 'reminder';
+  channel: 'session' | 'template' | 'none';
+  outcome: 'queued' | 'sent' | 'skipped' | 'failed' | 'sending';
+  reason?: string;
+  at: string;
+}
+
+/** A booking, enquiry or call-back request from the WhatsApp menu or the website form. */
+export interface AdminAppointment {
+  id: string;
+  kind: AppointmentKind;
+  source: 'whatsapp' | 'website';
+  status: AppointmentStatus;
+  name: string | null;
+  phone: string | null;
+  email: string | null;
+  waUserId: string | null;
+  /** YYYY-MM-DD the customer asked for. */
+  preferredDate: string | null;
+  location: string | null;
+  topic: string | null;
+  heardFrom: string | null;
+  /**
+   * WhatsApp menu answers by answer key ({ id, title }), plus `_notifications`. Can describe a
+   * health concern: shown to staff only.
+   */
+  answers: Record<string, unknown> | null;
+  /** ISO, set once confirmed. */
+  confirmedFor: string | null;
+  assignedTo: string | null;
+  note: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AppointmentUpdate {
+  status?: AppointmentStatus;
+  confirmedFor?: string | null;
+  location?: string | null;
+  note?: string | null;
+  assignedTo?: string | null;
+}
+
+/** PATCH result. `notified` is present when the change should have told the customer. */
+export interface AppointmentUpdateResult {
+  appointment: AdminAppointment;
+  notified?: boolean;
+  channel?: 'session' | 'template';
+  reason?: string;
+}
+
 export type ActivityType =
   | 'order_placed'
   | 'order_cancelled'
@@ -321,7 +378,8 @@ export type ActivityType =
   | 'review_submitted'
   | 'customer_signup'
   | 'newsletter_signup'
-  | 'message_failed';
+  | 'message_failed'
+  | 'appointment_requested';
 
 /**
  * One entry in the admin activity feed. Assembled server-side from the store's own tables, so

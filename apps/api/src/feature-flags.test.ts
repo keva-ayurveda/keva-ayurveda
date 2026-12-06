@@ -1,14 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FEATURE_FLAGS, resolveFeatureFlags } from '@store/core';
+import { FEATURE_FLAGS, FEATURE_FLAG_KEYS, resolveFeatureFlags } from '@store/core';
+
+const defaults = () => Object.fromEntries(FEATURE_FLAG_KEYS.map((k) => [k, FEATURE_FLAGS[k].defaultEnabled]));
 
 test('declared flags take their default when the table has no row', () => {
-  assert.deepEqual(resolveFeatureFlags([]), { cod: FEATURE_FLAGS.cod.defaultEnabled });
+  assert.deepEqual(resolveFeatureFlags([]), defaults());
 });
 
-test('COD ships off until a store turns it on', () => {
-  assert.equal(FEATURE_FLAGS.cod.defaultEnabled, false);
-  assert.equal(resolveFeatureFlags([]).cod, false);
+test('every flag is opt-in: features ship off until a store turns them on', () => {
+  for (const key of FEATURE_FLAG_KEYS) {
+    assert.equal(FEATURE_FLAGS[key].defaultEnabled, false, key);
+    assert.equal(resolveFeatureFlags([])[key], false, key);
+  }
 });
 
 test('a stored row wins over the default; unknown keys are ignored', () => {
@@ -16,6 +20,12 @@ test('a stored row wins over the default; unknown keys are ignored', () => {
     { key: 'cod', enabled: true },
     { key: 'not_a_flag', enabled: true },
   ]);
-  assert.deepEqual(flags, { cod: true });
+  assert.deepEqual(flags, { ...defaults(), cod: true });
   assert.equal('not_a_flag' in flags, false);
+});
+
+test('appointments is declared and off by default (the website booking form is opt-in)', () => {
+  assert.equal(FEATURE_FLAG_KEYS.includes('appointments'), true);
+  assert.equal(resolveFeatureFlags([]).appointments, false);
+  assert.equal(resolveFeatureFlags([{ key: 'appointments', enabled: true }]).appointments, true);
 });

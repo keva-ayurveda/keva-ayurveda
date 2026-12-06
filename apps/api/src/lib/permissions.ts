@@ -118,6 +118,14 @@ export const PERMISSIONS = {
    */
   'prescription.read': MANAGERS,
   'prescription.review': MANAGERS,
+
+  /**
+   * Bookings, enquiries and call-back requests (WhatsApp menu and website form). Every role sees
+   * them so whoever is on the desk can call the customer back; confirming, rescheduling and
+   * closing one (which can message the customer) is for owners and managers.
+   */
+  'appointment.read': ALL,
+  'appointment.manage': MANAGERS,
 } as const satisfies Record<string, readonly StaffRole[]>;
 
 export type Permission = keyof typeof PERMISSIONS;

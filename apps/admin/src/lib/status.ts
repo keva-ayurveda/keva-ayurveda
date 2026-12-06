@@ -13,3 +13,17 @@ export function deliveryBadge(status: string): string {
   if (status === 'not_shipped') return 'archived';
   return 'delivered';
 }
+
+/**
+ * WhatsApp order event -> what staff calls it. Drives the order's message log, its send picker
+ * and Settings → WhatsApp order updates.
+ */
+export const EVENT_LABELS: Record<string, string> = {
+  order_confirmed: 'Order confirmed',
+  cod_confirm: 'COD confirmation',
+  order_shipped: 'Shipped',
+  out_for_delivery: 'Out for delivery',
+  order_delivered: 'Delivered',
+  order_cancelled: 'Cancelled',
+  refund_initiated: 'Refund initiated',
+};

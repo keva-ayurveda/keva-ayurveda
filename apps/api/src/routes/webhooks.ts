@@ -7,12 +7,19 @@ import { razorpay } from '../lib/razorpay';
 import { confirmOrderPaid } from '../lib/orders';
 import { whatsappAppSecret } from '../lib/whatsapp';
 import {
+  OPT_IN_KEYWORDS,
   OPT_OUT_KEYWORDS,
+  applyOptIn,
   applyOptOut,
   applyStatusCallback,
   recordCodResponse,
   resolveOrderFromMessageContext,
 } from '../lib/notifications';
+import { applyOtpDeliveryStatus } from '../lib/otp-channel';
+import { isFeatureEnabled } from '../lib/feature-flags';
+import { maskId, safeError, type InboundMessage } from '../lib/whatsapp-bot/inbound';
+import { advanceOutboxOnStatus, sendNextOutbox } from '../lib/whatsapp-bot/outbox';
+import { processInbound, recordInbound } from '../lib/whatsapp-bot/process';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 function rawBodyOf(req: FastifyRequest): string | undefined {
@@ -238,7 +245,9 @@ export async function whatsappWebhookRoutes(app: FastifyInstance) {
     return reply.type('text/plain').send(challenge ?? '');
   });
 
-  app.post('/webhooks/whatsapp', async (req, reply) => {
+  // Exempt from the global per-IP limit: every delivery receipt and customer message comes from
+  // Meta's few servers, so a busy hour would otherwise be throttled. The HMAC check guards it.
+  app.post('/webhooks/whatsapp', { config: { rateLimit: false } }, async (req, reply) => {
     const raw = rawBodyOf(req);
     const signature = req.headers['x-hub-signature-256'] as string | undefined;
 
@@ -255,6 +264,12 @@ export async function whatsappWebhookRoutes(app: FastifyInstance) {
     }
 
     const payload = req.body as any;
+    // Bot work runs after Meta has its 200: events to process, and customers whose next queued
+    // reply may go now that the previous one was delivered.
+    const toProcess: string[] = [];
+    const toAdvance = new Set<string>();
+    let botOn: boolean | undefined;
+    const botEnabled = async () => (botOn ??= await isFeatureEnabled('whatsapp_bot').catch(() => false));
     try {
       for (const entry of payload?.entry ?? []) {
         for (const change of entry?.changes ?? []) {
@@ -264,16 +279,31 @@ export async function whatsappWebhookRoutes(app: FastifyInstance) {
           // Delivery receipts for messages we sent.
           for (const status of value.statuses ?? []) {
             const err = status.errors?.[0];
+            const errorCode = err?.code != null ? String(err.code) : undefined;
             await applyStatusCallback(status.id, status.status, {
-              errorCode: err?.code != null ? String(err.code) : undefined,
+              errorCode,
               errorMessage: err ? `${err.title ?? ''} ${err.message ?? ''}`.trim() : undefined,
             });
+            // A sign-in code that failed because the number isn't on WhatsApp: send that phone's
+            // next code by SMS.
+            if (await applyOtpDeliveryStatus(status.id, status.status, errorCode)) {
+              req.log.info({ errorCode }, 'whatsapp sign-in code failed; next code goes by SMS');
+            }
+            // A bot reply delivered (or failed): that customer's next queued reply may go.
+            if (await botEnabled()) {
+              try {
+                const userId = await advanceOutboxOnStatus(status.id, status.status);
+                if (userId) toAdvance.add(userId);
+              } catch (e) {
+                req.log.error({ err: safeError(e) }, 'whatsapp bot: outbox receipt not applied');
+              }
+            }
           }
 
           // Inbound customer messages — replies, and quick-reply button taps.
           for (const message of value.messages ?? []) {
+            // Can be missing for customers who hide their number; the bot keys on the BSUID.
             const from: string | undefined = message.from;
-            if (!from) continue;
             const text: string =
               message.text?.body ??
               message.button?.text ??
@@ -282,16 +312,33 @@ export async function whatsappWebhookRoutes(app: FastifyInstance) {
               '';
             const normalized = text.trim().toLowerCase();
 
+            // STOP words never reach the bot. Opt-out is by phone, so without one there is nothing to apply.
             if (OPT_OUT_KEYWORDS.includes(normalized)) {
-              const applied = await applyOptOut(from);
-              req.log.info({ from: maskPhone(from), applied }, 'whatsapp opt-out received');
+              if (from) {
+                const applied = await applyOptOut(from);
+                req.log.info({ from: maskPhone(from), applied }, 'whatsapp opt-out received');
+              } else {
+                req.log.info({ user: maskId(message.from_user_id) }, 'whatsapp opt-out without a phone; nothing to apply');
+              }
+              continue;
+            }
+
+            // START undoes a STOP for this phone (guest or account). Like STOP it never reaches the bot,
+            // so a flow's reset keywords can't include these words.
+            if (OPT_IN_KEYWORDS.includes(normalized)) {
+              if (from) {
+                const applied = await applyOptIn(from);
+                req.log.info({ from: maskPhone(from), applied }, 'whatsapp opt-in received');
+              } else {
+                req.log.info({ user: maskId(message.from_user_id) }, 'whatsapp opt-in without a phone; nothing to apply');
+              }
               continue;
             }
 
             // COD confirm/cancel taps. context.id is the wamid of the template being answered,
             // which is how we get from a button press back to the specific order.
             const contextId: string | undefined = message.context?.id;
-            if (contextId && (normalized === 'confirm order' || normalized === 'cancel order')) {
+            if (from && contextId && (normalized === 'confirm order' || normalized === 'cancel order')) {
               const orderId = await resolveOrderFromMessageContext(contextId);
               if (orderId) {
                 await recordCodResponse(
@@ -303,6 +350,21 @@ export async function whatsappWebhookRoutes(app: FastifyInstance) {
               }
             }
 
+            // The menu bot: record (deduplicated on the wamid) now, process after the 200. A template
+            // quick-reply tap the COD branch did not take arrives here too, as a reset to the start.
+            if (await botEnabled()) {
+              const eventRowId = await recordInbound(message as InboundMessage, value.contacts);
+              if (eventRowId) toProcess.push(eventRowId);
+              else {
+                req.log.info(
+                  { user: maskId(message.from_user_id ?? from), type: message.type },
+                  'whatsapp bot: duplicate message skipped',
+                );
+              }
+              continue;
+            }
+
+            if (!from) continue;
             // Everything else is a human reply. Logged for now; a staff inbox is the next step.
             // Never the text itself: customers write about their orders and their health, and
             // logs are neither access-controlled nor retention-limited like the database.
@@ -317,6 +379,26 @@ export async function whatsappWebhookRoutes(app: FastifyInstance) {
       req.log.error(err);
       // Still ack — Meta would otherwise retry for days over a transient DB blip.
     }
-    return reply.send({ status: 'ok' });
+    reply.send({ status: 'ok' });
+
+    if (toProcess.length || toAdvance.size) {
+      const log = req.log;
+      setImmediate(() => {
+        void (async () => {
+          // In arrival order, one at a time: one customer's messages must reach the runner in sequence.
+          for (const id of toProcess) {
+            await processInbound(id, log).catch((e) =>
+              log.error({ event: id, err: safeError(e) }, 'whatsapp bot: message left for the retry job'),
+            );
+          }
+          for (const userId of toAdvance) {
+            await sendNextOutbox(userId, log).catch((e) =>
+              log.error({ user: maskId(userId), err: safeError(e) }, 'whatsapp bot: reply left queued for the job'),
+            );
+          }
+        })();
+      });
+    }
+    return reply;
   });
 }

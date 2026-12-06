@@ -10,7 +10,7 @@ import { site, tel } from "@/content/site";
 import { cn } from "@/lib/cn";
 import { formatInr } from "@/components/store/cart/money";
 import { OrderItems } from "./order-items";
-import { customerEvents, formatWhen, orderPhase, PHASE_LABEL, type OrderPhase } from "./order-status";
+import { customerEvents, formatWhen, orderPhase, PHASE_LABEL, PHASE_TONE, type OrderPhase } from "./order-status";
 import { readStashedOrder } from "./order-stash";
 import { OrderTimeline } from "./order-timeline";
 
@@ -22,18 +22,6 @@ type State =
 
 const input =
   "h-12 w-full rounded-xl border border-forest-900/20 bg-white/80 px-4 text-base text-forest-950 placeholder:text-ink-soft/60 focus:border-gold-500 focus:outline-none focus-visible:ring-3 focus-visible:ring-gold-500/30 aria-invalid:border-destructive";
-
-const PHASE_TONE: Record<OrderPhase, string> = {
-  awaiting_payment: "bg-cream text-forest-900",
-  confirmed: "bg-sage-100 text-forest-900",
-  shipped: "bg-sage-100 text-forest-900",
-  out_for_delivery: "bg-sage text-forest-950",
-  delivered: "bg-forest-900 text-ivory",
-  cancelled: "bg-destructive/10 text-destructive",
-  payment_failed: "bg-destructive/10 text-destructive",
-  returned: "bg-destructive/10 text-destructive",
-  delivery_failed: "bg-destructive/10 text-destructive",
-};
 
 const OFF_PATH: Partial<Record<OrderPhase, string>> = {
   cancelled: "This order was cancelled. If you paid for it, the refund goes back to your original payment method.",

@@ -12,6 +12,7 @@ import { ctaHref, mainNav, site, tel } from "@/content/site";
 import type { NavGroup, NavLink } from "@/types";
 import { STORE_ENABLED } from "@/lib/store";
 import { CartButton } from "@/components/store/cart/cart-button";
+import { AccountButton } from "@/components/store/account/account-button";
 import { CartDrawer } from "@/components/store/cart/cart-drawer";
 
 /** The online shop's nav entry. Only shown while the shop is switched on (see lib/store). */
@@ -189,6 +190,7 @@ export function Header() {
           {STORE_ENABLED && <DesktopItem item={shopNav} />}
         </nav>
         <div className="flex items-center gap-3">
+          {STORE_ENABLED && <AccountButton />}
           {STORE_ENABLED && <CartButton />}
           <CtaLink href={ctaHref} external className="hidden min-h-11 px-6 sm:inline-flex">Get an appointment</CtaLink>
           <button

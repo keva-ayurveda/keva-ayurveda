@@ -1,0 +1,43 @@
+import type { FastifyInstance } from 'fastify';
+import { db, schema } from '@store/db';
+import { parseWebsiteAppointment } from '../lib/appointments';
+import { isFeatureEnabled } from '../lib/feature-flags';
+
+/**
+ * Public website booking form (docs/plans/whatsapp-cloud-api.md, Phase 4 item 3).
+ *
+ * POST /v1/appointments  { name, phone, email?, topic?, location?, preferredDate?, website }
+ *   → { ok: true } and nothing else, so the endpoint reveals nothing about stored bookings.
+ *   `website` is a honeypot: when filled the request gets the same answer and nothing is saved.
+ *
+ * Behind the `appointments` feature flag (opt-in): while it is off the endpoint answers
+ * 404 { error: 'not_found' }, as if it did not exist, so a storefront that shows the form anyway
+ * learns that bookings are off (it should hide the form using GET /v1/features). Independent of
+ * the `whatsapp_bot` flag: a store can take bookings on its site without the WhatsApp menu, and
+ * the menu saves its own bookings whatever this flag says. Bookings are only ever read back
+ * through the admin (appointment.read).
+ */
+export async function appointmentRoutes(app: FastifyInstance) {
+  // 5/min per IP: a person books once; this is the brake on filling the staff list with junk.
+  app.post('/v1/appointments', { config: { rateLimit: { max: 5, timeWindow: '1 minute' } } }, async (req, reply) => {
+    if (!db) return reply.code(503).send({ error: 'database not configured' });
+    if (!(await isFeatureEnabled('appointments'))) return reply.code(404).send({ error: 'not_found' });
+    const parsed = parseWebsiteAppointment(req.body);
+    if (parsed.kind === 'honeypot') return { ok: true };
+    if (parsed.kind === 'invalid') return reply.code(400).send({ error: 'invalid', fields: parsed.fields });
+    const d = parsed.data;
+    await db.insert(schema.appointments).values({
+      kind: 'appointment',
+      source: 'website',
+      status: 'new',
+      name: d.name,
+      phone: d.phone,
+      email: d.email ?? null,
+      topic: d.topic ?? null,
+      location: d.location ?? null,
+      preferredDate: d.preferredDate ?? null,
+      answers: {},
+    });
+    return { ok: true };
+  });
+}

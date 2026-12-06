@@ -16,8 +16,9 @@ import {
 } from "lucide-react";
 import { ecommerce } from "@store/analytics";
 import type { CheckoutInput, PaymentMethod } from "@store/storefront-kit";
-import { newIdempotencyKey, placeOrder, trackedItem, useCart } from "@store/storefront-kit/react";
+import { newIdempotencyKey, placeOrder, trackedItem, useAuth, useCart } from "@store/storefront-kit/react";
 import { storeApi } from "@/lib/store";
+import { LOGIN_PATH } from "@/lib/auth";
 import { site, tel } from "@/content/site";
 import { cn } from "@/lib/cn";
 import { Container } from "@/components/ui/container";
@@ -196,6 +197,47 @@ export function CheckoutForm() {
   /** City/state values that came from the PIN lookup, so a later lookup may replace them. */
   const autofilled = useRef<{ city?: string; state?: string }>({});
 
+  // Signed in: fill whatever is still empty from the account (name, email and verified phone),
+  // then the default saved address. Never overwrites what the shopper typed. Orders placed with
+  // the access token land in their account.
+  const { ready: authReady, signedIn, session, accessToken } = useAuth();
+  const prefilledFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!session || !accessToken || prefilledFor.current === session.user.id) return;
+    prefilledFor.current = session.user.id;
+    const u = session.user;
+    const name = String(u.user_metadata?.full_name ?? u.user_metadata?.name ?? "");
+    const phone = (u.phone ?? "").replace(/^\+?91/, "");
+    setDraft((d) => ({
+      ...d,
+      name: d.name || name,
+      email: d.email || (u.email ?? ""),
+      phone: d.phone || (MOBILE_RE.test(phone) ? phone : ""),
+    }));
+    storeApi.account
+      .addresses(accessToken)
+      .then((list) => {
+        const a = list.find((x) => x.isDefault) ?? list[0];
+        if (!a) return;
+        const aPhone = (a.phone ?? "").replace(/^\+?91/, "");
+        setDraft((d) =>
+          d.line1 || d.pincode
+            ? d
+            : {
+                ...d,
+                name: d.name || (a.name ?? ""),
+                phone: d.phone || (MOBILE_RE.test(aPhone) ? aPhone : ""),
+                line1: a.line1,
+                line2: a.line2 ?? "",
+                city: a.city,
+                state: isState(a.state) ? a.state : d.state,
+                pincode: a.pincode,
+              },
+        );
+      })
+      .catch(() => {});
+  }, [session, accessToken]);
+
   const lines = useMemo(() => cart?.lines ?? [], [cart?.lines]);
   const prepaid = useQuote("prepaid", code, lines.length > 0);
   const cod = useQuote("cod", code, lines.length > 0);
@@ -364,6 +406,7 @@ export function CheckoutForm() {
       checkout,
       cartToken: stored.token,
       idempotencyKey: attempt.current.key,
+      bearer: accessToken ?? undefined,
       brandName: site.name,
       themeColor: "#3c6b22",
       prefill: { name: checkout.shippingAddress.name, email: checkout.email, contact: phone },
@@ -537,6 +580,15 @@ export function CheckoutForm() {
 
           <form id="checkout-form" noValidate onSubmit={(e) => void submit(e)} className="grid gap-6">
             <Section step={1} title="Contact details">
+              {authReady && !signedIn && (
+                <p className="-mt-2 mb-4 text-sm leading-relaxed text-ink-soft">
+                  Have an account?{" "}
+                  <Link href={`${LOGIN_PATH}?next=/checkout`} className="font-medium text-gold-700 underline-offset-4 hover:underline">
+                    Sign in
+                  </Link>{" "}
+                  to fill in your details and keep this order in your account.
+                </p>
+              )}
               <div className="grid gap-4 sm:grid-cols-2">
                 <TextField
                   label="Full name"

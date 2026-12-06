@@ -8,6 +8,7 @@
  *   2. Log before sending. The unique dedupe_key insert is what makes sends idempotent, so a
  *      double-clicked admin button or a replayed webhook can't message a customer twice.
  */
+import { z } from 'zod';
 import { and, desc, eq, like } from 'drizzle-orm';
 import { db, schema } from '@store/db';
 import {
@@ -21,17 +22,22 @@ import {
 } from './whatsapp';
 
 /** Order lifecycle moments a customer hears about. One approved template each. */
-export type OrderNotification =
-  | 'order_confirmed'
-  | 'order_shipped'
-  | 'out_for_delivery'
-  | 'order_delivered'
-  | 'order_cancelled'
-  | 'refund_initiated'
-  | 'cod_confirm';
+export const ORDER_NOTIFICATIONS = [
+  'order_confirmed',
+  'order_shipped',
+  'out_for_delivery',
+  'order_delivered',
+  'order_cancelled',
+  'refund_initiated',
+  'cod_confirm',
+] as const;
+export type OrderNotification = (typeof ORDER_NOTIFICATIONS)[number];
 
-/** Maps our internal event to the approved template name + language in the WABA. */
-const TEMPLATES: Record<OrderNotification, { name: string; language: string }> = {
+/**
+ * Maps our internal event to the approved template name + language in the WABA. The approved
+ * texts are recorded in docs/whatsapp-templates.md; scripts/whatsapp-templates.mjs creates them.
+ */
+export const TEMPLATES: Record<OrderNotification, { name: string; language: string }> = {
   order_confirmed: { name: 'order_confirmation', language: 'en_US' },
   order_shipped: { name: 'delivery_update', language: 'en_US' },
   out_for_delivery: { name: 'out_for_delivery', language: 'en_US' },
@@ -45,7 +51,7 @@ const TEMPLATES: Record<OrderNotification, { name: string; language: string }> =
 const REFUND_WINDOW_DAYS = '5-7';
 
 /** Where we ship from, as it reads inside "has left our {{3}}". */
-const ORIGIN_LABEL = process.env.WHATSAPP_ORIGIN_LABEL ?? 'warehouse';
+const ORIGIN_LABEL = process.env.WHATSAPP_ORIGIN_LABEL || 'warehouse';
 /** Days from dispatch used for the estimated-delivery line when the carrier hasn't given one. */
 const DEFAULT_DELIVERY_DAYS = 5;
 
@@ -68,6 +74,69 @@ export interface NotifyOptions {
   dedupeSuffix?: string;
 }
 
+// ---------- which events send (settings key whatsapp_order_events) ----------
+
+export const WHATSAPP_ORDER_EVENTS_KEY = 'whatsapp_order_events';
+
+export const whatsappOrderEventsSchema = z.array(z.enum(ORDER_NOTIFICATIONS));
+
+/** Every event sends unless the store switches some off, so a store that never opens the setting keeps today's behaviour. */
+export const DEFAULT_WHATSAPP_ORDER_EVENTS: OrderNotification[] = [...ORDER_NOTIFICATIONS];
+
+/** The stored list, de-duplicated and in canonical order; anything malformed falls back to all events. */
+export function parseWhatsAppOrderEvents(value: unknown): OrderNotification[] {
+  const parsed = whatsappOrderEventsSchema.safeParse(value);
+  if (!parsed.success) return [...DEFAULT_WHATSAPP_ORDER_EVENTS];
+  return ORDER_NOTIFICATIONS.filter((e) => parsed.data.includes(e));
+}
+
+export async function loadWhatsAppOrderEvents(): Promise<OrderNotification[]> {
+  if (!db) return [...DEFAULT_WHATSAPP_ORDER_EVENTS];
+  const [row] = await db
+    .select({ value: schema.settings.value })
+    .from(schema.settings)
+    .where(eq(schema.settings.key, WHATSAPP_ORDER_EVENTS_KEY))
+    .limit(1);
+  return row ? parseWhatsAppOrderEvents(row.value) : [...DEFAULT_WHATSAPP_ORDER_EVENTS];
+}
+
+/**
+ * The event list for a send. A failed settings read must not stop order updates, so it falls back
+ * to every event (the behaviour before the setting existed) and says so.
+ */
+async function sendingEvents(): Promise<OrderNotification[]> {
+  try {
+    return await loadWhatsAppOrderEvents();
+  } catch (err) {
+    console.warn('whatsapp order events: settings read failed, sending all events', errorCodeOf(err));
+    return [...DEFAULT_WHATSAPP_ORDER_EVENTS];
+  }
+}
+
+/** Postgres SQLSTATE of a query error (postgres-js puts it on `code`; wrappers on `cause.code`). */
+function errorCodeOf(err: unknown): string | undefined {
+  const e = err as { code?: unknown; cause?: { code?: unknown } } | null;
+  const code = e?.code ?? e?.cause?.code;
+  return typeof code === 'string' ? code : undefined;
+}
+
+/** 42P01 undefined_table: a migration not yet applied on this database. */
+const isMissingTable = (err: unknown) => errorCodeOf(err) === '42P01';
+
+/**
+ * Why a send was skipped. Codes go in NotifyResult.reason and notification_log.error_code; the
+ * text beside each is what staff read in the order's WhatsApp card (error_message).
+ * Only reasons staff can act on are logged; "WhatsApp isn't configured" is environment noise.
+ */
+export const SKIP_REASONS = {
+  no_phone: 'No usable phone number on the order.',
+  declined_at_checkout: 'The customer did not opt in to WhatsApp updates at checkout.',
+  opted_out: 'The customer replied STOP. They can reply START to receive updates again.',
+  event_disabled: 'This update is switched off in Settings → WhatsApp order updates.',
+  not_allowlisted: 'The number is not in WHATSAPP_TEST_RECIPIENTS (test mode).',
+} as const;
+export type SkipReason = keyof typeof SKIP_REASONS;
+
 /**
  * Hard cap on a UTILITY template text parameter. Meta rejects the whole send with error 100 if
  * any parameter exceeds this — it does not truncate for you. Product titles blow past it easily,
@@ -79,7 +148,7 @@ const MAX_PARAM_LENGTH = 30;
  * Template variables must be single-line: WhatsApp rejects newlines, tabs and runs of 4+ spaces
  * inside a parameter (error 132000). Product titles routinely contain all three.
  */
-function clean(value: string, maxLength = MAX_PARAM_LENGTH): string {
+export function clean(value: string, maxLength = MAX_PARAM_LENGTH): string {
   const flat = value.replace(/[\r\n\t]+/g, ' ').replace(/ {4,}/g, ' ').trim();
   return flat.length > maxLength ? `${flat.slice(0, maxLength - 1).trimEnd()}…` : flat;
 }
@@ -147,14 +216,33 @@ export async function notifyOrderEvent(
 
     const addr = (order.shippingAddress ?? {}) as ShippingAddressJson;
     const recipient = normalizePhone(order.phone ?? addr.phone);
-    if (!recipient) return { outcome: 'skipped', reason: 'no usable phone number' };
+    const template = TEMPLATES[event];
+    const scope = opts.dedupeSuffix ? `${event}:${opts.dedupeSuffix}` : event;
+    const baseKey = `${order.id}:${scope}`;
+    const dedupeKey = opts.resend ? `${baseKey}:resend:${new Date().toISOString()}` : baseKey;
+    const skip = (reason: SkipReason) =>
+      logSkip({
+        order,
+        event,
+        template: template.name,
+        // The raw number when it couldn't be normalized, so staff can see what was wrong with it.
+        recipient: recipient ?? order.phone ?? addr.phone ?? '',
+        baseKey,
+        reason,
+        resend: !!opts.resend,
+      });
 
-    // Consent is checked at two levels. The order-level snapshot is what the customer chose at
-    // checkout and covers guests, who have no profile at all. The profile flag is a later,
-    // account-wide opt-out (a STOP reply) and overrides the snapshot for future messages.
-    if (!order.whatsappOptIn) {
-      return { outcome: 'skipped', reason: 'customer declined WhatsApp updates at checkout' };
-    }
+    // The store's list of events that send automatically. A deliberate staff Resend is not
+    // automatic, so it goes out even for an event the store has switched off.
+    if (!opts.resend && !(await sendingEvents()).includes(event)) return skip('event_disabled');
+
+    if (!recipient) return skip('no_phone');
+
+    // Consent is checked at three levels. The order-level snapshot is what the customer chose at
+    // checkout and covers guests, who have no profile at all. A STOP reply then opts the phone out
+    // (whatsapp_opt_outs, which works for guests too) and the matching profiles; either overrides
+    // the snapshot for future messages until the customer replies START.
+    if (!order.whatsappOptIn) return skip('declined_at_checkout');
 
     let customerName = addr.name ?? null;
     if (order.customerId) {
@@ -163,22 +251,16 @@ export async function notifyOrderEvent(
         .from(schema.profiles)
         .where(eq(schema.profiles.id, order.customerId))
         .limit(1);
-      if (profile && !profile.whatsappOptIn) return { outcome: 'skipped', reason: 'customer opted out' };
+      if (profile && !profile.whatsappOptIn) return skip('opted_out');
       customerName = customerName ?? profile?.fullName ?? null;
     }
 
-    if (!isAllowedRecipient(recipient)) {
-      return { outcome: 'skipped', reason: 'recipient not in WHATSAPP_TEST_RECIPIENTS allowlist' };
-    }
+    if (await isPhoneOptedOut(recipient)) return skip('opted_out');
+
+    if (!isAllowedRecipient(recipient)) return skip('not_allowlisted');
 
     const built = await buildParams(event, order, items, customerName, opts.refundAmount);
     if (!built) return { outcome: 'skipped', reason: `no parameters for ${event}` };
-
-    const template = TEMPLATES[event];
-    const scope = opts.dedupeSuffix ? `${event}:${opts.dedupeSuffix}` : event;
-    const dedupeKey = opts.resend
-      ? `${order.id}:${scope}:resend:${new Date().toISOString()}`
-      : `${order.id}:${scope}`;
 
     // Insert first: the unique violation IS the idempotency check.
     let logId: string;
@@ -253,10 +335,92 @@ type OrderRow = typeof schema.orders.$inferSelect;
 type OrderItemRow = typeof schema.orderItems.$inferSelect;
 
 /**
+ * Record a skipped send so staff can see why a customer heard nothing.
+ *
+ * Dedupe scheme: a skip never takes the real key (`<orderId>:<event>[:suffix]`). It is written
+ * as `<realKey>:skipped:<ISO time>`, so a later legitimate send (after START, after the event is
+ * switched back on, after the allowlist is lifted) still claims the real key and goes out. To
+ * stop a repeating trigger (tracking polls) from piling up rows, a skip is written only when the
+ * real key is unused and no earlier skip for the same key has the same reason. A Resend always
+ * logs its skip, since a person asked for it.
+ */
+async function logSkip(input: {
+  order: OrderRow;
+  event: OrderNotification;
+  template: string;
+  recipient: string;
+  baseKey: string;
+  reason: SkipReason;
+  resend: boolean;
+}): Promise<NotifyResult> {
+  const result: NotifyResult = { outcome: 'skipped', reason: input.reason };
+  if (!db) return result;
+  // The skip is decided; failing to record it must not turn it into a 'failed' send.
+  try {
+    return await writeSkip(input, result);
+  } catch {
+    return result;
+  }
+}
+
+async function writeSkip(input: Parameters<typeof logSkip>[0], result: NotifyResult): Promise<NotifyResult> {
+  if (!db) return result;
+  if (!input.resend) {
+    const [sent] = await db
+      .select({ id: schema.notificationLog.id })
+      .from(schema.notificationLog)
+      .where(eq(schema.notificationLog.dedupeKey, input.baseKey))
+      .limit(1);
+    // Already sent (or attempted) under the real key: this call is a repeat, not news.
+    if (sent) return { outcome: 'duplicate', reason: 'already sent for this order + event' };
+    const [earlier] = await db
+      .select({ id: schema.notificationLog.id })
+      .from(schema.notificationLog)
+      .where(
+        and(
+          eq(schema.notificationLog.orderId, input.order.id),
+          like(schema.notificationLog.dedupeKey, `${skippedKeyPrefix(input.baseKey)}%`),
+          eq(schema.notificationLog.errorCode, input.reason),
+        ),
+      )
+      .limit(1);
+    if (earlier) return result;
+  }
+  try {
+    await db.insert(schema.notificationLog).values({
+      orderId: input.order.id,
+      customerId: input.order.customerId,
+      channel: 'whatsapp',
+      template: input.template,
+      recipient: input.recipient,
+      status: 'skipped',
+      errorCode: input.reason,
+      errorMessage: SKIP_REASONS[input.reason],
+      payload: { event: input.event, reason: input.reason },
+      dedupeKey: skippedDedupeKey(input.baseKey),
+    });
+  } catch {
+    // Two skips in the same millisecond collide on the key; one row is enough.
+  }
+  return result;
+}
+
+/** Prefix shared by every skip row for one real dedupe key. */
+export function skippedKeyPrefix(baseKey: string): string {
+  return `${baseKey}:skipped:`;
+}
+
+/** Key for one skip row: never equal to the real key, so it can't block a later send. */
+export function skippedDedupeKey(baseKey: string, at: Date = new Date()): string {
+  return `${skippedKeyPrefix(baseKey)}${at.toISOString()}`;
+}
+
+/**
  * Positional {{1}}..{{n}} variables per template. These must match the APPROVED template body
  * exactly in count and order — Meta rejects a mismatch with error 132000, it does not truncate.
+ * docs/whatsapp-templates.md records each body; notifications.test.ts pins the count and order.
  */
-async function buildParams(
+export async function buildParams(
   event: OrderNotification,
   order: OrderRow,
   items: OrderItemRow[],
@@ -433,24 +597,83 @@ export async function applyStatusCallback(
 }
 
 /**
- * Honour an inbound opt-out keyword. Matches on the phone number rather than a customer id —
- * the sender may be a guest who has only ever ordered without an account.
+ * True when this (normalized) phone replied STOP and hasn't replied START since.
+ *
+ * If whatsapp_opt_outs doesn't exist yet (migration 0007 not applied) nobody can be in it, so the
+ * send proceeds on the profile flag alone, as before the table. Any other read error throws: the
+ * caller reports 'failed' without claiming the dedupe key, so we never message a phone whose
+ * opt-out we couldn't check, and a later trigger or Resend can still send.
+ */
+export async function isPhoneOptedOut(phone: string): Promise<boolean> {
+  if (!db) return false;
+  try {
+    const [row] = await db
+      .select({ phone: schema.whatsappOptOuts.phone })
+      .from(schema.whatsappOptOuts)
+      .where(eq(schema.whatsappOptOuts.phone, phone))
+      .limit(1);
+    return !!row;
+  } catch (err) {
+    if (!isMissingTable(err)) throw err;
+    console.warn('whatsapp_opt_outs table missing: apply migration 0007; checking profile opt-outs only');
+    return false;
+  }
+}
+
+/**
+ * Honour an inbound opt-out keyword. Keyed on the phone number rather than a customer id — the
+ * sender may be a guest who has only ever ordered without an account. Records the phone in
+ * whatsapp_opt_outs (what guests rely on) and flags any matching profiles.
  */
 export async function applyOptOut(fromPhone: string): Promise<boolean> {
   if (!db) return false;
   const normalized = normalizePhone(fromPhone);
   if (!normalized) return false;
-  // Stored phones are unnormalized user input; match on the 10-digit national portion.
+  const now = new Date();
+  // Profiles first: they work even before migration 0007 creates whatsapp_opt_outs, so a STOP is
+  // never lost to a missing table. Stored phones are unnormalized user input; match on the
+  // 10-digit national portion.
   const national = normalized.slice(-10);
-  const result = await db
+  await db
     .update(schema.profiles)
-    .set({ whatsappOptIn: false, whatsappOptOutAt: new Date() })
-    .where(and(like(schema.profiles.phone, `%${national}`), eq(schema.profiles.whatsappOptIn, true)))
-    .returning({ id: schema.profiles.id });
-  return result.length > 0;
+    .set({ whatsappOptIn: false, whatsappOptOutAt: now })
+    .where(and(like(schema.profiles.phone, `%${national}`), eq(schema.profiles.whatsappOptIn, true)));
+  await db
+    .insert(schema.whatsappOptOuts)
+    .values({ phone: normalized, optedOutAt: now, source: 'whatsapp_keyword' })
+    .onConflictDoUpdate({
+      target: schema.whatsappOptOuts.phone,
+      set: { optedOutAt: now, source: 'whatsapp_keyword' },
+    });
+  return true;
 }
 
+/**
+ * Undo a STOP: an inbound START removes the phone's opt-out and re-enables matching profiles.
+ * Returns true when there was an opt-out to undo.
+ */
+export async function applyOptIn(fromPhone: string): Promise<boolean> {
+  if (!db) return false;
+  const normalized = normalizePhone(fromPhone);
+  if (!normalized) return false;
+  // Profiles first, as in applyOptOut: they don't depend on migration 0007.
+  const national = normalized.slice(-10);
+  const profiles = await db
+    .update(schema.profiles)
+    .set({ whatsappOptIn: true, whatsappOptOutAt: null })
+    .where(and(like(schema.profiles.phone, `%${national}`), eq(schema.profiles.whatsappOptIn, false)))
+    .returning({ id: schema.profiles.id });
+  const removed = await db
+    .delete(schema.whatsappOptOuts)
+    .where(eq(schema.whatsappOptOuts.phone, normalized))
+    .returning({ phone: schema.whatsappOptOuts.phone });
+  return removed.length > 0 || profiles.length > 0;
+}
+
+/** Inbound texts (trimmed, lower-cased) that opt a phone out of WhatsApp updates. */
 export const OPT_OUT_KEYWORDS = ['stop', 'unsubscribe', 'optout', 'opt out'];
+/** Inbound texts (trimmed, lower-cased) that undo an opt-out. Must not overlap OPT_OUT_KEYWORDS. */
+export const OPT_IN_KEYWORDS = ['start', 'unstop', 'subscribe'];
 
 /**
  * Which order a customer's button tap refers to. A quick-reply arrives with `context.id` set to

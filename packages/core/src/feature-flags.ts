@@ -16,6 +16,24 @@ export const FEATURE_FLAGS = {
       'Offer cash on delivery at checkout. When it is on, the COD limits and advance in Settings → COD apply.',
     defaultEnabled: false,
   },
+  whatsapp_login: {
+    label: 'WhatsApp sign-in codes',
+    description:
+      'Send phone sign-in codes on WhatsApp (approved "login_code" template). Off: codes go by SMS, if SMS is set up.',
+    defaultEnabled: false,
+  },
+  whatsapp_bot: {
+    label: 'WhatsApp menu and bookings',
+    description:
+      'Answer incoming WhatsApp messages with the store menu (Settings key "whatsapp_bot") and save bookings to Appointments.',
+    defaultEnabled: false,
+  },
+  appointments: {
+    label: 'Website bookings',
+    description:
+      'Take appointment requests through the storefront booking form and list them in Appointments. Off: the form is refused. Bookings from the WhatsApp menu follow "WhatsApp menu and bookings" instead.',
+    defaultEnabled: false,
+  },
 } as const satisfies Record<string, { label: string; description: string; defaultEnabled: boolean }>;
 
 export type FeatureFlagKey = keyof typeof FEATURE_FLAGS;

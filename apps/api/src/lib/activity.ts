@@ -25,7 +25,8 @@ export type ActivityType =
   | 'review_submitted'
   | 'customer_signup'
   | 'newsletter_signup'
-  | 'message_failed';
+  | 'message_failed'
+  | 'appointment_requested';
 
 export interface AdminNotification {
   /** Stable synthetic id, '<type>:<entity uuid>' — what a read mark is stored against. */
@@ -43,7 +44,7 @@ export interface AdminNotification {
 }
 
 /**
- * How many rows to pull per source before merging. The feed is a merge of seven independent
+ * How many rows to pull per source before merging. The feed is a merge of eight independent
  * time-ordered streams, so to be sure of the newest N overall we need N from each. 100 covers
  * more than a fortnight of a busy day for this store, and the unread count is computed over the
  * merged pool, so a backlog only under-reports past ~100 events of a single kind.
@@ -70,6 +71,12 @@ function joinBody(...parts: (string | null | undefined)[]): string | null {
 function humanize(s: string): string {
   const spaced = s.replace(/_/g, ' ').trim();
   return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
+
+/** 42P01 undefined_table (postgres-js puts the SQLSTATE on `code`; wrappers on `cause.code`). */
+function isMissingTable(err: unknown): boolean {
+  const e = err as { code?: unknown; cause?: { code?: unknown } } | null;
+  return (e?.code ?? e?.cause?.code) === '42P01';
 }
 
 interface FeedResult {
@@ -243,6 +250,30 @@ export async function buildActivityFeed(
       : [],
   ]);
 
+  // Its own round trip, after the batches above (see the pool note). Bookings live in a table from
+  // migration 0006: a database without it yet shows the rest of the feed rather than failing.
+  const appointments = on('appointment_requested')
+    ? await db
+        .select({
+          id: schema.appointments.id,
+          kind: schema.appointments.kind,
+          source: schema.appointments.source,
+          status: schema.appointments.status,
+          name: schema.appointments.name,
+          phone: schema.appointments.phone,
+          location: schema.appointments.location,
+          preferredDate: schema.appointments.preferredDate,
+          createdAt: schema.appointments.createdAt,
+        })
+        .from(schema.appointments)
+        .orderBy(desc(schema.appointments.createdAt))
+        .limit(POOL)
+        .catch((err: unknown) => {
+          if (isMissingTable(err)) return [];
+          throw err;
+        })
+    : [];
+
   const seenAt = staff[0]?.seenAt ?? null;
   const readKeys = new Set(readRows.map((r) => r.key));
 
@@ -342,6 +373,24 @@ export async function buildActivityFeed(
       body: joinBody(humanize(m.template), m.errorMessage || (m.errorCode && `Error ${m.errorCode}`)),
       href: m.orderId ? `/orders/${m.orderId}` : null,
       attention: true,
+    });
+  }
+
+  for (const a of appointments) {
+    const what = a.kind === 'enquiry' ? 'Enquiry' : a.kind === 'callback' ? 'Call-back request' : 'Appointment request';
+    // No topic here: it can describe a health concern, and the feed is a glanceable list.
+    push('appointment_requested', a.id, a.createdAt, {
+      title: `${what} from ${a.name?.trim() || a.phone || 'a customer'}`,
+      body: joinBody(
+        a.source === 'website' ? 'Website' : 'WhatsApp',
+        a.location,
+        a.preferredDate
+          ? new Date(`${a.preferredDate}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+          : null,
+      ),
+      href: `/appointments?id=${a.id}`,
+      // Until someone confirms, cancels or closes it.
+      attention: a.status === 'new',
     });
   }
 
