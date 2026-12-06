@@ -321,7 +321,8 @@ export type ActivityType =
   | 'review_submitted'
   | 'customer_signup'
   | 'newsletter_signup'
-  | 'message_failed';
+  | 'message_failed'
+  | 'consultation_requested';
 
 /**
  * One entry in the admin activity feed. Assembled server-side from the store's own tables, so

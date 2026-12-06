@@ -10,6 +10,8 @@ import type {
   ArticleSummary,
 } from './types';
 import { createBlogApi } from './blog';
+import { createConsultationsApi } from './consultations';
+import { createFeaturesApi } from './features';
 
 /**
  * Typed client for the commerce engine API.
@@ -368,7 +370,11 @@ export function createStoreApi(config: StoreApiConfig) {
     get: (slug: string) => request<Article>(`/v1/articles/${encodeURIComponent(slug)}`),
   };
 
-  return { request, mediaUrl, cart, checkout, orders, account, wishlist, reviews, newsletter, pages, journal, blog: createBlogApi(request) };
+  return {
+    request, mediaUrl, cart, checkout, orders, account, wishlist, reviews, newsletter, pages, journal, blog: createBlogApi(request),
+    consultations: createConsultationsApi(request),
+    features: createFeaturesApi(request),
+  };
 }
 
 export type StoreApi = ReturnType<typeof createStoreApi>;

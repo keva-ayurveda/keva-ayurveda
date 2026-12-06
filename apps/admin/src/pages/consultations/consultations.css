@@ -1,0 +1,55 @@
+/* Consultations screen. Built on the shared admin tokens and components (.card, .card-toolbar,
+   .filters, .search-field, .badge, .field, the shared Dialog); every class here is prefixed
+   consult- so nothing leaks into other pages. */
+
+/* header: last-updated time beside the Refresh button */
+.consult-updated{font-size:var(--fs-sm);color:var(--muted);white-space:nowrap}
+.consult-spin{animation:gspin .8s linear infinite}
+
+/* tabs: the count sits after the label */
+.consult-count{font-variant-numeric:tabular-nums;font-weight:600;opacity:.75}
+
+/* table: the admin gives a card table's first column all the slack (it is normally the name).
+   Here the first column is the received time, so the name column takes the slack instead. */
+.card table.consult-table th:first-child,.card table.consult-table td:first-child{width:auto;min-width:0;white-space:nowrap}
+.card table.consult-table th.consult-name,.card table.consult-table td.consult-name{width:100%;min-width:150px;white-space:normal;overflow-wrap:anywhere}
+.consult-table[aria-busy="true"] tbody{opacity:.6;transition:opacity var(--d-fast) ease}
+.consult-ref{
+  border:0;background:none;padding:0 2px;margin:0 -2px;min-height:40px;cursor:pointer;
+  font:inherit;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums;border-radius:var(--r-xs);
+}
+.consult-ref:hover{text-decoration:underline;text-underline-offset:2px}
+.consult-link{display:inline-flex;align-items:center;gap:6px;min-height:40px;color:var(--accent);font-weight:600;font-variant-numeric:tabular-nums}
+.consult-link:hover{text-decoration:underline;text-underline-offset:2px}
+.consult-table select.consult-status{width:auto;min-width:128px;min-height:40px}
+.consult-note-ico{display:inline-flex;color:var(--ink-soft)}
+
+/* pager */
+.consult-pager{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.consult-pager-btns{display:flex;gap:6px}
+.consult-pager .btn{min-height:40px;padding:0 14px}
+
+/* detail dialog */
+.consult-dl{display:grid;grid-template-columns:minmax(96px,auto) minmax(0,1fr);gap:0 16px;margin:12px 0 18px;font-size:var(--fs-md)}
+.consult-dl dt{color:var(--muted);font-size:var(--fs-sm);padding:9px 0;border-bottom:1px solid var(--line-soft)}
+.consult-dl dd{margin:0;padding:9px 0;border-bottom:1px solid var(--line-soft);overflow-wrap:anywhere;min-width:0}
+.consult-dl .consult-link{min-height:0;padding:2px 0}
+.consult-note-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12px;color:var(--muted)}
+.consult-note-foot .consult-saved{color:var(--success);font-weight:600}
+.consult-dialog .btn,.consult-dialog select{min-height:40px}
+.consult-dialog .inv-dialog-actions{flex-wrap:wrap}
+
+/* touch: 40px targets for the tabs, the search box and the header button */
+@media (pointer:coarse),(max-width:720px){
+  .consult .filters .btn{min-height:40px;padding:0 13px}
+  .consult .search-field .input{min-height:40px}
+  .consult .topbar .btn{min-height:40px}
+}
+@media(max-width:480px){
+  .consult-dl{grid-template-columns:minmax(0,1fr)}
+  .consult-dl dt{border-bottom:0;padding-bottom:0}
+  .consult-dl dd{padding-top:2px}
+}
+@media (prefers-reduced-motion:reduce){.consult-spin{animation:none}}
+/* the shared dialog's close button, at tap size while it holds this panel */
+.inv-dialog:has(.consult-dialog) .inv-dialog-x{width:40px;height:40px;margin:-8px -10px 0 0}

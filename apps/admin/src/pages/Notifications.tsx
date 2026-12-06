@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Bell, Receipt, Star, TriangleExclamationPoint, Undo2, Users, type LucideIcon } from 'lucide-react';
+import { Bell, CalendarCheck, Receipt, Star, TriangleExclamationPoint, Undo2, Users, type LucideIcon } from 'lucide-react';
 import type { ActivityType, AdminNotification } from '../lib/api';
 import { useBellFeed, useMarkAllNotificationsRead, useNotifications } from '../lib/queries';
 import NotificationRow, { TYPE_META } from '../components/NotificationRow';
@@ -26,6 +26,7 @@ const FILTERS: Filter[] = [
   ALL,
   { label: 'Orders', icon: Receipt, types: ['order_placed', 'order_cancelled'] },
   { label: 'Returns', icon: Undo2, types: ['return_requested'] },
+  { label: 'Consultations', icon: CalendarCheck, types: ['consultation_requested'] },
   { label: 'Reviews', icon: Star, types: ['review_submitted'] },
   { label: 'Customers', icon: Users, types: ['customer_signup', 'newsletter_signup'] },
   { label: 'Issues', icon: TriangleExclamationPoint, types: ['message_failed'] },

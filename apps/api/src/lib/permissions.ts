@@ -118,6 +118,11 @@ export const PERMISSIONS = {
    */
   'prescription.read': MANAGERS,
   'prescription.review': MANAGERS,
+
+  /** Consultation requests from the website chat: names and contact details, no health data. */
+  'consultation.read': ALL,
+  /** Change a request's status or staff note (front-desk work, so every role). */
+  'consultation.update': ALL,
 } as const satisfies Record<string, readonly StaffRole[]>;
 
 export type Permission = keyof typeof PERMISSIONS;

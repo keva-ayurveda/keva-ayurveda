@@ -5,6 +5,7 @@ import { CalendarCheck, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { ctaHref } from "@/content/site";
 import { BookForm } from "@/components/sections/home/book-form";
+import { announcePanelOpen, onOtherPanelOpen } from "@/lib/panel-events";
 
 const BookingContext = createContext<{ open: () => void; close: () => void }>({ open: () => {}, close: () => {} });
 export const useBooking = () => useContext(BookingContext);
@@ -22,11 +23,15 @@ export function BookingProvider({ children }: { children: React.ReactNode }) {
   const open = useCallback(() => {
     trigger.current = document.activeElement as HTMLElement | null;
     setOpen(true);
+    announcePanelOpen("booking");
   }, []);
   const close = useCallback(() => {
     setOpen(false);
     trigger.current?.focus?.({ preventScroll: true });
   }, []);
+
+  // the chat widget opens in the same corner: make way for it
+  useEffect(() => onOtherPanelOpen("booking", () => setOpen(false)), []);
 
   // any appointment CTA → popup
   useEffect(() => {

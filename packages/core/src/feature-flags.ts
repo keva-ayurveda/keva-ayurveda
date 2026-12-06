@@ -16,6 +16,11 @@ export const FEATURE_FLAGS = {
       'Offer cash on delivery at checkout. When it is on, the COD limits and advance in Settings → COD apply.',
     defaultEnabled: false,
   },
+  consultation_chat: {
+    label: 'Website chat',
+    description: 'Show the chat on the storefront and save each finished chat as a consultation request.',
+    defaultEnabled: false,
+  },
 } as const satisfies Record<string, { label: string; description: string; defaultEnabled: boolean }>;
 
 export type FeatureFlagKey = keyof typeof FEATURE_FLAGS;

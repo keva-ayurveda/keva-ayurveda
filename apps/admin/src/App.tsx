@@ -22,6 +22,7 @@ import Settings from './pages/Settings';
 import Content from './pages/Content';
 import PageForm from './pages/PageForm';
 import { blogRoutes } from './pages/blog/routes';
+import { consultationRoutes } from './pages/consultations/routes';
 import Notifications from './pages/Notifications';
 import Dashboard from './pages/Dashboard';
 import Inventory from './pages/Inventory';
@@ -269,6 +270,7 @@ export default function App() {
               }
             />
             {blogRoutes((page) => <Protected>{page}</Protected>)}
+            {consultationRoutes((page) => <Protected>{page}</Protected>)}
             <Route
               path="/notifications"
               element={

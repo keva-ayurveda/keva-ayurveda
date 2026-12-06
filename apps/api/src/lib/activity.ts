@@ -17,6 +17,7 @@
  */
 import { desc, eq, isNotNull, sql } from 'drizzle-orm';
 import { db, schema } from '@store/db';
+import { isFeatureEnabled } from './feature-flags';
 
 export type ActivityType =
   | 'order_placed'
@@ -25,7 +26,8 @@ export type ActivityType =
   | 'review_submitted'
   | 'customer_signup'
   | 'newsletter_signup'
-  | 'message_failed';
+  | 'message_failed'
+  | 'consultation_requested';
 
 export interface AdminNotification {
   /** Stable synthetic id, '<type>:<entity uuid>' — what a read mark is stored against. */
@@ -243,6 +245,24 @@ export async function buildActivityFeed(
       : [],
   ]);
 
+  // Website chat leads (Keva-owned; see CHATBOT.md). On its own so the batches above stay at three.
+  // Only read while the feature is on: a store that never switched it on has no rows, and the
+  // bell must keep working on a database that has not run the consultations migration yet.
+  const consultationRequests = on('consultation_requested') && (await isFeatureEnabled('consultation_chat'))
+    ? await db
+        .select({
+          id: schema.consultations.id,
+          name: schema.consultations.name,
+          branch: schema.consultations.branch,
+          preferredDate: schema.consultations.preferredDate,
+          status: schema.consultations.status,
+          createdAt: schema.consultations.createdAt,
+        })
+        .from(schema.consultations)
+        .orderBy(desc(schema.consultations.createdAt))
+        .limit(POOL)
+    : [];
+
   const seenAt = staff[0]?.seenAt ?? null;
   const readKeys = new Set(readRows.map((r) => r.key));
 
@@ -342,6 +362,16 @@ export async function buildActivityFeed(
       body: joinBody(humanize(m.template), m.errorMessage || (m.errorCode && `Error ${m.errorCode}`)),
       href: m.orderId ? `/orders/${m.orderId}` : null,
       attention: true,
+    });
+  }
+
+  for (const c of consultationRequests) {
+    push('consultation_requested', c.id, c.createdAt, {
+      title: 'New consultation request',
+      body: joinBody(c.name, c.branch, c.preferredDate),
+      href: '/consultations',
+      // Until someone has called the person back.
+      attention: c.status === 'new',
     });
   }
 

@@ -107,6 +107,8 @@ const STAFF_ALLOWED: Permission[] = [
   'settings.read',
   'content.read',
   'review.read',
+  'consultation.read',
+  'consultation.update',
 ];
 
 for (const p of STAFF_ALLOWED) {

@@ -2701,6 +2701,7 @@ export async function adminRoutes(app: FastifyInstance) {
     'customer_signup',
     'newsletter_signup',
     'message_failed',
+    'consultation_requested',
   ] as const;
 
   const feedQuery = z.object({

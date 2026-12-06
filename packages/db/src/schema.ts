@@ -1046,3 +1046,6 @@ export const prescriptions = pgTable(
 
 // Blog tables (Keva-owned, see BLOG.md).
 export * from './schema-blog';
+
+// Consultation requests from the website chat (Keva-owned, see CHATBOT.md).
+export * from './schema-consultations';

@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useIsFetching } from '@tanstack/react-query';
 import {
   BadgePercent,
+  CalendarCheck,
   FileHeart,
   FileText,
   KeyRound,
@@ -79,6 +80,7 @@ const NAV: NavEntry[][] = [
     { to: '/orders', label: 'Orders', icon: Receipt },
     { to: '/returns', label: 'Returns', icon: Undo2 },
     { to: '/prescriptions', label: 'Prescriptions', icon: FileHeart, managers: true },
+    { to: '/consultations', label: 'Consultations', icon: CalendarCheck },
   ],
   [
     { to: '/customers', label: 'Customers', icon: Users },

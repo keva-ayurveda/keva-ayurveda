@@ -14,7 +14,7 @@ if (!DATABASE_URL) {
 }
 
 const sqlDir = resolve(dirname(fileURLToPath(import.meta.url)), '../sql');
-const FILES = ['00_functions.sql', '01_rls.sql', '02_storage.sql', '03_hardening.sql', '04_blog.sql'];
+const FILES = ['00_functions.sql', '01_rls.sql', '02_storage.sql', '03_hardening.sql', '04_blog.sql', '05_consultations.sql'];
 
 const client = postgres(DATABASE_URL, { prepare: false });
 
