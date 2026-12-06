@@ -692,7 +692,11 @@ export const webhookEvents = pgTable(
     processedAt: timestamp('processed_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => ({ uq: unique().on(t.provider, t.eventId) }),
+  (t) => ({
+    uq: unique().on(t.provider, t.eventId),
+    // The WhatsApp bot job polls unfinished events every 5 s; processed ones are the bulk of the table.
+    receivedIdx: index('webhook_events_received_idx').on(t.createdAt).where(sql`status = 'received'`),
+  }),
 );
 
 // ---------- discounts ----------
@@ -851,6 +855,105 @@ export const otpChannel = pgTable('otp_channel', {
 }, (t) => ({
   lastMessageIdx: index('otp_channel_last_message_idx').on(t.lastMessageId),
 }));
+
+// ---------- WhatsApp bot ----------
+/**
+ * One row per WhatsApp customer talking to the menu bot (apps/api/src/lib/whatsapp-bot). API-only
+ * (RLS on, no policy): `answers` can hold health concerns.
+ */
+export const waSessions = pgTable('wa_sessions', {
+  /** The customer's business-scoped user id (BSUID), or their phone when Meta sent no BSUID. */
+  userId: text('user_id').primaryKey(),
+  /** What `userId` holds: 'bsuid' | 'phone'. A phone key is never sent as a `recipient`. */
+  userIdKind: text('user_id_kind').notNull().default('bsuid'),
+  /** Normalized phone (`messages[].from`) when Meta sent one; it can be missing. */
+  phone: text('phone'),
+  /** WhatsApp profile name. */
+  name: text('name'),
+  /** Menu node the customer is on; null until the bot has replied once. */
+  node: text('node'),
+  answers: jsonb('answers').notNull().default({}),
+  /** 'bot' | 'human'. In 'human' the bot stays quiet until `humanUntil`. */
+  mode: text('mode').notNull().default('bot'),
+  humanUntil: timestamp('human_until', { withTimezone: true }),
+  /** Opens the 24-hour customer service window for session messages. */
+  lastInboundAt: timestamp('last_inbound_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  /** When the bot last moved this session (the runner's idle clock); contact updates leave it. */
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * Bot replies waiting to go out, one at a time per customer: Meta does not guarantee order, so
+ * the next row is sent only once the previous one is delivered (or 8 s have passed).
+ */
+export const waOutbox = pgTable(
+  'wa_outbox',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: text('user_id').notNull(),
+    seq: integer('seq').notNull(),
+    /** A WhatsAppMessageBody (apps/api/src/lib/whatsapp-messages.ts). */
+    body: jsonb('body').notNull(),
+    /** 'queued' | 'sent' | 'delivered' | 'failed' */
+    status: text('status').notNull().default('queued'),
+    messageId: text('message_id').unique(),
+    sentAt: timestamp('sent_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    userStatusSeqIdx: index('wa_outbox_user_status_seq_idx').on(t.userId, t.status, t.seq),
+    // The job's every-5 s "who has queued replies" poll; sent and delivered rows are the bulk.
+    queuedIdx: index('wa_outbox_queued_idx').on(t.userId, t.seq).where(sql`status = 'queued'`),
+  }),
+);
+
+/**
+ * Bookings, enquiries and call-back requests, from the WhatsApp menu or the website form.
+ * API-only (RLS on, no policy): `topic` and `answers` can describe a health concern.
+ */
+export const appointments = pgTable(
+  'appointments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** 'appointment' | 'enquiry' | 'callback' */
+    kind: text('kind').notNull(),
+    /** 'whatsapp' | 'website' */
+    source: text('source').notNull(),
+    /** 'new' → 'confirmed' → 'completed' | 'no_show' | 'cancelled' */
+    status: text('status').notNull().default('new'),
+    name: text('name'),
+    phone: text('phone'),
+    email: text('email'),
+    waUserId: text('wa_user_id'),
+    preferredDate: date('preferred_date'),
+    location: text('location'),
+    topic: text('topic'),
+    heardFrom: text('heard_from'),
+    answers: jsonb('answers'),
+    confirmedFor: timestamp('confirmed_for', { withTimezone: true }),
+    assignedTo: uuid('assigned_to').references(() => staffMembers.userId, { onDelete: 'set null' }),
+    note: text('note'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    statusDateIdx: index('appointments_status_date_idx').on(t.status, t.preferredDate),
+  }),
+);
+
+/**
+ * Phones that replied STOP to WhatsApp updates. Keyed by phone, not customer, because most buyers
+ * check out as guests and have no profile to flag. A START reply deletes the row. API-only (RLS on,
+ * no policy). Order updates check it before every send.
+ */
+export const whatsappOptOuts = pgTable('whatsapp_opt_outs', {
+  /** Normalized: digits with country code, no "+" (lib/phone.ts). */
+  phone: text('phone').primaryKey(),
+  optedOutAt: timestamp('opted_out_at', { withTimezone: true }).notNull().defaultNow(),
+  /** Where the opt-out came from, e.g. 'whatsapp_keyword'. */
+  source: text('source'),
+});
 
 export const shippingRates = pgTable('shipping_rates', {
   id: uuid('id').primaryKey().defaultRandom(),

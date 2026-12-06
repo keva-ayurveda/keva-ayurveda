@@ -11,6 +11,7 @@ import Orders from './pages/Orders';
 import OrderDetail from './pages/OrderDetail';
 import Returns from './pages/Returns';
 import ReturnDetail from './pages/ReturnDetail';
+import Appointments from './pages/Appointments';
 import Reviews from './pages/Reviews';
 import Customers from './pages/Customers';
 import CustomerDetail from './pages/CustomerDetail';
@@ -192,6 +193,14 @@ export default function App() {
               element={
                 <Protected>
                   <OrderDetail />
+                </Protected>
+              }
+            />
+            <Route
+              path="/appointments"
+              element={
+                <Protected>
+                  <Appointments />
                 </Protected>
               }
             />

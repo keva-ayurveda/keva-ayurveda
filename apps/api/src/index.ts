@@ -18,6 +18,7 @@ import { orderRoutes } from './routes/orders';
 import { wishlistRoutes } from './routes/wishlist';
 import { reviewRoutes } from './routes/reviews';
 import { newsletterRoutes } from './routes/newsletter';
+import { appointmentRoutes } from './routes/appointments';
 import { eventRoutes } from './routes/events';
 import { mcpRoutes } from './routes/mcp';
 import { prescriptionRoutes } from './routes/prescriptions';
@@ -197,6 +198,8 @@ await app.register(wishlistRoutes);
 await app.register(reviewRoutes);
 // Newsletter signup (public write).
 await app.register(newsletterRoutes);
+// Website booking form (public write; read back only through the admin).
+await app.register(appointmentRoutes);
 // Server-side copy of the storefront's Meta Pixel funnel events (public write).
 await app.register(eventRoutes);
 await app.register(mcpRoutes);

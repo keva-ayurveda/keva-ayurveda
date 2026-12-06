@@ -7,6 +7,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   api,
   type ActivityType,
+  type AdminAppointment,
+  type AppointmentUpdate,
+  type AppointmentUpdateResult,
   type AdminCollection,
   type AdminContentBlock,
   type AdminCustomer,
@@ -43,6 +46,9 @@ export const queryKeys = {
   staff: ['staff'] as const,
   settings: ['settings'] as const,
   featureFlags: ['feature-flags'] as const,
+  whatsappOrderEvents: ['whatsapp', 'order-events'] as const,
+  whatsappReminders: ['whatsapp', 'reminders'] as const,
+  appointments: (filter: string) => ['appointments', filter] as const,
   pages: ['pages'] as const,
   page: (id: string) => ['pages', id] as const,
   contentBlocks: ['content-blocks'] as const,
@@ -430,12 +436,90 @@ export function useFeatureFlags() {
   });
 }
 
+/**
+ * Appointments come from the website form (`appointments` flag) or the WhatsApp menu
+ * (`whatsapp_bot` flag), so the Appointments page shows while either is on.
+ */
+export const APPOINTMENT_FLAGS = ['appointments', 'whatsapp_bot'] as const;
+
 export function useSetFeatureFlag() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ key, enabled }: { key: string; enabled: boolean }) =>
       api.patch(`/v1/admin/feature-flags/${encodeURIComponent(key)}`, { enabled }),
     onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.featureFlags }),
+  });
+}
+
+// ---------- WhatsApp order updates ----------
+
+/** Which order events message the customer automatically (settings key whatsapp_order_events). */
+export interface WhatsAppOrderEvents {
+  events: string[];
+  /** Every event the engine can send, in display order. */
+  all: string[];
+}
+
+export function useWhatsAppOrderEvents() {
+  return useQuery({
+    queryKey: queryKeys.whatsappOrderEvents,
+    queryFn: () => api.get<WhatsAppOrderEvents>('/v1/admin/whatsapp/order-events'),
+  });
+}
+
+export function useSaveWhatsAppOrderEvents() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (events: string[]) => api.put<WhatsAppOrderEvents>('/v1/admin/whatsapp/order-events', { events }),
+    onSuccess: (saved) => qc.setQueryData(queryKeys.whatsappOrderEvents, saved),
+  });
+}
+
+/** Appointment reminders on WhatsApp (settings key whatsapp_reminders). */
+export interface WhatsAppReminders {
+  enabled: boolean;
+  hoursBefore: number[];
+}
+
+export function useWhatsAppReminders() {
+  return useQuery({
+    queryKey: queryKeys.whatsappReminders,
+    queryFn: () => api.get<WhatsAppReminders>('/v1/admin/whatsapp/reminders'),
+  });
+}
+
+export function useSaveWhatsAppReminders() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (value: WhatsAppReminders) => api.put<WhatsAppReminders>('/v1/admin/whatsapp/reminders', value),
+    onSuccess: (saved) => qc.setQueryData(queryKeys.whatsappReminders, saved),
+  });
+}
+
+// ---------- appointments ----------
+
+/** `status` and `kind` are comma-separated lists; empty means all. */
+export function useAppointments(filter: { status?: string; kind?: string }, enabled = true) {
+  const q = new URLSearchParams();
+  if (filter.status) q.set('status', filter.status);
+  if (filter.kind) q.set('kind', filter.kind);
+  const qs = q.toString();
+  return useQuery({
+    queryKey: queryKeys.appointments(qs),
+    queryFn: () => api.get<AdminAppointment[]>(`/v1/admin/appointments${qs ? `?${qs}` : ''}`),
+    enabled,
+  });
+}
+
+export function useUpdateAppointment() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, patch }: { id: string; patch: AppointmentUpdate }) =>
+      api.patch<AppointmentUpdateResult>(`/v1/admin/appointments/${id}`, patch),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['appointments'] });
+      qc.invalidateQueries({ queryKey: ['notifications'] });
+    },
   });
 }
 

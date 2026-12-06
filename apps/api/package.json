@@ -7,6 +7,7 @@
     "dev": "tsx watch src/index.ts",
     "start": "tsx src/index.ts",
     "reconcile:meta": "tsx scripts/reconcile-meta-purchases.ts",
+    "whatsapp:flow": "tsx scripts/whatsapp-flow.ts",
     "build": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test src/*.test.ts"

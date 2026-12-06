@@ -199,6 +199,20 @@ export interface ReviewEligibility {
 
 export type ReviewSort = 'recent' | 'helpful' | 'highest' | 'lowest';
 
+/** The website booking form (POST /v1/appointments). Only `name` and `phone` are required. */
+export interface AppointmentRequest {
+  name: string;
+  /** Any common format; the API normalises it and refuses one it can't read. */
+  phone: string;
+  email?: string;
+  topic?: string;
+  location?: string;
+  /** YYYY-MM-DD, today to 90 days ahead (India time). */
+  preferredDate?: string;
+  /** Honeypot: render it hidden from people and send whatever it holds (empty for a person). */
+  website?: string;
+}
+
 /** Must stay in step with the SOURCES enum the API validates against. */
 export type NewsletterSource = 'footer_band' | 'popup' | 'checkout' | 'account';
 
@@ -313,6 +327,15 @@ export function createStoreApi(config: StoreApiConfig) {
     ) => request<ReturnRequest>(`/v1/orders/${id}/returns`, { bearer, body }),
   };
 
+  const appointments = {
+    /**
+     * Always `{ ok: true }` on success; a 400 carries `fields` naming what to fix. A 404
+     * `not_found` means the store has website bookings switched off (feature flag `appointments`).
+     */
+    create: (input: AppointmentRequest) =>
+      request<{ ok: true }>('/v1/appointments', { body: { website: '', ...input } }),
+  };
+
   const account = {
     /** Default first: the API orders by isDefault desc. */
     addresses: (bearer: string) => request<SavedAddress[]>('/v1/account/addresses', { bearer }),
@@ -375,7 +398,21 @@ export function createStoreApi(config: StoreApiConfig) {
       request<{ ok: boolean }>('/v1/auth/otp-channel', { body: { phone, channel } }),
   };
 
-  return { request, mediaUrl, cart, checkout, orders, account, wishlist, reviews, newsletter, pages, journal, auth };
+  return {
+    request,
+    mediaUrl,
+    cart,
+    checkout,
+    orders,
+    appointments,
+    account,
+    wishlist,
+    reviews,
+    newsletter,
+    pages,
+    journal,
+    auth,
+  };
 }
 
 export type StoreApi = ReturnType<typeof createStoreApi>;

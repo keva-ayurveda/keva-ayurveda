@@ -23,3 +23,9 @@ test('a stored row wins over the default; unknown keys are ignored', () => {
   assert.deepEqual(flags, { ...defaults(), cod: true });
   assert.equal('not_a_flag' in flags, false);
 });
+
+test('appointments is declared and off by default (the website booking form is opt-in)', () => {
+  assert.equal(FEATURE_FLAG_KEYS.includes('appointments'), true);
+  assert.equal(resolveFeatureFlags([]).appointments, false);
+  assert.equal(resolveFeatureFlags([{ key: 'appointments', enabled: true }]).appointments, true);
+});

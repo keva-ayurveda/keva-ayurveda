@@ -57,8 +57,10 @@ storefront ──verifyOtp({phone, token, type:'sms'})──▶ Supabase Auth �
                   {"type":"buttons","buttons":[{"type":"otp","otp_type":"copy_code","text":"Copy code"}]}]}
    ```
 
-   `scripts/whatsapp-login-template.mjs` sends exactly this (needs `WHATSAPP_WABA_ID` and
-   `WHATSAPP_ACCESS_TOKEN`). Approval is usually quick for authentication templates.
+   `node --env-file=.env scripts/whatsapp-templates.mjs <file.json> --only login_code` sends exactly
+   this from the `login_code` entry of the store's template file (see `docs/whatsapp-templates.md`;
+   needs `WHATSAPP_WABA_ID` and `WHATSAPP_ACCESS_TOKEN`; add `--dry-run` to print it first).
+   Approval is usually quick for authentication templates.
 2. Set `WHATSAPP_LOGIN_TEMPLATE` / `WHATSAPP_LOGIN_TEMPLATE_LANG` only if the name or language
    differ from `login_code` / `en`.
 3. Turn on **Settings → Features → WhatsApp sign-in codes** in the admin (flag `whatsapp_login`).
