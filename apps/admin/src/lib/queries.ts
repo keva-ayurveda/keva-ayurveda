@@ -442,15 +442,6 @@ export function useFeatureFlags() {
  */
 export const APPOINTMENT_FLAGS = ['appointments', 'whatsapp_bot'] as const;
 
-export function useSetFeatureFlag() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({ key, enabled }: { key: string; enabled: boolean }) =>
-      api.patch(`/v1/admin/feature-flags/${encodeURIComponent(key)}`, { enabled }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.featureFlags }),
-  });
-}
-
 // ---------- WhatsApp order updates ----------
 
 /** Which order events message the customer automatically (settings key whatsapp_order_events). */

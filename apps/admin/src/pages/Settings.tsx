@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Banknote, Info, Percent, Store, Truck, Undo2 } from 'lucide-react';
 import { useFeatureFlags, useSaveSettings, useSettings } from '../lib/queries';
-import { FeatureFlagsCard } from '../components/FeatureFlagsCard';
 import { WhatsAppEventsCard } from '../components/WhatsAppEventsCard';
 import { WhatsAppRemindersCard } from '../components/WhatsAppRemindersCard';
 import { useAuth } from '../lib/auth';
@@ -152,7 +151,6 @@ export default function Settings() {
         </p>
       )}
 
-      <FeatureFlagsCard canEdit={canEditPayment} />
       <WhatsAppEventsCard canEdit={canEdit} />
       <WhatsAppRemindersCard canEdit={canEdit} />
 
@@ -199,8 +197,8 @@ export default function Settings() {
             {codFlagOff && (
               <p className="note">
                 <Info size={16} aria-hidden="true" style={{ flex: 'none', marginTop: 1 }} />
-                Cash on delivery is switched off under Features, so checkout doesn’t offer it. These
-                limits apply once it’s switched on.
+                Cash on delivery is switched off for this store, so checkout doesn’t offer it. These
+                limits apply once your developer switches it on.
               </p>
             )}
             <div className="row">
