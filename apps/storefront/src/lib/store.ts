@@ -17,6 +17,14 @@ const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim() ?? "
 export const STORE_ENABLED =
   process.env.NEXT_PUBLIC_STORE_ENABLED === "true" && !!API_URL && !!SUPABASE_URL && !!SUPABASE_ANON_KEY;
 
+/**
+ * Website bookings go to the admin's Appointments page (POST /v1/appointments) when
+ * NEXT_PUBLIC_BOOKINGS_ENABLED=true and the API address is set. Separate from the shop switch so the
+ * clinic can take bookings before the shop launches. Turn on the `appointments` feature flag in the
+ * admin too, or the API refuses them and the form falls back to WhatsApp.
+ */
+export const BOOKINGS_ENABLED = process.env.NEXT_PUBLIC_BOOKINGS_ENABLED === "true" && !!API_URL;
+
 /** Browser and server calls to the API (cart, checkout, serviceability, orders). */
 export const storeApi = createStoreApi({
   baseUrl: API_URL,
