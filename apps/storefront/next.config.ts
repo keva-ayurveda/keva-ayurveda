@@ -109,11 +109,13 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Off for two reasons: trailing slashes are handled in src/proxy.ts, so an old WordPress URL
+  // (`/2026/10/03/post/`) reaches its new address in one redirect instead of two; and PostHog's API
+  // (/ingest) is trailing-slash sensitive, so a redirect there would break ingestion.
+  skipTrailingSlashRedirect: true,
   async headers() {
     return [{ source: "/(.*)", headers: securityHeaders }];
   },
-  // PostHog's API is trailing-slash sensitive; Next's default redirect would break ingestion.
-  skipTrailingSlashRedirect: true,
   async rewrites() {
     return [
       { source: "/ingest/static/:path*", destination: `${POSTHOG_ASSETS}/static/:path*` },

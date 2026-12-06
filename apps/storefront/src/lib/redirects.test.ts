@@ -1,0 +1,109 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import entries from "../content/redirects.json";
+import { createRedirectResolver, isBadBlogPage, normalisePath, resolveRedirect } from "./redirects";
+
+// Run: node_modules/.bin/tsx --test apps/storefront/src/lib/*.test.ts   (from the repo root)
+
+const list = entries as unknown as { from: string; to: string }[];
+
+test("normalisePath decodes, collapses slashes and strips the trailing slash", () => {
+  assert.equal(normalisePath("/"), "/");
+  assert.equal(normalisePath("/about-us/"), "/about-us");
+  assert.equal(normalisePath("/a//b///"), "/a/b");
+  assert.equal(normalisePath("/caf%C3%A9/"), "/café");
+  assert.equal(normalisePath("/100%/"), "/100%");
+});
+
+const fixture = createRedirectResolver([
+  { from: "/2026/11/09/constipation-or-ibs-a-guide", to: "/blog/constipation-or-ibs-a-guide" },
+  // A renamed post: the old slug goes straight to the current one.
+  { from: "/2025/12/17/why-ayurveda-recommends-eating-curd-only-winter", to: "/blog/why-ayurveda-recommends-eating-curd-only-in-winter" },
+]);
+
+test("a post matches with and without the slash, in one 301", () => {
+  const to = { to: "/blog/constipation-or-ibs-a-guide", status: 301 };
+  assert.deepEqual(fixture("/2026/11/09/constipation-or-ibs-a-guide/"), to);
+  assert.deepEqual(fixture("/2026/11/09/constipation-or-ibs-a-guide"), to);
+  assert.deepEqual(fixture("/2026/11/09/Constipation-or-IBS-a-guide/"), to);
+});
+
+test("a renamed post goes straight to its current URL", () => {
+  assert.deepEqual(fixture("/2025/12/17/why-ayurveda-recommends-eating-curd-only-winter/"), {
+    to: "/blog/why-ayurveda-recommends-eating-curd-only-in-winter",
+    status: 301,
+  });
+});
+
+test("an unknown old post is not redirected (it stays a 404)", () => {
+  assert.equal(fixture("/2019/01/01/unknown-post"), null);
+});
+
+test("every entry in the redirect file resolves to its own target", () => {
+  for (const { from, to } of list) {
+    assert.deepEqual(resolveRedirect(`${from}/`), { to, status: 301 }, from);
+    assert.match(to, /^\/blog\/[^/]+$/, `target of ${from}`);
+    assert.equal(resolveRedirect(to), null, `${to} must not redirect again`);
+  }
+});
+
+test("old list pages go to /blog", () => {
+  for (const p of ["/blogs", "/blogs/", "/blogs/3", "/blogs/3/", "/blogs/page/2", "/blogs/page/2/"]) {
+    assert.deepEqual(resolveRedirect(p), { to: "/blog", status: 301 }, p);
+  }
+});
+
+test("the feed and the bare /category and /tag paths go to /blog", () => {
+  for (const p of ["/feed/", "/feed", "/category/", "/tag"]) {
+    assert.deepEqual(resolveRedirect(p), { to: "/blog", status: 301 }, p);
+  }
+});
+
+test("category archives keep their path; paged and feed URLs land on the matching page in one hop", () => {
+  assert.equal(resolveRedirect("/category/general-health"), null);
+  assert.deepEqual(resolveRedirect("/category/general-health/"), { to: "/category/general-health", status: 308 });
+  assert.deepEqual(resolveRedirect("/category/general-health/page/3/"), { to: "/category/general-health?page=3", status: 301 });
+  assert.deepEqual(resolveRedirect("/category/general-health/page/1/"), { to: "/category/general-health", status: 301 });
+  assert.deepEqual(resolveRedirect("/category/general-health/feed/"), { to: "/category/general-health", status: 301 });
+});
+
+test("author archives go to the about page", () => {
+  for (const p of ["/author/kevateam/", "/author/admin", "/author", "/author/kevateam/page/2/"]) {
+    assert.deepEqual(resolveRedirect(p), { to: "/about-us", status: 301 }, p);
+  }
+});
+
+test("tag URLs are left to the tag route, trailing slash included, so they take one hop", () => {
+  for (const p of ["/tag/agni-digestion-tips/", "/tag/a", "/tag/liver/page/2/", "/tag/liver/feed/"]) {
+    assert.equal(resolveRedirect(p), null, p);
+  }
+});
+
+test("look-alike paths are left alone", () => {
+  for (const p of ["/", "/blog", "/blog/some-post", "/blogs/abc", "/tags", "/categoryx", "/feedback", "/about-us", "/2019/01/01/unknown-post"]) {
+    assert.equal(resolveRedirect(p), null, p);
+  }
+});
+
+test("a trailing slash alone is a 308 to the same path", () => {
+  assert.deepEqual(resolveRedirect("/about-us/"), { to: "/about-us", status: 308 });
+  assert.deepEqual(resolveRedirect("/blog/"), { to: "/blog", status: 308 });
+  assert.deepEqual(resolveRedirect("/blog/some-post/"), { to: "/blog/some-post", status: 308 });
+  assert.deepEqual(resolveRedirect("/2019/01/01/unknown-post/"), { to: "/2019/01/01/unknown-post", status: 308 });
+});
+
+test("a doubled slash never becomes a redirect to another host", () => {
+  assert.deepEqual(resolveRedirect("//evil.example/"), { to: "/evil.example", status: 308 });
+  assert.deepEqual(resolveRedirect("/%2F%2Fevil.example/"), { to: "/evil.example", status: 308 });
+});
+
+test("bad ?page values on /blog are caught", () => {
+  assert.equal(isBadBlogPage("/blog", null), false);
+  assert.equal(isBadBlogPage("/blog", "2"), false);
+  assert.equal(isBadBlogPage("/blog", "1"), true);
+  assert.equal(isBadBlogPage("/blog", "0"), true);
+  assert.equal(isBadBlogPage("/blog", "abc"), true);
+  assert.equal(isBadBlogPage("/blog", "2.5"), true);
+  assert.equal(isBadBlogPage("/blog", "-3"), true);
+  assert.equal(isBadBlogPage("/shop", "abc"), false);
+});

@@ -22,6 +22,8 @@ export const site = {
   yoga: "https://aurevayoga.com/kevaayurveda",
   /** Keva online store. PLACEHOLDER address: replace with the real store URL. */
   store: "https://store.kevaayurveda.com",
+  /** Blog. `author` and `siteDescription` go into each post's structured data, as on the WordPress site. */
+  blog: { author: "KevaTeam", siteDescription: "Best Ayurveda Clinic in Bangalore" },
   about:
     "Keva Ayurveda began its operation in 2011 with a vision to provide Authentic, Affordable & Accessible Ayurveda for all. Keva Ayurveda has been rated as The Best Ayurveda Clinic & Hospital in Bangalore and also considered as the most reliable on the basis of reviews and recommendations on Practo, Lybrate, Google, and other online health portals. Patients across India, Malaysia, Dubai, Singapore, Sri Lanka, USA, UK, Europe, visit Keva Ayurveda, Bangalore to avail best in class Ayurveda treatments.",
 } as const;
@@ -94,7 +96,7 @@ export const mainNav: NavGroup[] = [
     ],
   },
   { label: "Insurance", href: "/medical-insurance" },
-  { label: "Blogs", href: "/blogs" },
+  { label: "Blogs", href: "/blog" },
   { label: "Case Studies", href: "/case-studies" },
   { label: "Yoga", href: site.yoga, external: true },
   {
@@ -121,7 +123,7 @@ export const footerNav: { title: string; links: NavLink[] }[] = [
       { label: "Franchise", href: "/best-franchisee-in-india" },
       { label: "About Us", href: "/about-us" },
       { label: "Testimonials", href: "/testimonials" },
-      { label: "Blogs", href: "/blogs" },
+      { label: "Blogs", href: "/blog" },
       { label: "Home Care", href: "/home-care-services" },
       { label: "Disclaimer", href: "/disclaimer" },
       { label: "Terms & Privacy Policy", href: "/terms-privacy-policy" },

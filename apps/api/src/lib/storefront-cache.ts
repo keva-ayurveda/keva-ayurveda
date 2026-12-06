@@ -28,6 +28,9 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 
 /** Must match apps/storefront/lib/cache.ts. */
 const CATALOG_TAG = 'catalog';
+/** Blog writes purge the blog's own tag, not the catalogue (Keva-owned; see BLOG.md). */
+const BLOG_PREFIX = '/v1/admin/blog';
+const BLOG_TAG = 'blog';
 
 const STOREFRONT_URL = process.env.APP_BASE_URL;
 const SECRET = process.env.REVALIDATE_SECRET;
@@ -50,6 +53,7 @@ const PURGING_PREFIXES = [
   '/v1/admin/reviews',
   '/v1/admin/settings',
   '/v1/admin/content-blocks',
+  BLOG_PREFIX,
 ];
 
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
@@ -76,7 +80,7 @@ function shouldPurge(req: FastifyRequest, statusCode: number): boolean {
  * storefront where admin writes are occasional and reads are constant. The correctness is
  * worth more than the rebuild.
  */
-async function purge(app: FastifyInstance): Promise<void> {
+async function purge(app: FastifyInstance, tag: string = CATALOG_TAG): Promise<void> {
   if (!STOREFRONT_URL || !SECRET) return;
 
   const controller = new AbortController();
@@ -85,7 +89,7 @@ async function purge(app: FastifyInstance): Promise<void> {
     const res = await fetch(`${STOREFRONT_URL.replace(/\/$/, '')}/api/revalidate`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-revalidate-secret': SECRET },
-      body: JSON.stringify({ tags: [CATALOG_TAG] }),
+      body: JSON.stringify({ tags: [tag] }),
       signal: controller.signal,
     });
     if (!res.ok) {
@@ -114,6 +118,6 @@ export function registerStorefrontCachePurge(app: FastifyInstance): void {
     if (!shouldPurge(req, reply.statusCode)) return;
     // Not awaited into the response path — onResponse has already sent it. Errors are
     // handled inside `purge`, so this cannot reject and take out the hook chain.
-    void purge(app);
+    void purge(app, req.url.startsWith(BLOG_PREFIX) ? BLOG_TAG : CATALOG_TAG);
   });
 }

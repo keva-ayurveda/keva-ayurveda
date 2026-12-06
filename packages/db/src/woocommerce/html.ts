@@ -196,7 +196,19 @@ export function safeImageUrl(raw: string): string | null {
 
 const ATTR_RE = /([^\s"'>\/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
 
-function cleanAttributes(tag: string, raw: string): string | null {
+/** Elements that may carry an `id` when anchors are kept: the targets of in-page links. */
+const ANCHOR_TAGS = new Set(['h2', 'h3', 'h4', 'h5', 'h6', 'div', 'p', 'li', 'span', 'figure', 'table']);
+const ANCHOR_ID = /^[A-Za-z][A-Za-z0-9_-]{0,79}$/;
+
+export interface SanitizeOptions {
+  /**
+   * Keep `id` on headings and blocks so in-page links (`href="#section"`) still land, and keep a
+   * `<section id>` as a `<div id>`. Off by default. Long articles with a table of contents need it.
+   */
+  anchors?: boolean;
+}
+
+function cleanAttributes(tag: string, raw: string, anchors = false): string | null {
   const allowed = ALLOWED[tag] ?? [];
   const kept: string[] = [];
   let href: string | null = null;
@@ -204,8 +216,12 @@ function cleanAttributes(tag: string, raw: string): string | null {
   ATTR_RE.lastIndex = 0;
   for (let m = ATTR_RE.exec(raw); m; m = ATTR_RE.exec(raw)) {
     const name = m[1]!.toLowerCase();
-    if (!allowed.includes(name)) continue;
     const value = m[2] ?? m[3] ?? m[4] ?? '';
+    if (anchors && name === 'id' && ANCHOR_TAGS.has(tag)) {
+      if (ANCHOR_ID.test(value.trim()) && !kept.some((k) => k.startsWith('id='))) kept.push(`id="${value.trim()}"`);
+      continue;
+    }
+    if (!allowed.includes(name)) continue;
     if (name === 'href') {
       href = safeLinkUrl(value);
       if (href) kept.push(`href="${escapeAttr(href)}"`);
@@ -234,7 +250,7 @@ const TAG_RE = /<(\/?)([a-zA-Z][a-zA-Z0-9:-]*)((?:[^>"']|"[^"]*"|'[^']*')*)>/y;
  * Sanitise product or category HTML to the allowlist. Returns null when nothing readable is left.
  * `h1` becomes `h2` (the page owns the h1).
  */
-export function sanitizeHtml(input: string | null | undefined): string | null {
+export function sanitizeHtml(input: string | null | undefined, options: SanitizeOptions = {}): string | null {
   if (!input || typeof input !== 'string') return null;
   const html = stripShortcodes(
     input
@@ -277,6 +293,7 @@ export function sanitizeHtml(input: string | null | undefined): string | null {
       continue;
     }
     if (tag === 'h1') tag = 'h2';
+    if (options.anchors && tag === 'section') tag = 'div';
     if (!(tag in ALLOWED)) continue;
 
     if (closing) {
@@ -285,7 +302,7 @@ export function sanitizeHtml(input: string | null | undefined): string | null {
       while (open.length > at) out += `</${open.pop()}>`;
       continue;
     }
-    const attrs = cleanAttributes(tag, m[3] ?? '');
+    const attrs = cleanAttributes(tag, m[3] ?? '', options.anchors);
     if (attrs === null) continue;
     out += `<${tag}${attrs}>`;
     if (!VOID.has(tag)) open.push(tag);

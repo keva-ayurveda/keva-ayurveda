@@ -84,7 +84,7 @@ function Menu({ open, onClose, children }: { open: boolean; onClose: () => void;
   );
 }
 
-function Btn({
+export function Btn({
   on,
   disabled,
   title,
@@ -114,7 +114,7 @@ function Btn({
   );
 }
 
-function Toolbar({ editor }: { editor: Editor }) {
+export function Toolbar({ editor }: { editor: Editor }) {
   const [colorOpen, setColorOpen] = useState(false);
   const [alignOpen, setAlignOpen] = useState(false);
 

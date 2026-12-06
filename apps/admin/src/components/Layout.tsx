@@ -13,6 +13,7 @@ import {
   LogOut,
   MapPin,
   Menu,
+  Newspaper,
   Package,
   PackagePlus,
   Receipt,
@@ -91,6 +92,7 @@ const NAV: NavEntry[][] = [
   ],
   [
     { to: '/content', label: 'Content', icon: FileText },
+    { to: '/blog', label: 'Blog', icon: Newspaper },
     { to: '/staff', label: 'Staff', icon: UserCog, managers: true },
     { to: '/settings', label: 'Settings', icon: Settings, managers: true },
   ],
