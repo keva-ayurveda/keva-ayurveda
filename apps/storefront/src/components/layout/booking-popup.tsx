@@ -6,6 +6,7 @@ import { cn } from "@/lib/cn";
 import { ctaHref } from "@/content/site";
 import { engagement } from "@store/analytics";
 import { BookForm } from "@/components/sections/home/book-form";
+import { announcePanelOpen, onOtherPanelOpen } from "@/lib/panel-events";
 
 const BookingContext = createContext<{ open: (placement?: string) => void; close: () => void }>({ open: () => {}, close: () => {} });
 
@@ -32,12 +33,16 @@ export function BookingProvider({ children }: { children: React.ReactNode }) {
   const open = useCallback((placement = "page") => {
     trigger.current = document.activeElement as HTMLElement | null;
     setOpen(true);
+    announcePanelOpen("booking");
     engagement.appointmentFormOpened({ placement });
   }, []);
   const close = useCallback(() => {
     setOpen(false);
     trigger.current?.focus?.({ preventScroll: true });
   }, []);
+
+  // the chat widget opens in the same corner: make way for it
+  useEffect(() => onOtherPanelOpen("booking", () => setOpen(false)), []);
 
   // any appointment CTA → popup
   useEffect(() => {

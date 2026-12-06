@@ -922,7 +922,7 @@ export const appointments = pgTable(
     id: uuid('id').primaryKey().defaultRandom(),
     /** 'appointment' | 'enquiry' | 'callback' */
     kind: text('kind').notNull(),
-    /** 'whatsapp' | 'website' */
+    /** 'whatsapp' | 'website' | 'chatbot' (the site's chat) */
     source: text('source').notNull(),
     /** 'new' → 'confirmed' → 'completed' | 'no_show' | 'cancelled' */
     status: text('status').notNull().default('new'),

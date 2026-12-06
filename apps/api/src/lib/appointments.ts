@@ -18,7 +18,13 @@ export type AppointmentKind = (typeof APPOINTMENT_KINDS)[number];
 export const APPOINTMENT_STATUSES = ['new', 'confirmed', 'completed', 'no_show', 'cancelled'] as const;
 export type AppointmentStatus = (typeof APPOINTMENT_STATUSES)[number];
 
-export const APPOINTMENT_SOURCES = ['whatsapp', 'website'] as const;
+export const APPOINTMENT_SOURCES = ['whatsapp', 'website', 'chatbot'] as const;
+export type AppointmentSource = (typeof APPOINTMENT_SOURCES)[number];
+
+/** What the public endpoint may store: the site's form or the site's chat. Never 'whatsapp'. */
+export const WEBSITE_APPOINTMENT_SOURCES = ['website', 'chatbot'] as const satisfies readonly AppointmentSource[];
+/** What the public endpoint may store. A call-back request only comes from the WhatsApp menu. */
+export const WEBSITE_APPOINTMENT_KINDS = ['appointment', 'enquiry'] as const satisfies readonly AppointmentKind[];
 
 /** Approved utility templates (docs/whatsapp-templates.md): {{1}} location, {{2}} date and time. */
 export const APPOINTMENT_TEMPLATES = {
@@ -112,6 +118,9 @@ export function websiteAppointmentSchema(now: Date = new Date()) {
         .optional()
         .transform((v) => (v ? v : undefined)),
       website: z.literal('').optional(),
+      /** Which part of the site sent it. Left out by the booking form, which is 'website'. */
+      source: z.enum(WEBSITE_APPOINTMENT_SOURCES).default('website'),
+      kind: z.enum(WEBSITE_APPOINTMENT_KINDS).default('appointment'),
     })
     .strict();
 }
@@ -136,6 +145,42 @@ export function parseWebsiteAppointment(body: unknown, now: Date = new Date()): 
   if (parsed.success) return { kind: 'ok', data: parsed.data };
   const fields = [...new Set(parsed.error.issues.map((i) => String(i.path[0] ?? 'body')))];
   return { kind: 'invalid', fields };
+}
+
+// ---- Admin search (GET /v1/admin/appointments?q=) ----
+
+/** Longest search term the admin list takes. */
+export const APPOINTMENT_SEARCH_MAX = 80;
+
+/** `%term%` for ILIKE, with the wildcard characters in `term` escaped. */
+export function likePattern(term: string): string {
+  return `%${term.replace(/[\\%_]/g, '\\$&')}%`;
+}
+
+export type AppointmentSearch =
+  /** Match the stored phone number. */
+  | { kind: 'phone'; pattern: string }
+  /** Match name, email, location or topic, case-insensitive. */
+  | { kind: 'text'; pattern: string };
+
+/**
+ * What the one admin search box means. Spaces, `+`, `-` and brackets are taken out; if digits
+ * only are left, and at least 3, it is a phone search. Anything else is a text search for the
+ * words as typed. Null when there is nothing to search for.
+ *
+ * Phones are stored as normalizePhone leaves them: digits with the country code, `919876543210`.
+ * So `+91 98765…` and `91 98765…` match as typed, and a full number typed with the trunk `0`
+ * (11 digits) has the `0` dropped.
+ */
+export function parseAppointmentSearch(q: string | undefined | null): AppointmentSearch | null {
+  const term = (q ?? '').trim();
+  if (!term) return null;
+  const compact = term.replace(/[\s+\-()[\]{}]/g, '');
+  if (/^\d{3,}$/.test(compact)) {
+    const digits = compact.length === 11 && compact.startsWith('0') ? compact.slice(1) : compact;
+    return { kind: 'phone', pattern: `%${digits}%` };
+  }
+  return { kind: 'text', pattern: likePattern(term) };
 }
 
 // ---- Confirming: which channel tells the customer ----

@@ -1,5 +1,4 @@
 import { failures } from '@store/analytics';
-import { createBlogApi } from './blog';
 import type {
   Cart,
   CheckoutResult,
@@ -10,6 +9,7 @@ import type {
   Article,
   ArticleSummary,
 } from './types';
+import { createBlogApi } from './blog';
 
 /**
  * Typed client for the commerce engine API.
@@ -210,6 +210,10 @@ export interface AppointmentRequest {
   location?: string;
   /** YYYY-MM-DD, today to 90 days ahead (India time). */
   preferredDate?: string;
+  /** Where the request came from. Left out by the booking form; the chat widget sends `chatbot`. */
+  source?: 'chatbot';
+  /** A visit to arrange, or a question to answer. Left out means an appointment. */
+  kind?: 'appointment' | 'enquiry';
   /** Honeypot: render it hidden from people and send whatever it holds (empty for a person). */
   website?: string;
 }
