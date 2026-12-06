@@ -1,0 +1,76 @@
+# Storefront design system
+
+What the storefront (`apps/storefront`) looks like today, written down so new pages match it. The
+source of truth is `apps/storefront/src/app/globals.css` (`@theme` tokens) and the components in
+`src/components/ui`. This file records the tokens and patterns found there on 6 Dec 2026 and used for
+the blog pages. Change the CSS first, then this file.
+
+The `ui-ux-pro-max` search for this product type ("ayurveda clinic healthcare wellness blog") suggests
+a content-first pattern in an "Accessible & Ethical" style: high contrast, 16px+ text, clear focus
+rings, 44px touch targets, reduced motion. Its colour and font suggestions (cyan, Lora/Raleway) are
+**not** used: the site already has an identity, below.
+
+## Colour (60 / 30 / 10, light theme only)
+
+| Token | Value | Use |
+|---|---|---|
+| `ivory` | `#ecf4e8` | Page background (60%) |
+| `cream` | `#e1efdb` | Tinted surface |
+| `sage` | `#93da97` | Primary buttons, accents (30%) |
+| `sage-100` | `#cbf3bb` | Soft fills, table headers, image placeholders |
+| `mint` / `sand` | `#abe7b2` | Hover tint |
+| `forest-900` | `#12281e` | Headings, strong text (10%) |
+| `forest-950` / `ink` | `#0d1f17` | Body text on colour |
+| `ink-soft` / `clay` | `#3f5547` | Secondary text (about 7:1 on ivory) |
+| `gold-700` | `#3c6b22` | Eyebrows, links, list markers (about 5.6:1 on ivory; AA) |
+| `gold-500` | `#5e8f36` | Focus ring, link underline. Not for small text |
+
+Cards are `bg-white/75` with `border-forest-900/10`. Section bands alternate ivory and `bg-sage/25`.
+shadcn tokens (`--primary`, `--muted`, `--ring`…) are mapped onto this palette at the end of `globals.css`.
+
+## Type
+
+- Headings: **Outfit** (`font-display`), weight 500–600, tight tracking (`-0.03em`).
+- Body: **Work Sans** (`font-sans`), 16px minimum; `leading-relaxed`.
+- Eyebrow: `text-xs font-medium uppercase tracking-[0.22em] text-gold-700`.
+- Page title: `text-4xl sm:text-6xl font-semibold text-forest-900` (article title: `text-3xl sm:text-4xl lg:text-5xl`).
+- Long-form body (`components/blog/post-body.tsx`): 17px / 1.75 on phones, 18px / 1.8 from `sm`, in a
+  `max-w-3xl` column (about 70 characters).
+
+## Shape, depth, motion
+
+- Radius: cards `rounded-[1.75rem]` or `rounded-3xl`; buttons and chips `rounded-full`; `--radius: 1rem`.
+- Shadows: `shadow-soft` at rest, `shadow-lift` on hover.
+- Hover: lift `-translate-y-1` and border `sage/60`, 300–500ms, `ease-premium`. No hover effect may move layout.
+- `prefers-reduced-motion` turns off entrance animations and shortens transitions (`globals.css`); hover
+  lifts also carry `motion-reduce:` classes.
+- Focus: global `:focus-visible` outline, 2px `gold-500`, offset 3px. Cards whose whole surface is a link
+  show the ring on the card (`has-[[data-card-link]:focus-visible]:outline-*`).
+
+## Layout
+
+- `Container`: `max-w-7xl px-4 sm:px-6 lg:px-10`. Reading pages narrow it (`max-w-3xl`, `max-w-4xl`).
+- Section spacing: `py-14 sm:py-20`; page intro `pt-12 sm:pt-16 lg:pt-20`.
+- Grids: 1 column on phones, 2 from `sm`, 3 from `lg` (4 from `xl` for short rows such as related posts).
+
+## Components to reuse
+
+| Need | Use |
+|---|---|
+| Call to action | `ui/cta-link.tsx` (`primary`, `outline`); 48px high |
+| Section heading | `ui/section-heading.tsx` |
+| Breadcrumb | `store/catalog/breadcrumbs.tsx` |
+| Empty state | `EmptyState` in `store/catalog/product-grid.tsx` |
+| Pagination | `ui/pagination.tsx` (shadcn), styled in `blog/blog-pagination.tsx` |
+| Blog card, body, closing band | `blog/post-card.tsx`, `blog/post-body.tsx`, `blog/consult-cta.tsx` |
+
+New primitives come from shadcn (`npx shadcn@latest add <name>`, style `base-nova`), then take the tokens above.
+
+## Rules
+
+- Icons: `lucide-react` only, stroke 1.5–1.75. No emoji as icons.
+- Touch targets: 44px or more (pagination links are `size-11`).
+- Images: always reserve space, with `width`/`height` or a fixed `aspect-*` box and `fill`.
+- Text contrast: 4.5:1 or better. Use `ink-soft`, `forest-900` or `gold-700` for text; not `sage` or `gold-500`.
+- Links inside prose are underlined as well as coloured.
+- Tables in prose scroll sideways inside their own box on narrow screens; the page never scrolls sideways.

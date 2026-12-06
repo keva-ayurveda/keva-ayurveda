@@ -1,0 +1,23 @@
+{
+  "name": "@keva/wordpress-import",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Imports WordPress posts, categories and tags into the blog tables",
+  "scripts": {
+    "import:wordpress": "tsx src/cli.ts",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "tsx --test 'src/**/*.test.ts'"
+  },
+  "dependencies": {
+    "@store/db": "workspace:*",
+    "drizzle-orm": "^0.38.3",
+    "sharp": "^0.35.6"
+  },
+  "devDependencies": {
+    "@types/node": "^20.17.12",
+    "dotenv": "^16.4.7",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3"
+  }
+}

@@ -1,4 +1,5 @@
 import { failures } from '@store/analytics';
+import { createBlogApi } from './blog';
 import type {
   Cart,
   CheckoutResult,
@@ -418,6 +419,7 @@ export function createStoreApi(config: StoreApiConfig) {
     newsletter,
     pages,
     journal,
+    blog: createBlogApi(request),
     auth,
   };
 }

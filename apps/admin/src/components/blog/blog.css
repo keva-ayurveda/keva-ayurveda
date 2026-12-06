@@ -1,0 +1,100 @@
+/* Blog screens. Built on the shared admin tokens and components (.card, .field, .pill-field,
+   .modal-panel, .filters); every class here is prefixed blog- so nothing leaks into other pages. */
+
+/* section switcher (Posts / Categories / Tags): links styled as the segmented control */
+.blog-tabs a{text-decoration:none}
+
+/* list toolbar: search grows, the two filter selects keep a readable width */
+.blog-filter{flex:0 1 190px;min-width:150px;width:auto}
+.blog-pager{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.blog-pager-btns{display:flex;gap:6px}
+
+/* editor: main column plus a side column that drops underneath on a narrow screen */
+.blog-editor{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,340px);gap:16px;align-items:start;max-width:1240px}
+.blog-editor>*{min-width:0}
+.blog-card{padding:20px;margin-bottom:16px;overflow:visible}
+.blog-card>h3{margin:0 0 14px;font-size:15px}
+.blog-card .field:last-child{margin-bottom:0}
+@media(max-width:1023px){.blog-editor{grid-template-columns:minmax(0,1fr)}}
+.blog-url{margin:0;font-size:12.5px;line-height:1.5;color:var(--muted);overflow-wrap:anywhere}
+.blog-url a{color:var(--accent);text-decoration:underline;text-underline-offset:2px}
+.blog-count{font-variant-numeric:tabular-nums}
+
+/* collapsible section (SEO): the summary is the card heading */
+.blog-details>summary{cursor:pointer;font-weight:600;font-size:15px;list-style:none;display:flex;align-items:center;gap:8px;border-radius:var(--r-xs)}
+.blog-details>summary::-webkit-details-marker{display:none}
+.blog-details>summary::before{content:"";width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);transition:transform var(--d-fast) ease;margin:0 3px 0 2px}
+.blog-details[open]>summary::before{transform:rotate(45deg)}
+.blog-details[open]>summary{margin-bottom:14px}
+
+/* cover image */
+.blog-cover{display:grid;gap:10px}
+.blog-cover-img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:var(--r-md);border:1px solid var(--line-soft);background:var(--sand)}
+.blog-cover-drop{
+  width:100%;min-height:128px;border-radius:var(--r-md);border:1.5px dashed color-mix(in srgb,var(--ink) 22%,transparent);
+  background:color-mix(in srgb,var(--sand) 60%,var(--surface));cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:12px;
+  color:var(--ink-soft);font:inherit;font-size:var(--fs-sm);font-weight:600;text-align:center;
+  transition:border-color var(--d-fast) ease,background-color var(--d-fast) ease,color var(--d-fast) ease;
+}
+.blog-cover-drop:hover:not(:disabled){border-color:var(--accent);color:var(--accent);background:var(--accent-wash)}
+.blog-cover-drop:disabled{cursor:progress;opacity:.8}
+.blog-cover-actions{display:flex;gap:8px;flex-wrap:wrap}
+
+/* category picker: a checkbox per category; a ticked one can be made the primary */
+.blog-cats{border:1px solid var(--border);border-radius:var(--r-sm);max-height:264px;overflow-y:auto;margin:0;padding:4px;min-width:0}
+.blog-cat{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:2px 6px;border-radius:var(--r-xs);min-height:36px}
+.blog-cat:hover{background:var(--row-hover)}
+.blog-cat label{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:var(--fs-md);font-weight:500;min-width:0;padding:6px 0}
+.blog-cat>label:first-child{flex:1}
+.blog-cat>label:first-child span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.blog-cat input{width:16px;height:16px;flex:none;cursor:pointer}
+.blog-cat .blog-primary{flex:none;font-size:12px;font-weight:600;color:var(--muted)}
+.blog-cat .blog-primary.on{color:var(--accent)}
+.blog-cats-empty{padding:10px 8px;font-size:var(--fs-sm);color:var(--muted)}
+.blog-newcat{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;margin-top:8px}
+.blog-newcat .input{flex:1 1 150px;min-width:0;width:auto}
+.blog-linkbtn{border:0;background:none;padding:6px 2px;margin-top:4px;font:inherit;font-size:var(--fs-sm);font-weight:600;color:var(--accent);cursor:pointer;border-radius:var(--r-xs)}
+.blog-linkbtn:hover{text-decoration:underline;text-underline-offset:2px}
+
+/* tag picker: keyboard-highlighted option, and a focus ring that matches the other inputs */
+.blog-tags.pill-field:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--focus-halo)}
+.blog-tags .pill-opt[aria-selected="true"]{background:var(--sand)}
+.blog-tags .pill-x:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+
+/* categories table: order buttons */
+.blog-order{display:inline-flex;gap:2px}
+
+/* dialogs: text above the actions */
+.blog-dialog-text{margin:6px 0 16px;font-size:var(--fs-md);line-height:1.5;color:var(--ink-soft);overflow-wrap:anywhere}
+
+/* post body editor (BlogBodyEditor): shared .rte look, plus tables, an HTML mode and a preview */
+.blog-body .rte-bar{gap:8px}
+.blog-body-modes{display:inline-flex;gap:2px;margin-left:auto;padding:2px;border:1px solid var(--border);border-radius:8px;background:var(--surface)}
+.blog-body-modes .rte-btn{height:26px}
+.blog-body-txt{font-size:12.5px;font-weight:600;white-space:nowrap;padding:0 3px}
+.blog-body-danger{color:var(--danger)}
+.blog-body-tools{display:flex;align-items:center;gap:2px;flex-wrap:wrap;padding:4px 8px;border-bottom:1px solid var(--border);background:var(--paper)}
+.blog-body .rte-btn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+/* text colour is removed when a post is saved, so the control is not offered here */
+.blog-body .rte-drop:has(.rte-color-ic){display:none}
+.blog-body-editor{max-height:640px}
+.blog-body-content{min-height:360px}
+.blog-body-content h4{font-size:15px;font-weight:700;margin:14px 0 6px}
+.blog-body-content h5,.blog-body-content h6{font-size:14px;font-weight:700;margin:12px 0 4px}
+.blog-body-content hr{border:none;border-top:1px solid var(--border);margin:16px 0}
+.blog-body-content figure{margin:12px 0}
+.blog-body-content figcaption{font-size:13px;color:var(--muted);text-align:center;margin-top:4px}
+/* Tables inside the editor. The admin styles its own list tables globally (first column 100% wide,
+   other cells nowrap, small muted headings, row hover); every one of those is undone here, or an
+   added column is squeezed to nothing and the heading row reads as a stray row. */
+.rte.blog-body .blog-body-content table{border-collapse:collapse;width:100%;margin:12px 0;table-layout:fixed;font-size:inherit}
+.rte.blog-body .blog-body-content table th,.rte.blog-body .blog-body-content table td{width:auto;min-width:0;white-space:normal;border:1px solid var(--border);padding:7px 10px;vertical-align:top;text-align:left;position:relative;overflow-wrap:anywhere;font-size:inherit;letter-spacing:normal;color:var(--ink);line-height:1.5}
+.rte.blog-body .blog-body-content table th{background:var(--sand);font-weight:700}
+.rte.blog-body .blog-body-content table tr,.rte.blog-body .blog-body-content table tr:hover{background:none;transition:none}
+.rte.blog-body .blog-body-content table th>p,.rte.blog-body .blog-body-content table td>p{margin:0;min-height:1.5em}
+.rte.blog-body .blog-body-content .selectedCell{background:var(--sand)}
+.blog-body-source{display:block;width:100%;min-height:420px;padding:14px 16px;white-space:pre-wrap}
+.blog-body-preview{display:block;width:100%;height:520px;border:none;background:#fff}
+.blog-body-note{margin:0;padding:9px 14px;font-size:13px;line-height:1.5;background:var(--sand);border-bottom:1px solid var(--border);color:var(--ink)}
+.blog-body-hint{margin:0;padding:8px 14px;font-size:12.5px;line-height:1.5;color:var(--muted);border-top:1px solid var(--border);background:var(--paper)}

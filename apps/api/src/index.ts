@@ -9,6 +9,7 @@ import { parseServerEnv } from '@store/config/env';
 import { supabaseAdmin } from './lib/supabase';
 import { catalogRoutes } from './routes/catalog';
 import { contentRoutes } from './routes/content';
+import { blogRoutes } from './routes/blog';
 import { adminRoutes } from './routes/admin';
 import { cartRoutes } from './routes/cart';
 import { checkoutRoutes } from './routes/checkout';
@@ -180,6 +181,7 @@ app.get('/health', async () => ({
 await app.register(catalogRoutes);
 // Content (read-only): CMS pages.
 await app.register(contentRoutes);
+await app.register(blogRoutes); // Blog: public reads + /v1/admin/blog (Keva-owned; see BLOG.md).
 // Cart (guest + customer).
 await app.register(cartRoutes);
 // Checkout / payments.
