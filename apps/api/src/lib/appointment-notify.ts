@@ -22,6 +22,7 @@ import {
 import { buildText } from './whatsapp-messages';
 import { loadWhatsappBotFlow } from './whatsapp-bot/flow';
 import { enqueueOutbox, sendNextOutbox, type BotLog } from './whatsapp-bot/outbox';
+import { isFeatureEnabled } from './feature-flags';
 import { maskId, safeError } from './whatsapp-bot/inbound';
 import {
   APPOINTMENT_TEMPLATES,
@@ -125,7 +126,9 @@ export async function notifyAppointmentConfirmed(appt: AppointmentRow, log: BotL
       }
     }
 
-    const flow = await loadWhatsappBotFlow(log);
+    // The session path relies on the outbox job, which only runs while the bot is on; otherwise use the template.
+    const botOn = await isFeatureEnabled('whatsapp_bot').catch(() => false);
+    const flow = botOn ? await loadWhatsappBotFlow(log) : null;
     const decision = decideConfirmChannel({
       configured: whatsappConfigured,
       lastInboundAt: session?.lastInboundAt ?? null,
