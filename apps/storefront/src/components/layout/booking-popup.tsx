@@ -4,9 +4,19 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { CalendarCheck, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { ctaHref } from "@/content/site";
+import { engagement } from "@store/analytics";
 import { BookForm } from "@/components/sections/home/book-form";
 
-const BookingContext = createContext<{ open: () => void; close: () => void }>({ open: () => {}, close: () => {} });
+const BookingContext = createContext<{ open: (placement?: string) => void; close: () => void }>({ open: () => {}, close: () => {} });
+
+/** Where on the page a booking CTA sat, for analytics: a marked area, header, footer or section id. */
+function placementOf(el: Element): string {
+  const marked = el.closest("[data-analytics-placement]")?.getAttribute("data-analytics-placement");
+  if (marked) return marked;
+  if (el.closest("header")) return "header";
+  if (el.closest("footer")) return "footer";
+  return el.closest("section[id]")?.id || "page";
+}
 export const useBooking = () => useContext(BookingContext);
 
 /**
@@ -19,9 +29,10 @@ export function BookingProvider({ children }: { children: React.ReactNode }) {
   const panel = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLElement | null>(null);
 
-  const open = useCallback(() => {
+  const open = useCallback((placement = "page") => {
     trigger.current = document.activeElement as HTMLElement | null;
     setOpen(true);
+    engagement.appointmentFormOpened({ placement });
   }, []);
   const close = useCallback(() => {
     setOpen(false);
@@ -35,7 +46,7 @@ export function BookingProvider({ children }: { children: React.ReactNode }) {
       const a = (e.target as Element | null)?.closest?.("a");
       if (!a || a.hasAttribute("data-chat") || a.getAttribute("href") !== ctaHref) return;
       e.preventDefault();
-      open();
+      open(placementOf(a));
     };
     document.addEventListener("click", onClick);
     return () => document.removeEventListener("click", onClick);
@@ -98,7 +109,7 @@ export function BookingProvider({ children }: { children: React.ReactNode }) {
             <X aria-hidden className="size-5" />
           </button>
         </div>
-        <BookForm variant="solid" hideTitle onSent={() => setTimeout(close, 1800)} className="rounded-none border-0 bg-transparent shadow-none" />
+        <BookForm variant="solid" hideTitle formName="popup" onSent={() => setTimeout(close, 1800)} className="rounded-none border-0 bg-transparent shadow-none" />
       </div>
     </BookingContext.Provider>
   );

@@ -6,6 +6,7 @@ import { Footer } from "@/components/layout/footer";
 import { BookingProvider } from "@/components/layout/booking-popup";
 import { FloatingActions } from "@/components/layout/floating-actions";
 import { StoreProviders } from "@/components/store/store-providers";
+import { SiteAnalytics } from "@/components/analytics/site-analytics";
 import { site } from "@/content/site";
 
 const display = Outfit({
@@ -48,6 +49,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <FloatingActions />
           </BookingProvider>
         </StoreProviders>
+        <SiteAnalytics />
       </body>
     </html>
   );

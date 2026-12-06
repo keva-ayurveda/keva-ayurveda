@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { engagement } from "@store/analytics";
 import { cn } from "@/lib/cn";
 import { clinics } from "@/content/site";
 import { BOOKINGS_ENABLED, storeApi } from "@/lib/store";
@@ -41,8 +42,29 @@ const input = {
  * on WhatsApp. While bookings are off (BOOKINGS_ENABLED false) it opens WhatsApp pre-filled instead, and if
  * the API refuses or can't be reached it offers that WhatsApp link, so no request is lost.
  */
-export function BookForm({ variant = "solid", className, hideTitle, onSent }: { variant?: Variant; className?: string; hideTitle?: boolean; onSent?: () => void }) {
+export function BookForm({
+  variant = "solid",
+  className,
+  hideTitle,
+  formName,
+  onSent,
+}: {
+  variant?: Variant;
+  className?: string;
+  hideTitle?: boolean;
+  /** Which form this is, for analytics (defaults to the variant: hero glass card, bar, solid card). */
+  formName?: string;
+  onSent?: () => void;
+}) {
   const [status, setStatus] = useState<Status>("idle");
+  const form = formName ?? variant;
+  // One "started" per form per page view: the first field the visitor touches.
+  const started = useRef(false);
+  const onStart = () => {
+    if (started.current) return;
+    started.current = true;
+    engagement.appointmentFormStarted({ form });
+  };
   const [fallbackHref, setFallbackHref] = useState("");
   const glass = variant === "glass";
   const bar = variant === "bar";
@@ -54,12 +76,13 @@ export function BookForm({ variant = "solid", className, hideTitle, onSent }: { 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (status === "sending") return;
-    const form = e.currentTarget;
-    const d = Object.fromEntries(new FormData(form)) as Record<string, string>;
+    const formEl = e.currentTarget;
+    const d = Object.fromEntries(new FormData(formEl)) as Record<string, string>;
 
     if (!BOOKINGS_ENABLED) {
       // Opened in the submit handler itself, so the browser doesn't block the new tab.
       window.open(whatsappLink(d), "_blank", "noopener,noreferrer");
+      engagement.appointmentRequested({ via: "whatsapp", form, location: d.clinic });
       setStatus("whatsapp");
       onSent?.();
       return;
@@ -75,14 +98,17 @@ export function BookForm({ variant = "solid", className, hideTitle, onSent }: { 
         location: d.clinic || undefined,
         website: d.website ?? "",
       });
-      form.reset();
+      formEl.reset();
+      engagement.appointmentRequested({ via: "website", form, location: d.clinic });
       setStatus("booked");
       onSent?.();
     } catch (err) {
       if ((err as { status?: number }).status === 400) {
+        engagement.appointmentRequestFailed({ reason: "invalid", form });
         setStatus("invalid");
         return;
       }
+      engagement.appointmentRequestFailed({ reason: "unavailable", form });
       // Bookings switched off (404), rate limited or offline: hand over to WhatsApp with one tap.
       setFallbackHref(whatsappLink(d));
       setStatus("fallback");
@@ -92,6 +118,7 @@ export function BookForm({ variant = "solid", className, hideTitle, onSent }: { 
   return (
     <form
       onSubmit={onSubmit}
+      onFocus={onStart}
       aria-labelledby={`book-title-${variant}`}
       className={cn(
         "relative overflow-hidden rounded-3xl p-5 font-sans",

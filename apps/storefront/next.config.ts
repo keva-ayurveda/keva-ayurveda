@@ -77,6 +77,24 @@ const productImagePatterns = [
   remotePattern(process.env.NEXT_PUBLIC_MEDIA_URL, mediaPrefix(process.env.NEXT_PUBLIC_MEDIA_URL)),
 ].filter((p): p is RemotePattern => !!p);
 
+/*
+ * PostHog ingestion through this origin (the loader sets `api_host: "/ingest"`): requests to a
+ * posthog.com host are on every tracker blocklist, same-origin ones are not. Normalised like the
+ * kit's posthogIngestHost(), because a malformed rewrite destination fails the build. The SDK's
+ * own scripts come from the region's assets host.
+ */
+const POSTHOG_INGEST = (() => {
+  const raw = (process.env.NEXT_PUBLIC_POSTHOG_HOST ?? "").trim().replace(/\/+$/, "");
+  const url = raw ? (/^https?:\/\//i.test(raw) ? raw : `https://${raw}`) : "https://us.i.posthog.com";
+  try {
+    new URL(url);
+    return url;
+  } catch {
+    return "https://us.i.posthog.com";
+  }
+})();
+const POSTHOG_ASSETS = POSTHOG_INGEST.replace("://us.i.", "://us-assets.i.").replace("://eu.i.", "://eu-assets.i.");
+
 const securityHeaders = [
   { key: "Content-Security-Policy", value: ENFORCED_CSP },
   { key: "Content-Security-Policy-Report-Only", value: FULL_CSP },
@@ -93,6 +111,15 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   async headers() {
     return [{ source: "/(.*)", headers: securityHeaders }];
+  },
+  // PostHog's API is trailing-slash sensitive; Next's default redirect would break ingestion.
+  skipTrailingSlashRedirect: true,
+  async rewrites() {
+    return [
+      { source: "/ingest/static/:path*", destination: `${POSTHOG_ASSETS}/static/:path*` },
+      { source: "/ingest/array/:path*", destination: `${POSTHOG_ASSETS}/array/:path*` },
+      { source: "/ingest/:path*", destination: `${POSTHOG_INGEST}/:path*` },
+    ];
   },
   // Engine packages ship raw TypeScript.
   transpilePackages: ["@store/storefront-kit", "@store/analytics"],
