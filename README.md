@@ -1,7 +1,7 @@
 # Commerce Engine
 
-An industry-neutral e-commerce backend and back-office (apparel, jewellery, furniture, beauty, electronics, anything you ship in a parcel), built for Indian stores (INR, GST, Razorpay, Delhivery): catalogue, cart, checkout (Razorpay), orders,
-returns, shipping (Delhivery), email / WhatsApp / SMS notifications, reviews, a staff admin panel, and MCP
+An industry-neutral e-commerce backend and back-office (apparel, jewellery, furniture, beauty, electronics, anything you ship in a parcel), built for Indian stores (INR, GST, Razorpay, Shiprocket or Delhivery): catalogue, cart, checkout (Razorpay), orders,
+returns, shipping (Shiprocket or Delhivery), email / WhatsApp / SMS notifications, reviews, a staff admin panel, and MCP
 connectors so a store's owner and shoppers can use it from an AI assistant. Industry vocabulary comes from a
 *catalogue profile* (see `docs/CLIENT-SETUP.md`), not from code.
 

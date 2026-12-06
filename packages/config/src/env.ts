@@ -8,6 +8,17 @@ export const serverEnvSchema = z.object({
   RAZORPAY_KEY_ID: z.string().optional(),
   RAZORPAY_KEY_SECRET: z.string().optional(),
   RAZORPAY_WEBHOOK_SECRET: z.string().optional(),
+  /** delhivery | shiprocket | none. Unset = whichever carrier is configured, Shiprocket first. */
+  SHIPPING_PROVIDER: z.string().optional(),
+  /** Shiprocket API user (Settings → API → Configure), not the account owner's login. */
+  SHIPROCKET_EMAIL: z.string().optional(),
+  SHIPROCKET_PASSWORD: z.string().optional(),
+  SHIPROCKET_PICKUP_LOCATION: z.string().optional(),
+  SHIPROCKET_COURIER_ID: z.string().optional(),
+  SHIPROCKET_CHANNEL_ID: z.string().optional(),
+  SHIPROCKET_BASE_URL: z.string().optional(),
+  SHIPPING_WEBHOOK_TOKEN: z.string().optional(),
+  CARRIER_TRACKING_SYNC_MINUTES: z.string().optional(),
   DELHIVERY_API_TOKEN: z.string().optional(),
   DELHIVERY_BASE_URL: z.string().optional(),
   DELHIVERY_PICKUP_LOCATION: z.string().optional(),

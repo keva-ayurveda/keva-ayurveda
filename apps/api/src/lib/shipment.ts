@@ -5,7 +5,7 @@
  */
 import { inArray } from 'drizzle-orm';
 import { db, schema } from '@store/db';
-import type { ShipmentDimensions, ShipmentSeller } from './delhivery';
+import type { ShipmentDimensions, ShipmentLine, ShipmentSeller } from './carrier-types';
 import { catalogProfile } from './catalog-profile';
 import { getSeller, returnAddressOf } from './seller';
 
@@ -21,7 +21,7 @@ const FALLBACK = {
   heightCm: catalogProfile.defaults.parcelCm[2],
 };
 
-/** Above this declared value (paise) Delhivery requires an e-waybill number on the consignment. */
+/** Above this declared value (paise) carriers require an e-waybill number on the consignment. */
 export const EWAYBILL_THRESHOLD_PAISE = 5_000_000;
 
 export interface ShippingAddressJson {
@@ -117,8 +117,9 @@ function carrierPhone(raw: string): string {
 export function consigneeFrom(order: OrderRow, addr: ShippingAddressJson) {
   return {
     name: addr.name,
-    // Delhivery expects a 10-digit Indian mobile; checkout now stores E.164 (+91XXXXXXXXXX).
+    // Carriers expect a 10-digit Indian mobile; checkout now stores E.164 (+91XXXXXXXXXX).
     phone: carrierPhone(order.phone ?? addr.phone),
+    email: order.email ?? null,
     addressLine1: addr.line1,
     addressLine2: addr.line2,
     city: addr.city,
@@ -130,4 +131,17 @@ export function consigneeFrom(order: OrderRow, addr: ShippingAddressJson) {
 
 export function describeItems(items: Pick<OrderItemRow, 'productTitle'>[]): string {
   return items.map((i) => i.productTitle).join(', ').slice(0, 500) || 'Order items';
+}
+
+/** Order lines as carrier invoice lines (rupees, tax included). */
+export function shipmentLines(
+  items: Pick<OrderItemRow, 'id' | 'productTitle' | 'variantTitle' | 'sku' | 'quantity' | 'unitPriceAmount' | 'hsnCode'>[],
+): ShipmentLine[] {
+  return items.map((i) => ({
+    name: [i.productTitle, i.variantTitle].filter(Boolean).join(' - ').slice(0, 200),
+    sku: (i.sku || i.id).slice(0, 50),
+    units: i.quantity,
+    sellingPrice: Math.round(i.unitPriceAmount) / 100,
+    hsn: i.hsnCode,
+  }));
 }

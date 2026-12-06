@@ -27,7 +27,7 @@ Rules for working in this repo and in any client repo created from it.
 - Engine folders (`apps/api`, `apps/admin`, `apps/mcp`, `packages/*`) are **read-only**. Edit them only here,
   in the engine, then pull the change into clients with `git fetch engine && git merge engine/main`.
 - Client work lives in `apps/storefront/` and the client's `brand/` assets.
-- Third-party accounts (Razorpay, Delhivery, domain, email, Meta, WhatsApp) belong to the client's own
+- Third-party accounts (Razorpay, Shiprocket/Delhivery, domain, email, Meta, WhatsApp) belong to the client's own
   business from day one; secrets are never committed.
 
 ## Architecture boundaries (enforced by `pnpm boundaries` in CI)

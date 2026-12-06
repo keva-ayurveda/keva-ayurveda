@@ -1,7 +1,7 @@
 /**
  * Returns / reverse logistics (Backend §8.5). A request moves
  *   requested → approved → pickup_scheduled → in_transit → received → refunded
- * with rejected/cancelled as terminal side exits. Approval books a Delhivery reverse pickup when
+ * with rejected/cancelled as terminal side exits. Approval books a reverse pickup with the store's carrier when
  * the carrier is configured; otherwise the return stays 'approved' for manual collection.
  */
 import { randomUUID } from 'node:crypto';

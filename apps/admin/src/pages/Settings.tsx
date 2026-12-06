@@ -79,7 +79,7 @@ export default function Settings() {
     setErr('');
     setOk('');
     if (gstinInvalid) {
-      setErr('GSTIN looks invalid — Delhivery rejects consignments with a malformed GSTIN.');
+      setErr('GSTIN looks invalid — carriers reject consignments with a malformed GSTIN.');
       return;
     }
     if (Number(codMin) > Number(codMax)) {
@@ -290,7 +290,7 @@ export default function Settings() {
               Seller of record
             </h3>
             <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>
-              Printed on shipping labels and sent to Delhivery on every consignment. A valid GSTIN
+              Printed on shipping labels and sent to the carrier on every consignment. A valid GSTIN
               is required for e-waybill shipments (order value above ₹50,000).
             </p>
             <div className="row">
@@ -378,15 +378,15 @@ export default function Settings() {
             </h3>
             <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>
               Where reverse pickups are delivered back to. Leave blank to reuse the seller address
-              above. Delhivery{' '}
-              {settings?.delhivery?.configured ? (
+              above.{' '}
+              {settings?.carrier?.canBook ? (
                 <>
-                  is connected (pickup location{' '}
-                  <b>{settings.delhivery.pickupLocation ?? 'not set'}</b>) — approvals book a reverse
-                  pickup automatically.
+                  {settings.carrier.name} is connected (pickup location{' '}
+                  <b>{settings.carrier.pickupLocation}</b>) — approvals book a reverse pickup
+                  automatically.
                 </>
               ) : (
-                <>is not configured — returns will be approved for manual collection.</>
+                <>No shipping carrier is set up — returns will be approved for manual collection.</>
               )}
             </p>
             <div className="row">

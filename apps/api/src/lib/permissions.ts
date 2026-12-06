@@ -52,7 +52,7 @@ export const PERMISSIONS = {
 
   'order.read': ALL,
   /**
-   * Manual tracking, Delhivery booking, tracking refresh, packing slip, and reserving again the
+   * Manual tracking, carrier booking, tracking refresh, packing slip, and reserving again the
    * units a late payment was short of (so the order can ship).
    */
   'order.ship': ALL,

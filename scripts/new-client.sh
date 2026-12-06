@@ -78,7 +78,7 @@ cat > CLIENT.md <<MD
 - [ ] Domain at the client's registrar; DNS for api/admin/mcp subdomains
 - [ ] Supabase project created (GitHub integration OFF); URL, publishable key, secret key, pooler DATABASE_URL in \`.env\`
 - [ ] \`pnpm install && scripts/bootstrap-db.sh\` (migrate, SQL, seed, staff)
-- [ ] Razorpay, Delhivery, Resend, Meta, WhatsApp accounts in the client's name
+- [ ] Razorpay, Shiprocket (or Delhivery), Resend, Meta, WhatsApp accounts in the client's name
 - [ ] Render blueprint created from this repo; secrets pasted from \`.env\`
 - [ ] Admin logo and theme replaced (\`apps/admin/public/brand-logo.svg\`, \`brand-theme.css\`), MCP logo (\`apps/mcp/assets\`)
 - [ ] Storefront built in \`apps/storefront\` on \`@store/storefront-kit\`

@@ -31,7 +31,7 @@ Tell them, in this order (details in the repo's `CLIENT.md` and `docs/CLIENT-SET
 2. Put these in the client's `.env`: `SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_ANON_KEY` (publishable key), `SUPABASE_SERVICE_ROLE_KEY` (secret key), `DATABASE_URL` (pooler string).
 3. When `.env` is filled, run `pnpm install && scripts/bootstrap-db.sh <owner-email>` (it prompts for the owner password, 12+ characters; or set `OWNER_PASSWORD` in the environment, never as an argument) in the client repo (migrations, RLS/storage SQL, seed, first owner). It refuses on a non-empty database. Note: run it only on the user's go-ahead, since it writes to their database.
 4. Render: New → Blueprint → pick the client repo; paste the secrets with "Add from .env". Service names are fixed from `render.yaml`.
-5. Client-owned accounts from day 1: domain, Razorpay, Delhivery, Resend, Meta, WhatsApp.
+5. Client-owned accounts from day 1: domain, Razorpay, shipping carrier (Shiprocket or Delhivery), Resend, Meta, WhatsApp.
 6. Replace `apps/admin/public/brand-logo.svg`, `apps/admin/public/brand-theme.css` (colours and fonts, see docs/CLIENT-SETUP.md "Theme the admin") and `apps/mcp/assets/brand-logo.*`; set seller, GST, COD, shipping in admin Settings.
 
 ## 4. Build the storefront
