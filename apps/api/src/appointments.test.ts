@@ -10,7 +10,9 @@ import {
   fillConfirmationText,
   formatWhen,
   istDate,
+  likePattern,
   notificationsOf,
+  parseAppointmentSearch,
   parseWebsiteAppointment,
   parseWhatsappReminders,
   reminderKey,
@@ -19,7 +21,7 @@ import {
   withNotification,
   type AppointmentNotificationEntry,
 } from './lib/appointments';
-import { appointmentPatchSchema } from './routes/admin-appointments';
+import { appointmentListQuery, appointmentPatchSchema } from './routes/admin-appointments';
 
 /** Pure parts of appointments: the website form, the confirm channel, wording, reminders. */
 
@@ -84,6 +86,90 @@ test('preferredDate runs from today to 90 days ahead, in India', () => {
 test('the exported schema is the one the route uses', () => {
   assert.equal(websiteAppointmentSchema(NOW).safeParse(valid).success, true);
   assert.equal(websiteAppointmentSchema(NOW).safeParse({ ...valid, website: 'x' }).success, false);
+});
+
+test('source and kind are optional: the booking form sends neither and is a website appointment', () => {
+  const r = parseWebsiteAppointment(valid, NOW);
+  assert.ok(r.kind === 'ok');
+  assert.equal(r.data.source, 'website');
+  assert.equal(r.data.kind, 'appointment');
+});
+
+test('the chat sends source chatbot, as an appointment or an enquiry', () => {
+  for (const kind of ['appointment', 'enquiry'] as const) {
+    for (const source of ['website', 'chatbot'] as const) {
+      const r = parseWebsiteAppointment({ ...valid, source, kind }, NOW);
+      assert.ok(r.kind === 'ok', `${source} ${kind}`);
+      assert.equal(r.data.source, source);
+      assert.equal(r.data.kind, kind);
+    }
+  }
+  const r = parseWebsiteAppointment({ ...valid, source: 'chatbot' }, NOW);
+  assert.ok(r.kind === 'ok');
+  assert.equal(r.data.kind, 'appointment');
+});
+
+test('the public form cannot claim to be WhatsApp, ask for a call-back or invent a value', () => {
+  for (const source of ['whatsapp', 'Chatbot', 'admin', '', null, 1]) {
+    assert.deepEqual(parseWebsiteAppointment({ ...valid, source }, NOW), { kind: 'invalid', fields: ['source'] }, String(source));
+  }
+  for (const kind of ['callback', 'Enquiry', 'order', '', null, 1]) {
+    assert.deepEqual(parseWebsiteAppointment({ ...valid, kind }, NOW), { kind: 'invalid', fields: ['kind'] }, String(kind));
+  }
+  // The honeypot still wins over a bad source.
+  assert.deepEqual(parseWebsiteAppointment({ ...valid, source: 'whatsapp', website: 'x' }, NOW), { kind: 'honeypot' });
+});
+
+// ---- admin search ----
+
+test('a search of digits is a phone search, whatever spacing or punctuation it was typed with', () => {
+  assert.deepEqual(parseAppointmentSearch('98765'), { kind: 'phone', pattern: '%98765%' });
+  assert.deepEqual(parseAppointmentSearch(' 98765 43210 '), { kind: 'phone', pattern: '%9876543210%' });
+  assert.deepEqual(parseAppointmentSearch('[987]'), { kind: 'phone', pattern: '%987%' });
+});
+
+test('a phone search matches the stored form (919876543210) however the number was typed', () => {
+  const stored = parseWebsiteAppointment(valid, NOW);
+  assert.ok(stored.kind === 'ok');
+  const matches = (q: string) => {
+    const s = parseAppointmentSearch(q);
+    assert.ok(s?.kind === 'phone', q);
+    return stored.data.phone.includes(s.pattern.slice(1, -1));
+  };
+  for (const q of ['9876543210', '098765 43210', '+91 98765 43210', '91-98765-43210', '+91 (98765) 432-10', '43210']) {
+    assert.equal(matches(q), true, q);
+  }
+  assert.equal(matches('9876500000'), false);
+});
+
+test('fewer than 3 digits, or digits mixed with anything else, is a text search', () => {
+  assert.deepEqual(parseAppointmentSearch('98'), { kind: 'text', pattern: '%98%' });
+  assert.deepEqual(parseAppointmentSearch('Asha'), { kind: 'text', pattern: '%Asha%' });
+  assert.deepEqual(parseAppointmentSearch('JP Nagar 7th'), { kind: 'text', pattern: '%JP Nagar 7th%' });
+  assert.deepEqual(parseAppointmentSearch('asha@example.com'), { kind: 'text', pattern: '%asha@example.com%' });
+});
+
+test('an empty search is no search', () => {
+  for (const q of [undefined, null, '', '   ']) assert.equal(parseAppointmentSearch(q), null);
+});
+
+test('wildcard characters in a search are escaped, so they match themselves only', () => {
+  assert.equal(likePattern('100%'), '%100\\%%');
+  assert.equal(likePattern('a_b'), '%a\\_b%');
+  assert.equal(likePattern('a\\b'), '%a\\\\b%');
+  assert.deepEqual(parseAppointmentSearch('%'), { kind: 'text', pattern: '%\\%%' });
+  assert.deepEqual(parseAppointmentSearch('_a%\\'), { kind: 'text', pattern: '%\\_a\\%\\\\%' });
+});
+
+test('the admin list takes q, trimmed and at most 80 characters, alongside the other filters', () => {
+  assert.deepEqual(appointmentListQuery.parse({}), {});
+  assert.deepEqual(appointmentListQuery.parse({ q: '  asha ', status: 'new', kind: 'enquiry' }), {
+    q: 'asha',
+    status: 'new',
+    kind: 'enquiry',
+  });
+  assert.equal(appointmentListQuery.safeParse({ q: 'x'.repeat(80) }).success, true);
+  assert.equal(appointmentListQuery.safeParse({ q: 'x'.repeat(81) }).success, false);
 });
 
 // ---- admin PATCH body ----

@@ -3,7 +3,7 @@
  * mutation on one page (e.g. saving a product's stock) automatically refreshes every other place
  * that data is shown (the products list, a second tab, etc.) — no page has to know about any other.
  */
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   api,
   type ActivityType,
@@ -489,16 +489,27 @@ export function useSaveWhatsAppReminders() {
 
 // ---------- appointments ----------
 
-/** `status` and `kind` are comma-separated lists; empty means all. */
-export function useAppointments(filter: { status?: string; kind?: string }, enabled = true) {
+/** How often the open Appointments list asks for new requests. */
+const APPOINTMENT_POLL_MS = 30_000;
+
+/**
+ * `status` and `kind` are comma-separated lists; empty means all. `q` is a search (the server
+ * decides whether it is a phone number or text). Polls while the tab is in front, and the rows
+ * already shown stay on screen while a new filter or search loads.
+ */
+export function useAppointments(filter: { status?: string; kind?: string; q?: string }, enabled = true) {
   const q = new URLSearchParams();
   if (filter.status) q.set('status', filter.status);
   if (filter.kind) q.set('kind', filter.kind);
+  if (filter.q) q.set('q', filter.q);
   const qs = q.toString();
   return useQuery({
     queryKey: queryKeys.appointments(qs),
     queryFn: () => api.get<AdminAppointment[]>(`/v1/admin/appointments${qs ? `?${qs}` : ''}`),
     enabled,
+    placeholderData: keepPreviousData,
+    refetchInterval: APPOINTMENT_POLL_MS,
+    refetchIntervalInBackground: false,
   });
 }
 

@@ -382,7 +382,7 @@ export async function buildActivityFeed(
     push('appointment_requested', a.id, a.createdAt, {
       title: `${what} from ${a.name?.trim() || a.phone || 'a customer'}`,
       body: joinBody(
-        a.source === 'website' ? 'Website' : 'WhatsApp',
+        a.source === 'chatbot' ? 'Website chat' : a.source === 'website' ? 'Website' : 'WhatsApp',
         a.location,
         a.preferredDate
           ? new Date(`${a.preferredDate}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })

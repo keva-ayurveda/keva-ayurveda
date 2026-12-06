@@ -62,7 +62,7 @@ interface StepProps {
 
 export function ChatStepControls({ state, onAct, onClose, onRestart }: StepProps) {
   const answer = (step: AnswerStep, value: string, label: string) => onAct({ type: "answer", step, value, label });
-  const serverError = (step: AnswerStep) => state.fieldErrors[step];
+  const serverError = (step: AnswerStep) => (state.fieldErrors[step] ? chatbot.refused[step] : undefined);
 
   switch (state.step) {
     case "enquiry":

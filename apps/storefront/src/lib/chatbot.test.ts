@@ -2,15 +2,17 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { chatBranches, chatbot, chatEnquiryOptions } from "../content/chatbot";
 import {
-  BRANCH_PATTERN,
+  appointmentRequest,
   chatReducer,
   dateBounds,
   dateLabel,
   initialChatState,
   isSettled,
   istToday,
+  LOCATION_MAX,
   nextStep,
   normalisePhone,
+  refusedFields,
   splitWords,
   typingDelayMs,
   validateDate,
@@ -52,13 +54,13 @@ test("date labels read as weekday, day, month, across a year end", () => {
   assert.equal(dateLabel("not-a-date"), "not-a-date");
 });
 
-test("date window: today to 60 days after today in India, both included", () => {
+test("date window: 7 to 60 days after today in India, both included", () => {
   const now = new Date("2026-12-06T06:00:00Z"); // Sunday 6 Dec, 11:30 IST
-  assert.deepEqual(dateBounds(now), { min: "2026-12-06", max: "2027-02-04" });
-  assert.equal(validateDate("2026-12-06", now), null, "today can be asked for");
-  assert.equal(validateDate("2026-12-07", now), null);
+  assert.deepEqual(dateBounds(now), { min: "2026-12-13", max: "2027-02-04" });
+  assert.equal(validateDate("2026-12-13", now), null);
   assert.equal(validateDate("2027-02-04", now), null);
-  assert.equal(validateDate("2026-12-05", now), "out_of_range");
+  assert.equal(validateDate("2026-12-12", now), "out_of_range");
+  assert.equal(validateDate("2026-12-06", now), "out_of_range");
   assert.equal(validateDate("2027-02-05", now), "out_of_range");
   assert.equal(validateDate("", now), "required");
   assert.equal(validateDate("2026-12-32", now), "out_of_range");
@@ -66,8 +68,8 @@ test("date window: today to 60 days after today in India, both included", () => 
 });
 
 test("the date window moves at midnight in India, not in UTC", () => {
-  assert.equal(dateBounds(new Date("2026-12-06T18:29:59Z")).min, "2026-12-06");
-  assert.equal(dateBounds(new Date("2026-12-06T18:30:00Z")).min, "2026-12-07");
+  assert.equal(dateBounds(new Date("2026-12-06T18:29:59Z")).min, "2026-12-13");
+  assert.equal(dateBounds(new Date("2026-12-06T18:30:00Z")).min, "2026-12-14");
 });
 
 /* ------------------------------------------------------------- validation */
@@ -111,9 +113,9 @@ test("email: checked only when one is typed", () => {
 
 /* ---------------------------------------------------------------- content */
 
-test("every branch in the content file is plain text that fits the API's location field", () => {
+test("the ten centres fit the API's location limit and are not repeated", () => {
   assert.equal(chatBranches.length, 10);
-  for (const branch of chatBranches) assert.match(branch, BRANCH_PATTERN, branch);
+  for (const branch of chatBranches) assert.ok(branch.length >= 2 && branch.length <= LOCATION_MAX, branch);
   assert.equal(new Set(chatBranches).size, chatBranches.length);
 });
 
@@ -196,16 +198,16 @@ test("an answer for a step that is not the current one is ignored (double click)
   assert.equal(run(state, answers[3]!), state);
 });
 
-test("saved: thank-you with the name", () => {
+test("saved: thank-you with the name, and no reference number", () => {
   const state = run(initialChatState(script), ...answers, { type: "saved" });
   assert.equal(state.step, "done");
   assert.match(last(state).text, /Asha Rao/);
-  assert.doesNotMatch(last(state).text, /[{}]/);
+  assert.doesNotMatch(last(state).text, /[{}]|reference/i);
 });
 
 test("save failed with nothing to correct: answers kept, retry goes back to submitting", () => {
   const submitting = run(initialChatState(script), ...answers);
-  const cases: (readonly string[] | null | undefined)[] = [undefined, null, [], ["website"]];
+  const cases: (string[] | null | undefined)[] = [undefined, null, [], ["body"], ["website"]];
   for (const fields of cases) {
     const failed = run(submitting, { type: "save_failed", fields });
     assert.equal(failed.step, "failed");
@@ -221,7 +223,7 @@ test("a field the server refuses sends the visitor back to that step, then strai
   const submitting = run(initialChatState(script), ...answers);
   const refused = run(submitting, { type: "save_failed", fields: ["phone"] });
   assert.equal(refused.step, "phone");
-  assert.equal(refused.fieldErrors.phone, script.recheck.phone);
+  assert.deepEqual(refused.fieldErrors, { phone: true });
   assert.equal(last(refused).text, script.recheck.phone);
   assert.equal(refused.answers.name, "Asha Rao");
 
@@ -232,34 +234,26 @@ test("a field the server refuses sends the visitor back to that step, then strai
   assert.equal(fixed.answers.email, "");
 });
 
+test("each field name the API can refuse maps to its own step", () => {
+  const submitting = run(initialChatState(script), ...answers);
+  const expected = { topic: "enquiry", location: "branch", preferredDate: "date", name: "name", phone: "phone", email: "email" };
+  for (const [field, step] of Object.entries(expected)) {
+    const refused = run(submitting, { type: "save_failed", fields: [field] });
+    assert.equal(refused.step, step, field);
+    assert.ok(chatbot.refused[step as keyof typeof chatbot.refused], field);
+  }
+});
+
 test("two refused fields are asked for in flow order", () => {
   const submitting = run(initialChatState(script), ...answers);
   const refused = run(submitting, { type: "save_failed", fields: ["email", "preferredDate"] });
   assert.equal(refused.step, "date");
+  assert.equal(refused.answers.date, "2026-12-16");
   const afterDate = run(refused, { type: "answer", step: "date", value: "2026-12-17", label: "Thu 17 Dec" });
   assert.equal(afterDate.step, "email");
   assert.equal(afterDate.answers.date, "2026-12-17");
   assert.equal(last(afterDate).text, script.recheck.email);
   assert.equal(run(afterDate, { type: "answer", step: "email", value: "", label: "Skip" }).step, "submitting");
-});
-
-test("a refused date goes back to the date step with the earlier choice kept", () => {
-  const submitting = run(initialChatState(script), ...answers);
-  const refused = run(submitting, { type: "save_failed", fields: ["preferredDate"] });
-  assert.equal(refused.step, "date");
-  assert.equal(refused.fieldErrors.date, script.recheck.date);
-  assert.equal(last(refused).text, script.recheck.date);
-  assert.equal(refused.answers.date, "2026-12-16");
-  const fixed = run(refused, { type: "answer", step: "date", value: "2026-12-20", label: "Sun 20 Dec" });
-  assert.equal(fixed.step, "submitting");
-  assert.deepEqual(fixed.fieldErrors, {});
-});
-
-test("the appointments API's field names map to the chat's steps", () => {
-  const submitting = run(initialChatState(script), ...answers);
-  assert.equal(run(submitting, { type: "save_failed", fields: ["topic"] }).step, "enquiry");
-  assert.equal(run(submitting, { type: "save_failed", fields: ["location"] }).step, "branch");
-  assert.equal(run(submitting, { type: "save_failed", fields: ["name"] }).step, "name");
 });
 
 test("results that arrive when nothing is being saved are ignored", () => {
@@ -280,4 +274,47 @@ test("nextStep: first unanswered step; a skipped email counts as answered", () =
   const all = { enquiry: "treatment", branch: "Mysore", date: "2026-12-16", name: "Om", phone: "9876543210" };
   assert.equal(nextStep({ answers: all, fieldErrors: {} }), "email");
   assert.equal(nextStep({ answers: { ...all, email: "" }, fieldErrors: {} }), "submitting");
+});
+
+/* ------------------------------------------------------------- the request */
+
+test("the request: source, kind, topic and location, and nothing the endpoint would refuse", () => {
+  const state = run(initialChatState(script), ...answers);
+  assert.deepEqual(appointmentRequest(state.answers, "Consultation"), {
+    source: "chatbot",
+    kind: "appointment",
+    topic: "Consultation",
+    location: "Marathahalli",
+    preferredDate: "2026-12-16",
+    name: "Asha Rao",
+    phone: "9876543210",
+  });
+});
+
+test("the request: a general enquiry is an enquiry, treatment an appointment; a given email is sent", () => {
+  const base = { branch: "Mysore", date: "2026-12-16", name: "  Om  ", phone: "9876543210" };
+  const enquiry = appointmentRequest({ ...base, enquiry: "general_enquiry", email: " om@example.com " }, "General Enquiry");
+  assert.equal(enquiry.kind, "enquiry");
+  assert.equal(enquiry.topic, "General Enquiry");
+  assert.equal(enquiry.email, "om@example.com");
+  assert.equal(enquiry.name, "Om");
+  assert.equal(appointmentRequest({ ...base, enquiry: "treatment", email: "" }, "Treatment").kind, "appointment");
+  assert.equal("email" in appointmentRequest({ ...base, enquiry: "treatment", email: "" }, "Treatment"), false);
+});
+
+test("the topics sent are the three option labels", () => {
+  assert.deepEqual(
+    chatEnquiryOptions.filter((o) => o.value !== "shop").map((o) => o.label),
+    ["Consultation", "Treatment", "General Enquiry"],
+  );
+});
+
+test("refused fields: only a 400 that lists field names", () => {
+  assert.deepEqual(refusedFields({ status: 400, body: { error: "invalid", fields: ["phone", "email"] } }), ["phone", "email"]);
+  assert.equal(refusedFields({ status: 400, body: { error: "invalid" } }), null);
+  assert.equal(refusedFields({ status: 400, body: { fields: [] } }), null);
+  assert.equal(refusedFields({ status: 404, body: { error: "not_found" } }), null);
+  assert.equal(refusedFields({ status: 500, body: { fields: ["phone"] } }), null);
+  assert.equal(refusedFields(new TypeError("Failed to fetch")), null);
+  assert.equal(refusedFields(null), null);
 });

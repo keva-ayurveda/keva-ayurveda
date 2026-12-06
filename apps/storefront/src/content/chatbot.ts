@@ -21,8 +21,8 @@ export interface ChatAction {
 }
 
 /**
- * Branches offered in the chat, in this order; saved as the booking's location. 2 to 80 characters: letters, digits,
- * spaces and `- , . / & ( )` only (checked by a unit test).
+ * Centres offered in the chat, in this order. The chosen one is saved as the request's location
+ * (the API keeps up to 120 characters; checked by a unit test).
  * Nagarbhavi, Mysore and Online Consultation come from the site's clinic list.
  * TODO(Keva): Hesarghatta's landmark was cut off in the reference screenshot; add it once confirmed.
  */
@@ -49,8 +49,6 @@ export const chatEnquiryOptions: readonly ChatOption<ChatEnquiryChoice>[] = [
 export const chatbot = {
   /** Where "Order Medicine Online" goes. */
   shopHref: "/shop",
-  /** Added to the booking's topic in Admin → Appointments, e.g. "Consultation (website chat)". */
-  topicSuffix: "website chat",
   insuranceHref: "/medical-insurance",
   /**
    * Link for the "Ayurveda Community" button on the thank-you step. Empty hides the button.
@@ -78,7 +76,7 @@ export const chatbot = {
     shop: "Sure. Taking you to our online store now.",
     prompts: {
       branch: "Which Keva centre would you prefer?",
-      date: "Which day would suit you?",
+      date: "Which day would suit you? Visits can be requested from 7 days ahead.",
       name: "May I know your name?",
       phone: "Thank you, {name}. Which mobile number can our team reach you on?",
       email: "And your email address? You can skip this if you like.",
@@ -92,7 +90,7 @@ export const chatbot = {
       phone: "Sorry, we could not accept that mobile number. Please check it.",
       email: "Sorry, we could not accept that email address. Please check it or skip it.",
     },
-    done: "Thank you, {name}. Your request has reached our team. We will call you to confirm the time, and you will get the confirmation on WhatsApp.",
+    done: "Thank you, {name}. Your request has reached our team and we will contact you to confirm.",
     failed:
       "Sorry, we could not save your request just now. Your answers are still here. Please try again, or call or WhatsApp us.",
   },
@@ -146,8 +144,21 @@ export const chatbot = {
     },
     date: {
       required: "Please pick a date.",
-      out_of_range: "Pick a date from today up to 60 days ahead.",
+      out_of_range: "Pick a date between 7 and 60 days from today.",
     },
+  },
+
+  /**
+   * Shown under the field when the server refuses an answer the chat itself accepted (the server
+   * only says which answer, not why).
+   */
+  refused: {
+    enquiry: "Please choose one of the options again.",
+    branch: "Please choose a centre from the list again.",
+    date: "Please pick another date.",
+    name: "Please check your name and send it again.",
+    phone: "Please check your mobile number and send it again.",
+    email: "Please check your email address, or choose Skip.",
   },
 
   /** Buttons under the thank-you message. "Ayurveda Community" shows only when `communityUrl` is set. */

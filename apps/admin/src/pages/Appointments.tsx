@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { CalendarClock, Inbox, MessageCircleQuestion, X, type LucideIcon } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { CalendarClock, Inbox, MessageCircleQuestion, Search, SearchX, X, type LucideIcon } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { APPOINTMENT_FLAGS, useAppointments, useFeatureFlags, useUpdateAppointment } from '../lib/queries';
 import type {
@@ -11,9 +11,12 @@ import type {
 } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { TableCardSkeleton } from '../components/Skeleton';
+import EmptyState from '../components/EmptyState';
+import { useDebounced } from './blog/useDebounced';
 
 /**
- * Bookings, enquiries and call-back requests from the WhatsApp menu and the website form.
+ * Bookings, enquiries and call-back requests from the WhatsApp menu, the website form and the
+ * website chat.
  * Every role can see them (to call a customer back); owners and managers confirm, reschedule and
  * close them. Confirming tells the customer on WhatsApp when it can, and says "Call the customer"
  * when it can't.
@@ -30,6 +33,16 @@ const KIND_LABELS: Record<AppointmentKind, string> = {
   enquiry: 'Enquiry',
   callback: 'Call-back',
 };
+
+const SOURCE_LABELS: Record<AdminAppointment['source'], string> = {
+  whatsapp: 'WhatsApp',
+  website: 'Website',
+  chatbot: 'Website chat',
+};
+const sourceLabel = (source: AdminAppointment['source']) => SOURCE_LABELS[source] ?? 'WhatsApp';
+
+/** The longest search text the API accepts. */
+const SEARCH_MAX = 80;
 
 /** Reuses the shared badge palette: amber = waiting on us, green = booked, red = missed, grey = closed. */
 function statusBadge(status: AppointmentStatus): string {
@@ -199,7 +212,7 @@ function Detail({ appt, canManage, onClose }: { appt: AdminAppointment; canManag
           <tr>
             <td className="muted">Type</td>
             <td>
-              {KIND_LABELS[appt.kind] ?? appt.kind} · {appt.source === 'website' ? 'Website' : 'WhatsApp'}
+              {KIND_LABELS[appt.kind] ?? appt.kind} · {sourceLabel(appt.source)}
             </td>
           </tr>
           <tr>
@@ -358,25 +371,58 @@ export default function Appointments() {
   const featureOn = flags
     ? flags.some((f) => (APPOINTMENT_FLAGS as readonly string[]).includes(f.key) && f.enabled)
     : undefined;
+
+  // The search lives in the URL as `q`, beside the bell's `id`, so a reload keeps it. The box holds
+  // what is being typed; the URL (and so the request) follows once typing pauses.
+  const urlQ = (params.get('q') ?? '').slice(0, SEARCH_MAX);
+  const [q, setQ] = useState(urlQ);
+  const typed = useDebounced(q.trim(), 300);
+  const urlQRef = useRef(urlQ);
+  urlQRef.current = urlQ;
+  const writeParam = (key: string, value: string | null) =>
+    setParams(
+      (prev) => {
+        const p = new URLSearchParams(prev);
+        if (value) p.set(key, value);
+        else p.delete(key);
+        return p;
+      },
+      { replace: true },
+    );
+  useEffect(() => {
+    if (typed !== urlQRef.current) writeParam('q', typed);
+    // Only a settled search writes to the URL.
+  }, [typed]);
+  // The URL changed from outside the box (back button, a link to this page): show that search.
+  useEffect(() => {
+    if (urlQ !== typed) setQ(urlQ);
+  }, [urlQ]);
+  const clearSearch = () => {
+    setQ('');
+    writeParam('q', null);
+  };
+
   const {
     data: items = [],
     isLoading: loading,
+    isPlaceholderData,
     error,
-  } = useAppointments({ status: filter.status, kind: filter.kind }, featureOn === true);
+  } = useAppointments({ status: filter.status, kind: filter.kind, q: urlQ }, featureOn === true);
   const { role } = useAuth();
   const canManage = role === 'owner' || role === 'manager';
 
   const selected = useMemo(() => items.find((a) => a.id === selectedId) ?? null, [items, selectedId]);
-  const select = (id: string | null) => setParams(id ? { id } : {}, { replace: true });
+  const select = (id: string | null) => writeParam('id', id);
 
   // Opened from the bell on a booking this tab doesn't list (a closed one, an enquiry): show All.
   useEffect(() => {
-    if (selectedId && !loading && !selected && filterKey !== 'all') setFilterKey('all');
-  }, [selectedId, loading, selected, filterKey]);
+    // Not while searching: a search that leaves the open row out must not change the tab.
+    if (selectedId && !loading && !isPlaceholderData && !selected && !urlQ && filterKey !== 'all') setFilterKey('all');
+  }, [selectedId, loading, isPlaceholderData, selected, urlQ, filterKey]);
 
   const table = (
     <div className="card">
-      <table>
+      <table aria-busy={isPlaceholderData}>
         <thead>
           <tr>
             <th>Preferred date</th>
@@ -419,7 +465,7 @@ export default function Appointments() {
               </td>
               <td>{a.location ?? '—'}</td>
               <td className="muted">{a.topic ?? '—'}</td>
-              <td className="muted">{a.source === 'website' ? 'Website' : 'WhatsApp'}</td>
+              <td className="muted">{sourceLabel(a.source)}</td>
               <td>
                 <span className={`badge ${statusBadge(a.status)}`}>{a.status.replace(/_/g, ' ')}</span>
               </td>
@@ -462,24 +508,76 @@ export default function Appointments() {
     <>
       <div className="topbar">
         <h1>Appointments</h1>
-        <div className="filters" role="group" aria-label="Filter appointments">
-          {FILTERS.map((f) => (
-            <button
-              key={f.key}
-              type="button"
-              className={`btn ${filterKey === f.key ? 'btn-primary' : 'btn-ghost'}`}
-              aria-pressed={filterKey === f.key}
-              onClick={() => setFilterKey(f.key)}
-            >
-              <f.icon size={14} aria-hidden="true" />
-              {f.label}
-            </button>
-          ))}
+        <div className="topbar-actions" style={{ flex: '1 1 320px' }}>
+          <div className="search-field">
+            <Search size={15} aria-hidden="true" />
+            {/* Not type="search": its built-in clear button would sit beside the one below. */}
+            <input
+              className="input"
+              type="text"
+              inputMode="search"
+              enterKeyHint="search"
+              autoComplete="off"
+              aria-label="Search appointments"
+              placeholder="Search by mobile number or name"
+              maxLength={SEARCH_MAX}
+              style={{ paddingRight: q ? 40 : undefined }}
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+            />
+            {q && (
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="Clear search"
+                style={{ position: 'absolute', right: 2, top: '50%', transform: 'translateY(-50%)' }}
+                onClick={clearSearch}
+              >
+                <X size={15} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+          <div className="filters" role="group" aria-label="Filter appointments">
+            {FILTERS.map((f) => (
+              <button
+                key={f.key}
+                type="button"
+                className={`btn ${filterKey === f.key ? 'btn-primary' : 'btn-ghost'}`}
+                aria-pressed={filterKey === f.key}
+                onClick={() => setFilterKey(f.key)}
+              >
+                <f.icon size={14} aria-hidden="true" />
+                {f.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
       {error && <div className="err">{String(error)}</div>}
       {loading ? (
         <TableCardSkeleton headers={['Preferred date', 'Name', 'Phone', 'Location', 'Status']} rows={6} />
+      ) : items.length === 0 && urlQ ? (
+        !error && (
+          <EmptyState
+            card
+            icon={SearchX}
+            title="No appointments match"
+            action={
+              <>
+                <button type="button" className="btn" onClick={clearSearch}>
+                  Clear search
+                </button>
+                {filterKey !== 'all' && (
+                  <button type="button" className="btn btn-ghost" onClick={() => setFilterKey('all')}>
+                    Search in All
+                  </button>
+                )}
+              </>
+            }
+          >
+            Nothing in “{filter.label}” matches “{urlQ}”. Try a mobile number or a name.
+          </EmptyState>
+        )
       ) : items.length === 0 ? (
         <p className="muted">{filterKey === 'upcoming' ? 'No appointments waiting.' : 'Nothing here.'}</p>
       ) : selected ? (

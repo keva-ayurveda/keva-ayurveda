@@ -327,11 +327,11 @@ export interface AppointmentNotificationEntry {
   at: string;
 }
 
-/** A booking, enquiry or call-back request from the WhatsApp menu or the website form. */
+/** A booking, enquiry or call-back request from the WhatsApp menu, the website form or the website chat. */
 export interface AdminAppointment {
   id: string;
   kind: AppointmentKind;
-  source: 'whatsapp' | 'website';
+  source: 'whatsapp' | 'website' | 'chatbot';
   status: AppointmentStatus;
   name: string | null;
   phone: string | null;

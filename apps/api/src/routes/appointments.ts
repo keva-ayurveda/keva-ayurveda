@@ -6,9 +6,11 @@ import { isFeatureEnabled } from '../lib/feature-flags';
 /**
  * Public website booking form (docs/plans/whatsapp-cloud-api.md, Phase 4 item 3).
  *
- * POST /v1/appointments  { name, phone, email?, topic?, location?, preferredDate?, website }
+ * POST /v1/appointments  { name, phone, email?, topic?, location?, preferredDate?, website, source?, kind? }
  *   → { ok: true } and nothing else, so the endpoint reveals nothing about stored bookings.
  *   `website` is a honeypot: when filled the request gets the same answer and nothing is saved.
+ *   `source` is 'website' (default, the booking form) or 'chatbot' (the site's chat); `kind` is
+ *   'appointment' (default) or 'enquiry'.
  *
  * Behind the `appointments` feature flag (opt-in): while it is off the endpoint answers
  * 404 { error: 'not_found' }, as if it did not exist, so a storefront that shows the form anyway
@@ -27,8 +29,8 @@ export async function appointmentRoutes(app: FastifyInstance) {
     if (parsed.kind === 'invalid') return reply.code(400).send({ error: 'invalid', fields: parsed.fields });
     const d = parsed.data;
     await db.insert(schema.appointments).values({
-      kind: 'appointment',
-      source: 'website',
+      kind: d.kind,
+      source: d.source,
       status: 'new',
       name: d.name,
       phone: d.phone,

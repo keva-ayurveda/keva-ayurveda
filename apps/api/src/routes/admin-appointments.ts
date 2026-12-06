@@ -1,10 +1,16 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { and, asc, desc, eq, gte, inArray, lte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, ilike, inArray, lte, or, sql } from 'drizzle-orm';
 import { db, schema } from '@store/db';
 import { perm } from '../lib/admin-route';
 import { auditInTx } from '../lib/audit';
-import { APPOINTMENT_KINDS, APPOINTMENT_STATUSES, type AppointmentStatus } from '../lib/appointments';
+import {
+  APPOINTMENT_KINDS,
+  APPOINTMENT_SEARCH_MAX,
+  APPOINTMENT_STATUSES,
+  parseAppointmentSearch,
+  type AppointmentStatus,
+} from '../lib/appointments';
 import { notifyAppointmentConfirmed, type ConfirmNotifyResult } from '../lib/appointment-notify';
 
 /**
@@ -12,8 +18,9 @@ import { notifyAppointmentConfirmed, type ConfirmNotifyResult } from '../lib/app
  * website form. Registered inside adminRoutes. API-only data (no RLS policy): `topic` and
  * `answers` can describe a health concern.
  *
- * GET   /v1/admin/appointments?status=&kind=&from=&to=   appointment.read
+ * GET   /v1/admin/appointments?status=&kind=&from=&to=&q=   appointment.read
  *       status and kind take comma-separated lists; from/to (YYYY-MM-DD) filter the preferred date.
+ *       q is one search box: digits search the phone, anything else name, email, location and topic.
  * PATCH /v1/admin/appointments/:id                        appointment.manage — audited
  *       { status?, confirmedFor?, location?, note?, assignedTo? }. Confirming (or moving a
  *       confirmed time) tells the customer on WhatsApp after the change is saved; the response
@@ -27,6 +34,7 @@ const listQuery = z.object({
   kind: z.string().max(200).optional(),
   from: z.string().regex(ISO_DATE).optional(),
   to: z.string().regex(ISO_DATE).optional(),
+  q: z.string().trim().max(APPOINTMENT_SEARCH_MAX).optional(),
 });
 
 /** "a,b" → the values that are in `allowed`; unknown ones are dropped, not an error. */
@@ -36,6 +44,8 @@ function listOf<T extends string>(raw: string | undefined, allowed: readonly T[]
     .map((s) => s.trim())
     .filter((s): s is T => (allowed as readonly string[]).includes(s));
 }
+
+export { listQuery as appointmentListQuery };
 
 export const appointmentPatchSchema = z
   .object({
@@ -72,7 +82,17 @@ export async function appointmentAdminRoutes(app: FastifyInstance) {
       const a = schema.appointments;
       const statuses = listOf(q.data.status, APPOINTMENT_STATUSES);
       const kinds = listOf(q.data.kind, APPOINTMENT_KINDS);
+      const search = parseAppointmentSearch(q.data.q);
       const filters = [
+        search?.kind === 'phone' ? ilike(a.phone, search.pattern) : undefined,
+        search?.kind === 'text'
+          ? or(
+              ilike(a.name, search.pattern),
+              ilike(a.email, search.pattern),
+              ilike(a.location, search.pattern),
+              ilike(a.topic, search.pattern),
+            )
+          : undefined,
         statuses.length ? inArray(a.status, statuses) : undefined,
         kinds.length ? inArray(a.kind, kinds) : undefined,
         q.data.from ? gte(a.preferredDate, q.data.from) : undefined,

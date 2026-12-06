@@ -5,6 +5,8 @@
  * Tested in chatbot.test.ts.
  */
 
+import type { AppointmentRequest } from "@store/storefront-kit";
+
 /* ------------------------------------------------------------------ dates */
 
 /** India has one time zone and no daylight saving: UTC+5:30 all year. */
@@ -13,11 +15,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
 
-/**
- * The first and last day a visit can be asked for, counted from today. Today is allowed: staff call
- * back to fix the time. The API (POST /v1/appointments) accepts today to 90 days ahead.
- */
-export const MIN_DAYS_AHEAD = 0;
+/** The first and last day a visit can be asked for, counted from today. The API applies the same limits. */
+export const MIN_DAYS_AHEAD = 7;
 export const MAX_DAYS_AHEAD = 60;
 
 const ymd = (utc: Date) => utc.toISOString().slice(0, 10);
@@ -47,7 +46,7 @@ export function dateLabel(value: string): string {
   return `${WEEKDAYS[date.getUTCDay()]} ${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}`;
 }
 
-/** `min` and `max` for the date picker: today to 60 days after today in India, both included. */
+/** `min` and `max` for the date picker: 7 to 60 days after today in India, both included. */
 export function dateBounds(now: Date): { min: string; max: string } {
   const today = istToday(now);
   return { min: addDays(today, MIN_DAYS_AHEAD), max: addDays(today, MAX_DAYS_AHEAD) };
@@ -68,8 +67,8 @@ export function validateDate(value: string, now: Date): DateError | null {
 export const NAME_MIN = 2;
 export const NAME_MAX = 60;
 export const EMAIL_MAX = 254;
-/** Branch names: 2 to 80 of letters, digits, spaces and `- , . / & ( )`, inside the API's 120-character `location` limit. */
-export const BRANCH_PATTERN = /^[A-Za-z0-9 \-,./&()]{2,80}$/;
+/** The API keeps at most this much of a request's `location`. */
+export const LOCATION_MAX = 120;
 
 export type NameError = "required" | "too_short" | "too_long" | "invalid_chars";
 
@@ -155,8 +154,8 @@ export interface ChatState {
   step: ChatStep;
   answers: ChatAnswers;
   messages: ChatMessage[];
-  /** Messages from the server about one answer, shown at that answer's step. */
-  fieldErrors: Partial<Record<AnswerStep, string>>;
+  /** Answers the server refused; each is asked for again at its own step. */
+  fieldErrors: Partial<Record<AnswerStep, true>>;
 }
 
 /** The bot's lines; `content/chatbot.ts` → `chatbot.messages` has this shape. */
@@ -175,12 +174,12 @@ export type ChatAction =
   /** A bot message finished its typing effect. */
   | { type: "settle"; id: number }
   | { type: "saved" }
-  /** `fields`: the request fields the API refused (its 400 `fields` list), when it sent any. */
+  /** `fields`: the names of the request fields the API refused, when it sent any. */
   | { type: "save_failed"; fields?: readonly string[] | null }
   | { type: "retry" }
   | { type: "restart" };
 
-/** POST /v1/appointments field name → the step that collects it. */
+/** Request field name → the step that collects it. */
 const FIELD_STEP: Record<string, AnswerStep> = {
   topic: "enquiry",
   location: "branch",
@@ -190,7 +189,8 @@ const FIELD_STEP: Record<string, AnswerStep> = {
   email: "email",
 };
 
-const fill = (text: string, state: Pick<ChatState, "answers">) => text.replaceAll("{name}", (state.answers.name ?? "").trim());
+const fill = (text: string, state: Pick<ChatState, "answers">) =>
+  text.replaceAll("{name}", (state.answers.name ?? "").trim());
 
 function say(messages: ChatMessage[], from: ChatMessage["from"], text: string): ChatMessage[] {
   const id = (messages[messages.length - 1]?.id ?? 0) + 1;
@@ -259,7 +259,7 @@ export function chatReducer(script: ChatScript, state: ChatState, action: ChatAc
       const fieldErrors: ChatState["fieldErrors"] = {};
       for (const field of action.fields ?? []) {
         const step = FIELD_STEP[field];
-        if (step) fieldErrors[step] = script.recheck[step];
+        if (step) fieldErrors[step] = true;
       }
       const step = nextStep({ answers: state.answers, fieldErrors });
       if (step === "submitting") {
@@ -280,4 +280,43 @@ export function chatReducer(script: ChatScript, state: ChatState, action: ChatAc
     case "restart":
       return initialChatState(script);
   }
+}
+
+/* ------------------------------------------------------------- the request */
+
+/** The enquiry choices that are saved, and what kind of request each one is. */
+const REQUEST_KIND: Record<string, NonNullable<AppointmentRequest["kind"]>> = {
+  consultation: "appointment",
+  treatment: "appointment",
+  general_enquiry: "enquiry",
+};
+
+/**
+ * The finished answers as a `POST /v1/appointments` body. The endpoint refuses unknown keys, so
+ * this is everything that is sent (the kit adds the empty honeypot). `topic` is the visitor's
+ * enquiry choice in words, e.g. "General Enquiry".
+ */
+export function appointmentRequest(answers: ChatAnswers, topic: string): AppointmentRequest {
+  const email = answers.email?.trim();
+  return {
+    source: "chatbot",
+    kind: REQUEST_KIND[answers.enquiry ?? ""] ?? "appointment",
+    topic,
+    location: answers.branch ?? "",
+    preferredDate: answers.date ?? "",
+    name: (answers.name ?? "").trim(),
+    phone: answers.phone ?? "",
+    ...(email ? { email } : {}),
+  };
+}
+
+/**
+ * The field names a refused request carries (`400 { fields: string[] }`), or null when the failure
+ * was anything else (network, 404 while bookings are off, 429, 5xx).
+ */
+export function refusedFields(err: unknown): string[] | null {
+  const e = err as { status?: unknown; body?: { fields?: unknown } } | null;
+  if (!e || e.status !== 400 || !Array.isArray(e.body?.fields)) return null;
+  const fields = e.body.fields.filter((f): f is string => typeof f === "string");
+  return fields.length ? fields : null;
 }
