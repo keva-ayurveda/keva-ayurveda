@@ -8,7 +8,7 @@ One service, three MCP endpoints:
 | `/shop/mcp` | Any shopper's assistant | None | 7: browse, size, delivery, policies, tracking, cart link |
 | `/account/mcp` | A shopper's assistant on their own account | Email code + consent screen | The 7 above plus orders and wishlist |
 
-Not available to any assistant, by design: payment, placing or cancelling orders, refunds, Delhivery booking,
+Not available to any assistant, by design: payment, placing or cancelling orders, refunds, carrier booking,
 returns decisions, discounts, addresses, product edits, staff and settings.
 
 ## How it fits together

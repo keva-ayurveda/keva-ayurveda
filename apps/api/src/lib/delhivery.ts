@@ -3,6 +3,22 @@
  * Degrades gracefully: when DELHIVERY_API_TOKEN is absent, delhiveryConfigured is false
  * and fulfilment falls back to manual carrier entry (Backend §3.7).
  */
+import type {
+  CarrierDeliveryStatus,
+  CreateShipmentInput,
+  CreateShipmentResult,
+  PincodeServiceability,
+} from './carrier-types';
+
+export type {
+  CreateShipmentInput,
+  CreateShipmentResult,
+  PincodeServiceability,
+  ShipmentConsignee,
+  ShipmentDimensions,
+  ShipmentSeller,
+} from './carrier-types';
+
 const token = process.env.DELHIVERY_API_TOKEN;
 const baseUrl = (process.env.DELHIVERY_BASE_URL ?? 'https://track.delhivery.com').replace(/\/$/, '');
 const pickupLocation = process.env.DELHIVERY_PICKUP_LOCATION;
@@ -11,16 +27,6 @@ export const delhiveryConfigured = !!token;
 
 function authHeader(): string {
   return `Token ${token}`;
-}
-
-export interface PincodeServiceability {
-  pin: number;
-  city: string;
-  district: string;
-  stateCode: string;
-  cod: boolean;
-  prepaid: boolean;
-  pickup: boolean;
 }
 
 /** Read-only check — is a pincode serviceable, and for which payment modes. */
@@ -48,61 +54,6 @@ export async function checkPincodeServiceability(pincode: string): Promise<Pinco
 }
 
 export { pickupLocation as delhiveryPickupLocation };
-
-export interface ShipmentConsignee {
-  name: string;
-  phone: string;
-  addressLine1: string;
-  addressLine2?: string | null;
-  city: string;
-  state: string;
-  pincode: string;
-  country?: string;
-}
-
-/** Seller of record on the label/manifest — GSTIN is mandatory once e-waybill rules bite. */
-export interface ShipmentSeller {
-  name: string;
-  gstin?: string;
-  address?: string;
-  /** Where the return leg is delivered; Delhivery calls these the `return_*` fields. */
-  returnAddress?: string;
-  returnCity?: string;
-  returnState?: string;
-  returnPincode?: string;
-  returnPhone?: string;
-  returnName?: string;
-}
-
-/** Packed carton in cm — carriers bill volumetric weight, so omitting these overcharges us. */
-export interface ShipmentDimensions {
-  lengthCm: number;
-  breadthCm: number;
-  heightCm: number;
-}
-
-export interface CreateShipmentInput {
-  /** Our order number, e.g. "CE-1012" — sent as Delhivery's `order` reference. */
-  orderNumber: string;
-  paymentMode: 'COD' | 'Prepaid';
-  /** Rupees, not paise. */
-  codAmount: number;
-  totalAmount: number;
-  consignee: ShipmentConsignee;
-  productsDescription: string;
-  quantity: number;
-  weightGrams: number;
-  dimensions?: ShipmentDimensions;
-  seller?: ShipmentSeller;
-  hsnCode?: string | null;
-  /** Delhivery requires an e-waybill number above ₹50,000 of declared value. */
-  ewaybillNumber?: string | null;
-}
-
-export interface CreateShipmentResult {
-  waybill: string;
-  trackingUrl: string;
-}
 
 /**
  * Creates a shipment via Delhivery's Order Creation ("CMU") API — POST /api/cmu/create.json,
@@ -252,6 +203,26 @@ export async function fetchPackingSlip(waybill: string): Promise<PackingSlip | n
   const slip = data?.packages?.[0];
   if (!slip) return null;
   return { waybill, data: slip };
+}
+
+/**
+ * Delhivery reports a coarse StatusType (UD undelivered / DL delivered / RT returned) plus a
+ * free-text Status. StatusType is authoritative for the terminal states; Status distinguishes
+ * out-for-delivery ("Dispatched") from ordinary transit. Returns null for statuses we don't
+ * act on, which leaves the order untouched.
+ */
+export function mapDelhiveryStatus(status: string, statusType: string): CarrierDeliveryStatus | null {
+  const type = statusType.trim().toUpperCase();
+  const s = status.trim().toLowerCase();
+
+  if (type === 'DL' || s === 'delivered') return 'delivered';
+  if (type === 'RT' || s.startsWith('rto')) return 'rto';
+  if (s === 'canceled' || s === 'cancelled' || s === 'lost') return 'failed';
+  if (s === 'dispatched' || s.includes('out for delivery')) return 'out_for_delivery';
+  if (s === 'in transit' || s === 'manifested' || s === 'not picked' || s === 'pending') {
+    return 'in_transit';
+  }
+  return null;
 }
 
 export interface TrackingStatus {

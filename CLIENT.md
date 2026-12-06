@@ -15,7 +15,7 @@
 - [ ] DNS for api/admin/mcp subdomains at the client's registrar
 - [ ] Supabase project created (GitHub integration OFF); URL, publishable key, secret key, pooler DATABASE_URL in `.env`
 - [ ] `pnpm install && scripts/bootstrap-db.sh <owner-email>` (prompts for the owner password, 12+ characters)
-- [ ] Razorpay, Delhivery, Resend, Meta, WhatsApp accounts in Keva's name; medicine-category approval from Razorpay and the carrier
+- [ ] Razorpay, Shiprocket (API user + pickup address), Resend, Meta, WhatsApp accounts in Keva's name; medicine-category approval from Razorpay and the carrier
 - [ ] Render blueprint created from this repo; secrets pasted from `.env`
 - [ ] Admin logo (`apps/admin/public/brand-logo.svg`), MCP logo (`apps/mcp/assets`)
 - [ ] Shop pages built in `apps/storefront` on `@store/storefront-kit`

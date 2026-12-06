@@ -101,7 +101,7 @@ export interface Serviceability {
   prepaid: boolean;
   city: string | null;
   state: string | null;
-  source: 'delhivery' | 'fallback';
+  source: 'delhivery' | 'shiprocket' | 'fallback';
 }
 
 export interface ReturnEligibility {

@@ -20,6 +20,32 @@ Everything store-specific is an environment variable or a file the client owns. 
 Seller-of-record, GST, COD, shipping and returns are edited by staff in the admin's Settings page (stored in the
 `settings` table), not in env.
 
+### Shipping carrier
+
+`apps/api/src/lib/carrier.ts` books, labels, cancels and tracks parcels and answers checkout's PIN check through one
+carrier per store. Fill one block; with neither, staff type the carrier and tracking number by hand and every valid PIN
+counts as deliverable.
+
+| Variable | Meaning |
+|---|---|
+| `SHIPPING_PROVIDER` | `shiprocket`, `delhivery` or `none`. Blank = whichever block is filled, Shiprocket first |
+| `SHIPROCKET_EMAIL` / `SHIPROCKET_PASSWORD` | An **API user** (Shiprocket → Settings → API → Configure), not the owner login. Its token is renewed automatically |
+| `SHIPROCKET_PICKUP_LOCATION` | The pickup address nickname in Shiprocket → Settings → Pickup Addresses, exactly |
+| `SHIPROCKET_COURIER_ID` | Optional: force one courier. Blank = Shiprocket's recommended courier per order |
+| `DELHIVERY_API_TOKEN` / `DELHIVERY_PICKUP_LOCATION` / `DELHIVERY_BASE_URL` | Delhivery direct; the pickup location must match the warehouse name exactly |
+| `SHIPPING_WEBHOOK_TOKEN` | Shiprocket tracking pushes: a random string (`openssl rand -hex 24`), typed into Shiprocket → Settings → API → Webhooks as the token, with the URL `<API_BASE_URL>/webhooks/shipping` |
+| `CARRIER_TRACKING_SYNC_MINUTES` | Tracking poll interval, default 30; 0 turns it off |
+
+Each parcel keeps the carrier it was booked with (`fulfillments.carrier`, plus `carrier_ref` for Shiprocket's shipment
+id), so a store that switches carrier keeps tracking its older parcels as long as the old credentials stay set.
+Shiprocket: when its pickup request fails the booking still succeeds and the admin says to request the pickup in
+Shiprocket's panel.
+
+Tracking pushes are a nudge: the webhook only names the AWB, and the API re-reads the status from the carrier before it
+changes an order, so the poller and the webhook share one set of rules. The URL must not contain "shiprocket", "sr" or
+"kr" (Shiprocket rejects it), which is why the path is neutral. Without the token the endpoint answers 503 and the
+poller alone keeps orders up to date.
+
 ## Catalogue profile (any industry)
 
 The database and API are industry-neutral. A product has up to **three variant option axes**, named per
@@ -137,7 +163,7 @@ Drop the client's mark into `apps/mcp/assets/brand-logo.(svg|webp|png)`.
 ## Day-one checklist (so handover is painless)
 
 1. Domain registered at the client's own registrar; the API at `api.<clientdomain>`.
-2. Razorpay, Delhivery, Resend, Meta and WhatsApp accounts opened in the client's business name.
+2. Razorpay, shipping carrier (Shiprocket or Delhivery), Resend, Meta and WhatsApp accounts opened in the client's business name.
 3. One Supabase project per client. Do not connect Supabase's GitHub integration (it blocks transfers).
 4. Secrets in the client's password-manager vault; nothing in git.
 
