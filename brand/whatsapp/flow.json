@@ -1,0 +1,292 @@
+{
+  "version": 1,
+  "start": "main",
+  "resetKeywords": ["hi", "hello", "hey", "menu", "0"],
+  "idleResetMinutes": 30,
+  "fallbackText": "Please pick one of the options or reply with the number 👇",
+  "confirmation": {
+    "text": "🙏 Your appointment at Keva Ayurveda {location} is confirmed for {when} 🌿"
+  },
+  "handoff": {
+    "text": "Please tap below to chat with our team on WhatsApp 👇",
+    "ctaUrl": { "displayText": "Chat with us", "url": "https://wa.me/910000000000" }
+  },
+  "nodes": {
+    "main": {
+      "send": [
+        {
+          "type": "text",
+          "body": "Hi 👋 Welcome to Keva Ayurveda 🌿\n✨ *Authentic | Affordable | Accessible Ayurveda for all*\n⭐ Highly rated & 🛡️ Health Insurance-supported Ayurveda care"
+        }
+      ],
+      "answerKey": "service",
+      "prompt": {
+        "kind": "list",
+        "body": "How can we assist you today? 😊",
+        "button": "Choose an option",
+        "options": [
+          { "id": "consult", "title": "Consultation", "next": "consult_type" },
+          { "id": "treatments", "title": "Treatments", "next": "treatment" },
+          { "id": "medicines", "title": "Order Medicines Online", "next": "medicines" },
+          { "id": "general", "title": "General Enquiry", "next": "general" },
+          { "id": "insurance", "title": "Insurance", "description": "Cashless / Reimbursement", "next": "insurance" },
+          { "id": "franchise", "title": "Franchise Enquiry", "next": "franchise" }
+        ]
+      }
+    },
+
+    "consult_type": {
+      "send": [],
+      "answerKey": "consultType",
+      "prompt": {
+        "kind": "buttons",
+        "body": "Great! 🩺 Is this a:",
+        "options": [
+          { "id": "new", "title": "New Consultation", "next": "concern" },
+          { "id": "followup", "title": "Follow-up", "next": "concern" }
+        ]
+      }
+    },
+    "concern": {
+      "send": [],
+      "answerKey": "concern",
+      "prompt": {
+        "kind": "list",
+        "body": "What would you like to consult for? 🌿",
+        "button": "Choose",
+        "options": [
+          { "id": "weight", "title": "Weight Management", "next": "consult_centre" },
+          { "id": "spine", "title": "Back Pain/Spine & Joint", "description": "Back Pain / Spine & Joint", "next": "consult_centre" },
+          { "id": "infertility", "title": "Infertility", "next": "consult_centre" },
+          { "id": "pcod", "title": "PCOD / Women's Care", "next": "consult_centre" },
+          { "id": "skin", "title": "Skin Care", "next": "consult_centre_skin" },
+          { "id": "hair", "title": "Hair Care", "next": "consult_centre" },
+          { "id": "panchakarma", "title": "Panchakarma", "next": "consult_centre" },
+          { "id": "cholesterol", "title": "Cholesterol", "next": "consult_centre" },
+          { "id": "other", "title": "Other", "next": "consult_centre" }
+        ]
+      }
+    },
+    "consult_centre_skin": {
+      "send": [
+        {
+          "type": "video",
+          "link": "https://SUPABASE_PUBLIC_URL/storage/v1/object/public/product-media/whatsapp/skin-care.mp4",
+          "caption": "Here's a little about our *Skin Care* 🌿"
+        },
+        {
+          "type": "video",
+          "link": "https://SUPABASE_PUBLIC_URL/storage/v1/object/public/product-media/whatsapp/nabh.mp4"
+        }
+      ],
+      "answerKey": "centre",
+      "prompt": {
+        "kind": "list",
+        "body": "Which Keva Ayurveda centre suits you? 📍",
+        "button": "Choose a centre",
+        "options": [
+          { "id": "btm", "title": "BTM Layout", "next": "consult_date" },
+          { "id": "hsr", "title": "HSR Layout", "next": "consult_date" },
+          { "id": "indiranagar", "title": "Indiranagar", "next": "consult_date" },
+          { "id": "whitefield", "title": "Whitefield", "next": "consult_date" },
+          { "id": "marathahalli", "title": "Marathahalli", "next": "consult_date" },
+          { "id": "jpnagar", "title": "JP Nagar", "next": "consult_date" },
+          { "id": "hesarghatta", "title": "Hesarghatta", "next": "consult_date" },
+          { "id": "online", "title": "Online Consultation", "next": "consult_date" }
+        ]
+      }
+    },
+    "consult_centre": {
+      "send": [],
+      "answerKey": "centre",
+      "prompt": {
+        "kind": "list",
+        "body": "Which Keva Ayurveda centre suits you? 📍",
+        "button": "Choose a centre",
+        "options": [
+          { "id": "btm", "title": "BTM Layout", "next": "consult_date" },
+          { "id": "hsr", "title": "HSR Layout", "next": "consult_date" },
+          { "id": "indiranagar", "title": "Indiranagar", "next": "consult_date" },
+          { "id": "whitefield", "title": "Whitefield", "next": "consult_date" },
+          { "id": "marathahalli", "title": "Marathahalli", "next": "consult_date" },
+          { "id": "jpnagar", "title": "JP Nagar", "next": "consult_date" },
+          { "id": "hesarghatta", "title": "Hesarghatta", "next": "consult_date" },
+          { "id": "online", "title": "Online Consultation", "next": "consult_date" }
+        ]
+      }
+    },
+    "consult_date": {
+      "send": [],
+      "answerKey": "date",
+      "dynamic": {
+        "kind": "next_days",
+        "count": 5,
+        "next": "consult_heard",
+        "body": "Almost done! 🙌\nWhich day works for you? 📅\n\n🕐 We're open 10am to 7pm, all days",
+        "button": "Choose a day"
+      }
+    },
+    "consult_heard": {
+      "send": [],
+      "answerKey": "heard",
+      "prompt": {
+        "kind": "list",
+        "body": "One last thing 🙂 How did you hear about us?",
+        "button": "Choose",
+        "options": [
+          { "id": "google", "title": "Google", "next": "consult_booked" },
+          { "id": "social", "title": "FB / Insta", "next": "consult_booked" },
+          { "id": "referral", "title": "Patient Referral", "next": "consult_booked" },
+          { "id": "others", "title": "Others", "next": "consult_booked" }
+        ]
+      }
+    },
+    "consult_booked": {
+      "send": [
+        {
+          "type": "text",
+          "body": "🙏 Thank you for sharing the details with Keva Ayurveda! Our health expert will confirm your appointment 🌿.\n💚 We look forward to supporting you on your journey towards better health and wellness.\n\n💡 Did you know?\n🏥 Keva Ayurveda offers Cashless Ayurveda Treatments through eligible insurance/TPA facilities, making Ayurvedic healthcare more accessible and convenient. ✅"
+        }
+      ],
+      "action": {
+        "type": "save",
+        "kind": "appointment",
+        "fields": { "topic": "concern", "location": "centre", "preferredDate": "date", "source": "heard" }
+      },
+      "end": true
+    },
+
+    "treatment": {
+      "send": [],
+      "answerKey": "treatment",
+      "prompt": {
+        "kind": "list",
+        "body": "Which treatment would you like to book? 🌿",
+        "button": "Choose",
+        "options": [
+          { "id": "panchakarma", "title": "Panchakarma", "next": "treatment_centre" },
+          { "id": "abhyangam", "title": "Abhyangam & Swedam", "next": "treatment_centre" },
+          { "id": "shirodhara", "title": "Shirodhara", "next": "treatment_centre" },
+          { "id": "kati_basti", "title": "Kati Basti", "next": "treatment_centre" },
+          { "id": "janu_vasthi", "title": "Janu Vasthi", "next": "treatment_centre" },
+          { "id": "greeva_basthi", "title": "Greeva Basthi", "next": "treatment_centre" },
+          { "id": "pizhichil", "title": "Pizhichil", "next": "treatment_centre" },
+          { "id": "njavarakizhi", "title": "Njavarakizhi", "next": "treatment_centre" },
+          { "id": "udwartana", "title": "Udwartana", "next": "treatment_centre" },
+          { "id": "other", "title": "Other", "next": "treatment_centre" }
+        ]
+      }
+    },
+    "treatment_centre": {
+      "send": [],
+      "answerKey": "centre",
+      "prompt": {
+        "kind": "list",
+        "body": "Which Keva Ayurveda centre suits you? 📍",
+        "button": "Choose a centre",
+        "options": [
+          { "id": "btm", "title": "BTM Layout", "next": "treatment_date" },
+          { "id": "hsr", "title": "HSR Layout", "next": "treatment_date" },
+          { "id": "indiranagar", "title": "Indiranagar", "next": "treatment_date" },
+          { "id": "whitefield", "title": "Whitefield", "next": "treatment_date" },
+          { "id": "marathahalli", "title": "Marathahalli", "next": "treatment_date" },
+          { "id": "jpnagar", "title": "JP Nagar", "next": "treatment_date" },
+          { "id": "hesarghatta", "title": "Hesarghatta", "next": "treatment_date" }
+        ]
+      }
+    },
+    "treatment_date": {
+      "send": [],
+      "answerKey": "date",
+      "dynamic": {
+        "kind": "next_days",
+        "count": 5,
+        "next": "treatment_heard",
+        "body": "Almost done! 🙌\nWhich day works for you? 📅\n\n🕐 We're open 10am to 7pm, all days",
+        "button": "Choose a day"
+      }
+    },
+    "treatment_heard": {
+      "send": [],
+      "answerKey": "heard",
+      "prompt": {
+        "kind": "list",
+        "body": "One last thing 🙂 How did you hear about us?",
+        "button": "Choose",
+        "options": [
+          { "id": "google", "title": "Google", "next": "treatment_booked" },
+          { "id": "social", "title": "FB / Insta", "next": "treatment_booked" },
+          { "id": "referral", "title": "Patient Referral", "next": "treatment_booked" },
+          { "id": "others", "title": "Others", "next": "treatment_booked" }
+        ]
+      }
+    },
+    "treatment_booked": {
+      "send": [
+        {
+          "type": "text",
+          "body": "🙏 Thank you for sharing the details with Keva Ayurveda! Our health expert will confirm your appointment 🌿.\n💚 We look forward to supporting you on your journey towards better health and wellness.\n\n💡 Did you know?\n🏥 Keva Ayurveda offers Cashless Ayurveda Treatments through eligible insurance/TPA facilities, making Ayurvedic healthcare more accessible and convenient. ✅"
+        }
+      ],
+      "action": {
+        "type": "save",
+        "kind": "appointment",
+        "fields": { "topic": "treatment", "location": "centre", "preferredDate": "date", "source": "heard" }
+      },
+      "end": true
+    },
+
+    "medicines": {
+      "send": [],
+      "answerKey": "deliveryArea",
+      "prompt": {
+        "kind": "buttons",
+        "body": "Sure! 💊 Where should we deliver?",
+        "options": [
+          { "id": "bangalore", "title": "Within Bangalore", "next": "medicines_guide" },
+          { "id": "outside", "title": "Outside Bangalore", "next": "medicines_guide" }
+        ]
+      }
+    },
+    "medicines_guide": {
+      "send": [
+        {
+          "type": "text",
+          "body": "Please share your *prescription* 📄 and *delivery address* 🏠 on WhatsApp here 👇\nhttps://wa.me/919071208079\n(+91 90712 08079)\n\nOur pharmacy team will take it from there ✅ Thank you! 🙏"
+        }
+      ],
+      "footerButtons": ["menu", "human"]
+    },
+
+    "general": {
+      "send": [
+        {
+          "type": "text",
+          "body": "🙏 Thank you for reaching out to Keva Ayurveda! Tap *Talk to us* below and our team will take it from there ✅"
+        }
+      ],
+      "action": { "type": "save", "kind": "enquiry", "fields": { "topic": "service" } },
+      "footerButtons": ["menu", "human"]
+    },
+    "insurance": {
+      "send": [
+        {
+          "type": "text",
+          "body": "💡 Did you know?\n🏥 Keva Ayurveda offers Cashless Ayurveda Treatments through eligible insurance/TPA facilities, making Ayurvedic healthcare more accessible and convenient. ✅\n\n🙏 Tap *Talk to us* below and our team will take it from there."
+        }
+      ],
+      "action": { "type": "save", "kind": "enquiry", "fields": { "topic": "service" } },
+      "footerButtons": ["menu", "human"]
+    },
+    "franchise": {
+      "send": [
+        {
+          "type": "text",
+          "body": "🙏 Thank you for your interest in Keva Ayurveda! Tap *Talk to us* below and our team will take it from there ✅"
+        }
+      ],
+      "action": { "type": "save", "kind": "enquiry", "fields": { "topic": "service" } },
+      "footerButtons": ["menu", "human"]
+    }
+  }
+}
