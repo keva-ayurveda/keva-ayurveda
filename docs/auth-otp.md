@@ -4,6 +4,13 @@ The storefront has no password field. Customers sign in with a 6-digit one-time 
 to their phone (on WhatsApp, or by SMS) or their email, or with Google. A first-time customer signing in *is* the signup — there is
 no separate registration step.
 
+The email option is behind the `email_login` feature flag (**Settings → Features → Email sign-in
+codes**, off by default). Off, the storefront shows only Google and phone codes. The flag only
+hides the option: Supabase still accepts email codes until **Enable magic links and email OTP** is
+turned off in its Email provider. Email codes need custom SMTP in Supabase before launch, since its
+built-in sender is rate-limited and keeps the templates locked (the code template below can't be
+saved without it).
+
 Supabase Auth owns everything that matters: it generates the code, sets its expiry, counts
 failed attempts, enforces rate limits and mints the session.
 
@@ -42,7 +49,8 @@ storefront ──verifyOtp({phone, token, type:'sms'})──▶ Supabase Auth �
 - **"Didn't get it? Send by SMS":** the storefront calls `POST /v1/auth/otp-channel
   {phone, channel:'sms'}` (3 per minute per IP, always answers `{ok:true}`), then asks for a new code.
 - `GET /v1/auth/channels` → `{whatsapp, sms}` tells the storefront whether to offer phone
-  sign-in at all, and whether to show the SMS link. With neither, it offers email and Google only.
+  sign-in at all, and whether to show the SMS link. With neither, it offers Google, plus email when
+  `email_login` is on.
 - With only one channel set up, an SMS preference is ignored rather than locking the customer out.
 - `otp_channel` never stores the code. Nothing logs it.
 
@@ -133,7 +141,7 @@ hears about.
 - Copy the generated secret — it looks like `v1,whsec_…` — into
   `SUPABASE_SEND_SMS_HOOK_SECRET` **verbatim, including the `v1,whsec_` prefix**.
 
-**Authentication → Emails → Magic Link template**
+**Authentication → Emails → Magic Link template** (only when `email_login` is on; needs custom SMTP)
 
 Email OTP reuses the magic-link token, so the template must actually print it. Add
 `{{ .Token }}` to the template body — without it the customer receives a link and no code,
@@ -195,7 +203,7 @@ and they retry forever.
 | MSG91 timeout or 5xx | 429 | same, and Supabase allows a retry |
 
 Email OTP is completely independent of all of this — if WhatsApp, MSG91 or the hook is down, the
-email option still works. That is the main reason the second option exists.
+email option still works when `email_login` is on. Google is the other independent fallback.
 
 ## 5. Smoke test
 

@@ -390,8 +390,14 @@ export function createStoreApi(config: StoreApiConfig) {
     get: (slug: string) => request<Article>(`/v1/articles/${encodeURIComponent(slug)}`),
   };
 
+  /**
+   * Store-wide feature switches (`{ cod: false, email_login: true, ... }`) for deciding what to show.
+   * Keys are declared in @store/core's FEATURE_FLAGS; a key missing here means off.
+   */
+  const features = () => request<{ features: Partial<Record<string, boolean>> }>('/v1/features').then((r) => r.features);
+
   const auth = {
-    /** Which channels can deliver a phone sign-in code right now. Neither: offer email and Google only. */
+    /** Which channels can deliver a phone sign-in code right now. Neither: offer Google (and email when `email_login` is on). */
     channels: () => request<{ whatsapp: boolean; sms: boolean }>('/v1/auth/channels'),
     /** Send this phone's next code by SMS ("Didn't get it on WhatsApp?"). Always resolves `{ok:true}`. */
     otpChannel: (phone: string, channel: 'sms') =>
@@ -401,6 +407,7 @@ export function createStoreApi(config: StoreApiConfig) {
   return {
     request,
     mediaUrl,
+    features,
     cart,
     checkout,
     orders,
