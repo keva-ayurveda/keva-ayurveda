@@ -30,7 +30,8 @@ async function trackSignedIn(method: "phone_otp" | "email_otp") {
 /**
  * Sign in or create an account (they are the same step). Shows only the methods that can work right
  * now: Google when the Supabase project has it on, a phone code when Supabase's Phone provider is on
- * and the API can deliver a code (WhatsApp first, else SMS), and email always.
+ * and the API can deliver a code (WhatsApp first, else SMS), and an email code when the store has the
+ * `email_login` feature flag on (Settings → Features) and Supabase's Email provider is on.
  */
 export function SignIn() {
   use(browser("Sign-in reads the session and the sign-in options in the browser."));
@@ -43,19 +44,24 @@ export function SignIn() {
 
   const [providers, setProviders] = useState<AuthProviders | null>(null);
   const [channels, setChannels] = useState<Channels>({ whatsapp: false, sms: false });
+  const [emailLogin, setEmailLogin] = useState(false);
   const [mode, setMode] = useState<"phone" | "email">("phone");
   const [googleError, setGoogleError] = useState("");
   const [googleBusy, setGoogleBusy] = useState(false);
 
   useEffect(() => {
     let alive = true;
-    void Promise.all([fetchAuthProviders(), storeApi.auth.channels().catch(() => ({ whatsapp: false, sms: false }))]).then(
-      ([p, c]) => {
-        if (!alive) return;
-        setProviders(p);
-        setChannels(c);
-      },
-    );
+    void Promise.all([
+      fetchAuthProviders(),
+      storeApi.auth.channels().catch(() => ({ whatsapp: false, sms: false })),
+      // Flags are opt-in: if they can't be read, email stays hidden.
+      storeApi.features().catch((): Partial<Record<string, boolean>> => ({})),
+    ]).then(([p, c, f]) => {
+      if (!alive) return;
+      setProviders(p);
+      setChannels(c);
+      setEmailLogin(f.email_login === true);
+    });
     return () => {
       alive = false;
     };
@@ -86,13 +92,16 @@ export function SignIn() {
   }, [next]);
 
   const phoneAvailable = !!providers?.phone && (channels.whatsapp || channels.sms);
-  const active = phoneAvailable ? mode : "email";
+  const emailAvailable = !!providers?.email && emailLogin;
+  const active = phoneAvailable && (mode === "phone" || !emailAvailable) ? "phone" : emailAvailable ? "email" : null;
 
   if (!providers) return <SignInSkeleton />;
 
   return (
     <div className="rounded-3xl border border-forest-900/10 bg-card/80 p-6 shadow-soft sm:p-8">
       {callbackError && <Alert>We couldn’t finish signing you in with Google. Please try again.</Alert>}
+
+      {!providers.google && !active && <Alert>Sign-in isn’t available right now. Please try again later.</Alert>}
 
       {providers.google && (
         <>
@@ -106,11 +115,13 @@ export function SignIn() {
             Continue with Google
           </button>
           {googleError && <Alert>{googleError}</Alert>}
-          <div className="my-6 flex items-center gap-4 text-xs uppercase tracking-[0.2em] text-ink-soft">
-            <span aria-hidden className="h-px flex-1 bg-forest-900/10" />
-            or
-            <span aria-hidden className="h-px flex-1 bg-forest-900/10" />
-          </div>
+          {active && (
+            <div className="my-6 flex items-center gap-4 text-xs uppercase tracking-[0.2em] text-ink-soft">
+              <span aria-hidden className="h-px flex-1 bg-forest-900/10" />
+              or
+              <span aria-hidden className="h-px flex-1 bg-forest-900/10" />
+            </div>
+          )}
         </>
       )}
 
@@ -118,13 +129,13 @@ export function SignIn() {
         <PhoneForm
           channels={channels}
           onSignedIn={() => done("phone_otp")}
-          onUseEmail={() => setMode("email")}
+          onUseEmail={emailAvailable ? () => setMode("email") : undefined}
           onUseGoogle={providers.google ? startGoogle : undefined}
           googleBusy={googleBusy}
         />
-      ) : (
+      ) : active === "email" ? (
         <EmailForm onSignedIn={() => done("email_otp")} onUsePhone={phoneAvailable ? () => setMode("phone") : undefined} />
-      )}
+      ) : null}
 
       <p className="mt-6 border-t border-forest-900/10 pt-5 text-center text-sm text-ink-soft">
         New to {site.name}? Signing in creates your account.
@@ -142,7 +153,8 @@ function PhoneForm({
 }: {
   channels: Channels;
   onSignedIn: () => void;
-  onUseEmail: () => void;
+  /** Offered only when email sign-in is on. */
+  onUseEmail?: () => void;
   /** Offered when the WhatsApp code doesn't arrive and there's no SMS fallback (number not on WhatsApp). */
   onUseGoogle?: () => Promise<void>;
   googleBusy?: boolean;
@@ -184,7 +196,7 @@ function PhoneForm({
             </button>
           ) : null)
         }
-        onUseOther={{ label: "Use email instead", onClick: onUseEmail }}
+        onUseOther={onUseEmail ? { label: "Use email instead", onClick: onUseEmail } : undefined}
       />
     );
   }
@@ -234,12 +246,14 @@ function PhoneForm({
         {otp.busy ? <Loader2 aria-hidden className="size-5 animate-spin motion-reduce:animate-none" /> : <MessageCircle aria-hidden className="size-5" />}
         {channels.whatsapp ? "Send code on WhatsApp" : "Send code by SMS"}
       </button>
-      <div className="mt-3 text-center">
-        <button type="button" onClick={onUseEmail} className={linkButton}>
-          <Mail aria-hidden className="size-4" />
-          Use email instead
-        </button>
-      </div>
+      {onUseEmail && (
+        <div className="mt-3 text-center">
+          <button type="button" onClick={onUseEmail} className={linkButton}>
+            <Mail aria-hidden className="size-4" />
+            Use email instead
+          </button>
+        </div>
+      )}
     </form>
   );
 }
