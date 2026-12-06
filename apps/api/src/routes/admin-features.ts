@@ -1,21 +1,15 @@
 import type { FastifyInstance } from 'fastify';
-import { z } from 'zod';
-import { eq } from 'drizzle-orm';
 import { db, schema } from '@store/db';
-import { FEATURE_FLAGS, FEATURE_FLAG_KEYS, isFeatureFlagKey } from '@store/core';
-import { perm, staffOf } from '../lib/admin-route';
-import { auditAfter } from '../lib/audit';
-import { invalidateFeatureFlags } from '../lib/feature-flags';
-import { invalidatePricingCache } from '../lib/pricing';
+import { FEATURE_FLAGS, FEATURE_FLAG_KEYS } from '@store/core';
+import { perm } from '../lib/admin-route';
 
 /**
- * Feature flags in the admin (Settings → Features). Registered inside adminRoutes.
+ * Feature flags for the admin, read-only. Registered inside adminRoutes.
  *
- * GET   /v1/admin/feature-flags        settings.read     every declared flag with its state
- * PATCH /v1/admin/feature-flags/:key   settings.payment  { enabled } — owner only, audited
+ * GET /v1/admin/feature-flags   settings.read   every declared flag with its state
  *
- * Owner only because a flag can switch on a payment method (COD) or another feature that moves
- * money or parcels, the same bar as Settings → Tax / COD / Shipping.
+ * The admin only reads flags (to show or hide pages such as Appointments). Nobody switches a flag
+ * from the admin: the store's developer flips it in the `feature_flags` table (docs/feature-flags.md).
  */
 export async function featureFlagAdminRoutes(app: FastifyInstance) {
   app.get('/v1/admin/feature-flags', perm('settings.read'), async (_req, reply) => {
@@ -33,42 +27,4 @@ export async function featureFlagAdminRoutes(app: FastifyInstance) {
       };
     });
   });
-
-  app.patch<{ Params: { key: string } }>(
-    '/v1/admin/feature-flags/:key',
-    perm('settings.payment'),
-    async (req, reply) => {
-      if (!db) return reply.code(503).send({ error: 'database not configured' });
-      const { key } = req.params;
-      if (!isFeatureFlagKey(key)) return reply.code(404).send({ error: 'unknown_flag' });
-      const body = z.object({ enabled: z.boolean() }).strict().safeParse(req.body);
-      if (!body.success) return reply.code(400).send({ error: 'invalid', details: body.error.flatten() });
-
-      const [existing] = await db
-        .select({ enabled: schema.featureFlags.enabled })
-        .from(schema.featureFlags)
-        .where(eq(schema.featureFlags.key, key))
-        .limit(1);
-      const before = existing ? existing.enabled : FEATURE_FLAGS[key].defaultEnabled;
-      const now = new Date();
-      const updatedBy = staffOf(req).userId;
-      await db
-        .insert(schema.featureFlags)
-        .values({ key, enabled: body.data.enabled, updatedAt: now, updatedBy })
-        .onConflictDoUpdate({
-          target: schema.featureFlags.key,
-          set: { enabled: body.data.enabled, updatedAt: now, updatedBy },
-        });
-      invalidateFeatureFlags();
-      // Store config (cart quotes, checkout) folds flags in, so its cache must go too.
-      invalidatePricingCache();
-      await auditAfter(req, {
-        action: 'feature_flag.update',
-        entityType: 'feature_flag',
-        entityId: key,
-        changes: { before: { enabled: before }, after: { enabled: body.data.enabled } },
-      });
-      return { key, enabled: body.data.enabled };
-    },
-  );
 }

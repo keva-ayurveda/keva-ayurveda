@@ -1,7 +1,8 @@
 /**
- * Feature flags: store-wide switches for whole features, kept in the `feature_flags` table and
- * flipped in the admin (Settings → Features). A feature that is off is refused by the API and
- * hidden by the storefront, whatever its own settings say.
+ * Feature flags: store-wide switches for whole features, kept in the `feature_flags` table. Only the
+ * store's developer flips them, in that table (docs/feature-flags.md); the admin shows no switch.
+ * A feature that is off is refused by the API and hidden by the storefront, whatever its own
+ * settings say.
  *
  * Every flag the code checks is declared here. A row in the table for a key that is not declared
  * is ignored, and a declared key with no row uses `defaultEnabled`. Flags are opt-in: a new

@@ -451,8 +451,8 @@ export default function Appointments() {
           <h1>Appointments</h1>
         </div>
         <p className="muted">
-          Appointments are off. An owner can turn on &ldquo;Website bookings&rdquo; or &ldquo;WhatsApp menu and
-          bookings&rdquo; in Settings → Features.
+          Appointments are off for this store. Ask your developer to switch on &ldquo;Website bookings&rdquo; or
+          &ldquo;WhatsApp menu and bookings&rdquo;.
         </p>
       </>
     );

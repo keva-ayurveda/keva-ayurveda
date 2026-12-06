@@ -4,8 +4,8 @@ The storefront has no password field. Customers sign in with a 6-digit one-time 
 to their phone (on WhatsApp, or by SMS) or their email, or with Google. A first-time customer signing in *is* the signup — there is
 no separate registration step.
 
-The email option is behind the `email_login` feature flag (**Settings → Features → Email sign-in
-codes**, off by default). Off, the storefront shows only Google and phone codes. The flag only
+The email option is behind the `email_login` feature flag (off by default; switch it on in the
+`feature_flags` table, see `docs/feature-flags.md`). Off, the storefront shows only Google and phone codes. The flag only
 hides the option: Supabase still accepts email codes until **Enable magic links and email OTP** is
 turned off in its Email provider. Email codes need custom SMTP in Supabase before launch, since its
 built-in sender is rate-limited and keeps the templates locked (the code template below can't be
@@ -71,7 +71,7 @@ storefront ──verifyOtp({phone, token, type:'sms'})──▶ Supabase Auth �
    Approval is usually quick for authentication templates.
 2. Set `WHATSAPP_LOGIN_TEMPLATE` / `WHATSAPP_LOGIN_TEMPLATE_LANG` only if the name or language
    differ from `login_code` / `en`.
-3. Turn on **Settings → Features → WhatsApp sign-in codes** in the admin (flag `whatsapp_login`).
+3. Switch on the `whatsapp_login` flag in the `feature_flags` table (`docs/feature-flags.md`).
 4. While `WHATSAPP_TEST_RECIPIENTS` is set, only those numbers get WhatsApp codes; everyone else
    falls through to SMS (or gets no code if SMS isn't set up). Clear it at launch.
 5. **Meta limits:** a new business portfolio reaches 250 unique people per 24 h outside a chat

@@ -44,7 +44,7 @@ interface NavEntry {
   icon: LucideIcon;
   /** Owner and manager only. */
   managers?: boolean;
-  /** Shown only while one of these feature flags is on (Settings → Features). */
+  /** Shown only while one of these feature flags is on (`feature_flags` table). */
   flags?: readonly string[];
   /** Pages under this one, listed beneath it while you are in that section. */
   children?: NavEntry[];

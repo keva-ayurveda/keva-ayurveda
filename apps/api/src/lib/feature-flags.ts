@@ -2,7 +2,8 @@
  * Feature flags (the `feature_flags` table; declared in @store/core FEATURE_FLAGS).
  *
  * Read on hot paths (every cart quote and checkout, through loadStoreConfig), so they are cached
- * like the store config: 30 s TTL as a backstop, dropped at once by the admin write path.
+ * like the store config for 30 s. Flags are changed only in the table (docs/feature-flags.md), so a
+ * change takes effect within 30 s.
  * Without a database every flag takes its declared default.
  */
 import { db, schema } from '@store/db';
@@ -11,10 +12,6 @@ import { resolveFeatureFlags, type FeatureFlagKey, type FeatureFlags } from '@st
 const CACHE_TTL_MS = 30_000;
 let cache: { at: number; value: FeatureFlags } | null = null;
 let inflight: Promise<FeatureFlags> | null = null;
-
-export function invalidateFeatureFlags(): void {
-  cache = null;
-}
 
 export async function loadFeatureFlags(): Promise<FeatureFlags> {
   if (!db) return resolveFeatureFlags([]);

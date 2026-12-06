@@ -164,7 +164,7 @@ export interface SellerIdentity {
   returnPincode: string;
 }
 
-/** A store-wide feature switch (Settings → Features). Declared by the API; owners flip them. */
+/** A store-wide feature switch, read-only here: the developer flips it in the `feature_flags` table. */
 export interface FeatureFlag {
   key: string;
   label: string;

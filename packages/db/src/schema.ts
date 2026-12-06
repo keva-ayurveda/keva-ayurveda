@@ -826,7 +826,7 @@ export const settings = pgTable('settings', {
 
 /**
  * Store-wide feature switches (declared in @store/core FEATURE_FLAGS). Not secret: anon may read
- * them. Written only through the admin API (owner only, audited).
+ * them. Written only by the store's developer, directly in the table (docs/feature-flags.md).
  */
 export const featureFlags = pgTable('feature_flags', {
   key: text('key').primaryKey(),

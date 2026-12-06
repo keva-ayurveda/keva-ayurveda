@@ -17,8 +17,10 @@ Rules for working in this repo and in any client repo created from it.
 - New behaviour a client wants goes into that client's repo, or behind config if every client could use it.
 - A whole feature a store can switch on or off (for example cash on delivery) is a feature flag: declare it in
   `packages/core/src/feature-flags.ts` (opt-in, `defaultEnabled: false`), check it in the API with
-  `isFeatureEnabled()`/`loadFeatureFlags()` (`apps/api/src/lib/feature-flags.ts`), and owners flip it in Settings → Features
-  (the `feature_flags` table). The storefront reads `GET /v1/features` only to decide what to show; the API enforces.
+  `isFeatureEnabled()`/`loadFeatureFlags()` (`apps/api/src/lib/feature-flags.ts`), and seed its row (off) in a migration.
+  Only the developer flips a flag, directly in the `feature_flags` table (`docs/feature-flags.md`); the admin has no flag
+  switch and the API no write route for flags. The storefront reads `GET /v1/features` only to decide what to show; the
+  API enforces.
 
 ## In a client repo
 
