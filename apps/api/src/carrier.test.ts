@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { chooseCarrier } from './lib/carrier';
 import { mapShiprocketStatus } from './lib/shiprocket';
 import { fromCarrier } from './lib/serviceability';
+import { awbFromShippingWebhook, webhookTokenMatches } from './lib/shipping-webhook';
 
 /** Which carrier a store books with, and how Shiprocket's statuses land in ours. Pure helpers only. */
 
@@ -47,4 +48,21 @@ test('serviceability names the carrier that answered', () => {
   assert.equal(s.source, 'shiprocket');
   assert.equal(s.state, 'Odisha', 'Shiprocket answers with state names, not codes');
   assert.equal(fromCarrier('751001', null, 'shiprocket').source, 'shiprocket');
+});
+
+test('shipping webhook finds the AWB under any of the names Shiprocket uses', () => {
+  assert.equal(awbFromShippingWebhook({ awb: '19041424751540' }), '19041424751540');
+  assert.equal(awbFromShippingWebhook({ awb_code: ' SF123456789 ' }), 'SF123456789');
+  assert.equal(awbFromShippingWebhook({ awb_number: 77880011 }), '77880011');
+  assert.equal(awbFromShippingWebhook({ current_status: 'DELIVERED' }), null, 'panel test call has no AWB');
+  assert.equal(awbFromShippingWebhook({ awb: 'x; drop table' }), null, 'junk is not looked up');
+  assert.equal(awbFromShippingWebhook(null), null);
+});
+
+test('shipping webhook token check fails closed', () => {
+  assert.equal(webhookTokenMatches('s3cret-token', 's3cret-token'), true);
+  assert.equal(webhookTokenMatches('s3cret-token', 'wrong-token!'), false);
+  assert.equal(webhookTokenMatches('s3cret-token', undefined), false);
+  assert.equal(webhookTokenMatches('s3cret-token', ['s3cret-token']), false, 'repeated header is refused');
+  assert.equal(webhookTokenMatches(null, 'anything'), false, 'unset token refuses every call');
 });

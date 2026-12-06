@@ -17,6 +17,7 @@ export const serverEnvSchema = z.object({
   SHIPROCKET_COURIER_ID: z.string().optional(),
   SHIPROCKET_CHANNEL_ID: z.string().optional(),
   SHIPROCKET_BASE_URL: z.string().optional(),
+  SHIPPING_WEBHOOK_TOKEN: z.string().optional(),
   CARRIER_TRACKING_SYNC_MINUTES: z.string().optional(),
   DELHIVERY_API_TOKEN: z.string().optional(),
   DELHIVERY_BASE_URL: z.string().optional(),
