@@ -7,7 +7,7 @@
 # Render reads this file and provisions the service; secrets are NOT stored here.
 #
 # Only NODE_ENV and the CORS origins are declared. Everything else (Supabase,
-# Razorpay, Delhivery, Resend, WhatsApp) is marked sync:false, which means Render
+# Razorpay, shipping carrier, Resend, WhatsApp) is marked sync:false, which means Render
 # prompts for it instead of reading it from the repo. Fastest way to fill them:
 # open the service -> Environment -> "Add from .env" and paste .env.prod.
 services:
@@ -25,7 +25,7 @@ services:
     # a minute to wake, which slows the first visitor and delays payment and WhatsApp webhooks
     # (and times out the MCP service's 20s calls, once that is deployed).
     plan: free
-    # Closest region to the customer base (INR pricing, Delhivery, MSG91).
+    # Closest region to the customer base (INR pricing, Indian carriers, MSG91).
     region: singapore
     healthCheckPath: /health
     autoDeploy: true
@@ -101,11 +101,16 @@ services:
         sync: false
       - key: RAZORPAY_WEBHOOK_SECRET
         sync: false
-      - key: DELHIVERY_API_TOKEN
+      # Shipping carrier (apps/api/src/lib/carrier.ts): Keva ships through Shiprocket (decision 2026-12-06).
+      # SHIPROCKET_EMAIL/PASSWORD are a Shiprocket API user (Settings -> API -> Configure), not the owner
+      # login. SHIPROCKET_PICKUP_LOCATION is the pickup address nickname in Settings -> Pickup Addresses.
+      - key: SHIPPING_PROVIDER
+        value: shiprocket
+      - key: SHIPROCKET_EMAIL
         sync: false
-      - key: DELHIVERY_BASE_URL
+      - key: SHIPROCKET_PASSWORD
         sync: false
-      - key: DELHIVERY_PICKUP_LOCATION
+      - key: SHIPROCKET_PICKUP_LOCATION
         sync: false
       - key: RESEND_API_KEY
         sync: false

@@ -55,7 +55,7 @@ export interface AuthUser {
  * Admin routes the MCP server (apps/mcp) may call on a staff member's behalf. Deny-by-default:
  * anything not listed here is refused when the caller authenticated with an MCP assertion, no
  * matter what role the staff member holds. Reads plus four low-risk writes. Money and fulfilment
- * (refund, cancel, Delhivery booking), staff management and settings are deliberately absent.
+ * (refund, cancel, carrier booking), staff management and settings are deliberately absent.
  *
  * A writer may carry a guard that inspects the body, so the MCP can be allowed a narrower slice of
  * a route than the admin app has (e.g. review status but not the public staff reply).

@@ -179,8 +179,8 @@ export interface AdminSettings {
   shipping: { rateAmount: number; freePrepaid: boolean };
   seller: SellerIdentity;
   returns: { enabled: boolean; windowDays: number };
-  /** Read-only: reflects the server's Delhivery env wiring. */
-  delhivery?: { configured: boolean; pickupLocation: string | null };
+  /** Read-only: the shipping carrier the server's env wires up (SHIPPING_PROVIDER, *_PICKUP_LOCATION). */
+  carrier?: { name: string | null; configured: boolean; canBook: boolean; pickupLocation: string | null };
 }
 
 export type ReturnStatus =

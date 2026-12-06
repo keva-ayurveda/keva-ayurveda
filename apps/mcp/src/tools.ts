@@ -260,7 +260,7 @@ export function buildServer(staffId: string): McpServer {
   tool(
     'sync_tracking',
     'Refresh shipment tracking',
-    'Pull the latest Delhivery tracking for one order and update its delivery status. Safe to repeat. Fails if the order has no Delhivery shipment.',
+    'Pull the latest carrier tracking (Shiprocket or Delhivery) for one order and update its delivery status. Safe to repeat. Fails if the order has no shipment booked through a carrier.',
     { orderId: z.string().uuid() },
     ({ orderId }) => apiSend(staffId, 'POST', `/v1/admin/orders/${orderId}/tracking/sync`),
     { idempotent: true, external: true },

@@ -574,6 +574,8 @@ export const fulfillments = pgTable('fulfillments', {
   carrier: text('carrier'),
   trackingNumber: text('tracking_number'),
   trackingUrl: text('tracking_url'),
+  /** The carrier's own booking id when cancel/label need more than the AWB (Shiprocket shipment id). */
+  carrierRef: text('carrier_ref'),
   deliverBy: date('deliver_by'),
   isLate: boolean('is_late').notNull().default(false),
   shippedAt: timestamp('shipped_at', { withTimezone: true }),
@@ -582,7 +584,7 @@ export const fulfillments = pgTable('fulfillments', {
 
 /**
  * A customer's request to send items back. Reverse logistics mirrors forward: once approved we
- * book a Delhivery reverse pickup and the waybill/tracking columns work exactly like fulfillments.
+ * book a reverse pickup with the store's carrier and the waybill/tracking columns work exactly like fulfillments.
  */
 export const returnRequests = pgTable('return_requests', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -600,6 +602,8 @@ export const returnRequests = pgTable('return_requests', {
   carrier: text('carrier'),
   waybill: text('waybill'),
   trackingUrl: text('tracking_url'),
+  /** The carrier's own booking id for the reverse leg (Shiprocket shipment id). */
+  carrierRef: text('carrier_ref'),
   /** Where the courier collects from — snapshot of the order's shipping address. */
   pickupAddress: jsonb('pickup_address'),
   staffNote: text('staff_note'),

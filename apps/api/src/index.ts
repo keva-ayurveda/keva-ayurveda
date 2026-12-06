@@ -213,7 +213,7 @@ app
   .listen({ port, host: '0.0.0.0' })
   .then(() => {
     app.log.info(`${brand.name} API listening on :${port}`);
-    // Poll Delhivery for in-flight shipments (no-op when the carrier isn't configured).
+    // Poll the carrier for in-flight shipments (no-op when no carrier is configured).
     startTrackingSync({
       info: (msg) => app.log.info(msg),
       error: (err) => app.log.error(err),

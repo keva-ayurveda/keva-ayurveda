@@ -1,6 +1,6 @@
 /**
  * Seller-of-record identity: who appears on the shipping label, the carrier manifest and the
- * GST invoice. Delhivery wants `seller_name`/`seller_gst_tin`/`seller_add` on every consignment,
+ * GST invoice. Carriers want the seller name, GSTIN and address on every consignment,
  * and refuses e-waybill-bearing shipments (>₹50,000) without a GSTIN. Stored under the `seller`
  * settings key so staff can edit it without a redeploy.
  */
