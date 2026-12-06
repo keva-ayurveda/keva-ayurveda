@@ -35,6 +35,8 @@ interface PostHogLike {
   reset: () => void;
   opt_in_capturing?: () => void;
   opt_out_capturing?: () => void;
+  has_opted_in_capturing?: () => boolean;
+  has_opted_out_capturing?: () => boolean;
 }
 
 /**
@@ -56,6 +58,18 @@ export const POSTHOG_PRIVACY_DEFAULTS = {
   session_recording: { maskAllInputs: true },
   person_profiles: 'identified_only',
   opt_out_capturing_by_default: true,
+} as const;
+
+/**
+ * `POSTHOG_PRIVACY_DEFAULTS` for a store that counts visitors without cookies until they accept
+ * (`initAnalytics({ posthogCookieless: true })`). With `cookieless_mode: 'on_reject'`, posthog-js
+ * uses cookies after `opt_in_capturing()` and counts cookieless after `opt_out_capturing()`, which
+ * `applyVendorConsent` calls for a visitor who hasn't accepted. It needs cookieless tracking
+ * switched on in the PostHog project, or those events are dropped.
+ */
+export const POSTHOG_COOKIELESS_DEFAULTS = {
+  ...POSTHOG_PRIVACY_DEFAULTS,
+  cookieless_mode: 'on_reject',
 } as const;
 
 const CURRENCY = 'INR';
@@ -95,6 +109,9 @@ let consent: ConsentState = { analytics: false, ads: false };
 
 /** Product names / handles / search terms reveal a medical condition. See initAnalytics. */
 let sensitiveCatalog = false;
+
+/** PostHog counts without cookies until the visitor accepts. See initAnalytics. */
+let posthogCookieless = false;
 
 /** Pathnames on which no Meta Pixel event fires at all (Pixel sends the page URL with every event). */
 let pixelExcludePaths: RegExp[] = [];
@@ -146,6 +163,17 @@ export interface AnalyticsOptions {
    * every event, so stripping parameters is not enough on a page whose URL names a condition.
    */
   pixelExcludePaths?: RegExp[];
+  /**
+   * Count PostHog events without cookies until the visitor accepts analytics, and after they
+   * decline. The app's loader must init posthog-js with `POSTHOG_COOKIELESS_DEFAULTS`, and the
+   * PostHog project must have cookieless tracking switched on (Settings → Web analytics).
+   *
+   * Before consent, PostHog stores nothing on the device and identifies the visitor only by a
+   * daily server-side hash, so pageviews and same-day funnels still work while cross-visit
+   * journeys and `identifyUser` wait for consent. GA4 and the Meta Pixel are unaffected and
+   * stay fully opt-in.
+   */
+  posthogCookieless?: boolean;
 }
 
 /**
@@ -154,6 +182,7 @@ export interface AnalyticsOptions {
  */
 export function initAnalytics(opts: AnalyticsOptions = {}): void {
   sensitiveCatalog = opts.sensitiveCatalog ?? false;
+  posthogCookieless = opts.posthogCookieless ?? false;
   pixelExcludePaths = opts.pixelExcludePaths ?? [];
   const d = opts.defaultConsent ?? 'denied';
   consent = typeof d === 'string' ? { analytics: d === 'granted', ads: d === 'granted' } : { ...d };
@@ -176,7 +205,7 @@ export function setConsent(next: Partial<ConsentState>): void {
     pixelQueue.length = 0;
     stopWaiting();
   }
-  if (!consent.analytics) posthogQueue.length = 0;
+  if (!consent.analytics && !posthogCookieless) posthogQueue.length = 0;
   applyVendorConsent();
 }
 
@@ -187,9 +216,26 @@ export function getConsent(): ConsentState {
 /** Tell the vendor SDKs themselves, so their own automatic calls (PageView, $pageview) stop too. */
 function applyVendorConsent(): void {
   global<Fn>('fbq')?.('consent', consent.ads ? 'grant' : 'revoke');
+  applyPostHogConsent();
+}
+
+/**
+ * Tell posthog-js the current analytics choice. Only on a change: `opt_in_capturing()` sends a
+ * `$opt_in` event, and the banner replays the stored choice on every page load. With
+ * `cookieless_mode: 'on_reject'` (POSTHOG_COOKIELESS_DEFAULTS), opting out does not stop PostHog:
+ * it switches it to counting without cookies.
+ *
+ * The loader calls this before sending its first queued `$pageview`, so that pageview already
+ * goes out under the visitor's choice.
+ */
+export function applyPostHogConsent(): void {
   const ph = global<PostHogLike>('posthog');
-  if (consent.analytics) ph?.opt_in_capturing?.();
-  else ph?.opt_out_capturing?.();
+  if (!ph) return;
+  if (consent.analytics) {
+    if (!ph.has_opted_in_capturing?.()) ph.opt_in_capturing?.();
+  } else if (!ph.has_opted_out_capturing?.()) {
+    ph.opt_out_capturing?.();
+  }
 }
 
 /** @deprecated Use setConsent({ analytics: true, ads: true }). */
@@ -472,7 +518,7 @@ export function markPostHogUnavailable(): void {
 }
 
 function trackPostHog(event: string, params: Params = {}): void {
-  if (!consent.analytics) return;
+  if (!consent.analytics && !posthogCookieless) return;
   if (typeof window === 'undefined') return;
   /**
    * Deferred by one task so the route's own `$pageview` is captured first.
@@ -919,6 +965,39 @@ export const engagement = {
 
   authFailed(p: { method: 'email_otp' | 'phone_otp' | 'google'; stage: 'send' | 'verify' | 'oauth'; reason: string }): void {
     trackPostHog('auth_failed', { method: p.method, stage: p.stage, reason: p.reason });
+  },
+
+  /**
+   * A tap on a WhatsApp, phone or email link: for a clinic or a store that sells on chat, often
+   * the conversion itself. `placement` says where on the page it sat (header, footer, a section).
+   * PostHog only: the link's target (a phone number, a pre-filled message) is never sent.
+   */
+  contactClicked(p: { channel: 'whatsapp' | 'phone' | 'email'; placement: string }): void {
+    trackPostHog('contact_clicked', { channel: p.channel, placement: p.placement });
+  },
+
+  /**
+   * Appointment funnel: form opened → first field touched → request sent. What the visitor types
+   * (name, phone, the condition they want treated) never leaves the browser; only the clinic
+   * location and how the request went out do.
+   */
+  appointmentFormOpened(p: { placement: string }): void {
+    trackPostHog('appointment_form_opened', { placement: p.placement });
+  },
+
+  appointmentFormStarted(p: { form: string }): void {
+    trackPostHog('appointment_form_started', { form: p.form });
+  },
+
+  /** `via: 'website'` = saved to Appointments; `'whatsapp'` = handed to WhatsApp pre-filled. */
+  appointmentRequested(p: { via: 'website' | 'whatsapp'; form: string; location?: string }): void {
+    trackGA4('generate_lead', { method: p.via });
+    trackPixel('Lead', {});
+    trackPostHog('appointment_requested', { via: p.via, form: p.form, ...(p.location ? { location: p.location.slice(0, 80) } : {}) });
+  },
+
+  appointmentRequestFailed(p: { reason: 'invalid' | 'unavailable'; form: string }): void {
+    trackPostHog('appointment_request_failed', { reason: p.reason, form: p.form });
   },
 
   signedIn(p: { method: string; isNewUser?: boolean }): void {
