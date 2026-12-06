@@ -43,6 +43,13 @@
       "when": 1796503933762,
       "tag": "0005_otp_channel",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796535983698,
+      "tag": "0006_whatsapp_opt_outs",
+      "breakpoints": true
     }
   ]
 }

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Banknote, Info, Percent, Store, Truck, Undo2 } from 'lucide-react';
 import { useFeatureFlags, useSaveSettings, useSettings } from '../lib/queries';
 import { FeatureFlagsCard } from '../components/FeatureFlagsCard';
+import { WhatsAppEventsCard } from '../components/WhatsAppEventsCard';
 import { useAuth } from '../lib/auth';
 import type { SellerIdentity } from '../lib/api';
 import { BlockSkeleton } from '../components/Skeleton';
@@ -151,6 +152,7 @@ export default function Settings() {
       )}
 
       <FeatureFlagsCard canEdit={canEditPayment} />
+      <WhatsAppEventsCard canEdit={canEdit} />
 
       <fieldset disabled={!canEdit || saving} style={{ border: 'none', padding: 0, margin: 0 }}>
         <form id="settings-form" onSubmit={save}>

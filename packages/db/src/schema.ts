@@ -852,6 +852,19 @@ export const otpChannel = pgTable('otp_channel', {
   lastMessageIdx: index('otp_channel_last_message_idx').on(t.lastMessageId),
 }));
 
+/**
+ * Phones that replied STOP to WhatsApp updates. Keyed by phone, not customer, because most buyers
+ * check out as guests and have no profile to flag. A START reply deletes the row. API-only (RLS on,
+ * no policy). Order updates check it before every send.
+ */
+export const whatsappOptOuts = pgTable('whatsapp_opt_outs', {
+  /** Normalized: digits with country code, no "+" (lib/phone.ts). */
+  phone: text('phone').primaryKey(),
+  optedOutAt: timestamp('opted_out_at', { withTimezone: true }).notNull().defaultNow(),
+  /** Where the opt-out came from, e.g. 'whatsapp_keyword'. */
+  source: text('source'),
+});
+
 export const shippingRates = pgTable('shipping_rates', {
   id: uuid('id').primaryKey().defaultRandom(),
   name: text('name').notNull(),

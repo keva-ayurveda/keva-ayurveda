@@ -7,7 +7,9 @@ import { razorpay } from '../lib/razorpay';
 import { confirmOrderPaid } from '../lib/orders';
 import { whatsappAppSecret } from '../lib/whatsapp';
 import {
+  OPT_IN_KEYWORDS,
   OPT_OUT_KEYWORDS,
+  applyOptIn,
   applyOptOut,
   applyStatusCallback,
   recordCodResponse,
@@ -292,6 +294,13 @@ export async function whatsappWebhookRoutes(app: FastifyInstance) {
             if (OPT_OUT_KEYWORDS.includes(normalized)) {
               const applied = await applyOptOut(from);
               req.log.info({ from: maskPhone(from), applied }, 'whatsapp opt-out received');
+              continue;
+            }
+
+            // START undoes a STOP for this phone (guest or account).
+            if (OPT_IN_KEYWORDS.includes(normalized)) {
+              const applied = await applyOptIn(from);
+              req.log.info({ from: maskPhone(from), applied }, 'whatsapp opt-in received');
               continue;
             }
 
