@@ -211,6 +211,148 @@ export function useEmailOtp({ getSupabase, resendSeconds = 60, codeLength = 6, o
   };
 }
 
+export interface PhoneOtpOptions {
+  getSupabase: GetSupabase;
+  /** Asks the API to send this phone's next code by SMS (`api.auth.otpChannel`). Omit when SMS isn't set up. */
+  requestSms?: (phoneE164: string) => Promise<unknown>;
+  /** Country calling code without "+". India only today, so the number is validated as an Indian mobile. */
+  countryCode?: string;
+  resendSeconds?: number;
+  codeLength?: number;
+  onSignedIn: () => void;
+}
+
+/**
+ * Passwordless phone sign-in. Supabase generates the code and our Send SMS hook delivers it: on
+ * WhatsApp when the store has that on, else by SMS (see docs/auth-otp.md). Sign-in IS signup.
+ * `sendBySms()` is the "Didn't get it? Send by SMS" escape hatch: it asks the API to route this
+ * phone's codes to SMS, then requests a new one.
+ */
+export function usePhoneOtp({
+  getSupabase,
+  requestSms,
+  countryCode = '91',
+  resendSeconds = 60,
+  codeLength = 6,
+  onSignedIn,
+}: PhoneOtpOptions) {
+  const [step, setStep] = useState<'identify' | 'verify'>('identify');
+  /** National number as typed, digits only. */
+  const [phone, setPhoneRaw] = useState('');
+  const [sentTo, setSentTo] = useState('');
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [resendIn, setResendIn] = useState(0);
+  const [viaSms, setViaSms] = useState(false);
+  const attempted = useRef('');
+
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const t = setTimeout(() => setResendIn((n) => n - 1), 1000);
+    return () => clearTimeout(t);
+  }, [resendIn]);
+
+  const phoneValid = countryCode === '91' ? /^[6-9]\d{9}$/.test(phone) : /^\d{6,14}$/.test(phone);
+  const e164 = `+${countryCode}${phone}`;
+
+  const sendCode = useCallback(
+    async (opts: { resend?: boolean; sms?: boolean } = {}) => {
+      const to = opts.resend ? sentTo : e164;
+      setBusy(true);
+      setError('');
+      setNotice('');
+      try {
+        if (opts.sms && requestSms) await requestSms(to);
+        const supabase = await getSupabase();
+        const { error: e } = await supabase.auth.signInWithOtp({ phone: to, options: { shouldCreateUser: true } });
+        if (e) throw e;
+        engagement.authCodeRequested({ method: 'phone_otp', resend: opts.resend, ...(opts.sms ? { channel: 'sms' as const } : {}) });
+        setSentTo(to);
+        setStep('verify');
+        setResendIn(resendSeconds);
+        setCode('');
+        attempted.current = '';
+        if (opts.sms) {
+          setViaSms(true);
+          setNotice('New code sent by SMS.');
+        } else if (opts.resend) setNotice('New code sent.');
+      } catch (err) {
+        engagement.authFailed({ method: 'phone_otp', stage: 'send', reason: authReason(err) });
+        setError(authErrorMessage(err));
+      } finally {
+        setBusy(false);
+      }
+    },
+    [e164, sentTo, getSupabase, requestSms, resendSeconds],
+  );
+
+  const verify = useCallback(
+    async (token: string) => {
+      setBusy(true);
+      setError('');
+      setNotice('');
+      try {
+        const supabase = await getSupabase();
+        const { error: e } = await supabase.auth.verifyOtp({ phone: sentTo, token, type: 'sms' });
+        if (e) throw e;
+        onSignedIn();
+      } catch (err) {
+        engagement.authFailed({ method: 'phone_otp', stage: 'verify', reason: authReason(err) });
+        setError(authErrorMessage(err));
+        setCode('');
+        attempted.current = '';
+      } finally {
+        setBusy(false);
+      }
+    },
+    [sentTo, getSupabase, onSignedIn],
+  );
+
+  useEffect(() => {
+    if (step !== 'verify' || busy) return;
+    if (code.length !== codeLength || attempted.current === code) return;
+    attempted.current = code;
+    void verify(code);
+  }, [code, step, busy, codeLength, verify]);
+
+  const restart = useCallback(() => {
+    setStep('identify');
+    setCode('');
+    setError('');
+    setNotice('');
+    setViaSms(false);
+  }, []);
+
+  return {
+    step,
+    phone,
+    /** Keeps digits only, drops a leading +91/0, and caps the length. */
+    setPhone: (v: string) => {
+      let d = v.replace(/\D/g, '');
+      if (countryCode === '91' && d.length > 10) d = d.replace(/^(91|0)/, '');
+      setPhoneRaw(d.slice(0, countryCode === '91' ? 10 : 14));
+    },
+    phoneValid,
+    sentTo,
+    code,
+    setCode: (v: string) => setCode(v.replace(/\D/g, '').slice(0, codeLength)),
+    busy,
+    error,
+    notice,
+    resendIn,
+    /** True once the shopper switched to SMS, so the UI stops saying "on WhatsApp". */
+    viaSms,
+    canSendBySms: !!requestSms && !viaSms,
+    sendCode,
+    resend: () => sendCode({ resend: true }),
+    sendBySms: () => sendCode({ resend: true, sms: true }),
+    verify,
+    restart,
+  };
+}
+
 /** Start Google OAuth. `callbackPath` is the storefront route that exchanges the code (e.g. "/auth/callback"). */
 export async function signInWithGoogle(
   getSupabase: GetSupabase,

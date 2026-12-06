@@ -4,6 +4,9 @@ import { useOrder, useOrderAction } from '../lib/queries';
 import { api } from '../lib/api';
 import { payBadge } from './Orders';
 import { DetailSkeleton } from '../components/Skeleton';
+import BackLink from '../components/BackLink';
+import { deliveryBadge, statusLabel } from '../lib/status';
+import { History, Package, Settings2, Truck, Undo2, UserRound, Wallet } from 'lucide-react';
 import OrderNotifications from '../components/OrderNotifications';
 import { BRAND_NAME } from '../lib/brand';
 
@@ -55,6 +58,17 @@ function errorCode(e: unknown): string | null {
   }
 }
 
+/**
+ * Why the API refuses to ship an order yet (409 from the fulfilment routes, and `fulfilmentHold`
+ * on the order), as sentences. docs/store-operations.md §1 and §4.
+ */
+const HOLD_MESSAGES: Record<string, string> = {
+  stock_shortfall:
+    'Held: some units were not in stock when this order was paid (after its reservation had expired). Receive stock, then choose Reserve again, or cancel and refund the order.',
+  prescription_pending: 'Held: its prescription has not been approved yet (Prescriptions page).',
+  prescription_rejected: 'Held: its prescription was rejected. Cancel and refund the order.',
+};
+
 export default function OrderDetail() {
   const { id } = useParams();
   const { data: order, error: loadError } = useOrder(id);
@@ -75,6 +89,24 @@ export default function OrderDetail() {
       await orderAction.mutateAsync({ action, body });
       setOk(done);
     } catch (e) {
+      const code = errorCode(e);
+      setErr((code && HOLD_MESSAGES[code]) || String(e));
+    }
+  }
+
+  /** After restocking: reserve the units a late payment was short of, so the order can ship. */
+  async function reserveShortfall() {
+    setErr('');
+    setOk('');
+    try {
+      const res = (await orderAction.mutateAsync({ action: 'stock-shortfall/reserve', body: {} })) as {
+        reserved: number;
+        short: number;
+      };
+      if (res.short === 0) setOk('Every unit is reserved again. The order can ship.');
+      else if (res.reserved > 0) setOk(`${res.reserved} reserved again; ${res.short} still not in stock.`);
+      else setErr(`Still not in stock: ${res.short} unit${res.short === 1 ? '' : 's'}. Receive stock first.`);
+    } catch (e) {
       setErr(String(e));
     }
   }
@@ -93,7 +125,7 @@ export default function OrderDetail() {
     } catch (e) {
       const code = errorCode(e);
       if (code === 'skipped') {
-        setErr(`${label} was not sent. The customer has opted out, has no usable phone number, or is outside the test-recipient allowlist.`);
+        setErr(`${label} was not sent. The customer has opted out, has no usable phone number, or is outside the test-recipient allowlist. The WhatsApp updates card shows which.`);
       } else if (code === 'not_configured') {
         setErr('WhatsApp is not configured on this environment.');
       } else if (code === 'failed') {
@@ -121,7 +153,7 @@ export default function OrderDetail() {
       } else if (code === 'delhivery_not_configured') {
         setErr('Delhivery is not configured — set the API token and pickup location.');
       } else {
-        setErr(String(e));
+        setErr((code && HOLD_MESSAGES[code]) || String(e));
       }
     }
   }
@@ -208,7 +240,10 @@ export default function OrderDetail() {
     return (
       <>
         <div className="topbar">
-          <h1>Order</h1>
+          <div className="topbar-title">
+            <BackLink to="/orders" label="Orders" />
+            <h1>Order</h1>
+          </div>
         </div>
         {loadError ? (
           <div className="err">{String(loadError)}</div>
@@ -230,29 +265,49 @@ export default function OrderDetail() {
   const hasDelhiveryShipment = (order.fulfillments ?? []).some(
     (f: any) => f.carrier === 'Delhivery' && f.trackingNumber,
   );
+  const hold: { error: string; units: number } | null = order.fulfilmentHold ?? null;
+  const shortUnits = (order.items ?? []).reduce((s: number, i: any) => s + (i.stockShortQty ?? 0), 0);
 
   return (
     <>
       <div className="topbar">
-        <h1>
-          {order.orderNumber}{' '}
-          <span className={`badge ${payBadge(order.paymentStatus)}`}>
-            {String(order.paymentStatus).replace(/_/g, ' ')}
-          </span>{' '}
-          <span className="badge draft">{String(order.deliveryStatus).replace(/_/g, ' ')}</span>
-        </h1>
-        <Link className="btn btn-ghost" to="/orders">
-          ← Orders
-        </Link>
+        <div className="topbar-title">
+          <BackLink to="/orders" label="Orders" />
+          <h1>
+            {order.orderNumber}
+            <span className={`badge ${payBadge(order.paymentStatus)}`}>
+              {statusLabel(String(order.paymentStatus))}
+            </span>
+            <span className={`badge ${deliveryBadge(String(order.deliveryStatus))}`}>
+              {statusLabel(String(order.deliveryStatus))}
+            </span>
+          </h1>
+        </div>
       </div>
 
       {err && <div className="err">{err}</div>}
       {ok && <div className="ok">{ok}</div>}
+      {hold && order.status === 'open' && (
+        <div className="dup-note" role="status" style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+          <span style={{ flex: '1 1 320px' }}>
+            {HOLD_MESSAGES[hold.error] ?? `Held: ${hold.error}`}
+            {hold.error === 'stock_shortfall' && ` ${hold.units} unit${hold.units === 1 ? '' : 's'} short.`}
+          </span>
+          {shortUnits > 0 && (
+            <button className="btn btn-sm" disabled={busy} onClick={reserveShortfall}>
+              Reserve again
+            </button>
+          )}
+        </div>
+      )}
 
       <div className="detail-grid">
         <div>
           <div className="card" style={{ padding: 20, marginBottom: 16 }}>
-            <h3 style={{ marginTop: 0 }}>Items</h3>
+            <h3 className="sec-title" style={{ marginTop: 0 }}>
+              <Package className="sec-ico" size={18} aria-hidden="true" />
+              Items
+            </h3>
             <table>
               <tbody>
                 {order.items.map((i: any) => (
@@ -265,8 +320,11 @@ export default function OrderDetail() {
                         </div>
                       </div>
                     </td>
-                    <td className="tabular">{i.quantity}×</td>
-                    <td className="tabular">{inr(i.totalAmount)}</td>
+                    <td className="num">
+                      × {i.quantity}
+                      {i.stockShortQty > 0 && <div className="stock-out">{i.stockShortQty} not in stock</div>}
+                    </td>
+                    <td className="num">{inr(i.totalAmount)}</td>
                   </tr>
                 ))}
                 <tr>
@@ -281,7 +339,7 @@ export default function OrderDetail() {
                     </div>
                   </td>
                   <td />
-                  <td className="tabular">
+                  <td className="num">
                     <b>{inr(order.totalAmount)}</b>
                   </td>
                 </tr>
@@ -290,7 +348,10 @@ export default function OrderDetail() {
           </div>
 
           <div className="card" style={{ padding: 20 }}>
-            <h3 style={{ marginTop: 0 }}>Timeline</h3>
+            <h3 className="sec-title" style={{ marginTop: 0 }}>
+              <History className="sec-ico" size={18} aria-hidden="true" />
+              Timeline
+            </h3>
             <ul className="events">
               {order.events.map((e: any) => (
                 <li key={e.id}>
@@ -311,7 +372,10 @@ export default function OrderDetail() {
 
         <div>
           <div className="card" style={{ padding: 20, marginBottom: 16 }}>
-            <h3 style={{ marginTop: 0 }}>Customer</h3>
+            <h3 className="sec-title" style={{ marginTop: 0 }}>
+              <UserRound className="sec-ico" size={18} aria-hidden="true" />
+              Customer
+            </h3>
             <p className="muted" style={{ margin: 0 }}>
               {addr.name}
               <br />
@@ -340,7 +404,10 @@ export default function OrderDetail() {
 
           {canFulfil && (
             <div className="card" style={{ padding: 20, marginBottom: 16 }}>
-              <h3 style={{ marginTop: 0 }}>Fulfil</h3>
+              <h3 className="sec-title" style={{ marginTop: 0 }}>
+              <Truck className="sec-ico" size={18} aria-hidden="true" />
+              Fulfil
+            </h3>
               <button className="btn btn-primary" disabled={busy} onClick={bookDelhivery}>
                 Auto-book with Delhivery
               </button>
@@ -394,7 +461,10 @@ export default function OrderDetail() {
 
           {(order.returns ?? []).length > 0 && (
             <div className="card" style={{ padding: 20, marginBottom: 16 }}>
-              <h3 style={{ marginTop: 0 }}>Returns</h3>
+              <h3 className="sec-title" style={{ marginTop: 0 }}>
+              <Undo2 className="sec-ico" size={18} aria-hidden="true" />
+              Returns
+            </h3>
               {(order.returns as any[]).map((r) => (
                 <p key={r.id} style={{ margin: '0 0 8px' }}>
                   <Link to={`/returns/${r.id}`}>
@@ -407,7 +477,10 @@ export default function OrderDetail() {
           )}
 
           <div className="card" style={{ padding: 20, marginBottom: 16 }}>
-            <h3 style={{ marginTop: 0 }}>Actions</h3>
+            <h3 className="sec-title" style={{ marginTop: 0 }}>
+              <Settings2 className="sec-ico" size={18} aria-hidden="true" />
+              Actions
+            </h3>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               {hasDelhiveryShipment && (
                 <>
@@ -462,12 +535,20 @@ export default function OrderDetail() {
                   Cancel order
                 </button>
               )}
+              {!hasDelhiveryShipment && !canDeliver && !canCancel && (
+                <p className="muted" style={{ margin: 0 }}>
+                  Nothing to do for an order in this state.
+                </p>
+              )}
             </div>
           </div>
 
           {canRefund && (
             <div className="card" style={{ padding: 20 }}>
-              <h3 style={{ marginTop: 0 }}>Refund (owner/manager)</h3>
+              <h3 className="sec-title" style={{ marginTop: 0 }}>
+                <Wallet className="sec-ico" size={18} aria-hidden="true" />
+                Refund (owner/manager)
+              </h3>
               <div className="row">
                 <div className="field">
                   <label>Amount ₹</label>

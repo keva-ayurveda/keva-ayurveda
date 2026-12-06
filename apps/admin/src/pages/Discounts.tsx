@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import { BadgePercent, Plus, X } from 'lucide-react';
+import { TableCardSkeleton } from '../components/Skeleton';
+import EmptyState from '../components/EmptyState';
 import { useDiscounts, useSaveDiscount, useToggleDiscount, type Discount } from '../lib/queries';
 
 function valueLabel(d: Discount): string {
@@ -49,7 +52,7 @@ const badgeClass: Record<ReturnType<typeof effState>, string> = {
 };
 
 export default function Discounts() {
-  const { data: items = [], error: loadError } = useDiscounts();
+  const { data: items = [], isLoading: loading, error: loadError } = useDiscounts();
   const saveDiscount = useSaveDiscount();
   const toggleDiscount = useToggleDiscount();
   const [err, setErr] = useState('');
@@ -147,10 +150,15 @@ export default function Discounts() {
           className="btn btn-primary"
           onClick={() => (showForm ? setShowForm(false) : openNew())}
         >
-          {showForm ? 'Close' : '+ New discount'}
+          {showForm ? <X size={16} aria-hidden="true" /> : <Plus size={16} aria-hidden="true" />}
+          {showForm ? 'Close' : 'New discount'}
         </button>
       </div>
-      {(err || loadError) && <div className="err">{err || String(loadError)}</div>}
+      {(err || loadError) && (
+        <div className="err" role="alert">
+          {err || String(loadError)}
+        </div>
+      )}
 
       {showForm && (
         <form className="card" style={{ padding: 20, marginBottom: 16 }} onSubmit={submit}>
@@ -282,65 +290,96 @@ export default function Discounts() {
         </form>
       )}
 
-      <div className="card">
-        <table>
-          <thead>
-            <tr>
-              <th>Discount</th>
-              <th>Code</th>
-              <th>Value</th>
-              <th>Rules</th>
-              <th>Active dates</th>
-              <th>Used</th>
-              <th>Status</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((d) => {
-              const state = effState(d);
-              return (
-                <tr key={d.id}>
-                  <td>{d.title}</td>
-                  <td>{d.code ?? <span className="muted">automatic</span>}</td>
-                  <td>{valueLabel(d)}</td>
-                  <td className="muted">
-                    {[
-                      d.prepaidOnly && 'prepaid only',
-                      d.minSubtotalAmount && `min ₹${Math.round(d.minSubtotalAmount / 100)}`,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ') || '—'}
-                  </td>
-                  <td className="muted">
-                    {d.startsAt || d.endsAt ? (
-                      <>
-                        {fmtIst(d.startsAt) ?? 'now'} → {fmtIst(d.endsAt) ?? '∞'}
-                      </>
-                    ) : (
-                      'always'
-                    )}
-                  </td>
-                  <td className="tabular">{d.usedCount}</td>
-                  <td>
-                    <span className={`badge ${badgeClass[state]}`}>{state}</span>
-                  </td>
-                  <td>
-                    <div className="row-actions">
-                      <button className="btn btn-ghost btn-sm" onClick={() => openEdit(d)}>
-                        Edit
-                      </button>
-                      <button className="btn btn-ghost btn-sm" onClick={() => void toggle(d)}>
-                        {d.isActive ? 'Disable' : 'Enable'}
-                      </button>
-                    </div>
-                  </td>
+      {loading ? (
+        <TableCardSkeleton
+          headers={['Discount', 'Code', 'Value', 'Rules', 'Active dates', 'Used', 'Status', '']}
+          rows={4}
+        />
+      ) : items.length === 0 ? (
+        !loadError &&
+        !showForm && (
+          <EmptyState
+            card
+            icon={BadgePercent}
+            title="No discounts yet"
+            action={
+              <button type="button" className="btn btn-primary" onClick={openNew}>
+                <Plus size={16} aria-hidden="true" />
+                Create a discount
+              </button>
+            }
+          >
+            Codes customers type at checkout, or automatic offers such as free shipping or a prepaid
+            discount.
+          </EmptyState>
+        )
+      ) : (
+        <div className="card">
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Discount</th>
+                  <th>Code</th>
+                  <th>Value</th>
+                  <th>Rules</th>
+                  <th>Active dates</th>
+                  <th className="num">Used</th>
+                  <th>Status</th>
+                  <th />
                 </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+              </thead>
+              <tbody>
+                {items.map((d) => {
+                  const state = effState(d);
+                  return (
+                    <tr key={d.id}>
+                      <td>
+                        <span className="row-title">{d.title}</span>
+                      </td>
+                      <td>{d.code ?? <span className="muted">automatic</span>}</td>
+                      <td>{valueLabel(d)}</td>
+                      <td className="muted">
+                        {[
+                          d.prepaidOnly && 'prepaid only',
+                          d.minSubtotalAmount && `min ₹${Math.round(d.minSubtotalAmount / 100)}`,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ') || '—'}
+                      </td>
+                      <td className="muted">
+                        {d.startsAt || d.endsAt ? (
+                          <>
+                            {fmtIst(d.startsAt) ?? 'now'} → {fmtIst(d.endsAt) ?? '∞'}
+                          </>
+                        ) : (
+                          'always'
+                        )}
+                      </td>
+                      <td className="num">{d.usedCount}</td>
+                      <td>
+                        <span className={`badge ${badgeClass[state]}`}>
+                          {state === 'off' ? 'Disabled' : state}
+                        </span>
+                      </td>
+                      <td>
+                        <div className="row-actions">
+                          <button className="btn btn-ghost btn-sm" onClick={() => openEdit(d)}>
+                            Edit
+                          </button>
+                          <button className="btn btn-ghost btn-sm" onClick={() => void toggle(d)}>
+                            {d.isActive ? 'Disable' : 'Enable'}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
     </>
   );
 }

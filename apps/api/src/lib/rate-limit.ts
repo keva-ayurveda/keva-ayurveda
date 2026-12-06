@@ -44,6 +44,34 @@ const CHECKOUT_LIMIT: RateLimitOptions = { max: 10, timeWindow: '1 minute', keyG
 const ADMIN_MUTATION_LIMIT: RateLimitOptions = { max: 120, timeWindow: '1 minute', keyGenerator: staffKey };
 
 /**
+ * Return-photo upload URLs (routes/orders.ts, set on the route as `config.rateLimit`): per
+ * verified customer. Each URL lets one file into private storage, so this is the brake on using
+ * the bucket as free hosting — a return takes at most 5 photos; 20 leaves room for retries.
+ */
+export const RETURN_PHOTO_UPLOAD_LIMIT: RateLimitOptions = {
+  max: 20,
+  timeWindow: '10 minutes',
+  keyGenerator: async (req) => {
+    const userId = await getUserId(req).catch(() => null);
+    return userId ? `return-photo:${userId}` : `ip:${req.ip}`;
+  },
+};
+
+/**
+ * Prescription upload URL and registration (routes/prescriptions.ts, set on each route as
+ * `config.rateLimit`): per verified customer. An order needs one prescription; 10 leaves room for
+ * a retaken photo or two without letting the private bucket become free hosting.
+ */
+export const PRESCRIPTION_UPLOAD_LIMIT: RateLimitOptions = {
+  max: 10,
+  timeWindow: '10 minutes',
+  keyGenerator: async (req) => {
+    const userId = await getUserId(req).catch(() => null);
+    return userId ? `prescription:${userId}` : `ip:${req.ip}`;
+  },
+};
+
+/**
  * Cart tokens are minted freely, so a per-cart key alone could be dodged by rotating carts. This
  * per-IP ceiling across both checkout steps closes that, set high enough (3× the per-shopper limit)
  * that a shared carrier address still has room for several real shoppers at once.

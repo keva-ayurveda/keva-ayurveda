@@ -87,20 +87,30 @@ export const TYPE_META: Record<ActivityType, { label: string; icon: ReactNode }>
       </>,
     ),
   },
+  appointment_requested: {
+    label: 'Appointments',
+    icon: icon(
+      <>
+        <rect x="3" y="4" width="18" height="18" rx="2" />
+        <path d="M16 2v4M8 2v4M3 10h18" />
+        <path d="m9 16 2 2 4-4" />
+      </>,
+    ),
+  },
 };
 
 /** Events that report something going wrong, whoever is or isn't expected to act on them. */
 const ALWAYS_DANGER: ActivityType[] = ['order_cancelled', 'message_failed'];
 
 /**
- * Icon tone is a state, not a category: amber means this one is still open (an order to pack, a
- * review awaiting moderation, a return nobody has decided on), red means it went wrong, grey
- * means it is only history. Colouring by type instead would give all seven a hue of their own
+ * Icon tone is a state, not a category: amber (`--warning`) means this one is still open (an
+ * order to pack, a review awaiting moderation, a return nobody has decided on), red means it went
+ * wrong, grey means it is only history. Colouring by type instead would give all seven a hue of their own
  * and turn the feed into decoration — you could no longer see what still wants you.
  */
-function toneOf(n: AdminNotification): 'accent' | 'danger' | 'neutral' {
+function toneOf(n: AdminNotification): 'attention' | 'danger' | 'neutral' {
   if (ALWAYS_DANGER.includes(n.type)) return 'danger';
-  return n.attention ? 'accent' : 'neutral';
+  return n.attention ? 'attention' : 'neutral';
 }
 
 const MINUTE = 60_000;

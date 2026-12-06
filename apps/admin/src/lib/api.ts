@@ -55,6 +55,12 @@ export interface AdminVariant {
   breadthCm: number | null;
   heightCm: number | null;
   hsnCode: string | null;
+  /** Paise per unit, for stock value and margin. Never shown to customers. */
+  costAmount: number | null;
+  /** Null uses the store's inventory setting. */
+  lowStockThreshold: number | null;
+  /** Stock held in lots with expiry dates; change it on the inventory page while units are on hand. */
+  trackBatches: boolean;
 }
 
 export interface MetafieldDef {
@@ -73,7 +79,13 @@ export interface ProductOptions {
   vendors: string[];
   tags: string[];
   metafields: MetafieldDef[];
-  defaults: { productType: string; weightGrams: number; parcelCm: [number, number, number] };
+  defaults: {
+    productType: string;
+    weightGrams: number;
+    parcelCm: [number, number, number];
+    /** New variants start batch-tracked. */
+    trackBatches?: boolean;
+  };
 }
 
 export interface AdminCollection {
@@ -150,6 +162,15 @@ export interface SellerIdentity {
   returnCity: string;
   returnState: string;
   returnPincode: string;
+}
+
+/** A store-wide feature switch (Settings → Features). Declared by the API; owners flip them. */
+export interface FeatureFlag {
+  key: string;
+  label: string;
+  description: string;
+  enabled: boolean;
+  updatedAt: string | null;
 }
 
 export interface AdminSettings {
@@ -260,6 +281,10 @@ export interface AdminProductDetail {
   metafields?: Record<string, string[]>;
   /** Product images grouped by colour. */
   media?: MediaItem[];
+  /** GST in basis points (1800 = 18%); null uses the store rate. */
+  taxRateBps: number | null;
+  /** Prescription-only; checkout enforces it only when the store's prescription checks are on. */
+  rxRequired: boolean;
 }
 
 export type ReviewStatus = 'pending' | 'approved' | 'rejected';
@@ -289,6 +314,63 @@ export interface ReviewCounts {
   rejected: number;
 }
 
+export type AppointmentStatus = 'new' | 'confirmed' | 'completed' | 'no_show' | 'cancelled';
+export type AppointmentKind = 'appointment' | 'enquiry' | 'callback';
+
+/** One line of `answers._notifications`: what the customer was sent about this appointment. */
+export interface AppointmentNotificationEntry {
+  key: string;
+  kind: 'confirmation' | 'reminder';
+  channel: 'session' | 'template' | 'none';
+  outcome: 'queued' | 'sent' | 'skipped' | 'failed' | 'sending';
+  reason?: string;
+  at: string;
+}
+
+/** A booking, enquiry or call-back request from the WhatsApp menu or the website form. */
+export interface AdminAppointment {
+  id: string;
+  kind: AppointmentKind;
+  source: 'whatsapp' | 'website';
+  status: AppointmentStatus;
+  name: string | null;
+  phone: string | null;
+  email: string | null;
+  waUserId: string | null;
+  /** YYYY-MM-DD the customer asked for. */
+  preferredDate: string | null;
+  location: string | null;
+  topic: string | null;
+  heardFrom: string | null;
+  /**
+   * WhatsApp menu answers by answer key ({ id, title }), plus `_notifications`. Can describe a
+   * health concern: shown to staff only.
+   */
+  answers: Record<string, unknown> | null;
+  /** ISO, set once confirmed. */
+  confirmedFor: string | null;
+  assignedTo: string | null;
+  note: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AppointmentUpdate {
+  status?: AppointmentStatus;
+  confirmedFor?: string | null;
+  location?: string | null;
+  note?: string | null;
+  assignedTo?: string | null;
+}
+
+/** PATCH result. `notified` is present when the change should have told the customer. */
+export interface AppointmentUpdateResult {
+  appointment: AdminAppointment;
+  notified?: boolean;
+  channel?: 'session' | 'template';
+  reason?: string;
+}
+
 export type ActivityType =
   | 'order_placed'
   | 'order_cancelled'
@@ -296,7 +378,8 @@ export type ActivityType =
   | 'review_submitted'
   | 'customer_signup'
   | 'newsletter_signup'
-  | 'message_failed';
+  | 'message_failed'
+  | 'appointment_requested';
 
 /**
  * One entry in the admin activity feed. Assembled server-side from the store's own tables, so

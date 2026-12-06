@@ -32,6 +32,27 @@ test('every /v1/admin route declares a permission that exists in the map', async
   assert.deepEqual(missing, []);
 });
 
+test('compliance and shortfall routes declare the permission the contract gives them', async () => {
+  const routes = await collectAdminRoutes();
+  const permissionOf = (method: string, url: string) => routes.find((r) => r.method === method && r.url === url)?.permission;
+  // The prescription gate is an owner decision, like the tax settings (store-operations §4).
+  assert.equal(permissionOf('PUT', '/v1/admin/prescriptions/settings'), 'settings.payment');
+  assert.equal(permissionOf('GET', '/v1/admin/prescriptions/settings'), 'settings.read');
+  // Reserving a late payment's missing units again is part of getting the order shipped (§1).
+  assert.equal(permissionOf('POST', '/v1/admin/orders/:id/stock-shortfall/reserve'), 'order.ship');
+  // Which WhatsApp order updates send: owners and managers, like the returns policy.
+  assert.equal(permissionOf('GET', '/v1/admin/whatsapp/order-events'), 'settings.read');
+  assert.equal(permissionOf('PUT', '/v1/admin/whatsapp/order-events'), 'settings.manage');
+  // Appointments: every role reads (to call customers back); owners and managers confirm and close.
+  assert.equal(permissionOf('GET', '/v1/admin/appointments'), 'appointment.read');
+  assert.equal(permissionOf('PATCH', '/v1/admin/appointments/:id'), 'appointment.manage');
+  // The WhatsApp menu and reminder settings: read by all, changed by owners and managers.
+  assert.equal(permissionOf('GET', '/v1/admin/whatsapp-bot/flow'), 'settings.read');
+  assert.equal(permissionOf('PUT', '/v1/admin/whatsapp-bot/flow'), 'settings.manage');
+  assert.equal(permissionOf('GET', '/v1/admin/whatsapp/reminders'), 'settings.read');
+  assert.equal(permissionOf('PUT', '/v1/admin/whatsapp/reminders'), 'settings.manage');
+});
+
 test('the admin plugin refuses to register a route without a permission', async () => {
   const app: FastifyInstance = Fastify();
   await assert.rejects(async () => {
@@ -72,6 +93,12 @@ const STAFF_DENIED: Permission[] = [
   'staff.read',
   'staff.manage',
   'audit.read',
+  'inventory.adjust',
+  'location.manage',
+  'report.read',
+  'prescription.read',
+  'prescription.review',
+  'appointment.manage',
 ];
 
 for (const p of STAFF_DENIED) {
@@ -92,6 +119,7 @@ const STAFF_ALLOWED: Permission[] = [
   'settings.read',
   'content.read',
   'review.read',
+  'appointment.read',
 ];
 
 for (const p of STAFF_ALLOWED) {

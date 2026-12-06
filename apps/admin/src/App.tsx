@@ -11,6 +11,7 @@ import Orders from './pages/Orders';
 import OrderDetail from './pages/OrderDetail';
 import Returns from './pages/Returns';
 import ReturnDetail from './pages/ReturnDetail';
+import Appointments from './pages/Appointments';
 import Reviews from './pages/Reviews';
 import Customers from './pages/Customers';
 import CustomerDetail from './pages/CustomerDetail';
@@ -22,6 +23,14 @@ import Settings from './pages/Settings';
 import Content from './pages/Content';
 import PageForm from './pages/PageForm';
 import Notifications from './pages/Notifications';
+import Dashboard from './pages/Dashboard';
+import Inventory from './pages/Inventory';
+import InventoryItem from './pages/InventoryItem';
+import ReceiveStock from './pages/ReceiveStock';
+import Locations from './pages/Locations';
+import Batches from './pages/Batches';
+import Prescriptions from './pages/Prescriptions';
+import Reconciliation from './pages/Reconciliation';
 import { BRAND_NAME } from './lib/brand';
 
 /** Branded boot state — the auth check runs before any shell exists to skeleton. */
@@ -84,6 +93,70 @@ export default function App() {
               }
             />
             <Route
+              path="/dashboard"
+              element={
+                <Protected>
+                  <Dashboard />
+                </Protected>
+              }
+            />
+            <Route
+              path="/reconciliation"
+              element={
+                <Protected>
+                  <Reconciliation />
+                </Protected>
+              }
+            />
+            <Route
+              path="/inventory"
+              element={
+                <Protected>
+                  <Inventory />
+                </Protected>
+              }
+            />
+            <Route
+              path="/inventory/receive"
+              element={
+                <Protected>
+                  <ReceiveStock />
+                </Protected>
+              }
+            />
+            <Route
+              path="/inventory/batches"
+              element={
+                <Protected>
+                  <Batches />
+                </Protected>
+              }
+            />
+            <Route
+              path="/inventory/locations"
+              element={
+                <Protected>
+                  <Locations />
+                </Protected>
+              }
+            />
+            <Route
+              path="/inventory/:variantId"
+              element={
+                <Protected>
+                  <InventoryItem />
+                </Protected>
+              }
+            />
+            <Route
+              path="/prescriptions"
+              element={
+                <Protected>
+                  <Prescriptions />
+                </Protected>
+              }
+            />
+            <Route
               path="/collections"
               element={
                 <Protected>
@@ -120,6 +193,14 @@ export default function App() {
               element={
                 <Protected>
                   <OrderDetail />
+                </Protected>
+              }
+            />
+            <Route
+              path="/appointments"
+              element={
+                <Protected>
+                  <Appointments />
                 </Protected>
               }
             />

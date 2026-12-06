@@ -1,4 +1,5 @@
 import { swatchHex } from './SwatchSelect';
+import { X } from 'lucide-react';
 
 /**
  * Chip-style picker for a category metafield. Renders selected values as removable chips inside a
@@ -45,7 +46,7 @@ export default function MetafieldSelect({
             {v}
             {!readOnly && (
               <button type="button" className="mf-x" onClick={() => remove(v)} aria-label={`Remove ${v}`}>
-                ×
+                <X size={13} aria-hidden="true" />
               </button>
             )}
           </span>

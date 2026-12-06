@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Copy, Plus, X } from 'lucide-react';
 import type { AdminCollection, AdminVariant, MediaItem, ProductOptions } from '../lib/api';
 import {
   useCollections,
@@ -8,7 +9,10 @@ import {
   useProductOptions,
   useProducts,
   useSaveProduct,
+  useSettings,
 } from '../lib/queries';
+import { usePrescriptionSettings } from '../lib/prescriptions-api';
+import { useAuth } from '../lib/auth';
 import SwatchSelect from '../components/SwatchSelect';
 import MultiOptionSelect from '../components/MultiOptionSelect';
 import MetafieldSelect from '../components/MetafieldSelect';
@@ -17,6 +21,7 @@ import RichTextEditor from '../components/RichTextEditor';
 import TagInput from '../components/TagInput';
 import CollectionPicker from '../components/CollectionPicker';
 import { BlockSkeleton } from '../components/Skeleton';
+import BackLink from '../components/BackLink';
 import { BRAND_NAME } from '../lib/brand';
 
 /** Distinct, non-empty variant option values in first-seen order (for the derived attribute chips). */
@@ -36,6 +41,15 @@ interface VRow {
   sku: string;
   available: string; // stock
   isActive: boolean;
+  cost: string; // rupees ('' = not recorded)
+  /** Null uses the store default; the product-level field writes every row when edited. */
+  lowStockThreshold: number | null;
+  /** Stock moves only by batch, on the inventory page; the form shows it read-only. */
+  trackBatches: boolean;
+  /** Stock as loaded, shown read-only for a batch-tracked variant (which sends no figure). */
+  loadedAvailable: number | null;
+  /** The stock field was typed in: only then is a figure sent, as a change from `loadedAvailable`. */
+  stockEdited: boolean;
 }
 
 /** One axis 2 + axis 3 pairing, and its per-axis-1 variants. */
@@ -59,35 +73,47 @@ const DEFAULT_STOCK = '10';
 type AxisDefaults = [string, string, string];
 const NO_DEFAULTS: AxisDefaults = ['', '', ''];
 
-/** A newly ticked axis-1 value. Price/MRP carry over from a sibling; stock and SKU never do. */
-const emptyRow = (size: string, proto?: VRow): VRow => ({
-  size,
-  price: proto?.price ?? DEFAULT_PRICE,
-  compareAt: proto?.compareAt ?? '',
-  // A SKU identifies exactly one variant, so a new size always starts without one.
-  sku: '',
-  available: DEFAULT_STOCK,
-  isActive: true,
-});
+/**
+ * A newly ticked axis-1 value. Price, MRP, cost, low-stock alert and batch tracking carry over from
+ * a sibling; stock and SKU never do. Without a sibling, batch tracking follows the catalogue profile.
+ */
+const emptyRow = (size: string, proto?: VRow, trackDefault = false): VRow => {
+  const trackBatches = proto?.trackBatches ?? trackDefault;
+  return {
+    size,
+    price: proto?.price ?? DEFAULT_PRICE,
+    compareAt: proto?.compareAt ?? '',
+    // A SKU identifies exactly one variant, so a new size always starts without one.
+    sku: '',
+    // A batch-tracked variant gets its stock by receiving a batch, never from this form.
+    available: trackBatches ? '0' : DEFAULT_STOCK,
+    isActive: true,
+    cost: proto?.cost ?? '',
+    lowStockThreshold: proto?.lowStockThreshold ?? null,
+    trackBatches,
+    loadedAvailable: null,
+    stockEdited: false,
+  };
+};
 
 /** The single group a brand-new product starts from (profile defaults, or blank). */
-const firstGroup = (d: AxisDefaults = NO_DEFAULTS): VGroup => ({
+const firstGroup = (d: AxisDefaults = NO_DEFAULTS, trackDefault = false): VGroup => ({
   key: newKey(),
   colour: d[1],
   fabric: d[2],
-  rows: [emptyRow(d[0])],
+  rows: [emptyRow(d[0], undefined, trackDefault)],
 });
 
 /**
  * The next group. It inherits the previous group's axis-3 value, axis-1 run and price — the usual case
  * is "same product, new colour" — but axis 2 is left blank so it can't silently collide.
  */
-const nextGroup = (proto?: VGroup, d: AxisDefaults = NO_DEFAULTS): VGroup => ({
+const nextGroup = (proto?: VGroup, d: AxisDefaults = NO_DEFAULTS, trackDefault = false): VGroup => ({
   key: newKey(),
   colour: '',
   fabric: proto?.fabric ?? d[2],
   rows: (proto?.rows.length ? proto.rows.map((r) => r.size) : [d[0]]).map((s) =>
-    emptyRow(s, proto?.rows[0]),
+    emptyRow(s, proto?.rows[0], trackDefault),
   ),
 });
 
@@ -120,8 +146,14 @@ function toGroups(vs: AdminVariant[], copy: boolean): VGroup[] {
       price: String(Math.round(v.priceAmount / 100)),
       compareAt: v.compareAtAmount ? String(Math.round(v.compareAtAmount / 100)) : '',
       sku: v.sku || '',
-      available: String(v.available ?? 0),
+      // A copy is a new variant: a batch-tracked one starts empty and is stocked by receiving.
+      available: copy && v.trackBatches ? '0' : String(v.available ?? 0),
       isActive: v.isActive,
+      cost: v.costAmount != null ? String(v.costAmount / 100) : '',
+      lowStockThreshold: v.lowStockThreshold ?? null,
+      trackBatches: !!v.trackBatches,
+      loadedAvailable: copy ? null : (v.available ?? 0),
+      stockEdited: false,
     });
   }
   return out.length ? out : [firstGroup()];
@@ -161,6 +193,40 @@ const blankFrom = (d?: ProductOptions['defaults']) => ({
 });
 const BLANK = blankFrom();
 
+/** GST rates offered for a product, in basis points. The store rate is the empty choice. */
+const GST_CHOICES = [0, 300, 500, 1200, 1800, 2800, 4000];
+
+/** The value every item shares, 'mixed' when they differ, undefined for none. */
+function shared<T>(xs: T[]): T | 'mixed' | undefined {
+  if (!xs.length) return undefined;
+  return xs.every((x) => x === xs[0]) ? xs[0] : 'mixed';
+}
+
+/** Save errors the API answers with a code, as sentences (store-operations §1–2). */
+const SAVE_ERRORS: Record<string, string> = {
+  opening_batch_required:
+    'A variant already has units on hand, so batch tracking cannot be switched on here. Use Manage stock on that variant: its units on hand become an opening batch.',
+  batches_hold_stock:
+    'A variant still has units in batches, so batch tracking cannot be switched off until those batches are empty.',
+  batch_tracked:
+    'Stock for a batch-tracked variant changes only by receiving or adjusting a batch, from Manage stock.',
+  stock_changed:
+    'Orders took stock from a variant while this page was open, so the change you typed would take it below zero. Reload the page and enter the stock again.',
+  forbidden:
+    "Only the store owner can change a product's GST rate or turn off prescription-only. Nothing was saved.",
+};
+
+function saveErrorMessage(e: unknown): string {
+  const m = /^\d{3}:\s*([\s\S]*)$/.exec(e instanceof Error ? e.message : String(e));
+  try {
+    const code = (JSON.parse(m?.[1] ?? '') as { error?: unknown }).error;
+    if (typeof code === 'string' && SAVE_ERRORS[code]) return SAVE_ERRORS[code]!;
+  } catch {
+    // not a JSON error body
+  }
+  return String(e);
+}
+
 export default function ProductForm() {
   const { id } = useParams();
   const [params] = useSearchParams();
@@ -180,8 +246,14 @@ export default function ProductForm() {
   const { data: allProducts = [] } = useProducts();
   const { data: fetchedOpts } = useProductOptions();
   const { data: collections = [] } = useCollections<AdminCollection[]>();
+  const { data: storeSettings } = useSettings();
+  const { data: rxSettings } = usePrescriptionSettings();
   const saveProduct = useSaveProduct(id);
   const createCollection = useCreateCollection();
+  // A product's GST rate and lifting its prescription requirement are owner decisions
+  // (settings.payment on the API).
+  const { role } = useAuth();
+  const isOwner = role === 'owner';
 
   const [title, setTitle] = useState('');
   const [handle, setHandle] = useState('');
@@ -196,6 +268,9 @@ export default function ProductForm() {
   const [media, setMedia] = useState<MediaItem[]>([]);
   const [tags, setTags] = useState<string[]>([]);
   const [collectionIds, setCollectionIds] = useState<string[]>([]);
+  // GST rate in basis points as a string; '' uses the store rate.
+  const [taxRate, setTaxRate] = useState('');
+  const [rxRequired, setRxRequired] = useState(false);
   const [opts, setOpts] = useState<ProductOptions | null>(null);
   const [err, setErr] = useState('');
   // The store's option axes (names, suggestions). Until the profile loads, a single neutral axis.
@@ -206,6 +281,8 @@ export default function ProductForm() {
   const lc = (x: string) => x.toLowerCase();
   const axisDefaults: AxisDefaults = [axes[0]?.defaultValue ?? '', axes[1]?.defaultValue ?? '', axes[2]?.defaultValue ?? ''];
   const blank = blankFrom(fetchedOpts?.defaults);
+  // Batch and expiry tracking for new variants, from the store's catalogue profile.
+  const trackDefault = !!fetchedOpts?.defaults.trackBatches;
   // Shipping/customs — one set per product, applied to all of its variants.
   const [weightGrams, setWeightGrams] = useState(BLANK.weightGrams);
   const [lengthCm, setLengthCm] = useState(BLANK.lengthCm);
@@ -228,7 +305,9 @@ export default function ProductForm() {
     setCategory('');
     setDescription('');
     setStatus('draft');
-    setGroups([firstGroup(axisDefaults)]);
+    setGroups([firstGroup(axisDefaults, trackDefault)]);
+    setTaxRate('');
+    setRxRequired(false);
     setMetafields({});
     setMedia([]);
     setTags([]);
@@ -248,9 +327,14 @@ export default function ProductForm() {
   // state has to be cleared here rather than by a remount.
   // A new product also waits for the profile, so its defaults (axis values, parcel size) are known.
   const seedKey = `${mode}:${product?.id ?? ''}:${mode === 'new' && fetchedOpts ? 'ready' : ''}`;
-  useEffect(() => {
+  // Bumped after every seed, so the unsaved-changes baseline is taken once the seeded values render.
+  const [seedTick, setSeedTick] = useState(0);
+  function seed() {
     if (mode === 'new') {
-      if (fetchedOpts) resetBlank();
+      if (fetchedOpts) {
+        resetBlank();
+        setSeedTick((t) => t + 1);
+      }
       return;
     }
     if (!product) return;
@@ -266,6 +350,8 @@ export default function ProductForm() {
     // A copy is never ready to go live as-is, so it always starts as a draft.
     setStatus(copy ? 'draft' : product.status);
     setGroups(toGroups(product.variants, copy));
+    setTaxRate(product.taxRateBps == null ? '' : String(product.taxRateBps));
+    setRxRequired(!!product.rxRequired);
     const first = product.variants[0];
     if (first) {
       setWeightGrams(String(first.weightGrams ?? BLANK.weightGrams));
@@ -280,6 +366,10 @@ export default function ProductForm() {
     setTags(product.tags ?? []);
     setCollectionIds(product.collectionIds ?? []);
     setErr('');
+    setSeedTick((t) => t + 1);
+  }
+  useEffect(() => {
+    seed();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seedKey]);
 
@@ -299,6 +389,21 @@ export default function ProductForm() {
 
   const effectiveHandle = handleTouched ? handle : derivedHandle;
 
+  // Unsaved changes: everything the save sends, compared with what was seeded. The handle is
+  // compared as typed (not as derived), so the product list loading late can't flag a change.
+  const snapshot = JSON.stringify([
+    title, handle, handleTouched, type, vendor, category, description, status,
+    groups.map((g) => [g.colour, g.fabric, g.rows]),
+    metafields, media, tags, collectionIds, taxRate, rxRequired,
+    weightGrams, lengthCm, breadthCm, heightCm, hsnCode,
+  ]);
+  const [baseline, setBaseline] = useState<string | null>(null);
+  useEffect(() => {
+    if (seedTick) setBaseline(snapshot);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seedTick]);
+  const dirty = baseline !== null && baseline !== snapshot;
+
   const setGroupField = (gi: number, patch: Partial<Omit<VGroup, 'rows' | 'key'>>) =>
     setGroups((gs) => gs.map((g, j) => (j === gi ? { ...g, ...patch } : g)));
 
@@ -316,7 +421,7 @@ export default function ProductForm() {
       gs.map((g, j) => {
         if (j !== gi) return g;
         const kept = new Map(g.rows.map((r) => [r.size, r]));
-        return { ...g, rows: sizes.map((s) => kept.get(s) ?? emptyRow(s, g.rows[0])) };
+        return { ...g, rows: sizes.map((s) => kept.get(s) ?? emptyRow(s, g.rows[0], trackDefault)) };
       }),
     );
 
@@ -337,7 +442,29 @@ export default function ProductForm() {
     );
   const addColour = (c: string) => addAxisValue(1, c);
   const addSize = (v: string) => addAxisValue(0, v);
-  const addGroup = () => setGroups((gs) => [...gs, nextGroup(gs[gs.length - 1], axisDefaults)]);
+  const addGroup = () =>
+    setGroups((gs) => [...gs, nextGroup(gs[gs.length - 1], axisDefaults, trackDefault)]);
+
+  // Low-stock alert and batch tracking are stored per variant but edited once for the product:
+  // the field shows the value every variant shares, and editing it writes every variant.
+  const allRows = groups.flatMap((g) => g.rows);
+  const lowStockShared = shared(allRows.map((r) => r.lowStockThreshold));
+  const trackShared = shared(allRows.map((r) => r.trackBatches));
+  const setAllRows = (patch: (r: VRow) => Partial<VRow>) =>
+    setGroups((gs) => gs.map((g) => ({ ...g, rows: g.rows.map((r) => ({ ...r, ...patch(r) })) })));
+  const setLowStockAll = (v: string) =>
+    setAllRows(() => ({ lowStockThreshold: v.trim() === '' ? null : Math.max(0, Math.floor(Number(v)) || 0) }));
+  // A new variant switched to batch tracking starts at 0: its stock arrives by receiving a batch.
+  const setTrackAll = (on: boolean) =>
+    setAllRows((r) => ({ trackBatches: on, ...(on && r.loadedAvailable == null ? { available: '0' } : {}) }));
+  const gstChoices =
+    taxRate !== '' && !GST_CHOICES.includes(Number(taxRate)) ? [...GST_CHOICES, Number(taxRate)] : GST_CHOICES;
+  // Only the owner sets a product's own rate: a manager's new product (or copy) uses the store
+  // rate, and an existing product keeps the rate it has.
+  const effectiveTaxRate = isOwner || editing ? taxRate : '';
+  const taxNotCopied = duplicating && !isOwner && taxRate !== '';
+  // Prescription-only can be turned on by anyone who edits products, but off only by the owner.
+  const rxLocked = !isOwner && editing && !!product?.rxRequired && rxRequired;
 
   // Dropping a saved variant isn't cosmetic — the save deletes it, releases its stock and unlinks
   // it from past orders — so anything already persisted asks first. Unsaved rows go quietly.
@@ -411,8 +538,20 @@ export default function ProductForm() {
         priceAmount: Math.round(Number(r.price) * 100),
         compareAtAmount: r.compareAt ? Math.round(Number(r.compareAt) * 100) : null,
         sku: r.sku || null,
-        available: Number(r.available) || 0,
+        // Stock is sent as a change: an existing variant's figure only when the field was typed in,
+        // with the figure it loaded, so orders taken while the form was open stay taken. A new
+        // variant sends its opening stock. A batch-tracked variant's stock moves only by batch.
+        ...(r.trackBatches
+          ? {}
+          : r.id && r.loadedAvailable != null
+            ? r.stockEdited
+              ? { available: Number(r.available) || 0, loadedAvailable: r.loadedAvailable }
+              : {}
+            : { available: Number(r.available) || 0 }),
         isActive: r.isActive,
+        costAmount: r.cost.trim() ? Math.round(Number(r.cost) * 100) : null,
+        lowStockThreshold: r.lowStockThreshold,
+        trackBatches: r.trackBatches,
         // Variants of one product barely vary in packed size, so these are set per product and
         // written to every variant — enough for the carrier to bill volumetric weight correctly.
         weightGrams: num(weightGrams),
@@ -449,24 +588,58 @@ export default function ProductForm() {
         media,
         tags,
         collectionIds,
+        taxRateBps: effectiveTaxRate === '' ? null : Number(effectiveTaxRate),
+        rxRequired,
         variants: toPayloadVariants(),
       });
       nav('/');
     } catch (e2) {
-      setErr(String(e2));
+      setErr(saveErrorMessage(e2));
     }
   }
 
   const saving = saveProduct.isPending;
   const heading = editing ? 'Edit product' : duplicating ? 'Duplicate product' : 'New product';
+  const pageTitle = editing ? product?.title || heading : heading;
+
+  // Side summary: what the variants add up to, as typed.
+  const rupees = (n: number) => `₹${n.toLocaleString('en-IN')}`;
+  const prices = allRows.map((r) => Number(r.price)).filter((n) => Number.isFinite(n) && n > 0);
+  const priceRange = prices.length
+    ? Math.min(...prices) === Math.max(...prices)
+      ? rupees(Math.min(...prices))
+      : `${rupees(Math.min(...prices))} – ${rupees(Math.max(...prices))}`
+    : '—';
+  const stockTotal = allRows.reduce(
+    (n, r) => n + (r.trackBatches ? (r.loadedAvailable ?? 0) : Number(r.available) || 0),
+    0,
+  );
+  const activeCount = allRows.filter((r) => r.isActive).length;
+  const STATUS_HINT: Record<Status, string> = {
+    active: 'Visible on the storefront and can be bought.',
+    draft: 'Hidden from the storefront until you set it active.',
+    archived: 'Hidden from the storefront and from new orders. Order history is kept.',
+  };
 
   if (loading) {
     return (
       <>
         <div className="topbar">
-          <h1>{heading}</h1>
+          <div className="topbar-title">
+            <BackLink to="/" label="Products" />
+            <h1>{heading}</h1>
+          </div>
         </div>
-        <BlockSkeleton lines={7} />
+        <div className="pf-layout" aria-busy="true">
+          <div className="pf-main">
+            <BlockSkeleton lines={7} />
+            <BlockSkeleton lines={4} />
+          </div>
+          <div className="pf-side">
+            <BlockSkeleton lines={2} />
+            <BlockSkeleton lines={3} />
+          </div>
+        </div>
       </>
     );
   }
@@ -474,24 +647,41 @@ export default function ProductForm() {
   return (
     <>
       <div className="topbar">
-        <h1>{heading}</h1>
+        <div className="topbar-title">
+          <BackLink to="/" label="Products" />
+          <h1>
+            {pageTitle}
+            {editing && product && <span className={`badge ${product.status}`}>{product.status}</span>}
+          </h1>
+        </div>
         {/* `form` ties these to the <form> below, so the actions can sit up here in the sticky
             header while the submit button still submits it. */}
         <div className="topbar-actions">
+          {dirty && (
+            <span className="unsaved" role="status">
+              Unsaved changes
+            </span>
+          )}
           {editing && (
             <Link className="btn btn-ghost" to={`/products/new?from=${id}`}>
+              <Copy size={15} aria-hidden="true" />
               Duplicate
             </Link>
           )}
-          <button type="button" className="btn btn-ghost" onClick={() => nav('/')}>
+          <button type="button" className="btn" onClick={() => nav('/')}>
             Cancel
           </button>
           <button className="btn btn-primary" form="product-form" disabled={saving}>
+            {saving && <span className="spin" aria-hidden="true" />}
             {saving ? 'Saving…' : editing ? 'Save changes' : 'Create product'}
           </button>
         </div>
       </div>
-      {(err || loadError) && <div className="err">{err || String(loadError)}</div>}
+      {(err || loadError) && (
+        <div className="err" role="alert">
+          {err || String(loadError)}
+        </div>
+      )}
       {duplicating && product && (
         <p className="dup-note">
           Copied from <strong>{product.title}</strong>. Title, handle and status were reset —
@@ -527,332 +717,342 @@ export default function ProductForm() {
         ))}
       </datalist>
 
-      <form id="product-form" onSubmit={submit}>
-        <div className="pf-top">
-          <div className="card" style={{ padding: 24 }}>
+      <form id="product-form" className="pf-layout" onSubmit={submit}>
+        <div className="pf-main">
+          <section className="card card-body" aria-labelledby="pf-details">
+            <h3 id="pf-details" className="sr-only">
+              Details
+            </h3>
             <div className="field">
-              <label>Title</label>
+              <label htmlFor="pf-title">Title</label>
               <input
+                id="pf-title"
                 className="input"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 required
               />
             </div>
-            <div className="row">
-              <div className="field">
-                <label>Handle (URL)</label>
-                <input
-                  className="input"
-                  value={effectiveHandle}
-                  onChange={(e) => {
-                    setHandleTouched(true);
-                    setHandle(e.target.value);
-                  }}
-                  disabled={editing}
-                />
-              </div>
-              <div className="field">
-                <label>Type</label>
-                <input
-                  className="input"
-                  list="dl-types"
-                  value={type}
-                  onChange={(e) => setType(e.target.value)}
-                  placeholder="Select or type…"
-                />
-              </div>
-              <div className="field">
-                <label>Status</label>
-                <select value={status} onChange={(e) => setStatus(e.target.value as Status)}>
-                  <option value="draft">Draft</option>
-                  <option value="active">Active</option>
-                  <option value="archived">Archived</option>
-                </select>
-              </div>
-            </div>
-            <div className="row">
-              <div className="field">
-                <label>Vendor</label>
-                <input
-                  className="input"
-                  list="dl-vendors"
-                  value={vendor}
-                  onChange={(e) => setVendor(e.target.value)}
-                />
-              </div>
-              <div className="field">
-                <label>Category</label>
-                <input
-                  className="input"
-                  list="dl-categories"
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  placeholder="Select or type…"
-                />
-              </div>
-            </div>
             <div className="field">
+              <label htmlFor="pf-handle">Handle (URL)</label>
+              <input
+                id="pf-handle"
+                className="input"
+                value={effectiveHandle}
+                onChange={(e) => {
+                  setHandleTouched(true);
+                  setHandle(e.target.value);
+                }}
+                disabled={editing}
+                aria-describedby="pf-handle-hint"
+              />
+              <span id="pf-handle-hint" className="field-hint">
+                {editing
+                  ? 'Fixed once the product exists, so links to it keep working.'
+                  : 'Filled in from the title. The web address of the product page.'}
+              </span>
+            </div>
+            <div className="field" style={{ marginBottom: 0 }}>
               <label>Description</label>
               <RichTextEditor value={description} onChange={setDescription} />
             </div>
-          </div>
+          </section>
 
-          <div className="card" style={{ padding: 24, overflow: 'visible' }}>
-            <h3 style={{ marginTop: 0, marginBottom: 16 }}>Product organization</h3>
-            <div className="field">
-              <label>Collections</label>
-              <CollectionPicker
-                value={collectionIds}
-                collections={collections}
-                onChange={setCollectionIds}
-                onCreate={createCollectionInline}
-              />
-            </div>
-            <div className="field" style={{ marginBottom: 0 }}>
-              <label>Tags</label>
-              <TagInput value={tags} suggestions={opts?.tags ?? []} onChange={setTags} />
-            </div>
-          </div>
-        </div>
-
-        <div className="card" style={{ padding: 24, marginBottom: 16, overflow: 'visible' }}>
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: 12,
-            }}
-          >
-            <h3 style={{ margin: 0 }}>Variants &amp; stock</h3>
-            {A2 && (
-              <button type="button" className="btn btn-ghost" onClick={addGroup}>
-                + Add {lc(A2)}
-              </button>
-            )}
-          </div>
-
-          {groups.map((g, gi) => (
-            <div className="vgroup" key={g.key}>
-              <div className="vgroup-head">
-                {A2 && (
-                  <div className="vfield">
-                    <span className="vfield-label">{A2}</span>
-                    {axes[1]?.swatch ? (
-                      <SwatchSelect
-                        value={g.colour}
-                        options={opts?.axes[1]?.values ?? []}
-                        onChange={(c) => setGroupField(gi, { colour: c })}
-                        onAddOption={addColour}
-                        placeholder={A2}
-                      />
-                    ) : (
-                      <input
-                        className="input"
-                        list="dl-axis2"
-                        aria-label={A2}
-                        value={g.colour}
-                        onChange={(e) => setGroupField(gi, { colour: e.target.value })}
-                        placeholder={A2}
-                      />
-                    )}
-                  </div>
-                )}
-                {A3 && (
-                  <div className="vfield">
-                    <span className="vfield-label">{A3}</span>
-                    <input
-                      className="input"
-                      list="dl-axis3"
-                      aria-label={A3}
-                      value={g.fabric}
-                      onChange={(e) => setGroupField(gi, { fabric: e.target.value })}
-                      placeholder={A3}
-                    />
-                  </div>
-                )}
-                <div className="vfield vfield-sizes">
-                  <span className="vfield-label">{A1}</span>
-                  <MultiOptionSelect
-                    value={g.rows.map((r) => r.size)}
-                    options={sizeOptions(g)}
-                    onChange={(sizes) => setSizes(gi, sizes)}
-                    onAddOption={addSize}
-                    onBeforeRemove={(s) => confirmDropSize(gi, s)}
-                    placeholder={`Pick ${lc(A1)}`}
-                    addLabel={`Add ${lc(A1)}`}
-                  />
-                </div>
-                <button
-                  type="button"
-                  className="x vgroup-x"
-                  onClick={() => rmGroup(gi)}
-                  disabled={groups.length === 1}
-                  aria-label={`Remove ${A2 ? lc(A2) : 'group'}`}
-                >
-                  ×
-                </button>
+          <section className="card card-body">
+            <div className="card-head">
+              <div>
+                <h3>Media</h3>
+                <p>
+                  {A2 ? `Images for each ${lc(A2)}.` : 'Product images.'} Drag to reorder: the first
+                  image is the main one.
+                </p>
               </div>
+            </div>
+            <MediaManager colours={mediaColours} groupName={A2 ? lc(A2) : undefined} media={media} onChange={setMedia} />
+          </section>
 
-              {g.rows.length === 0 ? (
-                <p className="muted vgroup-empty">Pick at least one {lc(A1)}{A2 ? ` for this ${lc(A2)}` : ''}.</p>
-              ) : (
-                <>
-                  <div className="vtable-head">
-                    <div>{A1}</div>
-                    <div>Price ₹</div>
-                    <div>MRP ₹</div>
-                    <div>SKU</div>
-                    <div>Stock</div>
-                    <div>Active</div>
-                    <div />
-                  </div>
-                  {g.rows.map((r, ri) => (
-                    <div className="vtable-row" key={r.id ?? `${g.key}-${r.size}`}>
-                      <div className="vsize">{r.size || '—'}</div>
-                      <input
-                        className="input"
-                        type="number"
-                        min="0"
-                        aria-label="Price"
-                        value={r.price}
-                        onChange={(e) => setRow(gi, ri, { price: e.target.value })}
-                        placeholder="949"
-                      />
-                      <input
-                        className="input"
-                        type="number"
-                        min="0"
-                        aria-label="MRP"
-                        value={r.compareAt}
-                        onChange={(e) => setRow(gi, ri, { compareAt: e.target.value })}
-                        placeholder="—"
-                      />
-                      <input
-                        className="input"
-                        aria-label="SKU"
-                        value={r.sku}
-                        onChange={(e) => setRow(gi, ri, { sku: e.target.value })}
-                        placeholder="SKU"
-                      />
-                      <input
-                        className="input"
-                        type="number"
-                        min="0"
-                        aria-label="Stock"
-                        value={r.available}
-                        onChange={(e) => setRow(gi, ri, { available: e.target.value })}
-                        placeholder="10"
-                      />
-                      <label className="vcheck">
-                        <input
-                          type="checkbox"
-                          aria-label="Active"
-                          checked={r.isActive}
-                          onChange={(e) => setRow(gi, ri, { isActive: e.target.checked })}
-                        />
-                      </label>
-                      <button
-                        type="button"
-                        className="x"
-                        onClick={() => dropSize(gi, r.size)}
-                        aria-label={`Remove ${lc(A1)} ${r.size}`}
-                      >
-                        ×
-                      </button>
-                    </div>
-                  ))}
-                </>
+          <section className="card card-body pf-variants" style={{ overflow: 'visible' }}>
+            <div className="card-head">
+              <div>
+                <h3>Variants &amp; stock</h3>
+                <p>
+                  {A2 ? `Each ${lc(A2)} carries its own ${lc(A1)} run.` : `Add each ${lc(A1)} you sell.`} Tick
+                  values to add them, untick to remove.
+                </p>
+              </div>
+              {A2 && (
+                <button type="button" className="btn btn-sm" onClick={addGroup}>
+                  <Plus size={15} aria-hidden="true" />
+                  Add {lc(A2)}
+                </button>
               )}
             </div>
-          ))}
 
-          <p className="muted" style={{ fontSize: 12, marginTop: 10, marginBottom: 0 }}>
-            {A2 ? `Each ${lc(A2)} carries its own ${lc(A1)} run` : `Add each ${lc(A1)} you sell`} — tick values to add them, untick to remove. Stock is
-            the sellable count; editing it adjusts on-hand while preserving units already reserved by
-            open orders.
-          </p>
-        </div>
+            {groups.map((g, gi) => (
+              <div className="vgroup" key={g.key}>
+                <div className="vgroup-head">
+                  {A2 && (
+                    <div className="vfield">
+                      <span className="vfield-label">{A2}</span>
+                      {axes[1]?.swatch ? (
+                        <SwatchSelect
+                          value={g.colour}
+                          options={opts?.axes[1]?.values ?? []}
+                          onChange={(c) => setGroupField(gi, { colour: c })}
+                          onAddOption={addColour}
+                          placeholder={A2}
+                        />
+                      ) : (
+                        <input
+                          className="input"
+                          list="dl-axis2"
+                          aria-label={A2}
+                          value={g.colour}
+                          onChange={(e) => setGroupField(gi, { colour: e.target.value })}
+                          placeholder={A2}
+                        />
+                      )}
+                    </div>
+                  )}
+                  {A3 && (
+                    <div className="vfield">
+                      <span className="vfield-label">{A3}</span>
+                      <input
+                        className="input"
+                        list="dl-axis3"
+                        aria-label={A3}
+                        value={g.fabric}
+                        onChange={(e) => setGroupField(gi, { fabric: e.target.value })}
+                        placeholder={A3}
+                      />
+                    </div>
+                  )}
+                  <div className="vfield vfield-sizes">
+                    <span className="vfield-label">{A1}</span>
+                    <MultiOptionSelect
+                      value={g.rows.map((r) => r.size)}
+                      options={sizeOptions(g)}
+                      onChange={(sizes) => setSizes(gi, sizes)}
+                      onAddOption={addSize}
+                      onBeforeRemove={(s) => confirmDropSize(gi, s)}
+                      placeholder={`Pick ${lc(A1)}`}
+                      addLabel={`Add ${lc(A1)}`}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    className="icon-btn danger vgroup-x"
+                    onClick={() => rmGroup(gi)}
+                    disabled={groups.length === 1}
+                    aria-label={`Remove ${A2 ? lc(A2) : 'group'}`}
+                    title={`Remove ${A2 ? lc(A2) : 'group'}`}
+                  >
+                    <X size={16} aria-hidden="true" />
+                  </button>
+                </div>
 
-        <div className="card" style={{ padding: 24, marginBottom: 16 }}>
-          <h3 style={{ marginTop: 0 }}>Shipping &amp; customs</h3>
-          <p className="muted" style={{ fontSize: 12, marginTop: 0, marginBottom: 16 }}>
-            Declared to Delhivery on every shipment. Couriers bill the greater of actual and
-            volumetric weight, so wrong numbers here cost real money on each parcel. Applies to all
-            variants of this product.
-          </p>
-          <div className="row">
-            <div className="field">
-              <label>Weight per unit (g)</label>
-              <input
-                className="input"
-                type="number"
-                min="1"
-                value={weightGrams}
-                onChange={(e) => setWeightGrams(e.target.value)}
-              />
-            </div>
-            <div className="field">
-              <label>Length (cm)</label>
-              <input
-                className="input"
-                type="number"
-                min="1"
-                value={lengthCm}
-                onChange={(e) => setLengthCm(e.target.value)}
-              />
-            </div>
-            <div className="field">
-              <label>Breadth (cm)</label>
-              <input
-                className="input"
-                type="number"
-                min="1"
-                value={breadthCm}
-                onChange={(e) => setBreadthCm(e.target.value)}
-              />
-            </div>
-            <div className="field">
-              <label>Height per unit (cm)</label>
-              <input
-                className="input"
-                type="number"
-                min="1"
-                value={heightCm}
-                onChange={(e) => setHeightCm(e.target.value)}
-              />
-            </div>
-            <div className="field">
-              <label>HSN code</label>
-              <input
-                className="input"
-                value={hsnCode}
-                onChange={(e) => setHsnCode(e.target.value)}
-                placeholder="6109"
-                maxLength={12}
-              />
-            </div>
-          </div>
-        </div>
+                {g.rows.length === 0 ? (
+                  <p className="muted vgroup-empty">Pick at least one {lc(A1)}{A2 ? ` for this ${lc(A2)}` : ''}.</p>
+                ) : (
+                  <>
+                    <div className="vtable-head" aria-hidden="true">
+                      <div>{A1}</div>
+                      <div>Price ₹</div>
+                      <div>MRP ₹</div>
+                      <div>Cost ₹</div>
+                      <div>SKU</div>
+                      <div>Stock</div>
+                      <div>Active</div>
+                      <div />
+                    </div>
+                    {g.rows.map((r, ri) => (
+                      <div className="vtable-row" key={r.id ?? `${g.key}-${r.size}`}>
+                        <div className="vsize">{r.size || '—'}</div>
+                        <label className="vcell">
+                          <span className="vcell-label">Price ₹</span>
+                          <input
+                            className="input"
+                            type="number"
+                            min="0"
+                            aria-label="Price"
+                            value={r.price}
+                            onChange={(e) => setRow(gi, ri, { price: e.target.value })}
+                            placeholder="949"
+                          />
+                        </label>
+                        <label className="vcell">
+                          <span className="vcell-label">MRP ₹</span>
+                          <input
+                            className="input"
+                            type="number"
+                            min="0"
+                            aria-label="MRP"
+                            value={r.compareAt}
+                            onChange={(e) => setRow(gi, ri, { compareAt: e.target.value })}
+                            placeholder="—"
+                          />
+                        </label>
+                        <label className="vcell">
+                          <span className="vcell-label">Cost ₹</span>
+                          <input
+                            className="input"
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            aria-label="Cost price"
+                            title="What one unit costs you. Used for stock value and margin; never shown to customers."
+                            value={r.cost}
+                            onChange={(e) => setRow(gi, ri, { cost: e.target.value })}
+                            placeholder="—"
+                          />
+                        </label>
+                        <label className="vcell">
+                          <span className="vcell-label">SKU</span>
+                          <input
+                            className="input"
+                            aria-label="SKU"
+                            value={r.sku}
+                            onChange={(e) => setRow(gi, ri, { sku: e.target.value })}
+                            placeholder="SKU"
+                          />
+                        </label>
+                        {r.trackBatches ? (
+                          // Batch-tracked: stock is received and adjusted by batch, never typed here.
+                          <div className="vstock-batch" title="Tracked by batch: receive or adjust stock from Manage stock">
+                            <span className="vcell-label">Stock</span>
+                            <span className="tabular vstock-n">{r.loadedAvailable ?? 0}</span>
+                            {r.id && r.loadedAvailable != null ? (
+                              <Link to={`/inventory/${r.id}`}>Manage stock</Link>
+                            ) : (
+                              <span className="muted">Receive after saving</span>
+                            )}
+                          </div>
+                        ) : (
+                          <label className="vcell">
+                            <span className="vcell-label">Stock</span>
+                            <input
+                              className="input"
+                              type="number"
+                              min="0"
+                              aria-label="Stock"
+                              value={r.available}
+                              onChange={(e) => setRow(gi, ri, { available: e.target.value, stockEdited: true })}
+                              placeholder="10"
+                            />
+                          </label>
+                        )}
+                        <label className="vcheck">
+                          <input
+                            type="checkbox"
+                            aria-label="Active"
+                            checked={r.isActive}
+                            onChange={(e) => setRow(gi, ri, { isActive: e.target.checked })}
+                          />
+                          <span className="vcell-label">Active</span>
+                        </label>
+                        <button
+                          type="button"
+                          className="icon-btn danger vrow-x"
+                          onClick={() => dropSize(gi, r.size)}
+                          aria-label={`Remove ${lc(A1)} ${r.size}`}
+                          title={`Remove ${lc(A1)} ${r.size}`}
+                        >
+                          <X size={15} aria-hidden="true" />
+                        </button>
+                      </div>
+                    ))}
+                  </>
+                )}
+              </div>
+            ))}
 
-        <div className="pf-cols">
-          <div className="card" style={{ padding: 24 }}>
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                marginBottom: 4,
-              }}
-            >
-              <h3 style={{ margin: 0 }}>Category metafields</h3>
+            <p className="field-hint" style={{ margin: 'var(--s-3) 0 0' }}>
+              Stock is the sellable count. Saving applies the change you typed (new figure minus the one
+              shown), so units ordered while this page was open stay sold. Batch-tracked stock is changed
+              from Manage stock.
+            </p>
+          </section>
+
+          <section className="card card-body">
+            <div className="card-head">
+              <div>
+                <h3>Shipping &amp; customs</h3>
+                <p>
+                  Declared to the courier on every shipment, for all variants. Couriers bill the greater of
+                  actual and volumetric weight, so wrong numbers cost money on each parcel.
+                </p>
+              </div>
+            </div>
+            <div className="pf-grid-5">
+              <div className="field">
+                <label htmlFor="pf-weight">Weight per unit (g)</label>
+                <input
+                  id="pf-weight"
+                  className="input"
+                  type="number"
+                  min="1"
+                  value={weightGrams}
+                  onChange={(e) => setWeightGrams(e.target.value)}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="pf-length">Length (cm)</label>
+                <input
+                  id="pf-length"
+                  className="input"
+                  type="number"
+                  min="1"
+                  value={lengthCm}
+                  onChange={(e) => setLengthCm(e.target.value)}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="pf-breadth">Breadth (cm)</label>
+                <input
+                  id="pf-breadth"
+                  className="input"
+                  type="number"
+                  min="1"
+                  value={breadthCm}
+                  onChange={(e) => setBreadthCm(e.target.value)}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="pf-height">Height per unit (cm)</label>
+                <input
+                  id="pf-height"
+                  className="input"
+                  type="number"
+                  min="1"
+                  value={heightCm}
+                  onChange={(e) => setHeightCm(e.target.value)}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="pf-hsn">HSN code</label>
+                <input
+                  id="pf-hsn"
+                  className="input"
+                  value={hsnCode}
+                  onChange={(e) => setHsnCode(e.target.value)}
+                  placeholder="6109"
+                  maxLength={12}
+                />
+              </div>
+            </div>
+          </section>
+
+          <section className="card card-body">
+            <div className="card-head">
+              <div>
+                <h3>Category metafields</h3>
+                <p>
+                  Attributes used for filtering, search and shopping feeds.{' '}
+                  {axes.map((a) => a.name).join(', ')} {axes.length > 1 ? 'are' : 'is'} taken from the variants.
+                </p>
+              </div>
               {(category || type) && <span className="mf-cat-tag">{category || type}</span>}
             </div>
-            <p className="muted" style={{ fontSize: 12, marginTop: 0, marginBottom: 16 }}>
-              Attributes used for filtering, search and shopping feeds.{' '}
-              {axes.map((a) => a.name).join(', ')} {axes.length > 1 ? 'are' : 'is'} taken from the variants above.
-            </p>
             <div className="mf-grid">
               {A2 && (
                 <MetafieldSelect
@@ -878,19 +1078,204 @@ export default function ProductForm() {
                 />
               ))}
             </div>
-          </div>
-
-          <div className="card" style={{ padding: 24 }}>
-            <h3 style={{ marginTop: 0, marginBottom: 4 }}>Media</h3>
-            <p className="muted" style={{ fontSize: 12, marginTop: 0, marginBottom: 16 }}>
-              {A2 ? `Upload images or paste a URL for each ${lc(A2)}.` : 'Upload images or paste a URL.'} Drag thumbnails to reorder — the first
-              is the main image.
-            </p>
-            <MediaManager colours={mediaColours} groupName={A2 ? lc(A2) : undefined} media={media} onChange={setMedia} />
-          </div>
+          </section>
         </div>
 
+        <aside className="pf-side">
+          <section className="card card-body">
+            <div className="field" style={{ marginBottom: 0 }}>
+              <label htmlFor="pf-status" className="pf-side-title">
+                Status
+              </label>
+              <select id="pf-status" value={status} onChange={(e) => setStatus(e.target.value as Status)}>
+                <option value="draft">Draft</option>
+                <option value="active">Active</option>
+                <option value="archived">Archived</option>
+              </select>
+              <span className="field-hint">{STATUS_HINT[status]}</span>
+            </div>
+          </section>
+
+          <section className="card card-body">
+            <h3 className="pf-side-title">Summary</h3>
+            <dl className="pf-summary">
+              <div>
+                <dt>Variants</dt>
+                <dd>
+                  {allRows.length}
+                  {activeCount !== allRows.length && <span className="muted"> · {activeCount} active</span>}
+                </dd>
+              </div>
+              <div>
+                <dt>Price</dt>
+                <dd>{priceRange}</dd>
+              </div>
+              <div>
+                <dt>Stock</dt>
+                <dd className={stockTotal <= 0 ? 'stock-out' : undefined}>
+                  {stockTotal <= 0 ? 'Out of stock' : `${stockTotal.toLocaleString('en-IN')} units`}
+                </dd>
+              </div>
+            </dl>
+          </section>
+
+          <section className="card card-body" style={{ overflow: 'visible' }}>
+            <h3 className="pf-side-title">Organisation</h3>
+            <div className="field">
+              <label htmlFor="pf-type">Type</label>
+              <input
+                id="pf-type"
+                className="input"
+                list="dl-types"
+                value={type}
+                onChange={(e) => setType(e.target.value)}
+                placeholder="Select or type…"
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="pf-vendor">Vendor</label>
+              <input
+                id="pf-vendor"
+                className="input"
+                list="dl-vendors"
+                value={vendor}
+                onChange={(e) => setVendor(e.target.value)}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="pf-category">Category</label>
+              <input
+                id="pf-category"
+                className="input"
+                list="dl-categories"
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                placeholder="Select or type…"
+              />
+            </div>
+            <div className="field">
+              <label>Collections</label>
+              <CollectionPicker
+                value={collectionIds}
+                collections={collections}
+                onChange={setCollectionIds}
+                onCreate={createCollectionInline}
+              />
+            </div>
+            <div className="field" style={{ marginBottom: 0 }}>
+              <label>Tags</label>
+              <TagInput value={tags} suggestions={opts?.tags ?? []} onChange={setTags} />
+            </div>
+          </section>
+
+          <section className="card card-body">
+            <h3 className="pf-side-title">Tax &amp; stock control</h3>
+            <div className="field">
+              <label htmlFor="pf-gst">GST rate</label>
+              <select
+                id="pf-gst"
+                value={effectiveTaxRate}
+                onChange={(e) => setTaxRate(e.target.value)}
+                disabled={!isOwner}
+                aria-describedby={!isOwner ? 'pf-gst-owner' : undefined}
+              >
+                <option value="">
+                  Store default{storeSettings ? ` (${storeSettings.tax.gstRate}%)` : ''}
+                </option>
+                {gstChoices.map((bps) => (
+                  <option key={bps} value={String(bps)}>
+                    {bps / 100}%
+                  </option>
+                ))}
+              </select>
+              {!isOwner && (
+                <span id="pf-gst-owner" className="field-hint">
+                  {taxNotCopied
+                    ? 'Not copied: only the store owner can set a product’s own rate. This copy uses the store default until they do.'
+                    : 'Only the store owner can change the GST rate.'}
+                </span>
+              )}
+            </div>
+            <div className="field">
+              <label htmlFor="pf-low-stock">Low-stock alert at</label>
+              <input
+                id="pf-low-stock"
+                className="input"
+                type="number"
+                min="0"
+                value={typeof lowStockShared === 'number' ? String(lowStockShared) : ''}
+                onChange={(e) => setLowStockAll(e.target.value)}
+                placeholder={lowStockShared === 'mixed' ? 'Varies by variant' : 'Store default'}
+              />
+              <span className="field-hint">
+                Applies to every variant; leave blank for the store default.
+              </span>
+            </div>
+            <p className="field-hint" style={{ margin: '0 0 var(--s-4)' }}>
+              {storeSettings?.tax.inclusive === false
+                ? 'GST is added to the price at checkout.'
+                : 'Prices include GST; the rate decides how much of each sale is tax.'}{' '}
+              Orders keep the rate they were sold at.
+            </p>
+            <label className={`check-row${rxLocked ? ' is-locked' : ''}`}>
+              <input
+                type="checkbox"
+                checked={rxRequired}
+                disabled={rxLocked}
+                onChange={(e) => setRxRequired(e.target.checked)}
+              />
+              <span>
+                <b>Prescription-only</b>
+                <span className="field-hint">
+                  {rxLocked ? 'Only the store owner can turn this off. ' : ''}
+                  {rxSettings?.mode === 'upload'
+                    ? 'Checkout asks the customer to upload a prescription, and the order ships after you approve it.'
+                    : rxSettings?.mode === 'approved'
+                      ? 'Checkout needs a prescription you have already approved.'
+                      : 'Prescription checks are off for this store, so this has no effect until they are turned on (Prescriptions page).'}
+                </span>
+              </span>
+            </label>
+            <label className="check-row" style={{ marginBottom: 0 }}>
+              <input
+                type="checkbox"
+                checked={trackShared === true}
+                ref={(el) => {
+                  if (el) el.indeterminate = trackShared === 'mixed';
+                }}
+                onChange={(e) => setTrackAll(e.target.checked)}
+              />
+              <span>
+                <b>Track batches and expiry dates</b>
+                <span className="field-hint">
+                  {trackShared === 'mixed'
+                    ? 'Some variants are tracked by batch and some are not. Ticking this applies to all of them.'
+                    : 'Stock is received with a batch number and expiry date and sold earliest expiry first. Variants that already hold stock are switched from Manage stock.'}
+                </span>
+              </span>
+            </label>
+          </section>
+        </aside>
       </form>
+
+      {/* Floating save bar: only while something differs from what was loaded. */}
+      {dirty && (
+        <div className="savebar" role="region" aria-label="Unsaved changes">
+          <span className="savebar-msg">
+            <span className="savebar-dot" aria-hidden="true" />
+            Unsaved changes
+          </span>
+          <div className="savebar-actions">
+            <button type="button" className="btn btn-ghost savebar-discard" onClick={seed} disabled={saving}>
+              Discard
+            </button>
+            <button className="btn btn-primary" form="product-form" disabled={saving}>
+              {saving && <span className="spin" aria-hidden="true" />}
+              {saving ? 'Saving…' : editing ? 'Save changes' : 'Create product'}
+            </button>
+          </div>
+        </div>
+      )}
     </>
   );
 }

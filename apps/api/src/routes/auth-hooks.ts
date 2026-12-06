@@ -13,8 +13,11 @@
  */
 import crypto from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { sendOtpSms, maskPhone, msg91Configured } from '../lib/msg91';
+import { sendOtpSms, maskPhone, msg91Configured, isAllowedRecipient as smsAllowed } from '../lib/msg91';
 import { normalizePhone } from '../lib/phone';
+import { isAllowedRecipient as waAllowed, sendTemplate, whatsappConfigured, WhatsAppError } from '../lib/whatsapp';
+import { isFeatureEnabled } from '../lib/feature-flags';
+import { chooseOtpChannel, getOtpPreference, preferSms, recordWhatsappCodeSent } from '../lib/otp-channel';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 function rawBodyOf(req: FastifyRequest): string | undefined {
@@ -26,7 +29,20 @@ const TIMESTAMP_TOLERANCE_SECONDS = 5 * 60;
 
 interface SendSmsHookPayload {
   user?: { id?: string; phone?: string };
-  sms?: { otp?: string };
+  /** `phone` is the number to send to (no "+"); on a phone change `user.phone` is still the old one. */
+  sms?: { otp?: string; phone?: string; sms_type?: string };
+}
+
+/** The approved WhatsApp authentication template (copy-code button). See docs/auth-otp.md. */
+const LOGIN_TEMPLATE = process.env.WHATSAPP_LOGIN_TEMPLATE || 'login_code';
+const LOGIN_TEMPLATE_LANG = process.env.WHATSAPP_LOGIN_TEMPLATE_LANG || 'en';
+/** Supabase gives the hook 5 s in total; leave room for the SMS fallback. */
+const WHATSAPP_TIMEOUT_MS = 3000;
+
+/** Which channels can deliver a phone code right now, for the storefront's sign-in page. */
+export async function otpChannelsAvailable(): Promise<{ whatsapp: boolean; sms: boolean }> {
+  const flagOn = await isFeatureEnabled('whatsapp_login').catch(() => false);
+  return { whatsapp: flagOn && whatsappConfigured, sms: msg91Configured };
 }
 
 /**
@@ -131,7 +147,8 @@ export async function authHookRoutes(app: FastifyInstance) {
       }
 
       const payload = req.body as SendSmsHookPayload;
-      const phone = normalizePhone(payload?.user?.phone);
+      // sms.phone is the destination; user.phone is only a fallback for older hook payloads.
+      const phone = normalizePhone(payload?.sms?.phone ?? payload?.user?.phone);
       const otp = payload?.sms?.otp;
 
       if (!phone || !otp) {
@@ -140,36 +157,100 @@ export async function authHookRoutes(app: FastifyInstance) {
           .send({ error: { http_code: 400, message: 'Hook payload missing phone or otp.' } });
       }
 
-      if (!msg91Configured) {
-        // Returning 500 rather than 200 keeps Supabase from telling the customer "code
-        // sent" when nothing was sent — a silent success here looks to them like a
-        // network problem on their end, and they retry forever.
-        req.log.error('[auth-hook] MSG91 is not configured — cannot deliver OTP');
-        return reply
-          .code(500)
-          .send({ error: { http_code: 500, message: 'SMS provider is not configured.' } });
-      }
-
-      const result = await sendOtpSms(phone, otp, {
-        info: (msg) => req.log.info(msg),
-        error: (err) => req.log.error(err),
+      const [flagOn, pref] = await Promise.all([
+        isFeatureEnabled('whatsapp_login').catch(() => false),
+        getOtpPreference(phone).catch(() => null),
+      ]);
+      const plan = chooseOtpChannel({
+        flagOn,
+        waConfigured: whatsappConfigured,
+        waAllowed: waAllowed(phone),
+        smsAvailable: msg91Configured && smsAllowed(phone),
+        smsType: payload.sms?.sms_type,
+        preferred: pref?.preferred,
+        preferredAt: pref?.preferredAt,
+        now: new Date(),
       });
 
-      if (!result.ok) {
-        req.log.error(`[auth-hook] OTP delivery failed for ${maskPhone(phone)}: ${result.error}`);
-        // 429 makes Supabase surface a "try again shortly" to the client and is safe to
-        // retry; anything else is reported as a hard delivery failure.
-        const httpCode = result.retryable ? 429 : 500;
-        return reply.code(httpCode).send({
-          error: {
-            http_code: httpCode,
-            message: 'Could not send the verification code. Please try again.',
-          },
-        });
+      if (!plan.primary) {
+        // Returning an error rather than 200 keeps Supabase from telling the customer "code
+        // sent" when nothing was sent. The storefront offers email sign-in instead.
+        req.log.error(`[auth-hook] no channel can deliver a code to ${maskPhone(phone)}`);
+        return reply
+          .code(503)
+          .send({ error: { http_code: 503, message: 'no_channel' } });
       }
 
-      // Supabase treats any 2xx with an empty/`{}` body as delivered.
-      return reply.code(200).send({});
+      const log = { info: (msg: string) => req.log.info(msg), error: (err: unknown) => req.log.error(err) };
+      let lastFailure: { retryable: boolean } = { retryable: false };
+
+      for (const channel of [plan.primary, plan.fallback]) {
+        if (!channel) continue;
+        if (channel === 'whatsapp') {
+          try {
+            // The code goes in both the body and the copy-code button, as Meta requires for
+            // authentication templates. Never log it.
+            const { messageId } = await sendTemplate({
+              to: phone,
+              template: LOGIN_TEMPLATE,
+              languageCode: LOGIN_TEMPLATE_LANG,
+              bodyParams: [otp],
+              buttonUrlParam: otp,
+              signal: AbortSignal.timeout(WHATSAPP_TIMEOUT_MS),
+            });
+            await recordWhatsappCodeSent(phone, messageId).catch((err) => req.log.error(err));
+            req.log.info(`[auth-hook] sign-in code sent on WhatsApp to ${maskPhone(phone)}`);
+            return reply.code(200).send({});
+          } catch (err) {
+            const code = err instanceof WhatsAppError ? err.code : (err as Error)?.name;
+            req.log.warn(`[auth-hook] WhatsApp code to ${maskPhone(phone)} failed (${code})`);
+            lastFailure = { retryable: err instanceof WhatsAppError ? err.retryable : true };
+            continue;
+          }
+        }
+
+        const result = await sendOtpSms(phone, otp, log);
+        if (result.ok) return reply.code(200).send({});
+        req.log.error(`[auth-hook] OTP delivery failed for ${maskPhone(phone)}: ${result.error}`);
+        lastFailure = { retryable: !!result.retryable };
+      }
+
+      // 429 makes Supabase surface a "try again shortly" to the client and is safe to
+      // retry; anything else is reported as a hard delivery failure.
+      const httpCode = lastFailure.retryable ? 429 : 500;
+      return reply.code(httpCode).send({
+        error: {
+          http_code: httpCode,
+          message: 'Could not send the verification code. Please try again.',
+        },
+      });
+    },
+  );
+
+  /**
+   * GET /v1/auth/channels — which channels can deliver a phone sign-in code, so the storefront
+   * shows phone sign-in only when a code can actually arrive, and "Send by SMS" only with SMS.
+   */
+  app.get('/v1/auth/channels', async (_req, reply) => {
+    reply.header('cache-control', 'public, max-age=30, s-maxage=60');
+    return otpChannelsAvailable();
+  });
+
+  /**
+   * POST /v1/auth/otp-channel {phone, channel:'sms'} — "Send by SMS instead". The storefront
+   * calls it, then asks Supabase for a new code, which the hook now routes to SMS.
+   * Always answers {ok:true}, so it reveals nothing about which numbers exist.
+   */
+  app.post(
+    '/v1/auth/otp-channel',
+    { config: { rateLimit: { max: 3, timeWindow: '1 minute' } } },
+    async (req) => {
+      const body = (req.body ?? {}) as { phone?: unknown; channel?: unknown };
+      const phone = typeof body.phone === 'string' ? normalizePhone(body.phone) : null;
+      if (phone && body.channel === 'sms' && msg91Configured) {
+        await preferSms(phone, 'user_choice').catch((err) => req.log.error(err));
+      }
+      return { ok: true };
     },
   );
 }

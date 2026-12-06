@@ -1,5 +1,7 @@
 import { useState } from 'react';
+import { MessageCircle } from 'lucide-react';
 import { useOrderNotifications, type OrderNotification } from '../lib/queries';
+import { EVENT_LABELS } from '../lib/status';
 
 /**
  * Customer-notification panel for the order detail page.
@@ -9,16 +11,6 @@ import { useOrderNotifications, type OrderNotification } from '../lib/queries';
  * first thing support needs when someone says "I never got my tracking message".
  */
 
-/** Internal event name -> what staff calls it. Drives both the log rows and the send picker. */
-const EVENT_LABELS: Record<string, string> = {
-  order_confirmed: 'Order confirmed',
-  cod_confirm: 'COD confirmation',
-  order_shipped: 'Shipped',
-  out_for_delivery: 'Out for delivery',
-  order_delivered: 'Delivered',
-  order_cancelled: 'Cancelled',
-  refund_initiated: 'Refund initiated',
-};
 
 /** Older rows predate the payload.event field, so fall back to the template name. */
 const TEMPLATE_TO_EVENT: Record<string, string> = {
@@ -77,7 +69,10 @@ export default function OrderNotifications({
 
   return (
     <div className="card" style={{ padding: 20, marginBottom: 16 }}>
-      <h3 style={{ marginTop: 0 }}>WhatsApp updates</h3>
+      <h3 className="sec-title" style={{ marginTop: 0 }}>
+        <MessageCircle className="sec-ico" size={18} aria-hidden="true" />
+        WhatsApp updates
+      </h3>
 
       {optedOut && (
         <p className="notif-note">

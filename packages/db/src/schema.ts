@@ -18,6 +18,7 @@ import {
   index,
   uniqueIndex,
   check,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 
 // ---------- enums ----------
@@ -88,6 +89,26 @@ export const notificationStatus = pgEnum('notification_status', [
   'failed',
   'skipped',
 ]);
+/**
+ * Why a stock figure changed. Every change to inventory_levels or inventory_batches writes one
+ * inventory_movements row with one of these kinds (lib/inventory.ts is the only writer).
+ */
+export const inventoryMovementKind = pgEnum('inventory_movement_kind', [
+  'receive', // goods in from a supplier (on hand and available go up)
+  'adjust', // manual correction, + or −, with a reason
+  'count', // stock count: on hand set to the counted figure
+  'reserve', // checkout intent: available → committed
+  'release', // reservation expired, payment failed or order cancelled before capture: committed → available
+  'commit', // payment confirmed: committed and on hand go down (the units are sold)
+  'return_restock', // returned goods back into sellable stock
+  'return_damaged', // returned goods kept, but as unavailable
+  'damage', // sellable → unavailable (damaged, quarantined, recalled)
+  'expire', // batch past its expiry date: sellable → unavailable
+  'write_off', // unavailable units destroyed or disposed of: leave on hand
+  'transfer_out', // moved to another location
+  'transfer_in', // arrived from another location
+]);
+export const prescriptionStatus = pgEnum('prescription_status', ['pending', 'approved', 'rejected']);
 
 // ---------- identity & access ----------
 export const profiles = pgTable('profiles', {
@@ -181,6 +202,16 @@ export const products = pgTable('products', {
   status: productStatus('status').notNull().default('draft'),
   seoTitle: text('seo_title'),
   seoDescription: text('seo_description'),
+  /**
+   * GST rate for this product in basis points (500 = 5%). Null uses the store-wide rate in
+   * settings.tax. Order lines snapshot the rate they were sold at.
+   */
+  taxRateBps: integer('tax_rate_bps'),
+  /**
+   * Prescription-only item: checkout needs an approved prescription when the store's
+   * prescription gate is on (settings.prescriptions.mode). Off by default for every store.
+   */
+  rxRequired: boolean('rx_required').notNull().default(false),
   publishedAt: timestamp('published_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -217,6 +248,16 @@ export const variants = pgTable(
     requiresShipping: boolean('requires_shipping').notNull().default(true),
     isActive: boolean('is_active').notNull().default(true),
     position: integer('position').notNull().default(0),
+    /** Paise per unit, for stock valuation and margin. Never shown to customers. */
+    costAmount: integer('cost_amount'),
+    /** Alert when available stock across locations falls to this. Null uses settings.inventory. */
+    lowStockThreshold: integer('low_stock_threshold'),
+    /**
+     * Stock is held in batches (lot number, manufacture and expiry dates) and sold first-expiry,
+     * first-out. Needed for medicines, food and cosmetics. When on, the batches at a location add
+     * up to that location's on-hand figure.
+     */
+    trackBatches: boolean('track_batches').notNull().default(false),
   },
   (t) => ({ uq: unique().on(t.productId, t.option1, t.option2, t.option3) }),
 );
@@ -283,9 +324,87 @@ export const collectionProducts = pgTable(
 export const locations = pgTable('locations', {
   id: uuid('id').primaryKey().defaultRandom(),
   name: text('name').notNull(),
+  /** Short staff-facing code (WH-BLR, STORE-MYS). */
+  code: text('code').unique(),
   address: jsonb('address'),
   isDefault: boolean('is_default').notNull().default(false),
+  /** Inactive locations keep their history but take no new stock and fill no orders. */
+  isActive: boolean('is_active').notNull().default(true),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * One lot of a batch-tracked variant at one location. `quantity` is the physical units of this
+ * lot still on hand there, sellable or not; for a variant with track_batches the lots at a
+ * location sum to inventory_levels.on_hand. Sales draw from the earliest expiry first (FEFO).
+ */
+export const inventoryBatches = pgTable(
+  'inventory_batches',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    variantId: uuid('variant_id')
+      .notNull()
+      .references(() => variants.id, { onDelete: 'cascade' }),
+    locationId: uuid('location_id')
+      .notNull()
+      .references(() => locations.id, { onDelete: 'cascade' }),
+    batchNumber: text('batch_number').notNull(),
+    mfgDate: date('mfg_date'),
+    expiryDate: date('expiry_date'),
+    quantity: integer('quantity').notNull().default(0),
+    /** Paise per unit paid for this lot. */
+    unitCostAmount: integer('unit_cost_amount'),
+    supplier: text('supplier'),
+    notes: text('notes'),
+    receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow(),
+    /** Set when the expiry job moved this lot's units to unavailable, so it runs once per lot. */
+    expiredAt: timestamp('expired_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    uq: unique().on(t.variantId, t.locationId, t.batchNumber),
+    expiryIdx: index('inventory_batches_expiry_idx').on(t.expiryDate),
+    qtyNonNegative: check('inventory_batches_quantity_nonneg', sql`${t.quantity} >= 0`),
+  }),
+);
+
+/**
+ * Append-only stock ledger: one row per change to a stock figure, with the signed change to each
+ * bucket of inventory_levels. Replaying a variant's rows reproduces its current levels. Written
+ * only by lib/inventory.ts inside the same transaction as the change; never updated or deleted
+ * by the application.
+ */
+export const inventoryMovements = pgTable(
+  'inventory_movements',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    variantId: uuid('variant_id')
+      .notNull()
+      .references(() => variants.id, { onDelete: 'cascade' }),
+    locationId: uuid('location_id').references(() => locations.id, { onDelete: 'set null' }),
+    batchId: uuid('batch_id').references(() => inventoryBatches.id, { onDelete: 'set null' }),
+    kind: inventoryMovementKind('kind').notNull(),
+    /** Units moved, always positive; the deltas carry the direction. */
+    quantity: integer('quantity').notNull(),
+    deltaOnHand: integer('delta_on_hand').notNull().default(0),
+    deltaAvailable: integer('delta_available').notNull().default(0),
+    deltaCommitted: integer('delta_committed').notNull().default(0),
+    deltaUnavailable: integer('delta_unavailable').notNull().default(0),
+    /** Staff-chosen reason for adjust/damage/write_off/count (e.g. 'damaged', 'theft', 'cycle_count'). */
+    reason: text('reason'),
+    /** What caused it: 'order' | 'return' | 'manual' | 'receipt' | 'transfer' | 'count' | 'import' | 'system'. */
+    referenceType: text('reference_type'),
+    referenceId: uuid('reference_id'),
+    /** Staff user for manual changes; null for checkout, webhooks and jobs. */
+    actorUserId: uuid('actor_user_id'),
+    note: text('note'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    variantIdx: index('inventory_movements_variant_idx').on(t.variantId, t.createdAt),
+    refIdx: index('inventory_movements_ref_idx').on(t.referenceType, t.referenceId),
+  }),
+);
 
 export const inventoryLevels = pgTable(
   'inventory_levels',
@@ -334,56 +453,67 @@ export const cartItems = pgTable(
 );
 
 // ---------- orders ----------
-export const orders = pgTable('orders', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  orderNumber: text('order_number').notNull().unique(),
-  cartId: uuid('cart_id').references(() => carts.id, { onDelete: 'set null' }),
-  customerId: uuid('customer_id').references(() => profiles.id, { onDelete: 'set null' }),
-  email: text('email'),
-  phone: text('phone'),
-  status: orderStatus('status').notNull().default('open'),
-  paymentMethod: paymentMethod('payment_method').notNull(),
-  paymentStatus: paymentStatus('payment_status').notNull().default('pending'),
-  fulfillmentStatus: fulfillmentStatus('fulfillment_status').notNull().default('unfulfilled'),
-  deliveryStatus: deliveryStatus('delivery_status').notNull().default('not_shipped'),
-  currency: text('currency').notNull().default('INR'),
-  subtotalAmount: integer('subtotal_amount').notNull(),
-  discountAmount: integer('discount_amount').notNull().default(0),
-  shippingAmount: integer('shipping_amount').notNull().default(0),
-  taxAmount: integer('tax_amount').notNull().default(0),
-  totalAmount: integer('total_amount').notNull(),
-  codAmount: integer('cod_amount').notNull().default(0),
-  shippingAddress: jsonb('shipping_address').notNull(),
-  billingAddress: jsonb('billing_address'),
-  channel: text('channel').default('online_store'),
-  /**
-   * Meta's own browser identifiers, snapshotted at checkout. `_fbp` identifies the browser;
-   * `_fbc` encodes the ad click that brought the shopper in and is the single strongest match
-   * signal a conversion can carry.
-   *
-   * Stored on the order rather than read from the request because the prepaid Purchase is
-   * reported from confirmOrderPaid, which runs under a Razorpay webhook where no customer
-   * request exists (see apps/api/src/lib/orders.ts). Reading them there would capture
-   * Razorpay's connection, not the shopper's. Captured once, at the only moment the customer's
-   * own browser is talking to us.
-   *
-   * Nullable throughout: a shopper who arrived organically has no `_fbc`, and one with an ad
-   * blocker has neither.
-   */
-  fbp: text('fbp'),
-  fbc: text('fbc'),
-  /**
-   * Consent snapshot taken at checkout. Separate from profiles.whatsapp_opt_in because most
-   * orders are from guests who have no profile, and because a later opt-out must not rewrite
-   * what the customer consented to at the time they ordered.
-   */
-  whatsappOptIn: boolean('whatsapp_opt_in').notNull().default(true),
-  notes: text('notes'),
-  placedAt: timestamp('placed_at', { withTimezone: true }),
-  cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
-  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-});
+export const orders = pgTable(
+  'orders',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orderNumber: text('order_number').notNull().unique(),
+    cartId: uuid('cart_id').references(() => carts.id, { onDelete: 'set null' }),
+    customerId: uuid('customer_id').references(() => profiles.id, { onDelete: 'set null' }),
+    email: text('email'),
+    phone: text('phone'),
+    status: orderStatus('status').notNull().default('open'),
+    paymentMethod: paymentMethod('payment_method').notNull(),
+    paymentStatus: paymentStatus('payment_status').notNull().default('pending'),
+    fulfillmentStatus: fulfillmentStatus('fulfillment_status').notNull().default('unfulfilled'),
+    deliveryStatus: deliveryStatus('delivery_status').notNull().default('not_shipped'),
+    currency: text('currency').notNull().default('INR'),
+    subtotalAmount: integer('subtotal_amount').notNull(),
+    discountAmount: integer('discount_amount').notNull().default(0),
+    shippingAmount: integer('shipping_amount').notNull().default(0),
+    taxAmount: integer('tax_amount').notNull().default(0),
+    totalAmount: integer('total_amount').notNull(),
+    codAmount: integer('cod_amount').notNull().default(0),
+    shippingAddress: jsonb('shipping_address').notNull(),
+    billingAddress: jsonb('billing_address'),
+    channel: text('channel').default('online_store'),
+    /**
+     * Meta's own browser identifiers, snapshotted at checkout. `_fbp` identifies the browser;
+     * `_fbc` encodes the ad click that brought the shopper in and is the single strongest match
+     * signal a conversion can carry.
+     *
+     * Stored on the order rather than read from the request because the prepaid Purchase is
+     * reported from confirmOrderPaid, which runs under a Razorpay webhook where no customer
+     * request exists (see apps/api/src/lib/orders.ts). Reading them there would capture
+     * Razorpay's connection, not the shopper's. Captured once, at the only moment the customer's
+     * own browser is talking to us.
+     *
+     * Nullable throughout: a shopper who arrived organically has no `_fbc`, and one with an ad
+     * blocker has neither.
+     */
+    fbp: text('fbp'),
+    fbc: text('fbc'),
+    /**
+     * Consent snapshot taken at checkout. Separate from profiles.whatsapp_opt_in because most
+     * orders are from guests who have no profile, and because a later opt-out must not rewrite
+     * what the customer consented to at the time they ordered.
+     */
+    whatsappOptIn: boolean('whatsapp_opt_in').notNull().default(true),
+    notes: text('notes'),
+    /**
+     * The prescription checkout accepted for this order (store-operations §4). Kept on the order
+     * because prescriptions.order_id moves to the latest order when an approved prescription is
+     * reused: the fulfilment hold follows this column, so each order is held on its own
+     * prescription's status.
+     */
+    prescriptionId: uuid('prescription_id').references((): AnyPgColumn => prescriptions.id, { onDelete: 'set null' }),
+    placedAt: timestamp('placed_at', { withTimezone: true }),
+    cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({ prescriptionIdx: index('orders_prescription_idx').on(t.prescriptionId) }),
+);
 
 export const orderItems = pgTable('order_items', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -398,7 +528,42 @@ export const orderItems = pgTable('order_items', {
   unitPriceAmount: integer('unit_price_amount').notNull(),
   totalAmount: integer('total_amount').notNull(),
   imageUrl: text('image_url'),
+  /** Snapshots taken at checkout and never recalculated (business rule BR-02). */
+  hsnCode: text('hsn_code'),
+  taxRateBps: integer('tax_rate_bps'),
+  /** Paise of GST contained in (inclusive) or added to (exclusive) this line. */
+  taxAmount: integer('tax_amount').notNull().default(0),
+  /** Paise of the order discount allocated to this line. */
+  discountAmount: integer('discount_amount').notNull().default(0),
+  /**
+   * Units of this line not held in stock: a payment that landed after the reservation expired
+   * could not reserve them again (store-operations §1). Stock is committed, released and restocked
+   * for quantity − stock_short_qty, and the order is held from fulfilment while any line is short.
+   */
+  stockShortQty: integer('stock_short_qty').notNull().default(0),
 });
+
+/**
+ * Which batch each sold unit came from, recorded when stock is committed. Answers "which orders
+ * received lot X" for a recall, and lets a return go back into the lot it came from.
+ */
+export const orderItemAllocations = pgTable(
+  'order_item_allocations',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orderItemId: uuid('order_item_id')
+      .notNull()
+      .references(() => orderItems.id, { onDelete: 'cascade' }),
+    batchId: uuid('batch_id').references(() => inventoryBatches.id, { onDelete: 'set null' }),
+    locationId: uuid('location_id').references(() => locations.id, { onDelete: 'set null' }),
+    /** Snapshots, so the record survives the batch row being removed. */
+    batchNumber: text('batch_number'),
+    expiryDate: date('expiry_date'),
+    quantity: integer('quantity').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({ batchIdx: index('order_item_allocations_batch_idx').on(t.batchId) }),
+);
 
 export const fulfillments = pgTable('fulfillments', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -428,6 +593,8 @@ export const returnRequests = pgTable('return_requests', {
   status: returnStatus('status').notNull().default('requested'),
   reason: text('reason').notNull(),
   comment: text('comment'),
+  /** Storage paths of the customer's photos (private bucket `return-photos`), at most 5. */
+  photos: jsonb('photos').$type<string[]>().notNull().default([]),
   /** Paise. Computed from the returned lines at request time; staff can override on refund. */
   refundAmount: integer('refund_amount').notNull().default(0),
   carrier: text('carrier'),
@@ -525,7 +692,11 @@ export const webhookEvents = pgTable(
     processedAt: timestamp('processed_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => ({ uq: unique().on(t.provider, t.eventId) }),
+  (t) => ({
+    uq: unique().on(t.provider, t.eventId),
+    // The WhatsApp bot job polls unfinished events every 5 s; processed ones are the bulk of the table.
+    receivedIdx: index('webhook_events_received_idx').on(t.createdAt).where(sql`status = 'received'`),
+  }),
 );
 
 // ---------- discounts ----------
@@ -651,6 +822,137 @@ export const settings = pgTable('settings', {
   key: text('key').primaryKey(),
   value: jsonb('value').notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow(),
+});
+
+/**
+ * Store-wide feature switches (declared in @store/core FEATURE_FLAGS). Not secret: anon may read
+ * them. Written only through the admin API (owner only, audited).
+ */
+export const featureFlags = pgTable('feature_flags', {
+  key: text('key').primaryKey(),
+  enabled: boolean('enabled').notNull().default(false),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedBy: uuid('updated_by'),
+});
+
+/**
+ * How a phone number gets its sign-in code: WhatsApp first, SMS once WhatsApp has failed for it
+ * (Meta error 131026, not on WhatsApp) or the customer asked for SMS. API-only (RLS on, no policy).
+ * Never stores the code itself.
+ */
+export const otpChannel = pgTable('otp_channel', {
+  /** Normalized: digits with country code, no "+" (lib/phone.ts). */
+  phone: text('phone').primaryKey(),
+  /** wamid of the last WhatsApp code sent, so a failed status can be traced back to this phone. */
+  lastMessageId: text('last_message_id'),
+  /** 'whatsapp' | 'sms'. Null means no preference yet (WhatsApp is tried). */
+  preferred: text('preferred'),
+  /** Why `preferred` was set: 'not_on_whatsapp' | 'user_choice'. */
+  reason: text('reason'),
+  /** When `preferred` was set; an SMS preference lapses after 30 days so WhatsApp is retried. */
+  preferredAt: timestamp('preferred_at', { withTimezone: true }),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  lastMessageIdx: index('otp_channel_last_message_idx').on(t.lastMessageId),
+}));
+
+// ---------- WhatsApp bot ----------
+/**
+ * One row per WhatsApp customer talking to the menu bot (apps/api/src/lib/whatsapp-bot). API-only
+ * (RLS on, no policy): `answers` can hold health concerns.
+ */
+export const waSessions = pgTable('wa_sessions', {
+  /** The customer's business-scoped user id (BSUID), or their phone when Meta sent no BSUID. */
+  userId: text('user_id').primaryKey(),
+  /** What `userId` holds: 'bsuid' | 'phone'. A phone key is never sent as a `recipient`. */
+  userIdKind: text('user_id_kind').notNull().default('bsuid'),
+  /** Normalized phone (`messages[].from`) when Meta sent one; it can be missing. */
+  phone: text('phone'),
+  /** WhatsApp profile name. */
+  name: text('name'),
+  /** Menu node the customer is on; null until the bot has replied once. */
+  node: text('node'),
+  answers: jsonb('answers').notNull().default({}),
+  /** 'bot' | 'human'. In 'human' the bot stays quiet until `humanUntil`. */
+  mode: text('mode').notNull().default('bot'),
+  humanUntil: timestamp('human_until', { withTimezone: true }),
+  /** Opens the 24-hour customer service window for session messages. */
+  lastInboundAt: timestamp('last_inbound_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  /** When the bot last moved this session (the runner's idle clock); contact updates leave it. */
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * Bot replies waiting to go out, one at a time per customer: Meta does not guarantee order, so
+ * the next row is sent only once the previous one is delivered (or 8 s have passed).
+ */
+export const waOutbox = pgTable(
+  'wa_outbox',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: text('user_id').notNull(),
+    seq: integer('seq').notNull(),
+    /** A WhatsAppMessageBody (apps/api/src/lib/whatsapp-messages.ts). */
+    body: jsonb('body').notNull(),
+    /** 'queued' | 'sent' | 'delivered' | 'failed' */
+    status: text('status').notNull().default('queued'),
+    messageId: text('message_id').unique(),
+    sentAt: timestamp('sent_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    userStatusSeqIdx: index('wa_outbox_user_status_seq_idx').on(t.userId, t.status, t.seq),
+    // The job's every-5 s "who has queued replies" poll; sent and delivered rows are the bulk.
+    queuedIdx: index('wa_outbox_queued_idx').on(t.userId, t.seq).where(sql`status = 'queued'`),
+  }),
+);
+
+/**
+ * Bookings, enquiries and call-back requests, from the WhatsApp menu or the website form.
+ * API-only (RLS on, no policy): `topic` and `answers` can describe a health concern.
+ */
+export const appointments = pgTable(
+  'appointments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** 'appointment' | 'enquiry' | 'callback' */
+    kind: text('kind').notNull(),
+    /** 'whatsapp' | 'website' */
+    source: text('source').notNull(),
+    /** 'new' → 'confirmed' → 'completed' | 'no_show' | 'cancelled' */
+    status: text('status').notNull().default('new'),
+    name: text('name'),
+    phone: text('phone'),
+    email: text('email'),
+    waUserId: text('wa_user_id'),
+    preferredDate: date('preferred_date'),
+    location: text('location'),
+    topic: text('topic'),
+    heardFrom: text('heard_from'),
+    answers: jsonb('answers'),
+    confirmedFor: timestamp('confirmed_for', { withTimezone: true }),
+    assignedTo: uuid('assigned_to').references(() => staffMembers.userId, { onDelete: 'set null' }),
+    note: text('note'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    statusDateIdx: index('appointments_status_date_idx').on(t.status, t.preferredDate),
+  }),
+);
+
+/**
+ * Phones that replied STOP to WhatsApp updates. Keyed by phone, not customer, because most buyers
+ * check out as guests and have no profile to flag. A START reply deletes the row. API-only (RLS on,
+ * no policy). Order updates check it before every send.
+ */
+export const whatsappOptOuts = pgTable('whatsapp_opt_outs', {
+  /** Normalized: digits with country code, no "+" (lib/phone.ts). */
+  phone: text('phone').primaryKey(),
+  optedOutAt: timestamp('opted_out_at', { withTimezone: true }).notNull().defaultNow(),
+  /** Where the opt-out came from, e.g. 'whatsapp_keyword'. */
+  source: text('source'),
 });
 
 export const shippingRates = pgTable('shipping_rates', {
@@ -830,5 +1132,38 @@ export const notificationLog = pgTable(
     providerMessageIdx: index('notification_log_provider_message_idx').on(t.providerMessageId),
     // Admin order detail reads "all notifications for this order, newest first".
     orderIdx: index('notification_log_order_idx').on(t.orderId, t.createdAt),
+  }),
+);
+
+// ---------- prescriptions ----------
+/**
+ * A customer's uploaded prescription, for products marked rx_required. The file lives in the
+ * private `prescriptions` bucket and is only ever shown through short-lived signed URLs. This is
+ * health data: never put its contents, file name or status in analytics, logs or message bodies.
+ */
+export const prescriptions = pgTable(
+  'prescriptions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => profiles.id, { onDelete: 'cascade' }),
+    /** Set once checkout attaches it to an order. */
+    orderId: uuid('order_id').references(() => orders.id, { onDelete: 'set null' }),
+    storagePath: text('storage_path').notNull(),
+    mimeType: text('mime_type').notNull(),
+    sizeBytes: integer('size_bytes'),
+    status: prescriptionStatus('status').notNull().default('pending'),
+    reviewedBy: uuid('reviewed_by'),
+    reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
+    /** Shown to the customer when rejected (e.g. "unreadable", "expired"). No clinical detail. */
+    rejectionReason: text('rejection_reason'),
+    /** Last day the approval may be used for a new order. */
+    validUntil: date('valid_until'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    userIdx: index('prescriptions_user_idx').on(t.userId, t.createdAt),
+    statusIdx: index('prescriptions_status_idx').on(t.status),
   }),
 );

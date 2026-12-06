@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { FileText, LayoutTemplate } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { AdminContentBlock, AdminPage } from '../lib/api';
 import {
@@ -335,17 +336,23 @@ export default function Content() {
     <>
       <div className="topbar">
         <h1>Content</h1>
-        <div className="filters">
+        <div className="filters" role="group" aria-label="Content type">
           <button
+            type="button"
             className={`btn ${tab === 'pages' ? 'btn-primary' : 'btn-ghost'}`}
+            aria-pressed={tab === 'pages'}
             onClick={() => setTab('pages')}
           >
+            <FileText size={14} aria-hidden="true" />
             Pages
           </button>
           <button
+            type="button"
             className={`btn ${tab === 'blocks' ? 'btn-primary' : 'btn-ghost'}`}
+            aria-pressed={tab === 'blocks'}
             onClick={() => setTab('blocks')}
           >
+            <LayoutTemplate size={14} aria-hidden="true" />
             Homepage blocks
           </button>
         </div>

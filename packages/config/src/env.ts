@@ -63,6 +63,12 @@ export const serverEnvSchema = z.object({
   WHATSAPP_VERIFY_TOKEN: z.string().optional(),
   WHATSAPP_API_VERSION: z.string().optional(),
   WHATSAPP_TEST_RECIPIENTS: z.string().optional(),
+  /** Where orders ship from, as it reads in the shipped template ("has left our {{3}}"). Default "warehouse". */
+  WHATSAPP_ORIGIN_LABEL: z.string().optional(),
+  /** Approved authentication template for sign-in codes (copy-code button). See docs/auth-otp.md. */
+  WHATSAPP_LOGIN_TEMPLATE: z.string().optional(),
+  /** Language of that template exactly as approved (en, en_US...). */
+  WHATSAPP_LOGIN_TEMPLATE_LANG: z.string().optional(),
   /**
    * Shared rate-limit store: Render Key Value's internal URL. Required with more than one API
    * instance — the default in-memory counters are per process, so N instances means N× the limit.

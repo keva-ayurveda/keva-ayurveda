@@ -87,6 +87,11 @@ export interface CheckoutInput {
   /** Meta's `_fbp` / `_fbc`, so the server-side Conversions API copy can be attributed. */
   fbp?: string;
   fbc?: string;
+  /**
+   * The signed-in buyer's own prescription, when the cart has a prescription-only item and the
+   * store's prescription gate is on (the quote's `prescriptionMode` is not null).
+   */
+  prescriptionId?: string;
 }
 
 export interface Serviceability {
@@ -193,6 +198,20 @@ export interface ReviewEligibility {
 }
 
 export type ReviewSort = 'recent' | 'helpful' | 'highest' | 'lowest';
+
+/** The website booking form (POST /v1/appointments). Only `name` and `phone` are required. */
+export interface AppointmentRequest {
+  name: string;
+  /** Any common format; the API normalises it and refuses one it can't read. */
+  phone: string;
+  email?: string;
+  topic?: string;
+  location?: string;
+  /** YYYY-MM-DD, today to 90 days ahead (India time). */
+  preferredDate?: string;
+  /** Honeypot: render it hidden from people and send whatever it holds (empty for a person). */
+  website?: string;
+}
 
 /** Must stay in step with the SOURCES enum the API validates against. */
 export type NewsletterSource = 'footer_band' | 'popup' | 'checkout' | 'account';
@@ -308,6 +327,15 @@ export function createStoreApi(config: StoreApiConfig) {
     ) => request<ReturnRequest>(`/v1/orders/${id}/returns`, { bearer, body }),
   };
 
+  const appointments = {
+    /**
+     * Always `{ ok: true }` on success; a 400 carries `fields` naming what to fix. A 404
+     * `not_found` means the store has website bookings switched off (feature flag `appointments`).
+     */
+    create: (input: AppointmentRequest) =>
+      request<{ ok: true }>('/v1/appointments', { body: { website: '', ...input } }),
+  };
+
   const account = {
     /** Default first: the API orders by isDefault desc. */
     addresses: (bearer: string) => request<SavedAddress[]>('/v1/account/addresses', { bearer }),
@@ -362,7 +390,29 @@ export function createStoreApi(config: StoreApiConfig) {
     get: (slug: string) => request<Article>(`/v1/articles/${encodeURIComponent(slug)}`),
   };
 
-  return { request, mediaUrl, cart, checkout, orders, account, wishlist, reviews, newsletter, pages, journal };
+  const auth = {
+    /** Which channels can deliver a phone sign-in code right now. Neither: offer email and Google only. */
+    channels: () => request<{ whatsapp: boolean; sms: boolean }>('/v1/auth/channels'),
+    /** Send this phone's next code by SMS ("Didn't get it on WhatsApp?"). Always resolves `{ok:true}`. */
+    otpChannel: (phone: string, channel: 'sms') =>
+      request<{ ok: boolean }>('/v1/auth/otp-channel', { body: { phone, channel } }),
+  };
+
+  return {
+    request,
+    mediaUrl,
+    cart,
+    checkout,
+    orders,
+    appointments,
+    account,
+    wishlist,
+    reviews,
+    newsletter,
+    pages,
+    journal,
+    auth,
+  };
 }
 
 export type StoreApi = ReturnType<typeof createStoreApi>;

@@ -47,6 +47,13 @@ alter table public.return_items           enable row level security;
 -- `if exists` so this file still applies on a database migrated before those tables existed.
 alter table if exists public.discount_redemptions enable row level security;
 alter table if exists public.idempotency_keys     enable row level security;
+-- Stock ledger, batches, batch allocations (migration 0002): API-only, RLS on, no policies.
+-- Prescriptions are health data: no policy for anyone, including staff. Every read goes through
+-- the API, which checks the role and writes an audit row (lib/permissions.ts prescription.*).
+alter table if exists public.inventory_batches      enable row level security;
+alter table if exists public.inventory_movements    enable row level security;
+alter table if exists public.order_item_allocations enable row level security;
+alter table if exists public.prescriptions          enable row level security;
 
 -- Catalog: public read of active/published; staff read everything. No write policy: the admin
 -- writes only through the API (role checks + audit log), never PostgREST, so a `for all` staff
@@ -57,19 +64,38 @@ create policy products_public_read on public.products
   for select using (status = 'active' or public.is_staff());
 drop policy if exists products_staff_all on public.products;
 
+-- Rows that hang off a product (variants, media, metafields, collection membership) are public only
+-- while that product is active, so a draft's images, prices and collection links stay private
+-- until it is published (imports land as drafts). Which variant COLUMNS the public can read is
+-- limited separately by column grants in 03_hardening.sql (cost and stock planning are staff-only).
 drop policy if exists variants_public_read on public.variants;
 create policy variants_public_read on public.variants
-  for select using (is_active or public.is_staff());
+  for select using (
+    (is_active and exists (select 1 from public.products p where p.id = product_id and p.status = 'active'))
+    or public.is_staff()
+  );
 drop policy if exists collections_public_read on public.collections;
 create policy collections_public_read on public.collections
   for select using (published_at is not null or public.is_staff());
 drop policy if exists collection_products_public_read on public.collection_products;
 create policy collection_products_public_read on public.collection_products
-  for select using (true);
+  for select using (
+    (exists (select 1 from public.products p where p.id = product_id and p.status = 'active')
+     and exists (select 1 from public.collections c where c.id = collection_id and c.published_at is not null))
+    or public.is_staff()
+  );
 drop policy if exists media_public_read on public.product_media;
-create policy media_public_read on public.product_media for select using (true);
+create policy media_public_read on public.product_media
+  for select using (
+    exists (select 1 from public.products p where p.id = product_id and p.status = 'active')
+    or public.is_staff()
+  );
 drop policy if exists metafields_public_read on public.product_metafields;
-create policy metafields_public_read on public.product_metafields for select using (true);
+create policy metafields_public_read on public.product_metafields
+  for select using (
+    exists (select 1 from public.products p where p.id = product_id and p.status = 'active')
+    or public.is_staff()
+  );
 
 -- Profiles & addresses: owner or staff.
 drop policy if exists profiles_self_read on public.profiles;
@@ -134,6 +160,28 @@ drop policy if exists discounts_staff on public.discounts;
 create policy discounts_staff on public.discounts for select using (public.is_staff());
 drop policy if exists settings_staff on public.settings;
 create policy settings_staff on public.settings for select using (public.is_staff());
+
+-- feature_flags: store-wide switches the storefront reads to decide what to offer (not secret).
+-- No write policy: only the API (table owner) changes them, owner-only and audited.
+alter table public.feature_flags enable row level security;
+drop policy if exists feature_flags_read on public.feature_flags;
+create policy feature_flags_read on public.feature_flags for select using (true);
+
+-- otp_channel: which channel (WhatsApp or SMS) a phone gets its sign-in code on. API-only: RLS on and
+-- no policy, so anon and customers can neither read which phones exist nor steer another phone's codes.
+alter table public.otp_channel enable row level security;
+
+-- WhatsApp bot: chat sessions, the reply outbox and appointments. API-only: RLS on and no policy.
+-- Answers, topics and call-back requests can describe a health concern, and sessions map WhatsApp
+-- ids to phones, so neither anon, customers nor staff read them directly; the admin goes through the API.
+alter table public.wa_sessions enable row level security;
+alter table public.wa_outbox enable row level security;
+alter table public.appointments enable row level security;
+
+-- whatsapp_opt_outs: phones that replied STOP to WhatsApp updates (guests included). API-only: RLS on and
+-- no policy, so anon and customers can neither list which phones exist nor opt someone else in or out.
+alter table public.whatsapp_opt_outs enable row level security;
+
 drop policy if exists audit_staff on public.audit_log;
 create policy audit_staff on public.audit_log for select using (public.is_staff());
 

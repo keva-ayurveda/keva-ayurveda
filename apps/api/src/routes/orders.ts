@@ -7,11 +7,19 @@ import { normalizePhone } from '../lib/phone';
 import { ensureProfile } from '../lib/profiles';
 import { addressSchema, serializeOrder } from '../lib/orders';
 import {
+  MAX_RETURN_PHOTOS,
+  RETURN_PHOTO_BUCKET,
+  RETURN_PHOTO_MAX_BYTES,
+  RETURN_PHOTO_MIME_TYPES,
   RETURN_REASONS,
   checkEligibility,
+  newReturnPhotoPath,
   priceReturnLines,
   serializeReturn,
+  verifyReturnPhotos,
 } from '../lib/returns';
+import { RETURN_PHOTO_UPLOAD_LIMIT } from '../lib/rate-limit';
+import { supabaseAdmin } from '../lib/supabase';
 
 function userIdOf(req: FastifyRequest): string {
   return (req as FastifyRequest & { userId?: string }).userId!;
@@ -195,9 +203,63 @@ export async function orderRoutes(app: FastifyInstance) {
           .where(eq(schema.returnRequests.orderId, order.id))
           .orderBy(desc(schema.returnRequests.requestedAt)),
       ]);
-      const returns = (await Promise.all(rows.map((r) => serializeReturn(r.id)))).filter(Boolean);
+      const owner = { photoOwner: userIdOf(req) };
+      const returns = (await Promise.all(rows.map((r) => serializeReturn(r.id, owner)))).filter(Boolean);
       return { eligibility, returns, reasons: RETURN_REASONS };
     });
+
+    /**
+     * Signed upload URL for one return photo (COM-08). The server picks the path — this
+     * customer's folder for this order — and the browser PUTs the file straight to the private
+     * bucket (or calls uploadToSignedUrl with the token), then lists the paths on the return
+     * request below. Only an order that can be returned right now gets an upload URL.
+     */
+    customer.post<{ Params: { id: string } }>(
+      '/v1/orders/:id/returns/photos',
+      { config: { rateLimit: RETURN_PHOTO_UPLOAD_LIMIT } },
+      async (req, reply) => {
+        if (!db) return reply.code(503).send({ error: 'database not configured' });
+        if (!z.string().uuid().safeParse(req.params.id).success) return reply.code(404).send({ error: 'not found' });
+        const body = z
+          .object({
+            contentType: z.enum(RETURN_PHOTO_MIME_TYPES),
+            sizeBytes: z.number().int().positive().optional(),
+          })
+          .safeParse(req.body);
+        if (!body.success) return reply.code(400).send({ error: 'invalid', details: body.error.flatten() });
+        if (body.data.sizeBytes !== undefined && body.data.sizeBytes > RETURN_PHOTO_MAX_BYTES) {
+          return reply.code(400).send({ error: 'photo_too_large', maxBytes: RETURN_PHOTO_MAX_BYTES });
+        }
+
+        const userId = userIdOf(req);
+        const [order] = await db
+          .select()
+          .from(schema.orders)
+          .where(and(eq(schema.orders.id, req.params.id), eq(schema.orders.customerId, userId)))
+          .limit(1);
+        if (!order) return reply.code(404).send({ error: 'not found' });
+        const eligibility = await checkEligibility(order);
+        if (!eligibility.eligible) return reply.code(422).send({ error: eligibility.reason ?? 'not_eligible' });
+        if (!supabaseAdmin) return reply.code(503).send({ error: 'storage_unavailable' });
+
+        const path = newReturnPhotoPath(userId, order.id, body.data.contentType);
+        const { data, error } = await supabaseAdmin.storage.from(RETURN_PHOTO_BUCKET).createSignedUploadUrl(path);
+        if (error || !data) {
+          // Storage errors carry the object path in their message: log the status only.
+          const status = (error as { statusCode?: string | number; status?: number } | null) ?? null;
+          req.log.error({ status: status?.statusCode ?? status?.status ?? null }, 'return photo upload url failed');
+          return reply.code(502).send({ error: 'storage_unavailable' });
+        }
+        return reply.code(201).send({
+          path: data.path,
+          signedUrl: data.signedUrl,
+          token: data.token,
+          maxBytes: RETURN_PHOTO_MAX_BYTES,
+          maxPhotos: MAX_RETURN_PHOTOS,
+          allowedTypes: RETURN_PHOTO_MIME_TYPES,
+        });
+      },
+    );
 
     customer.post<{ Params: { id: string } }>('/v1/orders/:id/returns', async (req, reply) => {
       if (!db) return reply.code(503).send({ error: 'database not configured' });
@@ -208,6 +270,8 @@ export async function orderRoutes(app: FastifyInstance) {
             .min(1),
           reason: z.enum(RETURN_REASONS),
           comment: z.string().max(1000).nullable().optional(),
+          // Paths from POST /v1/orders/:id/returns/photos, already uploaded.
+          photos: z.array(z.string().min(1).max(200)).max(MAX_RETURN_PHOTOS).optional(),
         })
         .safeParse(req.body);
       if (!body.success) return reply.code(400).send({ error: 'invalid', details: body.error.flatten() });
@@ -228,6 +292,11 @@ export async function orderRoutes(app: FastifyInstance) {
       const priced = await priceReturnLines(order.id, body.data.items);
       if ('error' in priced) return reply.code(422).send({ error: priced.error });
 
+      // Each photo must be in this customer's folder for this order, and actually uploaded.
+      const photos = [...new Set(body.data.photos ?? [])];
+      const photoError = await verifyReturnPhotos(userIdOf(req), order.id, photos);
+      if (photoError) return reply.code(photoError === 'storage_unavailable' ? 503 : 422).send({ error: photoError });
+
       const created = await db.transaction(async (tx) => {
         const [ret] = await tx
           .insert(schema.returnRequests)
@@ -237,6 +306,7 @@ export async function orderRoutes(app: FastifyInstance) {
             status: 'requested',
             reason: body.data.reason,
             comment: body.data.comment ?? null,
+            photos,
             refundAmount: priced.total,
             pickupAddress: order.shippingAddress,
           })
@@ -259,7 +329,7 @@ export async function orderRoutes(app: FastifyInstance) {
         return ret!;
       });
 
-      return reply.code(201).send(await serializeReturn(created.id));
+      return reply.code(201).send(await serializeReturn(created.id, { photoOwner: userIdOf(req) }));
     });
 
     // Address book.

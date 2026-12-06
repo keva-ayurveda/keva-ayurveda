@@ -1,0 +1,106 @@
+/*
+  brand-theme.css: the admin's per-client theme
+  ==============================================
+
+  The engine ships this file with comments only, so the admin uses its default look. A client repo
+  replaces it, like public/brand-logo.svg. Keep your own copy if an engine merge conflicts here.
+
+  HOW IT WINS
+  index.html loads this file as a plain stylesheet (not bundled). The engine keeps its default
+  tokens in a cascade layer (`@layer theme` in src/admin.css), and an unlayered rule always beats a
+  layered one, so this file wins in `vite dev` and in the build alike. Write your values in
+  `:root:root { }`. The doubled selector out-ranks the engine's `:root` on specificity too, which
+  keeps the theme working even if an engine change ever moves a token out of the layer.
+
+  Only the tokens below are a supported contract. Engine class names can change between releases.
+
+  FONTS
+  To change fonts, put an @import at the very top of the file, before any other rule, and set
+  --sans and --display. The admin's Content-Security-Policy allows Google Fonts
+  (fonts.googleapis.com / fonts.gstatic.com) and fonts served from the admin's own origin.
+
+  EXAMPLE
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    :root:root {
+      --accent: #1D4ED8; --accent-hover: #1E40AF;
+      --sidebar: #0F172A;
+      --sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+
+  CHECK CONTRAST (WCAG AA): --ink and --muted on --paper and --surface at 4.5:1 or more,
+  --on-accent on --accent at 4.5:1, --sidebar-text / --sidebar-link / --sidebar-text-muted on
+  --sidebar at 4.5:1, and --chart-1 on --surface at 3:1.
+
+  EVERY TOKEN, WITH ITS ENGINE DEFAULT
+  ------------------------------------
+  Base palette
+    --paper            #FAFAF9   page background, table header row
+    --surface          #FFFFFF   cards, inputs, menus, dialogs
+    --sand             #F1ECE3   chips, pills, segmented control, skeleton base, hover fills
+    --border           #D6D3D1   solid borders on form controls, menus and groups
+    --ink              #1C1917   text; also the base of hairlines, neutral washes and shadows
+    --muted            #6b6459   secondary text and labels
+    --accent           #A16207   primary buttons, links, selection, focus ring, active states
+    --accent-hover     #845009   primary button hover
+    --on-accent        #FFFFFF   text and icons on an accent fill
+    --on-ink           #FFFFFF   text and icons on an ink fill (checked boxes, image overlays)
+    --success          #3F7D5A   live, paid, in stock, read
+    --danger           #DC2626   failed, out of stock, destructive actions
+    --warning          #A16207   needs attention: pending/draft badges, low stock, notices
+    --info             var(--accent)   in flight / for information: delivered badge, callouts
+
+  Surfaces with a tint of their own
+    --row-hover        #FBF8F2   table row and feed row hover
+    --skel-shine       #F8F5EF   highlight that sweeps across loading skeletons
+    --scrim            rgba(12,10,9,.5)   backdrop behind dialogs and the search palette
+
+  Sidebar (also the login and boot screens)
+    --sidebar             #151210   background
+    --sidebar-text        #B9AE9C   default text
+    --sidebar-text-strong #F1EADD   wordmark, hovered search; base of the sidebar hairlines
+    --sidebar-text-muted  #7E7365   signed-in footer, shortcut hints, boot caption
+    --sidebar-link        #9C917F   nav links and the search button at rest
+    --sidebar-link-hover  #EDE4D5   nav link on hover
+    --sidebar-link-active #F7F1E6   current page's nav link
+    --sidebar-accent      var(--accent)   active-link bar, footer links, login glow, boot spinner
+    --sidebar-overlay     #FFFFFF   hover/active washes (mixed at 4-20%); dark on a light sidebar
+
+  Charts (dashboard)
+    --chart-1          var(--accent)         the data series: line, area, columns, meters, ranks
+    --chart-1-hover    var(--accent-hover)   hovered column
+
+  Browser UI
+    --theme-color      var(--sidebar)   copied into <meta name="theme-color"> at startup
+
+  Fonts
+    --sans             'Montserrat', system sans   body and UI text
+    --display          'Maven Pro', system sans    page titles and section headings
+
+  Shadows (the scale is tinted by --shadow)
+    --shadow           var(--ink)
+    --sh-xs --sh-sm --sh-md --sh-lg --sh-menu   built from --shadow; rarely worth overriding
+    --sh-dialog        0 24px 64px rgba(0,0,0,.35)   dialogs and the search palette
+    --sh-login         0 32px 80px rgba(0,0,0,.5), 0 2px 8px rgba(0,0,0,.3)   login card
+
+  Interaction (derived from --ink, --surface and --accent; rarely worth overriding)
+    --hover            ink 5%     hover fill on neutral buttons, icon buttons, menu rows
+    --pressed          ink 9%     pressed fill on the same
+    --surface-disabled ink 4% over --surface   disabled inputs and selects
+    --focus-halo       accent 22%   soft halo around a focused input (the outline itself is --accent)
+
+  Type scale and sizes (not colours; override only to retune density)
+    --fs-xs 11.5px  --fs-sm 12.5px  --fs-base 13.5px  --fs-md 14px (body)  --fs-lg 15.5px  --fs-xl 18px
+    --fs-2xl 23px (page titles)   --lh-tight 1.25   --lh-base 1.5
+    --control-h 36px / --control-h-sm 30px   one height for buttons, inputs and selects
+    --sidebar-w 232px
+
+  Derived. These follow the base colours, so you normally leave them alone:
+    --line (ink 12%), --line-soft (ink 7%), --ink-soft (ink 62%),
+    --accent-wash (accent 10%), --warning-wash (warning 10%), --info-wash (info 10%),
+    --success-wash (success 13%), --danger-wash (danger 12%), --chart-track (chart-1 10%)
+
+  Not themed on purpose: product-colour swatches (they show the product's real colour), the MFA QR
+  code's white quiet zone, the printed shipping label, the Google-style search preview, and the
+  fixed content hues in the rich-text colour menu. Its Ink, Slate and Accent swatches read
+  --ink, --muted and --accent.
+*/

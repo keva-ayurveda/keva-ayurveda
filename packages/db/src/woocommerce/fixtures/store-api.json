@@ -1,0 +1,1041 @@
+{
+  "source": {
+    "url": "https://shop.example.com",
+    "fetchedAt": "2026-12-01T10:00:00.000Z",
+    "api": "wc/store/v1"
+  },
+  "products": [
+    {
+      "id": 101,
+      "name": "Herbal Hair Oil 100 ml",
+      "slug": "herbal-hair-oil-100-ml",
+      "parent": 0,
+      "type": "simple",
+      "variation": "",
+      "permalink": "https://shop.example.com/product/herbal-hair-oil-100-ml/",
+      "sku": "HHO-100",
+      "short_description": "<p>Light, non-sticky oil.</p>",
+      "description": "<p>Massage into the scalp &amp; leave overnight.</p>\n<p onclick=\"steal()\" style=\"color:red\">Rich in <strong>herbs</strong>.</p><script>document.location=\"https://evil.example\"</script><iframe src=\"https://video.example/embed/1\"></iframe><p><a href=\"javascript:alert(1)\">Click</a> or <a href=\"/product/neem-face-wash-2/\" onmouseover=\"x()\">see the face wash</a></p><img src=\"https://shop.example.com/wp-content/uploads/2026/01/chart.png\" onerror=\"alert(1)\" alt=\"Size chart\">",
+      "on_sale": true,
+      "prices": {
+        "price": "34900",
+        "regular_price": "44900",
+        "sale_price": "34900",
+        "price_range": null,
+        "currency_code": "INR",
+        "currency_symbol": "₹",
+        "currency_minor_unit": 2,
+        "currency_decimal_separator": ".",
+        "currency_thousand_separator": ",",
+        "currency_prefix": "₹",
+        "currency_suffix": ""
+      },
+      "price_html": "",
+      "average_rating": "0",
+      "review_count": 0,
+      "images": [
+        {
+          "id": 501,
+          "src": "https://shop.example.com/wp-content/uploads/2026/01/hair-oil-front.jpg",
+          "thumbnail": "https://shop.example.com/wp-content/uploads/2026/01/hair-oil-front-300x300.jpg",
+          "srcset": "https://shop.example.com/wp-content/uploads/2026/01/hair-oil-front.jpg 1000w",
+          "sizes": "(max-width: 1000px) 100vw, 1000px",
+          "name": "hair-oil-front",
+          "alt": "Hair oil bottle, front"
+        },
+        {
+          "id": 502,
+          "src": "https://shop.example.com/wp-content/uploads/2026/01/hair-oil-back.jpg",
+          "thumbnail": "https://shop.example.com/wp-content/uploads/2026/01/hair-oil-back-300x300.jpg",
+          "srcset": "https://shop.example.com/wp-content/uploads/2026/01/hair-oil-back.jpg 1000w",
+          "sizes": "(max-width: 1000px) 100vw, 1000px",
+          "name": "hair-oil-back",
+          "alt": ""
+        }
+      ],
+      "categories": [
+        {
+          "id": 11,
+          "name": "Hair Care",
+          "slug": "hair-care",
+          "link": "https://shop.example.com/product-category/personal-care/hair-care/"
+        }
+      ],
+      "tags": [
+        {
+          "id": 301,
+          "name": "Hair",
+          "slug": "hair",
+          "link": "https://shop.example.com/product-tag/hair/"
+        },
+        {
+          "id": 302,
+          "name": "hair",
+          "slug": "hair-2",
+          "link": "https://shop.example.com/product-tag/hair-2/"
+        },
+        {
+          "id": 303,
+          "name": "Oil",
+          "slug": "oil",
+          "link": "https://shop.example.com/product-tag/oil/"
+        }
+      ],
+      "brands": [],
+      "attributes": [
+        {
+          "id": 0,
+          "name": "Net weight",
+          "taxonomy": null,
+          "has_variations": false,
+          "terms": [
+            {
+              "id": 0,
+              "name": "100 ml",
+              "slug": "100 ml",
+              "default": false
+            }
+          ]
+        }
+      ],
+      "variations": [],
+      "grouped_products": [],
+      "has_options": false,
+      "is_purchasable": true,
+      "is_in_stock": true,
+      "is_on_backorder": false,
+      "low_stock_remaining": null,
+      "stock_availability": {
+        "text": "",
+        "class": "in-stock"
+      },
+      "sold_individually": false,
+      "add_to_cart": {
+        "text": "Add to cart"
+      },
+      "extensions": {}
+    },
+    {
+      "id": 102,
+      "name": "Neem Face Wash",
+      "slug": "neem-face-wash-2",
+      "parent": 0,
+      "type": "simple",
+      "variation": "",
+      "permalink": "https://shop.example.com/product/neem-face-wash-2/",
+      "sku": "",
+      "short_description": "",
+      "description": "<p>Gentle daily cleanser.</p>",
+      "on_sale": false,
+      "prices": {
+        "price": "19900",
+        "regular_price": "19900",
+        "sale_price": "19900",
+        "price_range": null,
+        "currency_code": "INR",
+        "currency_symbol": "₹",
+        "currency_minor_unit": 2,
+        "currency_decimal_separator": ".",
+        "currency_thousand_separator": ",",
+        "currency_prefix": "₹",
+        "currency_suffix": ""
+      },
+      "price_html": "",
+      "average_rating": "0",
+      "review_count": 0,
+      "images": [
+        {
+          "id": 503,
+          "src": "https://shop.example.com/wp-content/uploads/2026/01/face-wash.jpg",
+          "thumbnail": "https://shop.example.com/wp-content/uploads/2026/01/face-wash-300x300.jpg",
+          "srcset": "https://shop.example.com/wp-content/uploads/2026/01/face-wash.jpg 1000w",
+          "sizes": "(max-width: 1000px) 100vw, 1000px",
+          "name": "face-wash",
+          "alt": ""
+        }
+      ],
+      "categories": [
+        {
+          "id": 12,
+          "name": "Face Care",
+          "slug": "face-care",
+          "link": "https://shop.example.com/product-category/personal-care/face-care/"
+        }
+      ],
+      "tags": [],
+      "brands": [],
+      "attributes": [],
+      "variations": [],
+      "grouped_products": [],
+      "has_options": false,
+      "is_purchasable": true,
+      "is_in_stock": false,
+      "is_on_backorder": false,
+      "low_stock_remaining": null,
+      "stock_availability": {
+        "text": "",
+        "class": "out-of-stock"
+      },
+      "sold_individually": false,
+      "add_to_cart": {
+        "text": "Add to cart"
+      },
+      "extensions": {}
+    },
+    {
+      "id": 103,
+      "name": "Soap Pack of 2",
+      "slug": "soap-pack-of-2",
+      "parent": 0,
+      "type": "simple",
+      "variation": "",
+      "permalink": "https://shop.example.com/product/soap-pack-of-2/",
+      "sku": "SOAP-2",
+      "short_description": "",
+      "description": "<p>Two bars.</p>",
+      "on_sale": false,
+      "prices": {
+        "price": "29900",
+        "regular_price": "29900",
+        "sale_price": "29900",
+        "price_range": null,
+        "currency_code": "INR",
+        "currency_symbol": "₹",
+        "currency_minor_unit": 2,
+        "currency_decimal_separator": ".",
+        "currency_thousand_separator": ",",
+        "currency_prefix": "₹",
+        "currency_suffix": ""
+      },
+      "price_html": "",
+      "average_rating": "0",
+      "review_count": 0,
+      "images": [
+        {
+          "id": 504,
+          "src": "https://shop.example.com/wp-content/uploads/2026/01/soap.jpg",
+          "thumbnail": "https://shop.example.com/wp-content/uploads/2026/01/soap-300x300.jpg",
+          "srcset": "https://shop.example.com/wp-content/uploads/2026/01/soap.jpg 1000w",
+          "sizes": "(max-width: 1000px) 100vw, 1000px",
+          "name": "soap",
+          "alt": ""
+        }
+      ],
+      "categories": [
+        {
+          "id": 13,
+          "name": "Body Care",
+          "slug": "body-care",
+          "link": "https://shop.example.com/product-category/body-care/"
+        }
+      ],
+      "tags": [],
+      "brands": [],
+      "attributes": [],
+      "variations": [],
+      "grouped_products": [],
+      "has_options": false,
+      "is_purchasable": true,
+      "is_in_stock": true,
+      "is_on_backorder": false,
+      "low_stock_remaining": null,
+      "stock_availability": {
+        "text": "",
+        "class": "in-stock"
+      },
+      "sold_individually": false,
+      "add_to_cart": {
+        "text": "Add to cart"
+      },
+      "extensions": {}
+    },
+    {
+      "id": 104,
+      "name": "Detox Tea",
+      "slug": "detox-tea-copy",
+      "parent": 0,
+      "type": "simple",
+      "variation": "",
+      "permalink": "https://shop.example.com/product/detox-tea-copy/",
+      "sku": "DTX",
+      "short_description": "",
+      "description": "",
+      "on_sale": false,
+      "prices": {
+        "price": "24900",
+        "regular_price": "24900",
+        "sale_price": "24900",
+        "price_range": null,
+        "currency_code": "INR",
+        "currency_symbol": "₹",
+        "currency_minor_unit": 2,
+        "currency_decimal_separator": ".",
+        "currency_thousand_separator": ",",
+        "currency_prefix": "₹",
+        "currency_suffix": ""
+      },
+      "price_html": "",
+      "average_rating": "0",
+      "review_count": 0,
+      "images": [
+        {
+          "id": 505,
+          "src": "https://shop.example.com/wp-content/uploads/2026/01/detox-tea.jpg",
+          "thumbnail": "https://shop.example.com/wp-content/uploads/2026/01/detox-tea-300x300.jpg",
+          "srcset": "https://shop.example.com/wp-content/uploads/2026/01/detox-tea.jpg 1000w",
+          "sizes": "(max-width: 1000px) 100vw, 1000px",
+          "name": "detox-tea",
+          "alt": ""
+        }
+      ],
+      "categories": [
+        {
+          "id": 1,
+          "name": "Uncategorized",
+          "slug": "uncategorized",
+          "link": "https://shop.example.com/product-category/uncategorized/"
+        }
+      ],
+      "tags": [],
+      "brands": [],
+      "attributes": [],
+      "variations": [],
+      "grouped_products": [],
+      "has_options": false,
+      "is_purchasable": true,
+      "is_in_stock": true,
+      "is_on_backorder": false,
+      "low_stock_remaining": null,
+      "stock_availability": {
+        "text": "",
+        "class": "in-stock"
+      },
+      "sold_individually": false,
+      "add_to_cart": {
+        "text": "Add to cart"
+      },
+      "extensions": {}
+    },
+    {
+      "id": 105,
+      "name": "Daily Wellness Capsules",
+      "slug": "daily-wellness-capsules",
+      "parent": 0,
+      "type": "variable",
+      "variation": "",
+      "permalink": "https://shop.example.com/product/daily-wellness-capsules/",
+      "sku": "DWC",
+      "short_description": "",
+      "description": "<h1>Daily support</h1><p>Take one capsule a day.</p>",
+      "on_sale": false,
+      "prices": {
+        "price": "49900",
+        "regular_price": "49900",
+        "sale_price": "49900",
+        "price_range": null,
+        "currency_code": "INR",
+        "currency_symbol": "₹",
+        "currency_minor_unit": 2,
+        "currency_decimal_separator": ".",
+        "currency_thousand_separator": ",",
+        "currency_prefix": "₹",
+        "currency_suffix": ""
+      },
+      "price_html": "",
+      "average_rating": "0",
+      "review_count": 0,
+      "images": [
+        {
+          "id": 506,
+          "src": "https://shop.example.com/wp-content/uploads/2026/01/capsules.jpg",
+          "thumbnail": "https://shop.example.com/wp-content/uploads/2026/01/capsules-300x300.jpg",
+          "srcset": "https://shop.example.com/wp-content/uploads/2026/01/capsules.jpg 1000w",
+          "sizes": "(max-width: 1000px) 100vw, 1000px",
+          "name": "capsules",
+          "alt": ""
+        }
+      ],
+      "categories": [
+        {
+          "id": 14,
+          "name": "Supplements",
+          "slug": "supplements",
+          "link": "https://shop.example.com/product-category/supplements/"
+        }
+      ],
+      "tags": [],
+      "brands": [],
+      "attributes": [
+        {
+          "id": 1,
+          "name": "Pack size",
+          "taxonomy": "pa_pack-size",
+          "has_variations": true,
+          "terms": [
+            {
+              "id": 41,
+              "name": "30 capsules",
+              "slug": "30-capsules",
+              "default": true
+            },
+            {
+              "id": 42,
+              "name": "60 capsules",
+              "slug": "60-capsules",
+              "default": false
+            }
+          ]
+        },
+        {
+          "id": 0,
+          "name": "Strength",
+          "taxonomy": null,
+          "has_variations": true,
+          "terms": [
+            {
+              "id": 0,
+              "name": "Regular",
+              "slug": "Regular",
+              "default": false
+            },
+            {
+              "id": 0,
+              "name": "Extra",
+              "slug": "Extra",
+              "default": false
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "name": "Key ingredients",
+          "taxonomy": "pa_key-ingredients",
+          "has_variations": false,
+          "terms": [
+            {
+              "id": 51,
+              "name": "Herb A",
+              "slug": "herb-a",
+              "default": false
+            },
+            {
+              "id": 52,
+              "name": "Herb B",
+              "slug": "herb-b",
+              "default": false
+            }
+          ]
+        }
+      ],
+      "variations": [
+        {
+          "id": 201,
+          "attributes": [
+            {
+              "name": "Pack size",
+              "value": "30-capsules"
+            },
+            {
+              "name": "Strength",
+              "value": "Regular"
+            }
+          ]
+        },
+        {
+          "id": 202,
+          "attributes": [
+            {
+              "name": "Pack size",
+              "value": "60-capsules"
+            },
+            {
+              "name": "Strength",
+              "value": "Regular"
+            }
+          ]
+        },
+        {
+          "id": 203,
+          "attributes": [
+            {
+              "name": "Pack size",
+              "value": "30-capsules"
+            },
+            {
+              "name": "Strength",
+              "value": ""
+            }
+          ]
+        }
+      ],
+      "grouped_products": [],
+      "has_options": true,
+      "is_purchasable": true,
+      "is_in_stock": true,
+      "is_on_backorder": false,
+      "low_stock_remaining": null,
+      "stock_availability": {
+        "text": "",
+        "class": "in-stock"
+      },
+      "sold_individually": false,
+      "add_to_cart": {
+        "text": "Add to cart"
+      },
+      "extensions": {}
+    },
+    {
+      "id": 106,
+      "name": "Gift Set Bundle",
+      "slug": "gift-set-bundle",
+      "parent": 0,
+      "type": "grouped",
+      "variation": "",
+      "permalink": "https://shop.example.com/product/gift-set-bundle/",
+      "sku": "",
+      "short_description": "",
+      "description": "",
+      "on_sale": false,
+      "prices": {
+        "price": "",
+        "regular_price": "",
+        "sale_price": "",
+        "price_range": null,
+        "currency_code": "INR",
+        "currency_symbol": "₹",
+        "currency_minor_unit": 2,
+        "currency_decimal_separator": ".",
+        "currency_thousand_separator": ",",
+        "currency_prefix": "₹",
+        "currency_suffix": ""
+      },
+      "price_html": "",
+      "average_rating": "0",
+      "review_count": 0,
+      "images": [],
+      "categories": [
+        {
+          "id": 10,
+          "name": "Personal Care",
+          "slug": "personal-care",
+          "link": "https://shop.example.com/product-category/personal-care/"
+        }
+      ],
+      "tags": [],
+      "brands": [],
+      "attributes": [],
+      "variations": [],
+      "grouped_products": [],
+      "has_options": false,
+      "is_purchasable": true,
+      "is_in_stock": true,
+      "is_on_backorder": false,
+      "low_stock_remaining": null,
+      "stock_availability": {
+        "text": "",
+        "class": "in-stock"
+      },
+      "sold_individually": false,
+      "add_to_cart": {
+        "text": "Add to cart"
+      },
+      "extensions": {}
+    },
+    {
+      "id": 107,
+      "name": "Partner Product",
+      "slug": "partner-product",
+      "parent": 0,
+      "type": "external",
+      "variation": "",
+      "permalink": "https://shop.example.com/product/partner-product/",
+      "sku": "",
+      "short_description": "",
+      "description": "",
+      "on_sale": false,
+      "prices": {
+        "price": "99900",
+        "regular_price": "99900",
+        "sale_price": "99900",
+        "price_range": null,
+        "currency_code": "INR",
+        "currency_symbol": "₹",
+        "currency_minor_unit": 2,
+        "currency_decimal_separator": ".",
+        "currency_thousand_separator": ",",
+        "currency_prefix": "₹",
+        "currency_suffix": ""
+      },
+      "price_html": "",
+      "average_rating": "0",
+      "review_count": 0,
+      "images": [],
+      "categories": [
+        {
+          "id": 16,
+          "name": "Wellness",
+          "slug": "wellness",
+          "link": "https://shop.example.com/product-category/wellness/"
+        }
+      ],
+      "tags": [],
+      "brands": [],
+      "attributes": [],
+      "variations": [],
+      "grouped_products": [],
+      "has_options": false,
+      "is_purchasable": true,
+      "is_in_stock": true,
+      "is_on_backorder": false,
+      "low_stock_remaining": null,
+      "stock_availability": {
+        "text": "",
+        "class": "in-stock"
+      },
+      "sold_individually": false,
+      "add_to_cart": {
+        "text": "Add to cart"
+      },
+      "extensions": {}
+    },
+    {
+      "id": 108,
+      "name": "Coming Soon Balm",
+      "slug": "coming-soon-balm",
+      "parent": 0,
+      "type": "simple",
+      "variation": "",
+      "permalink": "https://shop.example.com/product/coming-soon-balm/",
+      "sku": "",
+      "short_description": "",
+      "description": "",
+      "on_sale": false,
+      "prices": {
+        "price": "",
+        "regular_price": "",
+        "sale_price": "",
+        "price_range": null,
+        "currency_code": "INR",
+        "currency_symbol": "₹",
+        "currency_minor_unit": 2,
+        "currency_decimal_separator": ".",
+        "currency_thousand_separator": ",",
+        "currency_prefix": "₹",
+        "currency_suffix": ""
+      },
+      "price_html": "",
+      "average_rating": "0",
+      "review_count": 0,
+      "images": [],
+      "categories": [
+        {
+          "id": 13,
+          "name": "Body Care",
+          "slug": "body-care",
+          "link": "https://shop.example.com/product-category/body-care/"
+        }
+      ],
+      "tags": [],
+      "brands": [],
+      "attributes": [],
+      "variations": [],
+      "grouped_products": [],
+      "has_options": false,
+      "is_purchasable": true,
+      "is_in_stock": true,
+      "is_on_backorder": false,
+      "low_stock_remaining": null,
+      "stock_availability": {
+        "text": "",
+        "class": "in-stock"
+      },
+      "sold_individually": false,
+      "add_to_cart": {
+        "text": "Add to cart"
+      },
+      "extensions": {}
+    },
+    {
+      "id": 109,
+      "name": "Tulsi &amp; Ginger Tea &#8211; 50 g",
+      "slug": "tulsi-ginger-tea-50-g",
+      "parent": 0,
+      "type": "simple",
+      "variation": "",
+      "permalink": "https://shop.example.com/product/tulsi-ginger-tea-50-g/",
+      "sku": "TGT-50",
+      "short_description": "",
+      "description": "<p>Brew for 3&ndash;5 minutes.</p>",
+      "on_sale": false,
+      "prices": {
+        "price": "15900",
+        "regular_price": "15900",
+        "sale_price": "15900",
+        "price_range": null,
+        "currency_code": "INR",
+        "currency_symbol": "₹",
+        "currency_minor_unit": 2,
+        "currency_decimal_separator": ".",
+        "currency_thousand_separator": ",",
+        "currency_prefix": "₹",
+        "currency_suffix": ""
+      },
+      "price_html": "",
+      "average_rating": "0",
+      "review_count": 0,
+      "images": [
+        {
+          "id": 507,
+          "src": "https://shop.example.com/wp-content/uploads/2026/01/tulsi-tea.jpg",
+          "thumbnail": "https://shop.example.com/wp-content/uploads/2026/01/tulsi-tea-300x300.jpg",
+          "srcset": "https://shop.example.com/wp-content/uploads/2026/01/tulsi-tea.jpg 1000w",
+          "sizes": "(max-width: 1000px) 100vw, 1000px",
+          "name": "tulsi-tea",
+          "alt": ""
+        }
+      ],
+      "categories": [
+        {
+          "id": 15,
+          "name": "Teas",
+          "slug": "teas",
+          "link": "https://shop.example.com/product-category/wellness/teas/"
+        },
+        {
+          "id": 99,
+          "name": "Seasonal",
+          "slug": "seasonal",
+          "link": "https://shop.example.com/product-category/seasonal/"
+        }
+      ],
+      "tags": [
+        {
+          "id": 304,
+          "name": "Tea",
+          "slug": "tea",
+          "link": "https://shop.example.com/product-tag/tea/"
+        }
+      ],
+      "brands": [],
+      "attributes": [],
+      "variations": [],
+      "grouped_products": [],
+      "has_options": false,
+      "is_purchasable": true,
+      "is_in_stock": true,
+      "is_on_backorder": false,
+      "low_stock_remaining": null,
+      "stock_availability": {
+        "text": "",
+        "class": "in-stock"
+      },
+      "sold_individually": false,
+      "add_to_cart": {
+        "text": "Add to cart"
+      },
+      "extensions": {}
+    }
+  ],
+  "variations": [
+    {
+      "id": 201,
+      "name": "Daily Wellness Capsules",
+      "slug": "daily-wellness-capsules",
+      "parent": 105,
+      "type": "variation",
+      "variation": "Pack size: 30 capsules, Strength: Regular",
+      "permalink": "https://shop.example.com/product/daily-wellness-capsules/?attribute_pa_pack-size=x",
+      "sku": "DWC-30",
+      "short_description": "",
+      "description": "",
+      "on_sale": false,
+      "prices": {
+        "price": "49900",
+        "regular_price": "49900",
+        "sale_price": "49900",
+        "price_range": null,
+        "currency_code": "INR",
+        "currency_symbol": "₹",
+        "currency_minor_unit": 2,
+        "currency_decimal_separator": ".",
+        "currency_thousand_separator": ",",
+        "currency_prefix": "₹",
+        "currency_suffix": ""
+      },
+      "price_html": "",
+      "average_rating": "0",
+      "review_count": 0,
+      "images": [
+        {
+          "id": 506,
+          "src": "https://shop.example.com/wp-content/uploads/2026/01/capsules.jpg",
+          "thumbnail": "https://shop.example.com/wp-content/uploads/2026/01/capsules-300x300.jpg",
+          "srcset": "https://shop.example.com/wp-content/uploads/2026/01/capsules.jpg 1000w",
+          "sizes": "(max-width: 1000px) 100vw, 1000px",
+          "name": "capsules",
+          "alt": ""
+        }
+      ],
+      "categories": [],
+      "tags": [],
+      "brands": [],
+      "attributes": [],
+      "variations": [],
+      "grouped_products": [],
+      "has_options": false,
+      "is_purchasable": true,
+      "is_in_stock": true,
+      "is_on_backorder": false,
+      "low_stock_remaining": null,
+      "stock_availability": {
+        "text": "",
+        "class": "in-stock"
+      },
+      "sold_individually": false,
+      "add_to_cart": {
+        "text": "Add to cart"
+      },
+      "extensions": {}
+    },
+    {
+      "id": 202,
+      "name": "Daily Wellness Capsules",
+      "slug": "daily-wellness-capsules",
+      "parent": 105,
+      "type": "variation",
+      "variation": "Pack size: 60 capsules, Strength: Regular",
+      "permalink": "https://shop.example.com/product/daily-wellness-capsules/?attribute_pa_pack-size=x",
+      "sku": "DWC",
+      "short_description": "",
+      "description": "",
+      "on_sale": true,
+      "prices": {
+        "price": "89900",
+        "regular_price": "99900",
+        "sale_price": "89900",
+        "price_range": null,
+        "currency_code": "INR",
+        "currency_symbol": "₹",
+        "currency_minor_unit": 2,
+        "currency_decimal_separator": ".",
+        "currency_thousand_separator": ",",
+        "currency_prefix": "₹",
+        "currency_suffix": ""
+      },
+      "price_html": "",
+      "average_rating": "0",
+      "review_count": 0,
+      "images": [
+        {
+          "id": 508,
+          "src": "https://shop.example.com/wp-content/uploads/2026/01/capsules-60.jpg",
+          "thumbnail": "https://shop.example.com/wp-content/uploads/2026/01/capsules-60-300x300.jpg",
+          "srcset": "https://shop.example.com/wp-content/uploads/2026/01/capsules-60.jpg 1000w",
+          "sizes": "(max-width: 1000px) 100vw, 1000px",
+          "name": "capsules-60",
+          "alt": ""
+        }
+      ],
+      "categories": [],
+      "tags": [],
+      "brands": [],
+      "attributes": [],
+      "variations": [],
+      "grouped_products": [],
+      "has_options": false,
+      "is_purchasable": true,
+      "is_in_stock": false,
+      "is_on_backorder": false,
+      "low_stock_remaining": null,
+      "stock_availability": {
+        "text": "",
+        "class": "out-of-stock"
+      },
+      "sold_individually": false,
+      "add_to_cart": {
+        "text": "Add to cart"
+      },
+      "extensions": {}
+    },
+    {
+      "id": 203,
+      "name": "Daily Wellness Capsules",
+      "slug": "daily-wellness-capsules",
+      "parent": 105,
+      "type": "variation",
+      "variation": "Pack size: 30 capsules",
+      "permalink": "https://shop.example.com/product/daily-wellness-capsules/?attribute_pa_pack-size=x",
+      "sku": "DWC",
+      "short_description": "",
+      "description": "",
+      "on_sale": true,
+      "prices": {
+        "price": "54900",
+        "regular_price": "59900",
+        "sale_price": "54900",
+        "price_range": null,
+        "currency_code": "INR",
+        "currency_symbol": "₹",
+        "currency_minor_unit": 2,
+        "currency_decimal_separator": ".",
+        "currency_thousand_separator": ",",
+        "currency_prefix": "₹",
+        "currency_suffix": ""
+      },
+      "price_html": "",
+      "average_rating": "0",
+      "review_count": 0,
+      "images": [
+        {
+          "id": 506,
+          "src": "https://shop.example.com/wp-content/uploads/2026/01/capsules.jpg",
+          "thumbnail": "https://shop.example.com/wp-content/uploads/2026/01/capsules-300x300.jpg",
+          "srcset": "https://shop.example.com/wp-content/uploads/2026/01/capsules.jpg 1000w",
+          "sizes": "(max-width: 1000px) 100vw, 1000px",
+          "name": "capsules",
+          "alt": ""
+        }
+      ],
+      "categories": [],
+      "tags": [],
+      "brands": [],
+      "attributes": [],
+      "variations": [],
+      "grouped_products": [],
+      "has_options": false,
+      "is_purchasable": true,
+      "is_in_stock": true,
+      "is_on_backorder": false,
+      "low_stock_remaining": null,
+      "stock_availability": {
+        "text": "",
+        "class": "in-stock"
+      },
+      "sold_individually": false,
+      "add_to_cart": {
+        "text": "Add to cart"
+      },
+      "extensions": {}
+    }
+  ],
+  "categories": [
+    {
+      "id": 1,
+      "name": "Uncategorized",
+      "slug": "uncategorized",
+      "description": "",
+      "parent": 0,
+      "count": 1,
+      "image": null,
+      "review_count": 0,
+      "permalink": "https://shop.example.com/product-category/uncategorized/"
+    },
+    {
+      "id": 10,
+      "name": "Personal Care",
+      "slug": "personal-care",
+      "description": "<p>Everyday care.</p><script>alert(1)</script>",
+      "parent": 0,
+      "count": 2,
+      "image": {
+        "id": 900,
+        "src": "https://shop.example.com/wp-content/uploads/2026/01/personal-care.jpg",
+        "thumbnail": "https://shop.example.com/wp-content/uploads/2026/01/personal-care-300x300.jpg",
+        "srcset": "https://shop.example.com/wp-content/uploads/2026/01/personal-care.jpg 1000w",
+        "sizes": "(max-width: 1000px) 100vw, 1000px",
+        "name": "personal-care",
+        "alt": ""
+      },
+      "review_count": 0,
+      "permalink": "https://shop.example.com/product-category/personal-care/"
+    },
+    {
+      "id": 11,
+      "name": "Hair Care",
+      "slug": "hair-care",
+      "description": "",
+      "parent": 10,
+      "count": 1,
+      "image": null,
+      "review_count": 0,
+      "permalink": "https://shop.example.com/product-category/personal-care/hair-care/"
+    },
+    {
+      "id": 12,
+      "name": "Face Care",
+      "slug": "face-care",
+      "description": "",
+      "parent": 10,
+      "count": 1,
+      "image": null,
+      "review_count": 0,
+      "permalink": "https://shop.example.com/product-category/personal-care/face-care/"
+    },
+    {
+      "id": 13,
+      "name": "Body Care",
+      "slug": "body-care",
+      "description": "",
+      "parent": 0,
+      "count": 1,
+      "image": null,
+      "review_count": 0,
+      "permalink": "https://shop.example.com/product-category/body-care/"
+    },
+    {
+      "id": 14,
+      "name": "Supplements",
+      "slug": "supplements",
+      "description": "",
+      "parent": 0,
+      "count": 1,
+      "image": null,
+      "review_count": 0,
+      "permalink": "https://shop.example.com/product-category/supplements/"
+    },
+    {
+      "id": 15,
+      "name": "Teas",
+      "slug": "teas",
+      "description": "",
+      "parent": 16,
+      "count": 1,
+      "image": null,
+      "review_count": 0,
+      "permalink": "https://shop.example.com/product-category/wellness/teas/"
+    },
+    {
+      "id": 16,
+      "name": "Wellness",
+      "slug": "wellness",
+      "description": "",
+      "parent": 0,
+      "count": 0,
+      "image": null,
+      "review_count": 0,
+      "permalink": "https://shop.example.com/product-category/wellness/"
+    },
+    {
+      "id": 17,
+      "name": "Oils",
+      "slug": "oils",
+      "description": "",
+      "parent": 10,
+      "count": 0,
+      "image": null,
+      "review_count": 0,
+      "permalink": "https://shop.example.com/product-category/personal-care/oils/"
+    },
+    {
+      "id": 18,
+      "name": "Oils",
+      "slug": "oils-body-care",
+      "description": "",
+      "parent": 13,
+      "count": 0,
+      "image": null,
+      "review_count": 0,
+      "permalink": "https://shop.example.com/product-category/body-care/oils-body-care/"
+    }
+  ]
+}

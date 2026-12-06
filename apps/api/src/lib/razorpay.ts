@@ -5,6 +5,7 @@
  */
 import crypto from 'node:crypto';
 import type { PaymentGateway } from '@store/core';
+import type { GatewayPayment, GatewayRefund } from './reconcile';
 
 const keyId = process.env.RAZORPAY_KEY_ID;
 const keySecret = process.env.RAZORPAY_KEY_SECRET;
@@ -108,3 +109,88 @@ export function verifyPaymentSignature(
     .digest('hex');
   return timingSafeEqualHex(expected, signature);
 }
+
+// ---------- reads for payment reconciliation (BRF-06, lib/reconcile.ts) ----------
+// Each call is one GET with a timeout. Records are cut down to ids, money and status here, so the
+// customer's email and phone that the gateway returns never reach a report or a log. Errors carry
+// the HTTP status only. Every function is a no-op (empty / null) when Razorpay is not configured.
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const toGatewayPayment = (p: any): GatewayPayment => ({
+  id: String(p.id),
+  orderId: typeof p.order_id === 'string' ? p.order_id : null,
+  amount: Number(p.amount),
+  currency: String(p.currency ?? 'INR'),
+  status: String(p.status),
+  createdAt: Number(p.created_at),
+});
+
+const toGatewayRefund = (r: any): GatewayRefund => ({
+  id: String(r.id),
+  paymentId: String(r.payment_id),
+  amount: Number(r.amount),
+  status: String(r.status),
+  createdAt: Number(r.created_at),
+});
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+function razorpayGet(path: string): Promise<Response> {
+  return fetch(`https://api.razorpay.com${path}`, {
+    headers: { authorization: authHeader() },
+    signal: AbortSignal.timeout(20_000),
+  });
+}
+
+/** One page of a list API over [from, to) in unix seconds. Razorpay's `to` is inclusive. */
+async function listPage(
+  resource: 'payments' | 'refunds',
+  window: { from: number; to: number },
+  skip: number,
+  count: number,
+): Promise<unknown[]> {
+  const qs = new URLSearchParams({
+    from: String(window.from),
+    to: String(window.to - 1),
+    count: String(count),
+    skip: String(skip),
+  });
+  const res = await razorpayGet(`/v1/${resource}?${qs}`);
+  if (!res.ok) throw new Error(`razorpay_${resource}_list_failed: ${res.status}`);
+  const data = (await res.json()) as { items?: unknown[] };
+  return data.items ?? [];
+}
+
+/** Payments created in the window, one page (count ≤ 100). */
+export async function listPaymentsPage(
+  window: { from: number; to: number },
+  skip: number,
+  count = 100,
+): Promise<GatewayPayment[]> {
+  if (!razorpayConfigured) return [];
+  return (await listPage('payments', window, skip, count)).map(toGatewayPayment);
+}
+
+/** Refunds created in the window, one page (count ≤ 100). */
+export async function listRefundsPage(
+  window: { from: number; to: number },
+  skip: number,
+  count = 100,
+): Promise<GatewayRefund[]> {
+  if (!razorpayConfigured) return [];
+  return (await listPage('refunds', window, skip, count)).map(toGatewayRefund);
+}
+
+/** One record by id; null when the gateway does not know the id (400/404). */
+async function getById<T>(path: string, map: (x: unknown) => T): Promise<T | null> {
+  if (!razorpayConfigured) return null;
+  const res = await razorpayGet(path);
+  if (res.status === 400 || res.status === 404) return null;
+  if (!res.ok) throw new Error(`razorpay_fetch_failed: ${res.status}`);
+  return map(await res.json());
+}
+
+export const lookupGatewayPayment = (id: string): Promise<GatewayPayment | null> =>
+  getById(`/v1/payments/${encodeURIComponent(id)}`, toGatewayPayment);
+
+export const lookupGatewayRefund = (id: string): Promise<GatewayRefund | null> =>
+  getById(`/v1/refunds/${encodeURIComponent(id)}`, toGatewayRefund);

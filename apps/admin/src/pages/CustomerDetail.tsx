@@ -1,4 +1,5 @@
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ArrowLeft } from 'lucide-react';
 import { useCustomer } from '../lib/queries';
 import { payBadge } from './Orders';
 import { DetailSkeleton } from '../components/Skeleton';
@@ -16,7 +17,8 @@ export default function CustomerDetail() {
         <div className="topbar">
           <h1>Customer</h1>
           <Link className="btn btn-ghost" to="/customers">
-            ← Customers
+            <ArrowLeft size={15} aria-hidden="true" />
+            Customers
           </Link>
         </div>
         {err ? <div className="err">{String(err)}</div> : <DetailSkeleton />}
@@ -36,7 +38,8 @@ export default function CustomerDetail() {
           </span>
         </h1>
         <Link className="btn btn-ghost" to="/customers">
-          ← Customers
+          <ArrowLeft size={15} aria-hidden="true" />
+          Customers
         </Link>
       </div>
       {err && <div className="err">{String(err)}</div>}
