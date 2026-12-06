@@ -50,7 +50,7 @@ export const addressSchema = z.object({
 export type AddressInput = z.infer<typeof addressSchema>;
 
 // PIN-code serviceability (Backend §9 step 2) lives in ./serviceability — it is carrier-backed
-// (Delhivery) rather than a format check, and needs caching + fail-open handling.
+// (lib/carrier.ts) rather than a format check, and needs caching + fail-open handling.
 
 let sequenceReady = false;
 /** Lazily create the order-number sequence (idempotent). "ORD-1001" style (Backend §4.5). */

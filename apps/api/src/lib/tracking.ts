@@ -1,12 +1,12 @@
 /**
- * Delhivery tracking sync. Without this, an order booked with Delhivery sits at 'in_transit'
+ * Carrier tracking sync. Without this, an order booked with a carrier sits at 'in_transit'
  * until a human notices it arrived — and for COD that also leaves the cash uncollected in our
  * books. The poller (started in index.ts) walks in-flight shipments on an interval; admin can
  * also force a single order via POST /v1/admin/orders/:id/tracking/sync.
  */
 import { and, asc, eq, inArray, isNotNull } from 'drizzle-orm';
 import { db, schema } from '@store/db';
-import { delhiveryConfigured, trackShipment } from './delhivery';
+import { carrierByName, trackableCarrierNames } from './carrier';
 import { commitStock } from './inventory';
 import { heldUnits, orderStockState } from './inventory-rules';
 import { notifyOrderEventDetached } from './notifications';
@@ -25,25 +25,8 @@ const RANK: Record<DeliveryStatus, number> = {
   failed: 3,
 };
 
-/**
- * Delhivery reports a coarse StatusType (UD undelivered / DL delivered / RT returned) plus a
- * free-text Status. StatusType is authoritative for the terminal states; Status distinguishes
- * out-for-delivery ("Dispatched") from ordinary transit. Returns null for statuses we don't
- * act on, which leaves the order untouched.
- */
-export function mapDelhiveryStatus(status: string, statusType: string): DeliveryStatus | null {
-  const type = statusType.trim().toUpperCase();
-  const s = status.trim().toLowerCase();
-
-  if (type === 'DL' || s === 'delivered') return 'delivered';
-  if (type === 'RT' || s.startsWith('rto')) return 'rto';
-  if (s === 'canceled' || s === 'cancelled' || s === 'lost') return 'failed';
-  if (s === 'dispatched' || s.includes('out for delivery')) return 'out_for_delivery';
-  if (s === 'in transit' || s === 'manifested' || s === 'not picked' || s === 'pending') {
-    return 'in_transit';
-  }
-  return null;
-}
+/** Moved to the Delhivery adapter; re-exported for existing imports. */
+export { mapDelhiveryStatus } from './delhivery';
 
 export interface SyncResult {
   outcome: 'not_found' | 'no_shipment' | 'no_data' | 'unchanged' | 'updated';
@@ -68,14 +51,18 @@ export async function syncOrderTracking(
     .from(schema.fulfillments)
     .where(and(eq(schema.fulfillments.orderId, order.id), isNotNull(schema.fulfillments.trackingNumber)))
     .limit(1);
-  if (!fulfillment?.trackingNumber || fulfillment.carrier !== 'Delhivery') {
+  const carrier = carrierByName(fulfillment?.carrier);
+  if (!fulfillment?.trackingNumber || !carrier) {
     return { outcome: 'no_shipment' };
   }
 
-  const tracking = await trackShipment(fulfillment.trackingNumber);
+  const tracking = await carrier.track({
+    waybill: fulfillment.trackingNumber,
+    carrierRef: fulfillment.carrierRef,
+  });
   if (!tracking) return { outcome: 'no_data', waybill: fulfillment.trackingNumber };
 
-  const next = mapDelhiveryStatus(tracking.status, tracking.statusType);
+  const next = tracking.deliveryStatus;
   const current = order.deliveryStatus as DeliveryStatus;
   if (!next || RANK[next] <= RANK[current]) {
     return {
@@ -141,10 +128,10 @@ export async function syncOrderTracking(
       type: next === 'delivered' ? 'delivered' : `delivery_${next}`,
       message:
         next === 'delivered' && isCod && live
-          ? `Delivered · cash collected (Delhivery: ${tracking.status})`
-          : `Delhivery: ${tracking.status}`,
+          ? `Delivered · cash collected (${carrier.name}: ${tracking.status})`
+          : `${carrier.name}: ${tracking.status}`,
       actor,
-      data: { waybill: fulfillment.trackingNumber, status: tracking.status, statusType: tracking.statusType, at: tracking.statusDateTime },
+      data: { waybill: fulfillment.trackingNumber, carrier: carrier.name, status: tracking.status, at: tracking.statusDateTime },
     });
     return true;
   });
@@ -187,12 +174,13 @@ export async function syncReturnTracking(returnId: string): Promise<SyncResult> 
     .where(eq(schema.returnRequests.id, returnId))
     .limit(1);
   if (!ret) return { outcome: 'not_found' };
-  if (!ret.waybill || ret.carrier !== 'Delhivery') return { outcome: 'no_shipment' };
+  const carrier = carrierByName(ret.carrier);
+  if (!ret.waybill || !carrier) return { outcome: 'no_shipment' };
 
-  const tracking = await trackShipment(ret.waybill);
+  const tracking = await carrier.track({ waybill: ret.waybill, carrierRef: ret.carrierRef });
   if (!tracking) return { outcome: 'no_data', waybill: ret.waybill };
 
-  const mapped = mapDelhiveryStatus(tracking.status, tracking.statusType);
+  const mapped = tracking.deliveryStatus;
   // On the reverse leg "delivered" means it reached our warehouse.
   const next =
     mapped === 'delivered'
@@ -219,8 +207,8 @@ export async function syncReturnTracking(returnId: string): Promise<SyncResult> 
       type: next === 'received' ? 'return_received' : 'return_in_transit',
       message:
         next === 'received'
-          ? `Return delivered back to warehouse (Delhivery: ${tracking.status}) · awaiting inspection`
-          : `Return picked up · Delhivery: ${tracking.status}`,
+          ? `Return delivered back to warehouse (${carrier.name}: ${tracking.status}) · awaiting inspection`
+          : `Return picked up · ${carrier.name}: ${tracking.status}`,
       actor: 'system',
       data: { waybill: ret.waybill, status: tracking.status },
     });
@@ -234,9 +222,9 @@ interface Logger {
   error: (err: unknown) => void;
 }
 
-/** One pass over every order still in flight with Delhivery. Errors on one order don't stop the rest. */
+/** One pass over every order still in flight with a configured carrier. Errors on one order don't stop the rest. */
 export async function syncInFlightShipments(log?: Logger): Promise<{ checked: number; updated: number }> {
-  if (!db || !delhiveryConfigured) return { checked: 0, updated: 0 };
+  if (!db || !trackableCarrierNames.length) return { checked: 0, updated: 0 };
 
   const rows = await db
     .select({ orderId: schema.orders.id })
@@ -245,7 +233,7 @@ export async function syncInFlightShipments(log?: Logger): Promise<{ checked: nu
     .where(
       and(
         inArray(schema.orders.deliveryStatus, ['in_transit', 'out_for_delivery']),
-        eq(schema.fulfillments.carrier, 'Delhivery'),
+        inArray(schema.fulfillments.carrier, trackableCarrierNames),
         isNotNull(schema.fulfillments.trackingNumber),
       ),
     )
@@ -258,7 +246,7 @@ export async function syncInFlightShipments(log?: Logger): Promise<{ checked: nu
     .where(
       and(
         inArray(schema.returnRequests.status, ['pickup_scheduled', 'in_transit']),
-        eq(schema.returnRequests.carrier, 'Delhivery'),
+        inArray(schema.returnRequests.carrier, trackableCarrierNames),
         isNotNull(schema.returnRequests.waybill),
       ),
     )
@@ -272,7 +260,7 @@ export async function syncInFlightShipments(log?: Logger): Promise<{ checked: nu
     } catch (err) {
       log?.error(err);
     }
-    // Serial with a short gap — Delhivery rate-limits tracking, and this is a background job.
+    // Serial with a short gap — carriers rate-limit tracking, and this is a background job.
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
   for (const row of returnRows) {
@@ -288,24 +276,27 @@ export async function syncInFlightShipments(log?: Logger): Promise<{ checked: nu
 }
 
 /**
- * Start the background poller. No-op unless Delhivery is configured, so local/dev setups without
- * a token boot unchanged. Interval is DELHIVERY_TRACKING_SYNC_MINUTES (default 30, 0 disables).
+ * Start the background poller. No-op unless a carrier is configured, so local/dev setups without
+ * credentials boot unchanged. Interval is CARRIER_TRACKING_SYNC_MINUTES (the older
+ * DELHIVERY_TRACKING_SYNC_MINUTES is still read; default 30, 0 disables).
  */
 export function startTrackingSync(log?: Logger): NodeJS.Timeout | null {
-  if (!delhiveryConfigured || !db) return null;
-  const minutes = Number(process.env.DELHIVERY_TRACKING_SYNC_MINUTES ?? 30);
+  if (!trackableCarrierNames.length || !db) return null;
+  const minutes = Number(
+    process.env.CARRIER_TRACKING_SYNC_MINUTES ?? process.env.DELHIVERY_TRACKING_SYNC_MINUTES ?? 30,
+  );
   if (!Number.isFinite(minutes) || minutes <= 0) return null;
 
   const run = () => {
     syncInFlightShipments(log)
       .then(({ checked, updated }) => {
-        if (checked) log?.info(`Delhivery tracking sync: ${checked} checked, ${updated} updated`);
+        if (checked) log?.info(`Carrier tracking sync: ${checked} checked, ${updated} updated`);
       })
       .catch((err) => log?.error(err));
   };
 
   const timer = setInterval(run, minutes * 60 * 1000);
   timer.unref?.(); // never hold the process open on this alone
-  log?.info(`Delhivery tracking sync every ${minutes}m`);
+  log?.info(`Carrier tracking sync (${trackableCarrierNames.join(', ')}) every ${minutes}m`);
   return timer;
 }

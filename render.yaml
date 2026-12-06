@@ -7,7 +7,7 @@
 # Render reads this file and provisions the service; secrets are NOT stored here.
 #
 # Only NODE_ENV and the CORS origins are declared. Everything else (Supabase,
-# Razorpay, Delhivery, Resend, WhatsApp) is marked sync:false, which means Render
+# Razorpay, shipping carrier, Resend, WhatsApp) is marked sync:false, which means Render
 # prompts for it instead of reading it from the repo. Fastest way to fill them:
 # open the service -> Environment -> "Add from .env" and paste .env.prod.
 services:
@@ -23,7 +23,7 @@ services:
     # Not `free`: a sleeping instance takes ~20s to wake, which times out the MCP service's
     # calls (20s budget) and slows the storefront's first visitor and payment webhooks.
     plan: starter
-    # Closest region to the customer base (INR pricing, Delhivery, MSG91).
+    # Closest region to the customer base (INR pricing, Indian carriers, MSG91).
     region: singapore
     healthCheckPath: /health
     autoDeploy: true
@@ -98,6 +98,17 @@ services:
       - key: RAZORPAY_KEY_SECRET
         sync: false
       - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
+      # Shipping carrier (apps/api/src/lib/carrier.ts). Fill ONE block and delete the other:
+      # Shiprocket (an API user, not the owner login) or Delhivery direct. Neither = manual fulfilment.
+      # delhivery | shiprocket | none. Blank = whichever block is filled, Shiprocket first.
+      - key: SHIPPING_PROVIDER
+        sync: false
+      - key: SHIPROCKET_EMAIL
+        sync: false
+      - key: SHIPROCKET_PASSWORD
+        sync: false
+      - key: SHIPROCKET_PICKUP_LOCATION
         sync: false
       - key: DELHIVERY_API_TOKEN
         sync: false
