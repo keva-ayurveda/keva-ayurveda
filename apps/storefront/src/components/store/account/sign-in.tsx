@@ -75,6 +75,16 @@ export function SignIn() {
     [next, router],
   );
 
+  const startGoogle = useCallback(async () => {
+    setGoogleBusy(true);
+    setGoogleError("");
+    const err = await signInWithGoogle(loadSupabase, { callbackPath: CALLBACK_PATH, next });
+    if (err) {
+      setGoogleError(err);
+      setGoogleBusy(false);
+    }
+  }, [next]);
+
   const phoneAvailable = !!providers?.phone && (channels.whatsapp || channels.sms);
   const active = phoneAvailable ? mode : "email";
 
@@ -89,15 +99,7 @@ export function SignIn() {
           <button
             type="button"
             disabled={googleBusy}
-            onClick={async () => {
-              setGoogleBusy(true);
-              setGoogleError("");
-              const err = await signInWithGoogle(loadSupabase, { callbackPath: CALLBACK_PATH, next });
-              if (err) {
-                setGoogleError(err);
-                setGoogleBusy(false);
-              }
-            }}
+            onClick={() => void startGoogle()}
             className="inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-3 rounded-full border border-forest-900/20 bg-white px-6 font-semibold text-forest-950 transition-colors hover:bg-sage-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-500 disabled:cursor-wait disabled:opacity-70"
           >
             {googleBusy ? <Loader2 aria-hidden className="size-5 animate-spin motion-reduce:animate-none" /> : <GoogleMark />}
@@ -113,7 +115,13 @@ export function SignIn() {
       )}
 
       {active === "phone" ? (
-        <PhoneForm channels={channels} onSignedIn={() => done("phone_otp")} onUseEmail={() => setMode("email")} />
+        <PhoneForm
+          channels={channels}
+          onSignedIn={() => done("phone_otp")}
+          onUseEmail={() => setMode("email")}
+          onUseGoogle={providers.google ? startGoogle : undefined}
+          googleBusy={googleBusy}
+        />
       ) : (
         <EmailForm onSignedIn={() => done("email_otp")} onUsePhone={phoneAvailable ? () => setMode("phone") : undefined} />
       )}
@@ -125,7 +133,20 @@ export function SignIn() {
   );
 }
 
-function PhoneForm({ channels, onSignedIn, onUseEmail }: { channels: Channels; onSignedIn: () => void; onUseEmail: () => void }) {
+function PhoneForm({
+  channels,
+  onSignedIn,
+  onUseEmail,
+  onUseGoogle,
+  googleBusy,
+}: {
+  channels: Channels;
+  onSignedIn: () => void;
+  onUseEmail: () => void;
+  /** Offered when the WhatsApp code doesn't arrive and there's no SMS fallback (number not on WhatsApp). */
+  onUseGoogle?: () => Promise<void>;
+  googleBusy?: boolean;
+}) {
   const otp = usePhoneOtp({
     getSupabase: loadSupabase,
     requestSms: channels.sms ? (phone) => storeApi.auth.otpChannel(phone, "sms") : undefined,
@@ -148,14 +169,20 @@ function PhoneForm({ channels, onSignedIn, onUseEmail }: { channels: Channels; o
         otp={otp}
         changeLabel="Change number"
         extra={
-          otp.canSendBySms &&
           channels.whatsapp &&
-          otp.resendIn <= 30 && (
+          otp.resendIn <= 30 &&
+          (otp.canSendBySms ? (
             <button type="button" onClick={() => void otp.sendBySms()} disabled={otp.busy} className={linkButton}>
               <Smartphone aria-hidden className="size-4" />
               Didn’t get it? Send by SMS
             </button>
-          )
+          ) : onUseGoogle ? (
+            // No SMS: a number that isn't on WhatsApp never gets the code, so point to Google instead.
+            <button type="button" onClick={() => void onUseGoogle()} disabled={googleBusy} className={linkButton}>
+              <GoogleMark />
+              Didn’t get it? Continue with Google
+            </button>
+          ) : null)
         }
         onUseOther={{ label: "Use email instead", onClick: onUseEmail }}
       />
