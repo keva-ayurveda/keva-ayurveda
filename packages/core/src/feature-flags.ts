@@ -22,6 +22,12 @@ export const FEATURE_FLAGS = {
       'Send phone sign-in codes on WhatsApp (approved "login_code" template). Off: codes go by SMS, if SMS is set up.',
     defaultEnabled: false,
   },
+  email_login: {
+    label: 'Email sign-in codes',
+    description:
+      'Offer "Sign in with email" on the storefront (Supabase emails a one-time code). Off: only Google and phone codes are shown. Supabase still accepts email codes until magic links are turned off there.',
+    defaultEnabled: false,
+  },
   whatsapp_bot: {
     label: 'WhatsApp menu and bookings',
     description:

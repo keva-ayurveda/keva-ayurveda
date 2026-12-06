@@ -64,6 +64,13 @@
       "when": 1796537991268,
       "tag": "0008_appointments_flag",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796553391567,
+      "tag": "0009_email_login_flag",
+      "breakpoints": true
     }
   ]
 }
