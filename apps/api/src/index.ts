@@ -12,7 +12,7 @@ import { contentRoutes } from './routes/content';
 import { adminRoutes } from './routes/admin';
 import { cartRoutes } from './routes/cart';
 import { checkoutRoutes } from './routes/checkout';
-import { webhookRoutes, whatsappWebhookRoutes } from './routes/webhooks';
+import { shippingWebhookRoutes, webhookRoutes, whatsappWebhookRoutes } from './routes/webhooks';
 import { authHookRoutes } from './routes/auth-hooks';
 import { orderRoutes } from './routes/orders';
 import { wishlistRoutes } from './routes/wishlist';
@@ -188,6 +188,8 @@ await app.register(checkoutRoutes);
 await app.register(webhookRoutes);
 // WhatsApp Cloud API: delivery receipts + inbound customer messages.
 await app.register(whatsappWebhookRoutes);
+// Carrier tracking pushes (Shiprocket); the tracking poller is the fallback.
+await app.register(shippingWebhookRoutes);
 // Supabase Auth hooks: delivers login OTPs over MSG91 SMS.
 await app.register(authHookRoutes);
 // Customer orders, addresses + guest tracking.

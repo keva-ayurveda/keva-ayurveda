@@ -20,6 +20,12 @@ import { isFeatureEnabled } from '../lib/feature-flags';
 import { maskId, safeError, type InboundMessage } from '../lib/whatsapp-bot/inbound';
 import { advanceOutboxOnStatus, sendNextOutbox } from '../lib/whatsapp-bot/outbox';
 import { processInbound, recordInbound } from '../lib/whatsapp-bot/process';
+import {
+  awbFromShippingWebhook,
+  shippingWebhookToken,
+  syncByWaybill,
+  webhookTokenMatches,
+} from '../lib/shipping-webhook';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 function rawBodyOf(req: FastifyRequest): string | undefined {
@@ -400,5 +406,40 @@ export async function whatsappWebhookRoutes(app: FastifyInstance) {
       });
     }
     return reply;
+  });
+}
+
+/**
+ * Carrier tracking push (Shiprocket). Authenticated by the `x-api-key` token set in the carrier
+ * panel (SHIPPING_WEBHOOK_TOKEN). The body only identifies the parcel; the status is re-read from
+ * the carrier's API (lib/shipping-webhook.ts), so the poller stays the fallback and both share
+ * the same monotonic rules. Answers 200 straight away and syncs in the background, because the
+ * carrier expects a fast 200 and the sync makes an outbound API call.
+ */
+export async function shippingWebhookRoutes(app: FastifyInstance) {
+  // Exempt from the per-IP limit: every push comes from the carrier's few servers. The token guards it.
+  app.post('/webhooks/shipping', { config: { rateLimit: false } }, async (req, reply) => {
+    if (!shippingWebhookToken) return reply.code(503).send({ error: 'shipping_webhook_token_not_configured' });
+    if (!webhookTokenMatches(shippingWebhookToken, req.headers['x-api-key'])) {
+      return reply.code(401).send({ error: 'unauthorized' });
+    }
+
+    const awb = awbFromShippingWebhook(req.body);
+    // The panel's "test" call and unrelated events carry no AWB: acknowledge and do nothing.
+    if (!awb) return reply.send({ ok: true });
+
+    void syncByWaybill(awb)
+      .then((out) => {
+        if (out.kind === 'unknown_awb') {
+          req.log.info({ awb: maskId(awb) }, 'shipping webhook: AWB not booked by this store');
+        } else if (out.result.outcome === 'updated') {
+          req.log.info({ awb: maskId(awb), kind: out.kind, status: out.result.deliveryStatus }, 'shipping webhook: synced');
+        }
+      })
+      .catch((err: unknown) => {
+        req.log.error({ awb: maskId(awb), err: safeError(err) }, 'shipping webhook: sync failed');
+        captureApiError({ route: 'webhooks/shipping', method: 'POST', status: 500, kind: 'shipping_sync' });
+      });
+    return reply.send({ ok: true });
   });
 }
