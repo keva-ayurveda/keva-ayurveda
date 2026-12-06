@@ -1,4 +1,3 @@
-import type { StoreFeatures } from "@store/storefront-kit";
 import { storeApi } from "@/lib/store";
 
 /*
@@ -7,11 +6,13 @@ import { storeApi } from "@/lib/store";
  * No API configured, or the request fails: every feature counts as off.
  */
 
+export type StoreFeatures = Partial<Record<string, boolean>>;
+
 let pending: Promise<StoreFeatures> | null = null;
 
 export function loadFeatures(): Promise<StoreFeatures> {
   if (!process.env.NEXT_PUBLIC_API_URL?.trim()) return Promise.resolve({});
-  pending ??= storeApi.features.get().catch(() => {
+  pending ??= storeApi.features().catch(() => {
     pending = null;
     return {};
   });

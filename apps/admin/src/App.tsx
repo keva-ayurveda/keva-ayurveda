@@ -11,6 +11,7 @@ import Orders from './pages/Orders';
 import OrderDetail from './pages/OrderDetail';
 import Returns from './pages/Returns';
 import ReturnDetail from './pages/ReturnDetail';
+import Appointments from './pages/Appointments';
 import Reviews from './pages/Reviews';
 import Customers from './pages/Customers';
 import CustomerDetail from './pages/CustomerDetail';
@@ -22,7 +23,6 @@ import Settings from './pages/Settings';
 import Content from './pages/Content';
 import PageForm from './pages/PageForm';
 import { blogRoutes } from './pages/blog/routes';
-import { consultationRoutes } from './pages/consultations/routes';
 import Notifications from './pages/Notifications';
 import Dashboard from './pages/Dashboard';
 import Inventory from './pages/Inventory';
@@ -198,6 +198,14 @@ export default function App() {
               }
             />
             <Route
+              path="/appointments"
+              element={
+                <Protected>
+                  <Appointments />
+                </Protected>
+              }
+            />
+            <Route
               path="/returns"
               element={
                 <Protected>
@@ -270,7 +278,6 @@ export default function App() {
               }
             />
             {blogRoutes((page) => <Protected>{page}</Protected>)}
-            {consultationRoutes((page) => <Protected>{page}</Protected>)}
             <Route
               path="/notifications"
               element={

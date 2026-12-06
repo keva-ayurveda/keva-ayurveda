@@ -40,15 +40,50 @@
     {
       "idx": 5,
       "version": "7",
-      "when": 1796503993762,
-      "tag": "0005_blog",
+      "when": 1796503933762,
+      "tag": "0005_otp_channel",
       "breakpoints": true
     },
     {
       "idx": 6,
       "version": "7",
-      "when": 1796579212886,
-      "tag": "0006_consultations",
+      "when": 1796537056815,
+      "tag": "0006_whatsapp_bot",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796537128602,
+      "tag": "0007_whatsapp_opt_outs",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796537991268,
+      "tag": "0008_appointments_flag",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796553391567,
+      "tag": "0009_email_login_flag",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796559769510,
+      "tag": "0010_carrier_ref",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796503993762,
+      "tag": "0011_blog",
       "breakpoints": true
     }
   ]

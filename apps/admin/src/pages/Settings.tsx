@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Banknote, Info, Percent, Store, Truck, Undo2 } from 'lucide-react';
 import { useFeatureFlags, useSaveSettings, useSettings } from '../lib/queries';
-import { FeatureFlagsCard } from '../components/FeatureFlagsCard';
+import { WhatsAppEventsCard } from '../components/WhatsAppEventsCard';
+import { WhatsAppRemindersCard } from '../components/WhatsAppRemindersCard';
 import { useAuth } from '../lib/auth';
 import type { SellerIdentity } from '../lib/api';
 import { BlockSkeleton } from '../components/Skeleton';
@@ -78,7 +79,7 @@ export default function Settings() {
     setErr('');
     setOk('');
     if (gstinInvalid) {
-      setErr('GSTIN looks invalid — Delhivery rejects consignments with a malformed GSTIN.');
+      setErr('GSTIN looks invalid — carriers reject consignments with a malformed GSTIN.');
       return;
     }
     if (Number(codMin) > Number(codMax)) {
@@ -150,7 +151,8 @@ export default function Settings() {
         </p>
       )}
 
-      <FeatureFlagsCard canEdit={canEditPayment} />
+      <WhatsAppEventsCard canEdit={canEdit} />
+      <WhatsAppRemindersCard canEdit={canEdit} />
 
       <fieldset disabled={!canEdit || saving} style={{ border: 'none', padding: 0, margin: 0 }}>
         <form id="settings-form" onSubmit={save}>
@@ -195,8 +197,8 @@ export default function Settings() {
             {codFlagOff && (
               <p className="note">
                 <Info size={16} aria-hidden="true" style={{ flex: 'none', marginTop: 1 }} />
-                Cash on delivery is switched off under Features, so checkout doesn’t offer it. These
-                limits apply once it’s switched on.
+                Cash on delivery is switched off for this store, so checkout doesn’t offer it. These
+                limits apply once your developer switches it on.
               </p>
             )}
             <div className="row">
@@ -288,7 +290,7 @@ export default function Settings() {
               Seller of record
             </h3>
             <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>
-              Printed on shipping labels and sent to Delhivery on every consignment. A valid GSTIN
+              Printed on shipping labels and sent to the carrier on every consignment. A valid GSTIN
               is required for e-waybill shipments (order value above ₹50,000).
             </p>
             <div className="row">
@@ -376,15 +378,15 @@ export default function Settings() {
             </h3>
             <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>
               Where reverse pickups are delivered back to. Leave blank to reuse the seller address
-              above. Delhivery{' '}
-              {settings?.delhivery?.configured ? (
+              above.{' '}
+              {settings?.carrier?.canBook ? (
                 <>
-                  is connected (pickup location{' '}
-                  <b>{settings.delhivery.pickupLocation ?? 'not set'}</b>) — approvals book a reverse
-                  pickup automatically.
+                  {settings.carrier.name} is connected (pickup location{' '}
+                  <b>{settings.carrier.pickupLocation}</b>) — approvals book a reverse pickup
+                  automatically.
                 </>
               ) : (
-                <>is not configured — returns will be approved for manual collection.</>
+                <>No shipping carrier is set up — returns will be approved for manual collection.</>
               )}
             </p>
             <div className="row">

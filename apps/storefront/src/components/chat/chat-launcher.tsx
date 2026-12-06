@@ -32,6 +32,7 @@ export function ChatLauncher() {
       <a
         href={ctaHref}
         data-chat
+        data-analytics-placement="floating"
         data-floating-action
         target="_blank"
         rel="noopener noreferrer"

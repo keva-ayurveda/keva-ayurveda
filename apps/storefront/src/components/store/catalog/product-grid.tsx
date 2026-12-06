@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Sprout } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { ProductCard, type CardProduct } from "./product-card";
+import { TrackListView } from "@/components/analytics/track-views";
 
 /** Two columns on phones, three on tablets, four on desktops. */
 const GRID = "grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 xl:grid-cols-4 xl:gap-6";
@@ -21,13 +22,19 @@ export function ProductGrid({
 }) {
   if (!products.length) return <>{empty ?? <EmptyState />}</>;
   return (
-    <ul aria-label={label} className={cn(GRID, className)}>
-      {products.map((p) => (
-        <li key={p.handle}>
-          <ProductCard product={p} />
-        </li>
-      ))}
-    </ul>
+    <>
+      <TrackListView
+        listName={label}
+        items={products.map((p, i) => ({ handle: p.handle, title: p.title, priceAmount: p.priceAmount, position: i + 1 }))}
+      />
+      <ul aria-label={label} className={cn(GRID, className)}>
+        {products.map((p) => (
+          <li key={p.handle}>
+            <ProductCard product={p} />
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 

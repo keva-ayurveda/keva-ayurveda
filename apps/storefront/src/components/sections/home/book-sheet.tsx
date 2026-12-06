@@ -14,7 +14,7 @@ export function BookSheet() {
       <div className="flex gap-2.5">
         <button
           type="button"
-          onClick={open}
+          onClick={() => open("hero")}
           className="group flex min-h-12 flex-1 cursor-pointer items-center gap-3 rounded-2xl bg-sage px-4 text-left text-forest-950 shadow-soft transition-colors hover:bg-mint"
         >
           <span className="grid size-8 shrink-0 place-items-center rounded-full bg-ivory text-forest-900">

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CookieSettingsButton } from "@/components/analytics/site-analytics";
 import { ArrowUpRight, CalendarClock, Mail, MapPin, Phone } from "lucide-react";
 import { Container } from "@/components/ui/container";
 import { FacebookIcon, InstagramIcon, XIcon, YoutubeIcon } from "@/components/ui/social-icons";
@@ -120,7 +121,10 @@ export function Footer() {
         <div className="mt-8 flex flex-col gap-3 border-t border-forest-900/10 pt-6 lg:mt-3 lg:pt-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
             <Logo />
-            <p className="text-xs text-forest-900/60">Copyright © 2018-25 Keva Ayurveda. All Rights Reserved.</p>
+            <p className="text-xs text-forest-900/60">
+              Copyright © 2018-25 Keva Ayurveda. All Rights Reserved.{" "}
+              <CookieSettingsButton className="cursor-pointer underline-offset-4 transition-colors hover:text-gold-700 hover:underline" />
+            </p>
           </div>
           <div className="flex flex-col gap-1 sm:items-end">
             <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-forest-900/55">Serving since 2011</p>

@@ -10,16 +10,16 @@ import { supabaseAdmin } from './lib/supabase';
 import { catalogRoutes } from './routes/catalog';
 import { contentRoutes } from './routes/content';
 import { blogRoutes } from './routes/blog';
-import { consultationRoutes } from './routes/consultations';
 import { adminRoutes } from './routes/admin';
 import { cartRoutes } from './routes/cart';
 import { checkoutRoutes } from './routes/checkout';
-import { webhookRoutes, whatsappWebhookRoutes } from './routes/webhooks';
+import { shippingWebhookRoutes, webhookRoutes, whatsappWebhookRoutes } from './routes/webhooks';
 import { authHookRoutes } from './routes/auth-hooks';
 import { orderRoutes } from './routes/orders';
 import { wishlistRoutes } from './routes/wishlist';
 import { reviewRoutes } from './routes/reviews';
 import { newsletterRoutes } from './routes/newsletter';
+import { appointmentRoutes } from './routes/appointments';
 import { eventRoutes } from './routes/events';
 import { mcpRoutes } from './routes/mcp';
 import { prescriptionRoutes } from './routes/prescriptions';
@@ -182,7 +182,6 @@ await app.register(catalogRoutes);
 // Content (read-only): CMS pages.
 await app.register(contentRoutes);
 await app.register(blogRoutes); // Blog: public reads + /v1/admin/blog (Keva-owned; see BLOG.md).
-await app.register(consultationRoutes); // Website chat leads: public POST + /v1/admin/consultations (Keva-owned; see CHATBOT.md).
 // Cart (guest + customer).
 await app.register(cartRoutes);
 // Checkout / payments.
@@ -191,6 +190,8 @@ await app.register(checkoutRoutes);
 await app.register(webhookRoutes);
 // WhatsApp Cloud API: delivery receipts + inbound customer messages.
 await app.register(whatsappWebhookRoutes);
+// Carrier tracking pushes (Shiprocket); the tracking poller is the fallback.
+await app.register(shippingWebhookRoutes);
 // Supabase Auth hooks: delivers login OTPs over MSG91 SMS.
 await app.register(authHookRoutes);
 // Customer orders, addresses + guest tracking.
@@ -201,6 +202,8 @@ await app.register(wishlistRoutes);
 await app.register(reviewRoutes);
 // Newsletter signup (public write).
 await app.register(newsletterRoutes);
+// Website booking form (public write; read back only through the admin).
+await app.register(appointmentRoutes);
 // Server-side copy of the storefront's Meta Pixel funnel events (public write).
 await app.register(eventRoutes);
 await app.register(mcpRoutes);
@@ -214,7 +217,7 @@ app
   .listen({ port, host: '0.0.0.0' })
   .then(() => {
     app.log.info(`${brand.name} API listening on :${port}`);
-    // Poll Delhivery for in-flight shipments (no-op when the carrier isn't configured).
+    // Poll the carrier for in-flight shipments (no-op when no carrier is configured).
     startTrackingSync({
       info: (msg) => app.log.info(msg),
       error: (err) => app.log.error(err),

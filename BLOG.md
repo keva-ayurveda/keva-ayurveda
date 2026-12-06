@@ -11,7 +11,7 @@ Files to delete once the site is live: `docs/remove-after-launch.md`.
 
 | Area | Files |
 |---|---|
-| Database | `packages/db/src/schema-blog.ts`, `packages/db/migrations/0005_blog.sql` (+ `meta/0005_snapshot.json`), `packages/db/sql/04_blog.sql` |
+| Database | `packages/db/src/schema-blog.ts`, `packages/db/migrations/0011_blog.sql` (+ `meta/0011_snapshot.json`), `packages/db/sql/04_blog.sql` |
 | API | `apps/api/src/routes/blog.ts`, `apps/api/src/lib/blog.ts`, `apps/api/src/blog.test.ts` |
 | Admin | `apps/admin/src/pages/blog/*`, `apps/admin/src/components/blog/*`, `apps/admin/src/lib/blog-api.ts`, `apps/admin/src/lib/blog-upload.ts` |
 | Storefront kit | `packages/storefront-kit/src/blog.ts`, `packages/storefront-kit/src/blog-html.ts` |
@@ -26,7 +26,7 @@ Files to delete once the site is live: `docs/remove-after-launch.md`.
 | `packages/db/package.json` | `exports`: `"./html": "./src/woocommerce/html.ts"` |
 | `packages/db/src/woocommerce/html.ts` | `sanitizeHtml(input, { anchors: true })`: optional second argument (`SanitizeOptions`, `ANCHOR_TAGS`, `ANCHOR_ID`) that keeps safe `id`s and turns `<section>` into `<div>`. Off by default, so products are unchanged. Used by `apps/api/src/lib/blog.ts` and the importer. |
 | `packages/db/src/apply-sql.ts` | `'04_blog.sql'` at the end of `FILES` |
-| `packages/db/migrations/meta/_journal.json` | entry idx 5, tag `0005_blog`. If the engine adds its own `0005_*`, renumber the blog migration after it. |
+| `packages/db/migrations/meta/_journal.json` | entry idx 11, tag `0011_blog`, `when` kept at its original 1796503993762 so databases that already ran it as `0005_blog` skip it. If the engine adds its own `0011_*`, renumber the blog migration after it. |
 | `apps/api/src/index.ts` | `import { blogRoutes } from './routes/blog';` and `await app.register(blogRoutes);` |
 | `apps/api/src/lib/storefront-cache.ts` | `BLOG_PREFIX` / `BLOG_TAG` constants; `BLOG_PREFIX` in `PURGING_PREFIXES`; `purge(app, tag)` sends the `blog` tag for blog writes |
 | `apps/admin/src/App.tsx` | `import { blogRoutes } from './pages/blog/routes';` and `{blogRoutes((page) => <Protected>{page}</Protected>)}` |

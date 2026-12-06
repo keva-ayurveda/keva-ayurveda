@@ -45,6 +45,7 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Pages only: skip Next's own files, API routes and anything with a file extension (public assets, icons).
-  matcher: ["/((?!_next/|api/|.*\\.[\\w]+$).*)"],
+  // Pages only: skip Next's own files, API routes, the PostHog proxy (/ingest, whose paths end in `/` and
+  // must not be redirected) and anything with a file extension (public assets, icons).
+  matcher: ["/((?!_next/|api/|ingest/|.*\\.[\\w]+$).*)"],
 };

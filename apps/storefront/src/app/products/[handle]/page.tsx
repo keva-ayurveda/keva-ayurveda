@@ -13,6 +13,7 @@ import { ProductPageSkeleton } from "@/components/store/catalog/skeletons";
 import { getProductPage, getRelatedProducts, productParams } from "@/lib/catalog";
 import { productCrumbs, productMetadata, productStructuredData } from "@/lib/catalog-seo";
 import { STORE_ENABLED } from "@/lib/store";
+import { TrackProductView } from "@/components/analytics/track-views";
 
 /*
  * Every active product is prerendered at build; one published later is served the App Shell (the
@@ -80,6 +81,9 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[handle]">, 
     <>
       {structured && <JsonLd data={structured.product} />}
       {structured && <JsonLd data={structured.breadcrumbs} />}
+      <TrackProductView
+        item={{ id: product.id, handle, title: product.title, priceAmount: variants[0]?.priceAmount ?? 0 }}
+      />
 
       <section aria-labelledby="product-title" className="pb-14 pt-6 sm:pt-8 lg:pb-20">
         <Container>

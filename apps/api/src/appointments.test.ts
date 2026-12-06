@@ -1,0 +1,250 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  DEFAULT_WHATSAPP_REMINDERS,
+  MAX_NOTIFICATION_ENTRIES,
+  REMINDER_WINDOW_MS,
+  confirmationKey,
+  decideConfirmChannel,
+  dueReminders,
+  fillConfirmationText,
+  formatWhen,
+  istDate,
+  notificationsOf,
+  parseWebsiteAppointment,
+  parseWhatsappReminders,
+  reminderKey,
+  reminderWindow,
+  websiteAppointmentSchema,
+  withNotification,
+  type AppointmentNotificationEntry,
+} from './lib/appointments';
+import { appointmentPatchSchema } from './routes/admin-appointments';
+
+/** Pure parts of appointments: the website form, the confirm channel, wording, reminders. */
+
+const NOW = new Date('2026-12-06T06:00:00Z'); // 11:30 am, Sun 6 Dec, in India
+const HOUR = 60 * 60_000;
+const valid = { name: 'Asha', phone: '98765 43210', website: '' };
+
+// ---- website form ----
+
+test('a filled honeypot is a silent success, whatever else the body holds', () => {
+  assert.deepEqual(parseWebsiteAppointment({ ...valid, website: 'http://spam' }, NOW), { kind: 'honeypot' });
+  assert.deepEqual(parseWebsiteAppointment({ website: 'x' }, NOW), { kind: 'honeypot' });
+  assert.deepEqual(parseWebsiteAppointment({ ...valid, website: 0 }, NOW), { kind: 'honeypot' });
+});
+
+test('an empty or missing honeypot is a person', () => {
+  const r = parseWebsiteAppointment(valid, NOW);
+  assert.equal(r.kind, 'ok');
+  const { website: _unused, ...noTrap } = valid;
+  assert.equal(parseWebsiteAppointment(noTrap, NOW).kind, 'ok');
+});
+
+test('the phone is normalised; an unreadable one is refused', () => {
+  const r = parseWebsiteAppointment(valid, NOW);
+  assert.ok(r.kind === 'ok');
+  assert.equal(r.data.phone, '919876543210');
+  assert.deepEqual(parseWebsiteAppointment({ ...valid, phone: '12345' }, NOW), { kind: 'invalid', fields: ['phone'] });
+});
+
+test('name is 1-80 characters after trimming', () => {
+  assert.deepEqual(parseWebsiteAppointment({ ...valid, name: '   ' }, NOW), { kind: 'invalid', fields: ['name'] });
+  assert.deepEqual(parseWebsiteAppointment({ ...valid, name: 'x'.repeat(81) }, NOW), { kind: 'invalid', fields: ['name'] });
+  assert.equal(parseWebsiteAppointment({ ...valid, name: 'x'.repeat(80) }, NOW).kind, 'ok');
+});
+
+test('optional fields: empty strings drop out, a bad email is refused, unknown keys are refused', () => {
+  const r = parseWebsiteAppointment({ ...valid, email: '', topic: ' ', location: '', preferredDate: '' }, NOW);
+  assert.ok(r.kind === 'ok');
+  assert.equal(r.data.email, undefined);
+  assert.equal(r.data.topic, undefined);
+  assert.equal(r.data.location, undefined);
+  assert.equal(r.data.preferredDate, undefined);
+  assert.deepEqual(parseWebsiteAppointment({ ...valid, email: 'nope' }, NOW), { kind: 'invalid', fields: ['email'] });
+  assert.deepEqual(parseWebsiteAppointment({ ...valid, status: 'confirmed' }, NOW), { kind: 'invalid', fields: ['body'] });
+  assert.equal(parseWebsiteAppointment(null, NOW).kind, 'invalid');
+});
+
+test('preferredDate runs from today to 90 days ahead, in India', () => {
+  // 20:00 UTC on 6 Dec is already 7 Dec in India.
+  const lateUtc = new Date('2026-12-06T20:00:00Z');
+  assert.equal(istDate(lateUtc), '2026-12-07');
+  const ok = (d: string, at = NOW) => parseWebsiteAppointment({ ...valid, preferredDate: d }, at).kind === 'ok';
+  assert.equal(ok('2026-12-06'), true);
+  assert.equal(ok('2026-12-05'), false);
+  assert.equal(ok('2026-12-06', lateUtc), false);
+  assert.equal(ok('2027-03-06'), true); // +90 days
+  assert.equal(ok('2027-03-07'), false);
+  assert.equal(ok('2026-02-30'), false);
+  assert.equal(ok('06-12-2026'), false);
+});
+
+test('the exported schema is the one the route uses', () => {
+  assert.equal(websiteAppointmentSchema(NOW).safeParse(valid).success, true);
+  assert.equal(websiteAppointmentSchema(NOW).safeParse({ ...valid, website: 'x' }).success, false);
+});
+
+// ---- admin PATCH body ----
+
+test('PATCH body: known statuses, an ISO time with offset, at least one field', () => {
+  assert.equal(appointmentPatchSchema.safeParse({ status: 'confirmed', confirmedFor: '2026-12-07T05:30:00.000Z' }).success, true);
+  assert.equal(appointmentPatchSchema.safeParse({ confirmedFor: '2026-12-07T11:00:00+05:30' }).success, true);
+  assert.equal(appointmentPatchSchema.safeParse({ confirmedFor: '2026-12-07T11:00' }).success, false);
+  assert.equal(appointmentPatchSchema.safeParse({ status: 'done' }).success, false);
+  assert.equal(appointmentPatchSchema.safeParse({}).success, false);
+  assert.equal(appointmentPatchSchema.safeParse({ answers: {} }).success, false);
+  assert.equal(appointmentPatchSchema.safeParse({ assignedTo: null, note: null }).success, true);
+});
+
+// ---- confirm channel ----
+
+test('inside 24 h of the last message the confirmation goes as a session message', () => {
+  const d = decideConfirmChannel({ lastInboundAt: new Date(NOW.getTime() - 23 * HOUR), now: NOW, hasPhone: false, optedOut: false });
+  assert.deepEqual(d, { channel: 'session' });
+});
+
+test('after 24 h it takes the template, which needs a phone', () => {
+  const old = new Date(NOW.getTime() - 24 * HOUR);
+  assert.deepEqual(decideConfirmChannel({ lastInboundAt: old, now: NOW, hasPhone: true, optedOut: false }), { channel: 'template' });
+  assert.deepEqual(decideConfirmChannel({ lastInboundAt: null, now: NOW, hasPhone: true, optedOut: false }), { channel: 'template' });
+  assert.deepEqual(decideConfirmChannel({ lastInboundAt: old, now: NOW, hasPhone: false, optedOut: false }), {
+    channel: 'none',
+    reason: 'no_phone',
+  });
+});
+
+test('no menu text means the template even inside the window', () => {
+  const recent = new Date(NOW.getTime() - HOUR);
+  assert.deepEqual(
+    decideConfirmChannel({ lastInboundAt: recent, now: NOW, hasPhone: true, optedOut: false, hasSessionText: false }),
+    { channel: 'template' },
+  );
+});
+
+test('opted out, not allowlisted or not configured: nothing is sent, with the reason', () => {
+  const recent = new Date(NOW.getTime() - HOUR);
+  const base = { lastInboundAt: recent, now: NOW, hasPhone: true, optedOut: false };
+  assert.deepEqual(decideConfirmChannel({ ...base, optedOut: true }), { channel: 'none', reason: 'opted_out' });
+  assert.deepEqual(decideConfirmChannel({ ...base, allowed: false }), { channel: 'none', reason: 'not_allowlisted' });
+  assert.deepEqual(decideConfirmChannel({ ...base, configured: false }), { channel: 'none', reason: 'not_configured' });
+});
+
+// ---- wording ----
+
+test('formatWhen reads in India time', () => {
+  assert.equal(formatWhen(new Date('2026-12-07T05:30:00Z')), 'Mon 7 Dec, 11:00 am');
+  assert.equal(formatWhen(new Date('2026-12-07T18:30:00Z')), 'Tue 8 Dec, 12:00 am');
+  assert.equal(formatWhen(new Date('2026-12-07T06:35:00Z')), 'Mon 7 Dec, 12:05 pm');
+  assert.equal(formatWhen(new Date('2026-12-31T13:15:00Z')), 'Thu 31 Dec, 6:45 pm');
+  // Fits a 30-character template parameter.
+  assert.ok(formatWhen(new Date('2026-12-30T08:59:00Z')).length <= 30);
+});
+
+test('fillConfirmationText fills both placeholders and leaves no gap without a location', () => {
+  const text = 'Your appointment at {location} is confirmed for {when}.';
+  assert.equal(
+    fillConfirmationText(text, { location: 'City Centre', when: 'Mon 7 Dec, 11:00 am' }),
+    'Your appointment at City Centre is confirmed for Mon 7 Dec, 11:00 am.',
+  );
+  assert.equal(
+    fillConfirmationText('See you {location} on {when}!', { location: null, when: 'Mon 7 Dec, 11:00 am' }),
+    'See you on Mon 7 Dec, 11:00 am!',
+  );
+});
+
+// ---- answers._notifications ----
+
+const entry = (key: string, outcome: AppointmentNotificationEntry['outcome'] = 'sent'): AppointmentNotificationEntry => ({
+  key,
+  kind: 'reminder',
+  channel: 'template',
+  outcome,
+  at: NOW.toISOString(),
+});
+
+test('withNotification appends, replaces by key, keeps other answers and stays small', () => {
+  const answers = { concern: { id: 'skin', title: 'Skin' } };
+  let next = withNotification(answers, entry('a', 'sending'));
+  assert.deepEqual(next.concern, answers.concern);
+  next = withNotification(next, entry('a', 'sent'));
+  assert.deepEqual(notificationsOf(next).map((e) => [e.key, e.outcome]), [['a', 'sent']]);
+  for (let i = 0; i < MAX_NOTIFICATION_ENTRIES + 5; i++) next = withNotification(next, entry(`k${i}`));
+  const list = notificationsOf(next);
+  assert.equal(list.length, MAX_NOTIFICATION_ENTRIES);
+  assert.equal(list.at(-1)?.key, `k${MAX_NOTIFICATION_ENTRIES + 4}`);
+  assert.deepEqual(notificationsOf(null), []);
+  assert.deepEqual(notificationsOf({ _notifications: 'x' }), []);
+  assert.deepEqual(withNotification(null, entry('z'))._notifications, [entry('z')]);
+});
+
+test('confirmation and reminder keys carry the appointment time', () => {
+  const at = new Date('2026-12-07T05:30:00Z');
+  assert.equal(confirmationKey(at), 'confirm:2026-12-07T05:30:00.000Z');
+  assert.equal(reminderKey(24, at), 'reminder:24:2026-12-07T05:30:00.000Z');
+});
+
+// ---- reminders ----
+
+test('reminder settings default to off with 24 h, and malformed values fall back', () => {
+  assert.deepEqual(DEFAULT_WHATSAPP_REMINDERS, { enabled: false, hoursBefore: [24] });
+  assert.deepEqual(parseWhatsappReminders(undefined), { enabled: false, hoursBefore: [24] });
+  assert.deepEqual(parseWhatsappReminders({ enabled: true }), { enabled: true, hoursBefore: [24] });
+  assert.deepEqual(parseWhatsappReminders({ enabled: true, hoursBefore: [2, 24, 2] }), { enabled: true, hoursBefore: [24, 2] });
+  assert.deepEqual(parseWhatsappReminders({ enabled: 'yes' }), { enabled: false, hoursBefore: [24] });
+  assert.deepEqual(parseWhatsappReminders({ enabled: true, hoursBefore: [0] }), { enabled: false, hoursBefore: [24] });
+  assert.deepEqual(parseWhatsappReminders({ enabled: true, hoursBefore: [] }), { enabled: false, hoursBefore: [24] });
+});
+
+test('a reminder for h is due while the appointment is at most h and more than h − 1 hours away', () => {
+  const none = new Set<string>();
+  const at = (h: number) => new Date(NOW.getTime() + h * HOUR);
+  assert.deepEqual(dueReminders(at(24), NOW, [24], none), [{ hours: 24, key: reminderKey(24, at(24)) }]); // end is inclusive
+  assert.equal(dueReminders(new Date(at(24).getTime() + 1), NOW, [24], none).length, 0); // not yet: more than 24 h away
+  assert.equal(dueReminders(at(23.5), NOW, [24], none).length, 1);
+  assert.equal(dueReminders(new Date(at(23).getTime() + 1), NOW, [24], none).length, 1);
+  assert.equal(dueReminders(at(23), NOW, [24], none).length, 0); // start is exclusive
+  assert.equal(dueReminders(at(2), NOW, [24], none).length, 0);
+  assert.equal(dueReminders(at(-1), NOW, [1], none).length, 0); // never for a time already past
+});
+
+test('reminder timing over successive job runs: first run inside the window sends, late confirms get none', () => {
+  const appt = new Date(NOW.getTime() + 30 * HOUR);
+  const runs = Array.from({ length: 12 * 6 }, (_, i) => new Date(NOW.getTime() + i * 10 * 60_000)); // every 10 min, 12 h
+  const logged = new Set<string>();
+  const sentAt: Date[] = [];
+  for (const run of runs) {
+    for (const due of dueReminders(appt, run, [24], logged)) {
+      logged.add(due.key);
+      sentAt.push(run);
+    }
+  }
+  assert.equal(sentAt.length, 1); // the per-key log keeps it to one
+  assert.equal(sentAt[0]!.getTime(), NOW.getTime() + 6 * HOUR); // the first run once it is ≤ 24 h away
+
+  // Confirmed 23.5 h ahead (already inside the window): reminded on the next run.
+  const soon = new Date(NOW.getTime() + 23.5 * HOUR);
+  assert.equal(dueReminders(soon, NOW, [24], new Set()).length, 1);
+  // Confirmed 22 h ahead (less than h − 1): no 24 h reminder on this run or any later one.
+  const late = new Date(NOW.getTime() + 22 * HOUR);
+  assert.equal(runs.some((run) => dueReminders(late, run, [24], new Set()).length > 0), false);
+});
+
+test('a reminder already logged is not due again; a rescheduled time gets a fresh key', () => {
+  const at = new Date(NOW.getTime() + 24 * HOUR);
+  assert.equal(dueReminders(at, NOW, [24], new Set([reminderKey(24, at)])).length, 0);
+  const moved = new Date(at.getTime() - 30 * 60_000);
+  assert.equal(dueReminders(moved, NOW, [24], new Set([reminderKey(24, at)])).length, 1);
+});
+
+test('several hours: each has its own window and key', () => {
+  const in2h = new Date(NOW.getTime() + 2 * HOUR);
+  assert.deepEqual(dueReminders(in2h, NOW, [24, 2], new Set()), [{ hours: 2, key: reminderKey(2, in2h) }]);
+  assert.deepEqual(dueReminders(in2h, new Date(NOW.getTime() - 22 * HOUR), [24, 2], new Set()), [
+    { hours: 24, key: reminderKey(24, in2h) },
+  ]);
+  const w = reminderWindow(NOW, 2);
+  assert.equal(w.from.getTime(), NOW.getTime() + 2 * HOUR - REMINDER_WINDOW_MS); // exclusive
+  assert.equal(w.to.getTime(), NOW.getTime() + 2 * HOUR); // inclusive
+});

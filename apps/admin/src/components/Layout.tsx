@@ -28,6 +28,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useAuth } from '../lib/auth';
+import { APPOINTMENT_FLAGS, useFeatureFlags } from '../lib/queries';
 import GlobalSearch from './GlobalSearch';
 import ChangePasswordModal from './ChangePasswordModal';
 import NotificationBell from './NotificationBell';
@@ -44,6 +45,8 @@ interface NavEntry {
   icon: LucideIcon;
   /** Owner and manager only. */
   managers?: boolean;
+  /** Shown only while one of these feature flags is on (`feature_flags` table). */
+  flags?: readonly string[];
   /** Pages under this one, listed beneath it while you are in that section. */
   children?: NavEntry[];
 }
@@ -79,8 +82,8 @@ const NAV: NavEntry[][] = [
   [
     { to: '/orders', label: 'Orders', icon: Receipt },
     { to: '/returns', label: 'Returns', icon: Undo2 },
+    { to: '/appointments', label: 'Appointments', icon: CalendarCheck, flags: APPOINTMENT_FLAGS },
     { to: '/prescriptions', label: 'Prescriptions', icon: FileHeart, managers: true },
-    { to: '/consultations', label: 'Consultations', icon: CalendarCheck },
   ],
   [
     { to: '/customers', label: 'Customers', icon: Users },
@@ -126,7 +129,10 @@ export default function Layout({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [navOpen]);
 
-  const visible = (e: NavEntry) => !e.managers || isManager;
+  // Flag-gated entries stay hidden until the flags have loaded, and if they can't be read.
+  const { data: flags } = useFeatureFlags();
+  const flagOn = (keys: readonly string[]) => !!flags?.some((f) => keys.includes(f.key) && f.enabled);
+  const visible = (e: NavEntry) => (!e.managers || isManager) && (!e.flags || flagOn(e.flags));
 
   function renderEntry(entry: NavEntry) {
     const Icon = entry.icon;

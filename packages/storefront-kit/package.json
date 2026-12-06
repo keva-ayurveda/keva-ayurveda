@@ -7,7 +7,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./react": "./src/react/index.ts",
-    "./next": "./src/next/index.ts"
+    "./next": "./src/next/index.ts",
+    "./posthog": "./src/next/posthog.tsx"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
@@ -15,6 +16,7 @@
   "dependencies": {
     "@store/analytics": "workspace:*",
     "@supabase/supabase-js": "^2.45.0",
+    "posthog-js": "^1.414.0",
     "sanitize-html": "^2.13.0"
   },
   "peerDependencies": {
@@ -22,8 +24,12 @@
     "react": ">=18"
   },
   "peerDependenciesMeta": {
-    "next": { "optional": true },
-    "react": { "optional": true }
+    "next": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

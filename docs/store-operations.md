@@ -407,7 +407,8 @@ Checkout and fulfilment:
 - The hold follows `orders.prescription_id`, so reusing a prescription for a later order does not
   release or move an earlier order's hold. An order whose prescription is not approved is held,
   whatever the mode is now.
-- Fulfilment holds: `POST /v1/admin/orders/:id/fulfillment` and `/fulfillment/delhivery` answer
+- Fulfilment holds: `POST /v1/admin/orders/:id/fulfillment` and `/fulfillment/carrier` (legacy alias
+  `/fulfillment/delhivery`) answer
   409 `{ error, units }` with `error` one of `prescription_rejected`, `stock_shortfall` (§1) or
   `prescription_pending`, in that order of precedence; `units` is the order's short units (0 for
   a prescription hold). `GET /v1/admin/orders/:id` returns the same object, or null, as

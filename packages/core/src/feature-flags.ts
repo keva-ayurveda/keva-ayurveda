@@ -1,7 +1,8 @@
 /**
- * Feature flags: store-wide switches for whole features, kept in the `feature_flags` table and
- * flipped in the admin (Settings → Features). A feature that is off is refused by the API and
- * hidden by the storefront, whatever its own settings say.
+ * Feature flags: store-wide switches for whole features, kept in the `feature_flags` table. Only the
+ * store's developer flips them, in that table (docs/feature-flags.md); the admin shows no switch.
+ * A feature that is off is refused by the API and hidden by the storefront, whatever its own
+ * settings say.
  *
  * Every flag the code checks is declared here. A row in the table for a key that is not declared
  * is ignored, and a declared key with no row uses `defaultEnabled`. Flags are opt-in: a new
@@ -16,9 +17,28 @@ export const FEATURE_FLAGS = {
       'Offer cash on delivery at checkout. When it is on, the COD limits and advance in Settings → COD apply.',
     defaultEnabled: false,
   },
-  consultation_chat: {
-    label: 'Website chat',
-    description: 'Show the chat on the storefront and save each finished chat as a consultation request.',
+  whatsapp_login: {
+    label: 'WhatsApp sign-in codes',
+    description:
+      'Send phone sign-in codes on WhatsApp (approved "login_code" template). Off: codes go by SMS, if SMS is set up.',
+    defaultEnabled: false,
+  },
+  email_login: {
+    label: 'Email sign-in codes',
+    description:
+      'Offer "Sign in with email" on the storefront (Supabase emails a one-time code). Off: only Google and phone codes are shown. Supabase still accepts email codes until magic links are turned off there.',
+    defaultEnabled: false,
+  },
+  whatsapp_bot: {
+    label: 'WhatsApp menu and bookings',
+    description:
+      'Answer incoming WhatsApp messages with the store menu (Settings key "whatsapp_bot") and save bookings to Appointments.',
+    defaultEnabled: false,
+  },
+  appointments: {
+    label: 'Website bookings',
+    description:
+      'Take appointment requests through the storefront booking form and list them in Appointments. Off: the form is refused. Bookings from the WhatsApp menu follow "WhatsApp menu and bookings" instead.',
     defaultEnabled: false,
   },
 } as const satisfies Record<string, { label: string; description: string; defaultEnabled: boolean }>;

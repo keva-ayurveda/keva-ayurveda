@@ -18,7 +18,7 @@ const esc = (v: unknown) =>
   String(v ?? '').replace(/[&<>"]/g, (c) => `&${{ '&': 'amp', '<': 'lt', '>': 'gt', '"': 'quot' }[c]};`);
 
 /**
- * Delhivery's packing-slip payload has no fixed shape across account types, so render the known
+ * A carrier's packing-slip data (Delhivery returns data, not a PDF) has no fixed shape across account types, so render the known
  * header fields and fall back to a readable dump of the rest rather than dropping data.
  */
 function labelHtml(waybill: string, data: Record<string, unknown>): string {
@@ -58,6 +58,17 @@ function errorCode(e: unknown): string | null {
   }
 }
 
+/** The carrier's own reason from a 502 `carrier_booking_failed`, without the "Error: " prefixes. */
+function bookingDetail(e: unknown): string {
+  const match = /^\d+:\s*(\{.*\})$/s.exec(e instanceof Error ? e.message : String(e));
+  try {
+    const details = match?.[1] ? (JSON.parse(match[1]) as { details?: string }).details : undefined;
+    return (details ?? String(e)).replace(/^(Error:\s*)+/, '');
+  } catch {
+    return String(e);
+  }
+}
+
 /**
  * Why the API refuses to ship an order yet (409 from the fulfilment routes, and `fulfilmentHold`
  * on the order), as sentences. docs/store-operations.md §1 and §4.
@@ -76,7 +87,14 @@ export default function OrderDetail() {
   const [err, setErr] = useState('');
   const [ok, setOk] = useState('');
 
-  const [carrier, setCarrier] = useState('Delhivery');
+  const [carrier, setCarrier] = useState('');
+
+  // The shipment booked through a carrier API (manual entries have none), and that carrier's name.
+  const trackable: string[] = order?.trackableCarriers ?? [];
+  const apiShipment = (order?.fulfillments ?? []).find(
+    (f: any) => f.trackingNumber && trackable.includes(f.carrier),
+  );
+  const shipmentCarrier: string = apiShipment?.carrier ?? 'The carrier';
   const [trackingNumber, setTrackingNumber] = useState('');
   const [trackingUrl, setTrackingUrl] = useState('');
   const [refundAmount, setRefundAmount] = useState('');
@@ -125,7 +143,7 @@ export default function OrderDetail() {
     } catch (e) {
       const code = errorCode(e);
       if (code === 'skipped') {
-        setErr(`${label} was not sent. The customer has opted out, has no usable phone number, or is outside the test-recipient allowlist.`);
+        setErr(`${label} was not sent. The customer has opted out, has no usable phone number, or is outside the test-recipient allowlist. The WhatsApp updates card shows which.`);
       } else if (code === 'not_configured') {
         setErr('WhatsApp is not configured on this environment.');
       } else if (code === 'failed') {
@@ -136,22 +154,28 @@ export default function OrderDetail() {
     }
   }
 
-  async function bookDelhivery() {
+  async function bookShipment() {
     setErr('');
     setOk('');
     try {
-      const res = (await orderAction.mutateAsync({ action: 'fulfillment/delhivery', body: {} })) as {
+      const res = (await orderAction.mutateAsync({ action: 'fulfillment/carrier', body: {} })) as {
+        carrier: string;
+        courierName?: string | null;
+        notice?: string | null;
         waybill: string;
       };
-      setOk(`Booked with Delhivery · AWB ${res.waybill}`);
+      const via = res.courierName ? `${res.carrier} (${res.courierName})` : res.carrier;
+      setOk(`Booked with ${via} · AWB ${res.waybill}${res.notice ? `. ${res.notice}` : ''}`);
     } catch (e) {
       const code = errorCode(e);
       if (code === 'already_fulfilled') {
         setErr('This order already has a shipment — no second waybill was booked.');
       } else if (code === 'booking_in_progress') {
         setErr('A booking for this order is already in progress.');
-      } else if (code === 'delhivery_not_configured') {
-        setErr('Delhivery is not configured — set the API token and pickup location.');
+      } else if (code === 'carrier_not_configured') {
+        setErr('No shipping carrier is set up for this store. Ask your developer to add its credentials and pickup location.');
+      } else if (code === 'carrier_booking_failed') {
+        setErr(`The carrier refused the booking: ${bookingDetail(e)}`);
       } else {
         setErr((code && HOLD_MESSAGES[code]) || String(e));
       }
@@ -165,43 +189,49 @@ export default function OrderDetail() {
       const res = (await orderAction.mutateAsync({ action: 'fulfillment/cancel', body: {} })) as {
         waybill: string;
       };
-      setOk(`Delhivery shipment ${res.waybill} cancelled — the order is unfulfilled again.`);
+      setOk(`Shipment ${res.waybill} cancelled — the order is unfulfilled again.`);
     } catch (e) {
       const code = errorCode(e);
-      if (code === 'delhivery_cancel_failed') {
+      if (code === 'carrier_cancel_failed') {
         setErr(
-          'Delhivery would not cancel this waybill — it has most likely already been picked up. Handle it as an RTO instead.',
+          'The carrier would not cancel this waybill — it has most likely already been picked up. Handle it as an RTO instead.',
         );
       } else if (code === 'already_delivered') {
         setErr('This order is already delivered — process a return instead of a cancellation.');
-      } else if (code === 'no_delhivery_shipment') {
-        setErr('This order has no Delhivery shipment to cancel.');
+      } else if (code === 'no_carrier_shipment') {
+        setErr('This order has no carrier shipment to cancel.');
       } else {
         setErr(String(e));
       }
     }
   }
 
-  /** Opens Delhivery's packing-slip data in a print-ready window. */
+  /** Opens the carrier's PDF label, or renders its packing-slip data in a print-ready window. */
   async function printLabel() {
     setErr('');
     setOk('');
+    // Opened before the request so the browser treats it as a direct response to the click.
+    const w = window.open('', '_blank', 'width=820,height=980');
+    if (!w) {
+      setErr('Allow pop-ups to print the shipping label.');
+      return;
+    }
     try {
-      const slip = await api.get<{ waybill: string; data: Record<string, unknown> }>(
+      const slip = await api.get<{ waybill: string; url?: string | null; data?: Record<string, unknown> }>(
         `/v1/admin/orders/${id}/label`,
       );
-      const w = window.open('', '_blank', 'width=820,height=980');
-      if (!w) {
-        setErr('Allow pop-ups to print the shipping label.');
+      if (slip.url) {
+        w.location.href = slip.url;
         return;
       }
-      w.document.write(labelHtml(slip.waybill, slip.data));
+      w.document.write(labelHtml(slip.waybill, slip.data ?? {}));
       w.document.close();
       w.focus();
     } catch (e) {
+      w.close();
       const code = errorCode(e);
-      if (code === 'no_delhivery_shipment') setErr('Book the shipment before printing a label.');
-      else if (code === 'label_not_ready') setErr('Delhivery has not generated this label yet — try again shortly.');
+      if (code === 'no_carrier_shipment') setErr('Book the shipment before printing a label.');
+      else if (code === 'label_not_ready') setErr('The carrier has not generated this label yet — try again shortly.');
       else setErr(String(e));
     }
   }
@@ -216,18 +246,16 @@ export default function OrderDetail() {
         carrierStatus?: string;
       };
       if (res.outcome === 'updated') {
-        setOk(`Delhivery: ${res.carrierStatus} → ${String(res.deliveryStatus).replace(/_/g, ' ')}`);
+        setOk(`${shipmentCarrier}: ${res.carrierStatus} → ${String(res.deliveryStatus).replace(/_/g, ' ')}`);
       } else if (res.outcome === 'unchanged') {
-        setOk(`No change · Delhivery reports "${res.carrierStatus}"`);
+        setOk(`No change · ${shipmentCarrier} reports "${res.carrierStatus}"`);
       } else {
-        setOk('Delhivery has no scan data for this waybill yet.');
+        setOk(`${shipmentCarrier} has no scan data for this waybill yet.`);
       }
     } catch (e) {
       const code = errorCode(e);
-      if (code === 'no_delhivery_shipment') {
-        setErr('This order has no Delhivery shipment to track.');
-      } else if (code === 'delhivery_not_configured') {
-        setErr('Delhivery is not configured — set the API token and pickup location.');
+      if (code === 'no_carrier_shipment') {
+        setErr('This order has no carrier shipment to track.');
       } else {
         setErr(String(e));
       }
@@ -261,10 +289,10 @@ export default function OrderDetail() {
   const canRefund =
     (order.paymentStatus === 'paid' || order.paymentStatus === 'partially_refunded') &&
     order.paymentMethod === 'prepaid';
-  // Only Delhivery shipments can be polled — manual carrier entries have no API behind them.
-  const hasDelhiveryShipment = (order.fulfillments ?? []).some(
-    (f: any) => f.carrier === 'Delhivery' && f.trackingNumber,
-  );
+  // Only shipments booked through a configured carrier can be polled, cancelled or labelled —
+  // manual carrier entries have no API behind them.
+  const hasCarrierShipment = !!apiShipment;
+  const bookingCarrier: string | null = order.shippingCarrier?.canBook ? order.shippingCarrier.name : null;
   const hold: { error: string; units: number } | null = order.fulfilmentHold ?? null;
   const shortUnits = (order.items ?? []).reduce((s: number, i: any) => s + (i.stockShortQty ?? 0), 0);
 
@@ -408,12 +436,16 @@ export default function OrderDetail() {
               <Truck className="sec-ico" size={18} aria-hidden="true" />
               Fulfil
             </h3>
-              <button className="btn btn-primary" disabled={busy} onClick={bookDelhivery}>
-                Auto-book with Delhivery
-              </button>
-              <p className="muted" style={{ fontSize: 13, margin: '10px 0' }}>
-                or enter tracking manually
-              </p>
+              {bookingCarrier && (
+                <>
+                  <button className="btn btn-primary" disabled={busy} onClick={bookShipment}>
+                    Book shipment with {bookingCarrier}
+                  </button>
+                  <p className="muted" style={{ fontSize: 13, margin: '10px 0' }}>
+                    or enter tracking manually
+                  </p>
+                </>
+              )}
               <div className="field">
                 <label>Carrier</label>
                 <input
@@ -482,7 +514,7 @@ export default function OrderDetail() {
               Actions
             </h3>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              {hasDelhiveryShipment && (
+              {hasCarrierShipment && (
                 <>
                   <button className="btn" disabled={busy} onClick={syncTracking}>
                     Refresh tracking
@@ -495,7 +527,7 @@ export default function OrderDetail() {
                       className="btn btn-danger"
                       disabled={busy}
                       onClick={() => {
-                        if (confirm('Cancel this Delhivery shipment? The waybill will be voided.')) {
+                        if (confirm(`Cancel this ${shipmentCarrier} shipment? The waybill will be voided.`)) {
                           void cancelShipment();
                         }
                       }}
@@ -535,7 +567,7 @@ export default function OrderDetail() {
                   Cancel order
                 </button>
               )}
-              {!hasDelhiveryShipment && !canDeliver && !canCancel && (
+              {!hasCarrierShipment && !canDeliver && !canCancel && (
                 <p className="muted" style={{ margin: 0 }}>
                   Nothing to do for an order in this state.
                 </p>

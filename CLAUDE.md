@@ -17,15 +17,17 @@ Rules for working in this repo and in any client repo created from it.
 - New behaviour a client wants goes into that client's repo, or behind config if every client could use it.
 - A whole feature a store can switch on or off (for example cash on delivery) is a feature flag: declare it in
   `packages/core/src/feature-flags.ts` (opt-in, `defaultEnabled: false`), check it in the API with
-  `isFeatureEnabled()`/`loadFeatureFlags()` (`apps/api/src/lib/feature-flags.ts`), and owners flip it in Settings → Features
-  (the `feature_flags` table). The storefront reads `GET /v1/features` only to decide what to show; the API enforces.
+  `isFeatureEnabled()`/`loadFeatureFlags()` (`apps/api/src/lib/feature-flags.ts`), and seed its row (off) in a migration.
+  Only the developer flips a flag, directly in the `feature_flags` table (`docs/feature-flags.md`); the admin has no flag
+  switch and the API no write route for flags. The storefront reads `GET /v1/features` only to decide what to show; the
+  API enforces.
 
 ## In a client repo
 
 - Engine folders (`apps/api`, `apps/admin`, `apps/mcp`, `packages/*`) are **read-only**. Edit them only here,
   in the engine, then pull the change into clients with `git fetch engine && git merge engine/main`.
 - Client work lives in `apps/storefront/` and the client's `brand/` assets.
-- Third-party accounts (Razorpay, Delhivery, domain, email, Meta, WhatsApp) belong to the client's own
+- Third-party accounts (Razorpay, Shiprocket/Delhivery, domain, email, Meta, WhatsApp) belong to the client's own
   business from day one; secrets are never committed.
 
 ## Architecture boundaries (enforced by `pnpm boundaries` in CI)

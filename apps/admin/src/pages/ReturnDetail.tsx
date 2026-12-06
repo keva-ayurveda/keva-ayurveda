@@ -126,7 +126,7 @@ export default function ReturnDetail() {
         if (res.waybill) setOk(`Approved · reverse pickup booked, AWB ${res.waybill}`);
         else if (res.bookingError)
           setErr(`Approved, but the carrier booking failed — arrange pickup manually. ${res.bookingError}`);
-        else setOk('Approved · arrange pickup manually (Delhivery not configured).');
+        else setOk('Approved · arrange pickup manually (no shipping carrier is set up).');
         return;
       }
       if (name === 'refund' && res.needsReconciliation) {

@@ -1,4 +1,4 @@
-# Render Blueprint for a store's API and MCP services.
+# Render Blueprint for a store's API (and, once uncommented, its MCP service).
 #
 # TEMPLATE: the /new-client skill replaces every `keva-ayurveda-` name prefix and `kevaayurveda.com` domain below.
 # Do not deploy it as is.
@@ -7,7 +7,7 @@
 # Render reads this file and provisions the service; secrets are NOT stored here.
 #
 # Only NODE_ENV and the CORS origins are declared. Everything else (Supabase,
-# Razorpay, Delhivery, Resend, WhatsApp) is marked sync:false, which means Render
+# Razorpay, shipping carrier, Resend, WhatsApp) is marked sync:false, which means Render
 # prompts for it instead of reading it from the repo. Fastest way to fill them:
 # open the service -> Environment -> "Add from .env" and paste .env.prod.
 services:
@@ -20,10 +20,12 @@ services:
     # Build context is the repo root — the API needs the whole pnpm workspace,
     # because @store/* export raw TypeScript and are run through tsx.
     dockerContext: .
-    # Not `free`: a sleeping instance takes ~20s to wake, which times out the MCP service's
-    # calls (20s budget) and slows the storefront's first visitor and payment webhooks.
-    plan: starter
-    # Closest region to the customer base (INR pricing, Delhivery, MSG91).
+    # `free` until launch (decision 2026-12-06): no card needed while the site isn't live.
+    # Switch to `starter` before launch: a free instance sleeps after 15 min idle and takes up to
+    # a minute to wake, which slows the first visitor and delays payment and WhatsApp webhooks
+    # (and times out the MCP service's 20s calls, once that is deployed).
+    plan: free
+    # Closest region to the customer base (INR pricing, Indian carriers, MSG91).
     region: singapore
     healthCheckPath: /health
     autoDeploy: true
@@ -99,11 +101,19 @@ services:
         sync: false
       - key: RAZORPAY_WEBHOOK_SECRET
         sync: false
-      - key: DELHIVERY_API_TOKEN
+      # Shipping carrier (apps/api/src/lib/carrier.ts): Keva ships through Shiprocket (decision 2026-12-06).
+      # SHIPROCKET_EMAIL/PASSWORD are a Shiprocket API user (Settings -> API -> Configure), not the owner
+      # login. SHIPROCKET_PICKUP_LOCATION is the pickup address nickname in Settings -> Pickup Addresses.
+      - key: SHIPPING_PROVIDER
+        value: shiprocket
+      - key: SHIPROCKET_EMAIL
         sync: false
-      - key: DELHIVERY_BASE_URL
+      - key: SHIPROCKET_PASSWORD
         sync: false
-      - key: DELHIVERY_PICKUP_LOCATION
+      - key: SHIPROCKET_PICKUP_LOCATION
+        sync: false
+      # Tracking pushes to /webhooks/shipping; the same value goes in Shiprocket → Settings → API → Webhooks.
+      - key: SHIPPING_WEBHOOK_TOKEN
         sync: false
       - key: RESEND_API_KEY
         sync: false
@@ -124,6 +134,16 @@ services:
       - key: WHATSAPP_APP_SECRET
         sync: false
       - key: WHATSAPP_VERIFY_TOKEN
+        sync: false
+      - key: WHATSAPP_API_VERSION
+        sync: false
+      - key: WHATSAPP_TEST_RECIPIENTS
+        sync: false
+      - key: WHATSAPP_ORIGIN_LABEL
+        sync: false
+      - key: WHATSAPP_LOGIN_TEMPLATE
+        sync: false
+      - key: WHATSAPP_LOGIN_TEMPLATE_LANG
         sync: false
 
       # Meta Conversions API (apps/api/src/lib/meta-capi.ts). Both must be present or every
@@ -161,48 +181,51 @@ services:
       - key: MSG91_TEST_RECIPIENTS
         sync: false
 
+  # MCP service: not deployed yet (decision 2026-12-06). To add it, uncomment the block below,
+  # push, and Render's Blueprint sync creates it. Its MCP_SERVICE_SECRET must match the API's.
+  #
   # Remote MCP server, three endpoints (see apps/mcp/README.md):
   #   https://mcp.kevaayurveda.com/mcp          store admin connects Claude (staff OAuth)
   #   https://mcp.kevaayurveda.com/shop/mcp     any shopper's assistant, no sign-in
   #   https://mcp.kevaayurveda.com/account/mcp  a shopper's assistant on their account (email-code OAuth)
   # It never touches the database: everything goes through the API above.
-  - type: web
-    name: keva-ayurveda-mcp
-    runtime: docker
-    dockerfilePath: ./apps/mcp/Dockerfile
-    dockerContext: .
-    # Not `free`: a sleeping instance makes Claude's first connector call time out.
-    plan: starter
-    region: singapore
-    healthCheckPath: /health
-    autoDeploy: true
-    envVars:
-      - key: NODE_ENV
-        value: production
-      - key: MCP_PUBLIC_URL
-        value: https://mcp.kevaayurveda.com
-      - key: API_URL
-        value: https://api.kevaayurveda.com
-      # Must be byte-identical to the API service's MCP_SERVICE_SECRET (`openssl rand -hex 32`).
-      - key: MCP_SERVICE_SECRET
-        sync: false
-      # Signs the OAuth tokens this service issues. Different from the one above; rotating it signs everyone out.
-      - key: MCP_SIGNING_SECRET
-        sync: false
-      - key: SUPABASE_URL
-        sync: false
-      # Publishable key (sb_publishable_...), the same one the storefront uses. Verifies an admin's
-      # password and sends/checks a shopper's email sign-in code at the consent screens.
-      - key: SUPABASE_ANON_KEY
-        sync: false
-      # Where cart links and product links point.
-      - key: STOREFRONT_URL
-        value: https://www.kevaayurveda.com
-      - key: BRAND_NAME
-        value: "Keva Ayurveda"
-      # Apparel stores only: enables recommend_size and the size chart (needs src/sizes.ts to match the catalogue).
-      - key: FEATURE_SIZE_ADVISOR
-        value: "false"
-      # Optional: public base for product images (defaults to the Supabase product-media bucket).
-      - key: MEDIA_CDN_URL
-        sync: false
+  #- type: web
+  #  name: keva-ayurveda-mcp
+  #  runtime: docker
+  #  dockerfilePath: ./apps/mcp/Dockerfile
+  #  dockerContext: .
+  #  # Not `free`: a sleeping instance makes Claude's first connector call time out.
+  #  plan: starter
+  #  region: singapore
+  #  healthCheckPath: /health
+  #  autoDeploy: true
+  #  envVars:
+  #    - key: NODE_ENV
+  #      value: production
+  #    - key: MCP_PUBLIC_URL
+  #      value: https://mcp.kevaayurveda.com
+  #    - key: API_URL
+  #      value: https://api.kevaayurveda.com
+  #    # Must be byte-identical to the API service's MCP_SERVICE_SECRET (`openssl rand -hex 32`).
+  #    - key: MCP_SERVICE_SECRET
+  #      sync: false
+  #    # Signs the OAuth tokens this service issues. Different from the one above; rotating it signs everyone out.
+  #    - key: MCP_SIGNING_SECRET
+  #      sync: false
+  #    - key: SUPABASE_URL
+  #      sync: false
+  #    # Publishable key (sb_publishable_...), the same one the storefront uses. Verifies an admin's
+  #    # password and sends/checks a shopper's email sign-in code at the consent screens.
+  #    - key: SUPABASE_ANON_KEY
+  #      sync: false
+  #    # Where cart links and product links point.
+  #    - key: STOREFRONT_URL
+  #      value: https://www.kevaayurveda.com
+  #    - key: BRAND_NAME
+  #      value: "Keva Ayurveda"
+  #    # Apparel stores only: enables recommend_size and the size chart (needs src/sizes.ts to match the catalogue).
+  #    - key: FEATURE_SIZE_ADVISOR
+  #      value: "false"
+  #    # Optional: public base for product images (defaults to the Supabase product-media bucket).
+  #    - key: MEDIA_CDN_URL
+  #      sync: false

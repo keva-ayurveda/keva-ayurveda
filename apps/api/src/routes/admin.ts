@@ -24,14 +24,7 @@ import {
 } from '../lib/inventory';
 import { heldUnits, orderStockState } from '../lib/inventory-rules';
 import { razorpay, razorpayConfigured } from '../lib/razorpay';
-import {
-  cancelShipment,
-  createReversePickup,
-  createShipment,
-  delhiveryConfigured,
-  delhiveryPickupLocation,
-  fetchPackingSlip,
-} from '../lib/delhivery';
+import { activeCarrier, carrierByName, carrierCanBook, trackableCarrierNames } from '../lib/carrier';
 import { syncOrderTracking } from '../lib/tracking';
 import { listOrderNotifications, notifyOrderEvent, notifyOrderEventDetached } from '../lib/notifications';
 import { mailDetached } from '../lib/emails/context';
@@ -47,6 +40,7 @@ import {
   describeItems,
   measurePackage,
   sellerBlock,
+  shipmentLines,
   type ShippingAddressJson,
 } from '../lib/shipment';
 import { supabaseAdmin } from '../lib/supabase';
@@ -58,9 +52,11 @@ import { reportAdminRoutes } from './admin-reports';
 import { prescriptionAdminRoutes } from './admin-prescriptions';
 import { reconciliationAdminRoutes } from './admin-reconciliation';
 import { featureFlagAdminRoutes } from './admin-features';
+import { whatsappAdminRoutes } from './admin-whatsapp';
+import { appointmentAdminRoutes } from './admin-appointments';
 import { FOREIGN_MEDIA_ERROR, foreignMediaUrls } from '../lib/media-url';
 
-/** Orders with a Delhivery booking mid-flight — blocks a double-click from minting two waybills. */
+/** Orders with a carrier booking mid-flight — blocks a double-click from minting two waybills. */
 const bookingInFlight = new Set<string>();
 
 /** "Khorda OR, India" from an order shipping address; IN is rendered as India. */
@@ -430,6 +426,8 @@ export async function adminRoutes(app: FastifyInstance) {
   await app.register(prescriptionAdminRoutes);
   await app.register(reconciliationAdminRoutes);
   await app.register(featureFlagAdminRoutes);
+  await app.register(whatsappAdminRoutes);
+  await app.register(appointmentAdminRoutes);
 
   // Current staff member's identity + role — lets the admin UI gate owner/manager-only actions.
   app.get('/v1/admin/me', perm('self.use'), async (req) => {
@@ -1119,7 +1117,14 @@ export async function adminRoutes(app: FastifyInstance) {
     const order = await serializeOrder(req.params.id);
     if (!order) return reply.code(404).send({ error: 'not found' });
     // What the fulfilment routes would refuse with right now (null when the order may ship).
-    return { ...order, fulfilmentHold: await fulfilmentHold(order.id) };
+    return {
+      ...order,
+      fulfilmentHold: await fulfilmentHold(order.id),
+      // Which carrier "Book shipment" uses, and which stored carrier names have an API behind them
+      // (tracking refresh, label, cancel). Manual entries never do.
+      shippingCarrier: { name: activeCarrier?.name ?? null, canBook: carrierCanBook },
+      trackableCarriers: trackableCarrierNames,
+    };
   });
 
   // Customers: registered accounts (profiles) with lifetime order stats. Staff accounts excluded.
@@ -1294,11 +1299,15 @@ export async function adminRoutes(app: FastifyInstance) {
     return reply.code(422).send({ error: result.outcome, reason: result.reason });
   });
 
-  // Fulfil via Delhivery: books a real shipment (waybill) instead of a manually-typed tracking number.
-  app.post<{ Params: { id: string } }>('/v1/admin/orders/:id/fulfillment/delhivery', perm('order.ship'), async (req, reply) => {
+  // Fulfil via the store's carrier (lib/carrier.ts): books a real shipment (AWB) instead of a
+  // manually-typed tracking number. `/fulfillment/delhivery` is the old path, kept for admin
+  // builds that predate the carrier switch.
+  for (const path of ['/v1/admin/orders/:id/fulfillment/carrier', '/v1/admin/orders/:id/fulfillment/delhivery']) {
+  app.post<{ Params: { id: string } }>(path, perm('order.ship'), async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
-    if (!delhiveryConfigured || !delhiveryPickupLocation) {
-      return reply.code(503).send({ error: 'delhivery_not_configured' });
+    const carrier = activeCarrier;
+    if (!carrier || !carrierCanBook) {
+      return reply.code(503).send({ error: 'carrier_not_configured' });
     }
     const [order] = await db.select().from(schema.orders).where(eq(schema.orders.id, req.params.id)).limit(1);
     if (!order) return reply.code(404).send({ error: 'not found' });
@@ -1307,7 +1316,7 @@ export async function adminRoutes(app: FastifyInstance) {
     const hold = await fulfilmentHold(order.id);
     if (hold) return reply.code(409).send(hold);
 
-    // Booking is not idempotent at Delhivery's end — a second call mints a second waybill and a
+    // Booking is not idempotent at the carrier's end — a second call mints a second waybill and a
     // second pickup we'd be billed for. Guard on both an already-recorded shipment and a call
     // still in flight (double-click, before the first booking has written its fulfillment row).
     const [existing] = await db
@@ -1339,21 +1348,23 @@ export async function adminRoutes(app: FastifyInstance) {
 
     try {
       const [metrics, seller] = await Promise.all([measurePackage(items), sellerBlock()]);
-      // Above ₹50k Delhivery rejects the consignment without an e-waybill; fail here with a clear
+      // Above ₹50k carriers reject the consignment without an e-waybill; fail here with a clear
       // reason instead of letting their API return an opaque error.
       if (order.totalAmount > EWAYBILL_THRESHOLD_PAISE && !ewaybill) {
         bookingInFlight.delete(order.id);
         return reply.code(422).send({ error: 'ewaybill_required', threshold: EWAYBILL_THRESHOLD_PAISE });
       }
 
-      const shipment = await createShipment({
+      const shipment = await carrier.createShipment({
         orderNumber: order.orderNumber,
+        orderDate: order.createdAt,
         paymentMode: order.paymentMethod === 'cod' ? 'COD' : 'Prepaid',
         codAmount: Math.round(order.codAmount / 100),
         totalAmount: Math.round(order.totalAmount / 100),
         consignee: consigneeFrom(order, addr),
         productsDescription: describeItems(items),
         quantity: items.reduce((sum, i) => sum + i.quantity, 0),
+        lines: shipmentLines(items),
         weightGrams: metrics.weightGrams,
         dimensions: metrics.dimensions,
         seller,
@@ -1363,16 +1374,17 @@ export async function adminRoutes(app: FastifyInstance) {
       if (metrics.estimatedVariantIds.length) {
         req.log.warn(
           { orderId: order.id, variantIds: metrics.estimatedVariantIds },
-          'delhivery booking used fallback weight/dimensions',
+          'carrier booking used fallback weight/dimensions',
         );
       }
 
       await db.insert(schema.fulfillments).values({
         orderId: order.id,
         status: 'shipped',
-        carrier: 'Delhivery',
+        carrier: carrier.name,
         trackingNumber: shipment.waybill,
         trackingUrl: shipment.trackingUrl,
+        carrierRef: shipment.carrierRef ?? null,
         shippedAt: new Date(),
       });
       await db
@@ -1382,25 +1394,32 @@ export async function adminRoutes(app: FastifyInstance) {
       await db.insert(schema.orderEvents).values({
         orderId: order.id,
         type: 'fulfilled',
-        message: `Shipped via Delhivery · ${shipment.waybill}`,
+        message: `Shipped via ${carrier.name}${shipment.courierName ? ` (${shipment.courierName})` : ''} · ${shipment.waybill}${shipment.notice ? ` · ${shipment.notice}` : ''}`,
         actor: staffOf(req).userId,
       });
       notifyOrderEventDetached(order.id, 'order_shipped', req.log);
       mailDetached(() => sendOrderShipped(order.id, req.log), req.log);
-      return { ok: true, waybill: shipment.waybill, trackingUrl: shipment.trackingUrl };
+      return {
+        ok: true,
+        carrier: carrier.name,
+        courierName: shipment.courierName ?? null,
+        notice: shipment.notice ?? null,
+        waybill: shipment.waybill,
+        trackingUrl: shipment.trackingUrl,
+      };
     } catch (err) {
       req.log.error(err);
-      return reply.code(502).send({ error: 'delhivery_booking_failed', details: String(err) });
+      return reply.code(502).send({ error: 'carrier_booking_failed', details: String(err) });
     } finally {
       bookingInFlight.delete(order.id);
     }
   });
+  }
 
-  // Cancel a booked waybill. Delhivery only allows this before the parcel enters their network,
+  // Cancel a booked waybill. Carriers only allow this before the parcel enters their network,
   // so a failure here is expected once it's been picked up — the order stays shipped.
   app.post<{ Params: { id: string } }>('/v1/admin/orders/:id/fulfillment/cancel', perm('order.unship'), async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
-    if (!delhiveryConfigured) return reply.code(503).send({ error: 'delhivery_not_configured' });
     const [order] = await db.select().from(schema.orders).where(eq(schema.orders.id, req.params.id)).limit(1);
     if (!order) return reply.code(404).send({ error: 'not found' });
 
@@ -1409,18 +1428,19 @@ export async function adminRoutes(app: FastifyInstance) {
       .from(schema.fulfillments)
       .where(eq(schema.fulfillments.orderId, order.id))
       .limit(1);
-    if (!fulfillment?.trackingNumber || fulfillment.carrier !== 'Delhivery') {
-      return reply.code(422).send({ error: 'no_delhivery_shipment' });
+    const carrier = carrierByName(fulfillment?.carrier);
+    if (!fulfillment?.trackingNumber || !carrier) {
+      return reply.code(422).send({ error: 'no_carrier_shipment' });
     }
     if (order.deliveryStatus === 'delivered') {
       return reply.code(422).send({ error: 'already_delivered' });
     }
 
     try {
-      await cancelShipment(fulfillment.trackingNumber);
+      await carrier.cancelShipment({ waybill: fulfillment.trackingNumber, carrierRef: fulfillment.carrierRef });
     } catch (err) {
       req.log.error(err);
-      return reply.code(502).send({ error: 'delhivery_cancel_failed', details: String(err) });
+      return reply.code(502).send({ error: 'carrier_cancel_failed', details: String(err) });
     }
 
     // The waybill is dead at the carrier — put the order back to unfulfilled so it can be
@@ -1434,7 +1454,7 @@ export async function adminRoutes(app: FastifyInstance) {
       await tx.insert(schema.orderEvents).values({
         orderId: order.id,
         type: 'fulfillment_cancelled',
-        message: `Delhivery shipment cancelled · ${fulfillment.trackingNumber}`,
+        message: `${carrier.name} shipment cancelled · ${fulfillment.trackingNumber}`,
         actor: staffOf(req).userId,
       });
     });
@@ -1444,40 +1464,39 @@ export async function adminRoutes(app: FastifyInstance) {
   // Packing slip / shipping label data for printing.
   app.get<{ Params: { id: string } }>('/v1/admin/orders/:id/label', perm('order.ship'), async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
-    if (!delhiveryConfigured) return reply.code(503).send({ error: 'delhivery_not_configured' });
     const [fulfillment] = await db
       .select()
       .from(schema.fulfillments)
       .where(eq(schema.fulfillments.orderId, req.params.id))
       .limit(1);
-    if (!fulfillment?.trackingNumber || fulfillment.carrier !== 'Delhivery') {
-      return reply.code(422).send({ error: 'no_delhivery_shipment' });
+    const carrier = carrierByName(fulfillment?.carrier);
+    if (!fulfillment?.trackingNumber || !carrier) {
+      return reply.code(422).send({ error: 'no_carrier_shipment' });
     }
     try {
-      const slip = await fetchPackingSlip(fulfillment.trackingNumber);
-      if (!slip) return reply.code(404).send({ error: 'label_not_ready' });
-      return slip;
+      const label = await carrier.label({ waybill: fulfillment.trackingNumber, carrierRef: fulfillment.carrierRef });
+      if (!label) return reply.code(404).send({ error: 'label_not_ready' });
+      return { carrier: carrier.name, ...label };
     } catch (err) {
       req.log.error(err);
-      return reply.code(502).send({ error: 'delhivery_label_failed', details: String(err) });
+      return reply.code(502).send({ error: 'carrier_label_failed', details: String(err) });
     }
   });
 
-  // Pull the live status for an order's shipment from Delhivery on demand (the poller does this
+  // Pull the live status for an order's shipment from its carrier on demand (the poller does this
   // on a schedule; this is the "refresh now" path from the order screen).
   app.post<{ Params: { id: string } }>('/v1/admin/orders/:id/tracking/sync', perm('order.ship'), async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
-    if (!delhiveryConfigured) return reply.code(503).send({ error: 'delhivery_not_configured' });
     try {
       const result = await syncOrderTracking(req.params.id, { actor: staffOf(req).userId });
       if (result.outcome === 'not_found') return reply.code(404).send({ error: 'not found' });
       if (result.outcome === 'no_shipment') {
-        return reply.code(422).send({ error: 'no_delhivery_shipment' });
+        return reply.code(422).send({ error: 'no_carrier_shipment' });
       }
       return { ok: true, ...result };
     } catch (err) {
       req.log.error(err);
-      return reply.code(502).send({ error: 'delhivery_tracking_failed', details: String(err) });
+      return reply.code(502).send({ error: 'carrier_tracking_failed', details: String(err) });
     }
   });
 
@@ -1726,7 +1745,7 @@ export async function adminRoutes(app: FastifyInstance) {
   });
 
   /**
-   * Approve a return. When Delhivery and a return address are both configured this immediately
+   * Approve a return. When a carrier and a return address are both configured this immediately
    * books the reverse pickup so the customer gets a waybill; otherwise the return sits at
    * 'approved' for manual collection rather than failing the whole action.
    */
@@ -1757,11 +1776,13 @@ export async function adminRoutes(app: FastifyInstance) {
     let trackingUrl: string | null = null;
     let bookingError: string | null = null;
 
-    if (delhiveryConfigured && delhiveryPickupLocation && (await reversePickupAvailable())) {
+    const carrier = carrierCanBook ? activeCarrier : null;
+    let carrierRef: string | null = null;
+    if (carrier && (await reversePickupAvailable())) {
       try {
         const addr = (ret.pickupAddress ?? order.shippingAddress) as ShippingAddressJson;
         const [metrics, seller] = await Promise.all([measurePackage(lines), sellerBlock()]);
-        const shipment = await createReversePickup({
+        const shipment = await carrier.createReversePickup({
           // Suffix keeps the reverse leg distinct from the forward consignment's reference.
           orderNumber: `${order.orderNumber}-R`,
           paymentMode: 'Prepaid',
@@ -1780,6 +1801,7 @@ export async function adminRoutes(app: FastifyInstance) {
         });
         waybill = shipment.waybill;
         trackingUrl = shipment.trackingUrl;
+        carrierRef = shipment.carrierRef ?? null;
       } catch (err) {
         req.log.error(err);
         bookingError = String(err);
@@ -1792,9 +1814,10 @@ export async function adminRoutes(app: FastifyInstance) {
         .set({
           status: waybill ? 'pickup_scheduled' : 'approved',
           approvedAt: new Date(),
-          carrier: waybill ? 'Delhivery' : null,
+          carrier: waybill && carrier ? carrier.name : null,
           waybill,
           trackingUrl,
+          carrierRef,
           updatedAt: new Date(),
         })
         .where(eq(schema.returnRequests.id, ret.id));
@@ -2282,7 +2305,12 @@ export async function adminRoutes(app: FastifyInstance) {
       seller: { ...DEFAULT_SETTINGS.seller, ...(map.seller as object) },
       returns: { ...DEFAULT_SETTINGS.returns, ...(map.returns as object) },
       // Surfaces the carrier wiring in the UI so staff can see why auto-booking is unavailable.
-      delhivery: { configured: delhiveryConfigured, pickupLocation: delhiveryPickupLocation ?? null },
+      carrier: {
+        name: activeCarrier?.name ?? null,
+        configured: !!activeCarrier,
+        canBook: carrierCanBook,
+        pickupLocation: activeCarrier?.pickupLocation ?? null,
+      },
     };
   });
 
@@ -2308,7 +2336,7 @@ export async function adminRoutes(app: FastifyInstance) {
           .object({
             name: z.string().max(120),
             // Blank is allowed (pre-registration); a non-blank value must be a real GSTIN, since
-            // Delhivery rejects the consignment rather than warning us.
+            // Carriers reject the consignment rather than warning us.
             gstin: z.string().max(15).refine((g) => !g || isValidGstin(g), 'invalid GSTIN'),
             addressLine1: z.string().max(200),
             addressLine2: z.string().max(200),
@@ -2701,7 +2729,7 @@ export async function adminRoutes(app: FastifyInstance) {
     'customer_signup',
     'newsletter_signup',
     'message_failed',
-    'consultation_requested',
+    'appointment_requested',
   ] as const;
 
   const feedQuery = z.object({

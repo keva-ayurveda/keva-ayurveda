@@ -60,6 +60,8 @@ export interface SendTemplateInput {
    * ends in a variable — passing it to a static-URL button is rejected with code 132000.
    */
   buttonUrlParam?: string;
+  /** Aborts the request, e.g. to stay inside the Supabase Send SMS hook's 5 s budget. */
+  signal?: AbortSignal;
 }
 
 export interface SendTemplateResult {
@@ -154,13 +156,8 @@ export async function sendTemplate(input: SendTemplateInput): Promise<SendTempla
     });
   }
 
-  const res = await fetch(`https://graph.facebook.com/${apiVersion}/${phoneNumberId}/messages`, {
-    method: 'POST',
-    headers: {
-      authorization: `Bearer ${token}`,
-      'content-type': 'application/json',
-    },
-    body: JSON.stringify({
+  const sent = await postMessage(
+    {
       messaging_product: 'whatsapp',
       recipient_type: 'individual',
       to,
@@ -170,7 +167,32 @@ export async function sendTemplate(input: SendTemplateInput): Promise<SendTempla
         language: { code: input.languageCode ?? 'en_US' },
         ...(components.length ? { components } : {}),
       },
-    }),
+    },
+    input.signal,
+  );
+
+  return { messageId: sent.messageId, waId: sent.waId ?? to };
+}
+
+/**
+ * POST one message to the Cloud API `/messages` endpoint and parse Meta's reply. Shared by
+ * template sends here and session messages in ./whatsapp-messages, so both get identical error
+ * handling. Callers check the test allowlist before calling this.
+ */
+export async function postMessage(
+  payload: Record<string, unknown>,
+  signal?: AbortSignal,
+): Promise<{ messageId: string; waId?: string }> {
+  if (!whatsappConfigured) throw new Error('whatsapp_not_configured');
+
+  const res = await fetch(`https://graph.facebook.com/${apiVersion}/${phoneNumberId}/messages`, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${token}`,
+      'content-type': 'application/json',
+    },
+    signal,
+    body: JSON.stringify(payload),
   });
 
   const text = await res.text();
@@ -206,5 +228,5 @@ export async function sendTemplate(input: SendTemplateInput): Promise<SendTempla
     });
   }
 
-  return { messageId: message.id as string, waId: (data?.contacts?.[0]?.wa_id as string) ?? to };
+  return { messageId: message.id as string, waId: data?.contacts?.[0]?.wa_id as string | undefined };
 }

@@ -13,8 +13,11 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
 
-/** The first and last day a visit can be asked for, counted from today. The API applies the same limits. */
-export const MIN_DAYS_AHEAD = 7;
+/**
+ * The first and last day a visit can be asked for, counted from today. Today is allowed: staff call
+ * back to fix the time. The API (POST /v1/appointments) accepts today to 90 days ahead.
+ */
+export const MIN_DAYS_AHEAD = 0;
 export const MAX_DAYS_AHEAD = 60;
 
 const ymd = (utc: Date) => utc.toISOString().slice(0, 10);
@@ -44,7 +47,7 @@ export function dateLabel(value: string): string {
   return `${WEEKDAYS[date.getUTCDay()]} ${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}`;
 }
 
-/** `min` and `max` for the date picker: 7 to 60 days after today in India, both included. */
+/** `min` and `max` for the date picker: today to 60 days after today in India, both included. */
 export function dateBounds(now: Date): { min: string; max: string } {
   const today = istToday(now);
   return { min: addDays(today, MIN_DAYS_AHEAD), max: addDays(today, MAX_DAYS_AHEAD) };
@@ -65,7 +68,7 @@ export function validateDate(value: string, now: Date): DateError | null {
 export const NAME_MIN = 2;
 export const NAME_MAX = 60;
 export const EMAIL_MAX = 254;
-/** What the API accepts for a branch: 2 to 80 of letters, digits, spaces and `- , . / & ( )`. */
+/** Branch names: 2 to 80 of letters, digits, spaces and `- , . / & ( )`, inside the API's 120-character `location` limit. */
 export const BRANCH_PATTERN = /^[A-Za-z0-9 \-,./&()]{2,80}$/;
 
 export type NameError = "required" | "too_short" | "too_long" | "invalid_chars";
@@ -104,13 +107,6 @@ export function validateEmail(raw: string): EmailError | null {
   if (!email) return "required";
   if (email.length > EMAIL_MAX) return "too_long";
   return /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>.]{2,}$/.test(email) && !email.includes("..") ? null : "invalid";
-}
-
-/** The path of a page, without query string or hash, as the API wants it (max 200). */
-export function pagePathOf(pathname: string): string | undefined {
-  const path = pathname.split(/[?#]/)[0] ?? "";
-  if (!path.startsWith("/")) return undefined;
-  return path.slice(0, 200);
 }
 
 /* ------------------------------------------------------------- typing feel */
@@ -161,7 +157,6 @@ export interface ChatState {
   messages: ChatMessage[];
   /** Messages from the server about one answer, shown at that answer's step. */
   fieldErrors: Partial<Record<AnswerStep, string>>;
-  reference: string | null;
 }
 
 /** The bot's lines; `content/chatbot.ts` → `chatbot.messages` has this shape. */
@@ -179,24 +174,23 @@ export type ChatAction =
   | { type: "answer"; step: AnswerStep; value: string; label: string }
   /** A bot message finished its typing effect. */
   | { type: "settle"; id: number }
-  | { type: "saved"; reference: string }
-  /** `fields`: the API's per-field messages, keyed by request field name, when it sent any. */
-  | { type: "save_failed"; fields?: Record<string, string> | null }
+  | { type: "saved" }
+  /** `fields`: the request fields the API refused (its 400 `fields` list), when it sent any. */
+  | { type: "save_failed"; fields?: readonly string[] | null }
   | { type: "retry" }
   | { type: "restart" };
 
-/** Request field name → the step that collects it. */
+/** POST /v1/appointments field name → the step that collects it. */
 const FIELD_STEP: Record<string, AnswerStep> = {
-  enquiryType: "enquiry",
-  branch: "branch",
+  topic: "enquiry",
+  location: "branch",
   preferredDate: "date",
   name: "name",
   phone: "phone",
   email: "email",
 };
 
-const fill = (text: string, state: Pick<ChatState, "answers" | "reference">) =>
-  text.replaceAll("{name}", (state.answers.name ?? "").trim()).replaceAll("{reference}", state.reference ?? "");
+const fill = (text: string, state: Pick<ChatState, "answers">) => text.replaceAll("{name}", (state.answers.name ?? "").trim());
 
 function say(messages: ChatMessage[], from: ChatMessage["from"], text: string): ChatMessage[] {
   const id = (messages[messages.length - 1]?.id ?? 0) + 1;
@@ -209,7 +203,6 @@ export function initialChatState(script: ChatScript): ChatState {
     answers: {},
     messages: say([], "bot", script.greeting),
     fieldErrors: {},
-    reference: null,
   };
 }
 
@@ -257,16 +250,16 @@ export function chatReducer(script: ChatScript, state: ChatState, action: ChatAc
 
     case "saved": {
       if (state.step !== "submitting") return state;
-      const next: ChatState = { ...state, step: "done", reference: action.reference, fieldErrors: {} };
+      const next: ChatState = { ...state, step: "done", fieldErrors: {} };
       return { ...next, messages: say(state.messages, "bot", fill(script.done, next)) };
     }
 
     case "save_failed": {
       if (state.step !== "submitting") return state;
       const fieldErrors: ChatState["fieldErrors"] = {};
-      for (const [field, message] of Object.entries(action.fields ?? {})) {
+      for (const field of action.fields ?? []) {
         const step = FIELD_STEP[field];
-        if (step && message) fieldErrors[step] = message;
+        if (step) fieldErrors[step] = script.recheck[step];
       }
       const step = nextStep({ answers: state.answers, fieldErrors });
       if (step === "submitting") {

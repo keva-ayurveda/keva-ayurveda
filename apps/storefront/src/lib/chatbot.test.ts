@@ -11,7 +11,6 @@ import {
   istToday,
   nextStep,
   normalisePhone,
-  pagePathOf,
   splitWords,
   typingDelayMs,
   validateDate,
@@ -53,13 +52,13 @@ test("date labels read as weekday, day, month, across a year end", () => {
   assert.equal(dateLabel("not-a-date"), "not-a-date");
 });
 
-test("date window: 7 to 60 days after today in India, both included", () => {
+test("date window: today to 60 days after today in India, both included", () => {
   const now = new Date("2026-12-06T06:00:00Z"); // Sunday 6 Dec, 11:30 IST
-  assert.deepEqual(dateBounds(now), { min: "2026-12-13", max: "2027-02-04" });
-  assert.equal(validateDate("2026-12-13", now), null);
+  assert.deepEqual(dateBounds(now), { min: "2026-12-06", max: "2027-02-04" });
+  assert.equal(validateDate("2026-12-06", now), null, "today can be asked for");
+  assert.equal(validateDate("2026-12-07", now), null);
   assert.equal(validateDate("2027-02-04", now), null);
-  assert.equal(validateDate("2026-12-12", now), "out_of_range");
-  assert.equal(validateDate("2026-12-06", now), "out_of_range");
+  assert.equal(validateDate("2026-12-05", now), "out_of_range");
   assert.equal(validateDate("2027-02-05", now), "out_of_range");
   assert.equal(validateDate("", now), "required");
   assert.equal(validateDate("2026-12-32", now), "out_of_range");
@@ -67,8 +66,8 @@ test("date window: 7 to 60 days after today in India, both included", () => {
 });
 
 test("the date window moves at midnight in India, not in UTC", () => {
-  assert.equal(dateBounds(new Date("2026-12-06T18:29:59Z")).min, "2026-12-13");
-  assert.equal(dateBounds(new Date("2026-12-06T18:30:00Z")).min, "2026-12-14");
+  assert.equal(dateBounds(new Date("2026-12-06T18:29:59Z")).min, "2026-12-06");
+  assert.equal(dateBounds(new Date("2026-12-06T18:30:00Z")).min, "2026-12-07");
 });
 
 /* ------------------------------------------------------------- validation */
@@ -110,16 +109,9 @@ test("email: checked only when one is typed", () => {
   assert.equal(validateEmail(`${"a".repeat(250)}@example.com`), "too_long");
 });
 
-test("page path: pathname only, capped at 200", () => {
-  assert.equal(pagePathOf("/skin-care"), "/skin-care");
-  assert.equal(pagePathOf("/shop?utm_source=x#top"), "/shop");
-  assert.equal(pagePathOf("skin-care"), undefined);
-  assert.equal(pagePathOf(`/${"a".repeat(300)}`)!.length, 200);
-});
-
 /* ---------------------------------------------------------------- content */
 
-test("every branch in the content file passes the API's branch rule", () => {
+test("every branch in the content file is plain text that fits the API's location field", () => {
   assert.equal(chatBranches.length, 10);
   for (const branch of chatBranches) assert.match(branch, BRANCH_PATTERN, branch);
   assert.equal(new Set(chatBranches).size, chatBranches.length);
@@ -204,18 +196,16 @@ test("an answer for a step that is not the current one is ignored (double click)
   assert.equal(run(state, answers[3]!), state);
 });
 
-test("saved: thank-you with the name and the reference", () => {
-  const state = run(initialChatState(script), ...answers, { type: "saved", reference: "KC-7H2KQ9" });
+test("saved: thank-you with the name", () => {
+  const state = run(initialChatState(script), ...answers, { type: "saved" });
   assert.equal(state.step, "done");
-  assert.equal(state.reference, "KC-7H2KQ9");
   assert.match(last(state).text, /Asha Rao/);
-  assert.match(last(state).text, /KC-7H2KQ9/);
   assert.doesNotMatch(last(state).text, /[{}]/);
 });
 
 test("save failed with nothing to correct: answers kept, retry goes back to submitting", () => {
   const submitting = run(initialChatState(script), ...answers);
-  const cases: (Record<string, string> | null | undefined)[] = [undefined, null, {}, { consent: "must be true" }];
+  const cases: (readonly string[] | null | undefined)[] = [undefined, null, [], ["website"]];
   for (const fields of cases) {
     const failed = run(submitting, { type: "save_failed", fields });
     assert.equal(failed.step, "failed");
@@ -229,9 +219,9 @@ test("save failed with nothing to correct: answers kept, retry goes back to subm
 
 test("a field the server refuses sends the visitor back to that step, then straight to saving", () => {
   const submitting = run(initialChatState(script), ...answers);
-  const refused = run(submitting, { type: "save_failed", fields: { phone: "Enter a valid mobile number" } });
+  const refused = run(submitting, { type: "save_failed", fields: ["phone"] });
   assert.equal(refused.step, "phone");
-  assert.equal(refused.fieldErrors.phone, "Enter a valid mobile number");
+  assert.equal(refused.fieldErrors.phone, script.recheck.phone);
   assert.equal(last(refused).text, script.recheck.phone);
   assert.equal(refused.answers.name, "Asha Rao");
 
@@ -244,7 +234,7 @@ test("a field the server refuses sends the visitor back to that step, then strai
 
 test("two refused fields are asked for in flow order", () => {
   const submitting = run(initialChatState(script), ...answers);
-  const refused = run(submitting, { type: "save_failed", fields: { email: "bad", preferredDate: "too far" } });
+  const refused = run(submitting, { type: "save_failed", fields: ["email", "preferredDate"] });
   assert.equal(refused.step, "date");
   const afterDate = run(refused, { type: "answer", step: "date", value: "2026-12-17", label: "Thu 17 Dec" });
   assert.equal(afterDate.step, "email");
@@ -255,9 +245,9 @@ test("two refused fields are asked for in flow order", () => {
 
 test("a refused date goes back to the date step with the earlier choice kept", () => {
   const submitting = run(initialChatState(script), ...answers);
-  const refused = run(submitting, { type: "save_failed", fields: { preferredDate: "too soon" } });
+  const refused = run(submitting, { type: "save_failed", fields: ["preferredDate"] });
   assert.equal(refused.step, "date");
-  assert.equal(refused.fieldErrors.date, "too soon");
+  assert.equal(refused.fieldErrors.date, script.recheck.date);
   assert.equal(last(refused).text, script.recheck.date);
   assert.equal(refused.answers.date, "2026-12-16");
   const fixed = run(refused, { type: "answer", step: "date", value: "2026-12-20", label: "Sun 20 Dec" });
@@ -265,15 +255,22 @@ test("a refused date goes back to the date step with the earlier choice kept", (
   assert.deepEqual(fixed.fieldErrors, {});
 });
 
+test("the appointments API's field names map to the chat's steps", () => {
+  const submitting = run(initialChatState(script), ...answers);
+  assert.equal(run(submitting, { type: "save_failed", fields: ["topic"] }).step, "enquiry");
+  assert.equal(run(submitting, { type: "save_failed", fields: ["location"] }).step, "branch");
+  assert.equal(run(submitting, { type: "save_failed", fields: ["name"] }).step, "name");
+});
+
 test("results that arrive when nothing is being saved are ignored", () => {
   const state = run(initialChatState(script), answers[0]!);
-  assert.equal(run(state, { type: "saved", reference: "KC-AAAAAA" }), state);
+  assert.equal(run(state, { type: "saved" }), state);
   assert.equal(run(state, { type: "save_failed" }), state);
   assert.equal(run(state, { type: "retry" }), state);
 });
 
-test("restart clears every answer and the reference", () => {
-  const done = run(initialChatState(script), ...answers, { type: "saved", reference: "KC-7H2KQ9" });
+test("restart clears every answer", () => {
+  const done = run(initialChatState(script), ...answers, { type: "saved" });
   assert.deepEqual(run(done, { type: "restart" }), initialChatState(script));
 });
 

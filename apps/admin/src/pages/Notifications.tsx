@@ -26,7 +26,7 @@ const FILTERS: Filter[] = [
   ALL,
   { label: 'Orders', icon: Receipt, types: ['order_placed', 'order_cancelled'] },
   { label: 'Returns', icon: Undo2, types: ['return_requested'] },
-  { label: 'Consultations', icon: CalendarCheck, types: ['consultation_requested'] },
+  { label: 'Appointments', icon: CalendarCheck, types: ['appointment_requested'] },
   { label: 'Reviews', icon: Star, types: ['review_submitted'] },
   { label: 'Customers', icon: Users, types: ['customer_signup', 'newsletter_signup'] },
   { label: 'Issues', icon: TriangleExclamationPoint, types: ['message_failed'] },

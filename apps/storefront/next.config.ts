@@ -77,6 +77,24 @@ const productImagePatterns = [
   remotePattern(process.env.NEXT_PUBLIC_MEDIA_URL, mediaPrefix(process.env.NEXT_PUBLIC_MEDIA_URL)),
 ].filter((p): p is RemotePattern => !!p);
 
+/*
+ * PostHog ingestion through this origin (the loader sets `api_host: "/ingest"`): requests to a
+ * posthog.com host are on every tracker blocklist, same-origin ones are not. Normalised like the
+ * kit's posthogIngestHost(), because a malformed rewrite destination fails the build. The SDK's
+ * own scripts come from the region's assets host.
+ */
+const POSTHOG_INGEST = (() => {
+  const raw = (process.env.NEXT_PUBLIC_POSTHOG_HOST ?? "").trim().replace(/\/+$/, "");
+  const url = raw ? (/^https?:\/\//i.test(raw) ? raw : `https://${raw}`) : "https://us.i.posthog.com";
+  try {
+    new URL(url);
+    return url;
+  } catch {
+    return "https://us.i.posthog.com";
+  }
+})();
+const POSTHOG_ASSETS = POSTHOG_INGEST.replace("://us.i.", "://us-assets.i.").replace("://eu.i.", "://eu-assets.i.");
+
 const securityHeaders = [
   { key: "Content-Security-Policy", value: ENFORCED_CSP },
   { key: "Content-Security-Policy-Report-Only", value: FULL_CSP },
@@ -91,11 +109,19 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  // Trailing slashes are handled in src/proxy.ts, so an old WordPress URL (`/2026/10/03/post/`) reaches its
-  // new address in one redirect instead of two.
+  // Off for two reasons: trailing slashes are handled in src/proxy.ts, so an old WordPress URL
+  // (`/2026/10/03/post/`) reaches its new address in one redirect instead of two; and PostHog's API
+  // (/ingest) is trailing-slash sensitive, so a redirect there would break ingestion.
   skipTrailingSlashRedirect: true,
   async headers() {
     return [{ source: "/(.*)", headers: securityHeaders }];
+  },
+  async rewrites() {
+    return [
+      { source: "/ingest/static/:path*", destination: `${POSTHOG_ASSETS}/static/:path*` },
+      { source: "/ingest/array/:path*", destination: `${POSTHOG_ASSETS}/array/:path*` },
+      { source: "/ingest/:path*", destination: `${POSTHOG_INGEST}/:path*` },
+    ];
   },
   // Engine packages ship raw TypeScript.
   transpilePackages: ["@store/storefront-kit", "@store/analytics"],

@@ -3,18 +3,21 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { CONSULTATION_CHAT_FLAG, consultationFieldErrors, type ConsultationEnquiryType } from "@store/storefront-kit";
-import { chatbot } from "@/content/chatbot";
-import { chatReducer, initialChatState, isSettled, pagePathOf, type ChatAction, type ChatAnswers, type ChatState } from "@/lib/chatbot";
+import type { ApiError } from "@store/storefront-kit";
+import { chatbot, chatEnquiryOptions } from "@/content/chatbot";
+import { chatReducer, initialChatState, isSettled, type ChatAction, type ChatAnswers, type ChatState } from "@/lib/chatbot";
 import { loadFeatures } from "@/lib/features";
 import { announcePanelOpen, onOtherPanelOpen } from "@/lib/panel-events";
-import { storeApi } from "@/lib/store";
+import { BOOKINGS_ENABLED, storeApi } from "@/lib/store";
 
-// The panel is only fetched once the store has the chat switched on.
+// The panel is only fetched once the store takes bookings on the website.
 const ChatPanel = dynamic(() => import("./chat-panel").then((m) => m.ChatPanel), { ssr: false });
 
 interface ChatContextValue {
-  /** True once the API reports the `consultation_chat` feature on. Until then the launcher is a WhatsApp link. */
+  /**
+   * True when website bookings are on: `NEXT_PUBLIC_BOOKINGS_ENABLED` here and the `appointments` feature in
+   * the API, the same two switches as the booking form. Until then the launcher is a WhatsApp link.
+   */
   enabled: boolean;
   isOpen: boolean;
   open: () => void;
@@ -25,6 +28,19 @@ const ChatContext = createContext<ChatContextValue>({ enabled: false, isOpen: fa
 export const useChat = () => useContext(ChatContext);
 
 const script = chatbot.messages;
+
+/** The booking's topic in Admin → Appointments: what the visitor picked, and that it came from the chat. */
+function chatTopic(enquiry: string | undefined): string {
+  const label = chatEnquiryOptions.find((o) => o.value === enquiry)?.label ?? "Enquiry";
+  return `${label} (${chatbot.topicSuffix})`;
+}
+
+/** The fields a 400 `invalid` answer names; null for anything the visitor cannot correct (network, 404, 5xx). */
+function refusedFields(err: unknown): string[] | null {
+  const e = err as Partial<ApiError> | null;
+  const fields = e?.status === 400 ? (e.body as { fields?: unknown } | null)?.fields : null;
+  return Array.isArray(fields) ? fields.filter((f): f is string => typeof f === "string") : null;
+}
 
 /**
  * Site-wide chat widget (a fixed script, not AI). Lives in the root layout, so the conversation
@@ -43,9 +59,10 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
   const saveSeq = useRef(0);
 
   useEffect(() => {
+    if (!BOOKINGS_ENABLED) return;
     let live = true;
     void loadFeatures().then((features) => {
-      if (live && features[CONSULTATION_CHAT_FLAG] === true) setEnabled(true);
+      if (live && features.appointments === true) setEnabled(true);
     });
     return () => {
       live = false;
@@ -80,22 +97,20 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       const seq = ++saveSeq.current;
       let result: ChatAction;
       try {
+        // Saved as an ordinary website booking: it lands in Admin → Appointments with the form's
+        // bookings, where staff confirm it and the WhatsApp confirmation and reminder go out.
         const email = answers.email?.trim();
-        const created = await storeApi.consultations.create({
-          enquiryType: answers.enquiry as ConsultationEnquiryType,
-          branch: answers.branch ?? "",
-          preferredDate: answers.date ?? "",
+        await storeApi.appointments.create({
           name: (answers.name ?? "").trim(),
           phone: answers.phone ?? "",
           ...(email ? { email } : {}),
-          consent: true,
-          pagePath: pagePathOf(window.location.pathname),
-          website: "",
+          topic: chatTopic(answers.enquiry),
+          location: answers.branch ?? "",
+          preferredDate: answers.date ?? "",
         });
-        if (typeof created?.reference !== "string" || !created.reference) throw new Error("no reference");
-        result = { type: "saved", reference: created.reference };
+        result = { type: "saved" };
       } catch (err) {
-        result = { type: "save_failed", fields: consultationFieldErrors(err) };
+        result = { type: "save_failed", fields: refusedFields(err) };
       }
       if (seq === saveSeq.current) commit(result);
     },

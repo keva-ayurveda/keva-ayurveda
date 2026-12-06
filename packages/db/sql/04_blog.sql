@@ -1,5 +1,5 @@
 -- Blog (Keva-owned; see BLOG.md) — Row-Level Security for the five blog tables
--- (migration 0005_blog). Idempotent / re-runnable. Run AFTER 03_hardening.sql.
+-- (migration 0011_blog). Idempotent / re-runnable. Run AFTER 03_hardening.sql.
 --
 -- Every reader and writer today is the API (Drizzle as the table owner, which bypasses RLS).
 -- The policies below only decide what anon/authenticated could read through PostgREST:

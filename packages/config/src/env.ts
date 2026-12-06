@@ -8,6 +8,17 @@ export const serverEnvSchema = z.object({
   RAZORPAY_KEY_ID: z.string().optional(),
   RAZORPAY_KEY_SECRET: z.string().optional(),
   RAZORPAY_WEBHOOK_SECRET: z.string().optional(),
+  /** delhivery | shiprocket | none. Unset = whichever carrier is configured, Shiprocket first. */
+  SHIPPING_PROVIDER: z.string().optional(),
+  /** Shiprocket API user (Settings → API → Configure), not the account owner's login. */
+  SHIPROCKET_EMAIL: z.string().optional(),
+  SHIPROCKET_PASSWORD: z.string().optional(),
+  SHIPROCKET_PICKUP_LOCATION: z.string().optional(),
+  SHIPROCKET_COURIER_ID: z.string().optional(),
+  SHIPROCKET_CHANNEL_ID: z.string().optional(),
+  SHIPROCKET_BASE_URL: z.string().optional(),
+  SHIPPING_WEBHOOK_TOKEN: z.string().optional(),
+  CARRIER_TRACKING_SYNC_MINUTES: z.string().optional(),
   DELHIVERY_API_TOKEN: z.string().optional(),
   DELHIVERY_BASE_URL: z.string().optional(),
   DELHIVERY_PICKUP_LOCATION: z.string().optional(),
@@ -63,6 +74,12 @@ export const serverEnvSchema = z.object({
   WHATSAPP_VERIFY_TOKEN: z.string().optional(),
   WHATSAPP_API_VERSION: z.string().optional(),
   WHATSAPP_TEST_RECIPIENTS: z.string().optional(),
+  /** Where orders ship from, as it reads in the shipped template ("has left our {{3}}"). Default "warehouse". */
+  WHATSAPP_ORIGIN_LABEL: z.string().optional(),
+  /** Approved authentication template for sign-in codes (copy-code button). See docs/auth-otp.md. */
+  WHATSAPP_LOGIN_TEMPLATE: z.string().optional(),
+  /** Language of that template exactly as approved (en, en_US...). */
+  WHATSAPP_LOGIN_TEMPLATE_LANG: z.string().optional(),
   /**
    * Shared rate-limit store: Render Key Value's internal URL. Required with more than one API
    * instance — the default in-memory counters are per process, so N instances means N× the limit.

@@ -1,4 +1,5 @@
 import { failures } from '@store/analytics';
+import { createBlogApi } from './blog';
 import type {
   Cart,
   CheckoutResult,
@@ -9,9 +10,6 @@ import type {
   Article,
   ArticleSummary,
 } from './types';
-import { createBlogApi } from './blog';
-import { createConsultationsApi } from './consultations';
-import { createFeaturesApi } from './features';
 
 /**
  * Typed client for the commerce engine API.
@@ -104,7 +102,7 @@ export interface Serviceability {
   prepaid: boolean;
   city: string | null;
   state: string | null;
-  source: 'delhivery' | 'fallback';
+  source: 'delhivery' | 'shiprocket' | 'fallback';
 }
 
 export interface ReturnEligibility {
@@ -201,6 +199,20 @@ export interface ReviewEligibility {
 }
 
 export type ReviewSort = 'recent' | 'helpful' | 'highest' | 'lowest';
+
+/** The website booking form (POST /v1/appointments). Only `name` and `phone` are required. */
+export interface AppointmentRequest {
+  name: string;
+  /** Any common format; the API normalises it and refuses one it can't read. */
+  phone: string;
+  email?: string;
+  topic?: string;
+  location?: string;
+  /** YYYY-MM-DD, today to 90 days ahead (India time). */
+  preferredDate?: string;
+  /** Honeypot: render it hidden from people and send whatever it holds (empty for a person). */
+  website?: string;
+}
 
 /** Must stay in step with the SOURCES enum the API validates against. */
 export type NewsletterSource = 'footer_band' | 'popup' | 'checkout' | 'account';
@@ -316,6 +328,15 @@ export function createStoreApi(config: StoreApiConfig) {
     ) => request<ReturnRequest>(`/v1/orders/${id}/returns`, { bearer, body }),
   };
 
+  const appointments = {
+    /**
+     * Always `{ ok: true }` on success; a 400 carries `fields` naming what to fix. A 404
+     * `not_found` means the store has website bookings switched off (feature flag `appointments`).
+     */
+    create: (input: AppointmentRequest) =>
+      request<{ ok: true }>('/v1/appointments', { body: { website: '', ...input } }),
+  };
+
   const account = {
     /** Default first: the API orders by isDefault desc. */
     addresses: (bearer: string) => request<SavedAddress[]>('/v1/account/addresses', { bearer }),
@@ -370,10 +391,36 @@ export function createStoreApi(config: StoreApiConfig) {
     get: (slug: string) => request<Article>(`/v1/articles/${encodeURIComponent(slug)}`),
   };
 
+  /**
+   * Store-wide feature switches (`{ cod: false, email_login: true, ... }`) for deciding what to show.
+   * Keys are declared in @store/core's FEATURE_FLAGS; a key missing here means off.
+   */
+  const features = () => request<{ features: Partial<Record<string, boolean>> }>('/v1/features').then((r) => r.features);
+
+  const auth = {
+    /** Which channels can deliver a phone sign-in code right now. Neither: offer Google (and email when `email_login` is on). */
+    channels: () => request<{ whatsapp: boolean; sms: boolean }>('/v1/auth/channels'),
+    /** Send this phone's next code by SMS ("Didn't get it on WhatsApp?"). Always resolves `{ok:true}`. */
+    otpChannel: (phone: string, channel: 'sms') =>
+      request<{ ok: boolean }>('/v1/auth/otp-channel', { body: { phone, channel } }),
+  };
+
   return {
-    request, mediaUrl, cart, checkout, orders, account, wishlist, reviews, newsletter, pages, journal, blog: createBlogApi(request),
-    consultations: createConsultationsApi(request),
-    features: createFeaturesApi(request),
+    request,
+    mediaUrl,
+    features,
+    cart,
+    checkout,
+    orders,
+    appointments,
+    account,
+    wishlist,
+    reviews,
+    newsletter,
+    pages,
+    journal,
+    blog: createBlogApi(request),
+    auth,
   };
 }
 
