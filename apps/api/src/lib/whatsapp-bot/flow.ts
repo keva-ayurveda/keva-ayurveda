@@ -134,6 +134,14 @@ export const whatsappBotFlowSchema = z
       if (n.footerButtons?.includes('human') && !flow.handoff) {
         issue(at('footerButtons'), 'a "human" footer button needs a top-level handoff block');
       }
+      if (n.action?.type === 'handoff' && !flow.handoff) {
+        issue(at('action'), 'a handoff action needs a top-level handoff block');
+      }
+      // The start node is entered on every reset, so an action there would save a booking or hand
+      // the chat to a person each time someone types "hi".
+      if (name === flow.start && n.action) {
+        issue(at('action'), 'the start node may not have an action');
+      }
 
       if (n.action?.type === 'save') {
         for (const [field, key] of Object.entries(n.action.fields)) {
@@ -167,32 +175,53 @@ export function clearWhatsappBotFlowCache(): void {
   cache = null;
 }
 
+/** Reads the stored flow's raw value: `undefined` when there is no row (or no database). Throws on a database error. */
+export type StoredFlowReader = () => Promise<unknown>;
+
+const readStoredFlow: StoredFlowReader = async () => {
+  if (!db) return undefined;
+  const [row] = await db
+    .select({ value: schema.settings.value })
+    .from(schema.settings)
+    .where(eq(schema.settings.key, WHATSAPP_BOT_SETTINGS_KEY))
+    .limit(1);
+  return row ? row.value : undefined;
+};
+
 /**
- * The stored flow, or null when there is none, it is invalid, or the database can't be read.
- * Never throws: it runs on the webhook path, where a bad menu must not break other handling.
+ * The stored flow, or null when there is none or it is invalid (both cached). A database error
+ * throws and is not cached, so the inbound processor leaves the message for a retry instead of
+ * marking it handled with no reply.
  */
-export async function loadWhatsappBotFlow(
+export async function loadWhatsappBotFlowOrThrow(
   log: { warn: (msg: string) => void } = console,
+  read: StoredFlowReader = readStoredFlow,
 ): Promise<WhatsappBotFlow | null> {
-  if (!db) return null;
   if (cache && Date.now() - cache.at < CACHE_TTL_MS) return cache.value;
+  const raw = await read();
   let value: WhatsappBotFlow | null = null;
-  try {
-    const [row] = await db
-      .select({ value: schema.settings.value })
-      .from(schema.settings)
-      .where(eq(schema.settings.key, WHATSAPP_BOT_SETTINGS_KEY))
-      .limit(1);
-    if (row) {
-      const parsed = parseWhatsappBotFlow(row.value);
-      if (parsed.ok) value = parsed.flow;
-      else log.warn(`whatsapp bot: stored flow is invalid, bot replies are off (${parsed.error})`);
-    }
-  } catch (err) {
-    // Not cached, so the next message tries the database again.
-    log.warn(`whatsapp bot: could not load the flow (${err instanceof Error ? err.message : String(err)})`);
-    return null;
+  if (raw !== undefined) {
+    const parsed = parseWhatsappBotFlow(raw);
+    if (parsed.ok) value = parsed.flow;
+    else log.warn(`whatsapp bot: stored flow is invalid, bot replies are off (${parsed.error})`);
   }
   cache = { at: Date.now(), value };
   return value;
+}
+
+/**
+ * The stored flow, or null when there is none, it is invalid, or the database can't be read.
+ * Never throws: for callers where a bad menu must not break other handling.
+ */
+export async function loadWhatsappBotFlow(
+  log: { warn: (msg: string) => void } = console,
+  read: StoredFlowReader = readStoredFlow,
+): Promise<WhatsappBotFlow | null> {
+  try {
+    return await loadWhatsappBotFlowOrThrow(log, read);
+  } catch (err) {
+    // Not cached, so the next call tries the database again.
+    log.warn(`whatsapp bot: could not load the flow (${err instanceof Error ? err.message : String(err)})`);
+    return null;
+  }
 }

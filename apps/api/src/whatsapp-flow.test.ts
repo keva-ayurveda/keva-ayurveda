@@ -363,6 +363,7 @@ test('the schema rejects footerButtons ["human"] without a handoff block', () =>
       withChange((f) => {
         delete (f as { handoff?: unknown }).handoff;
         f.nodes.timings.footerButtons = ['menu'];
+        delete (f.nodes.human as { action?: unknown }).action; // a handoff action needs the block too
       }),
     ).ok,
     true,
@@ -372,4 +373,27 @@ test('the schema rejects footerButtons ["human"] without a handoff block', () =>
 test('the schema rejects duplicate and reserved option ids', () => {
   rejects(withChange((f) => (f.nodes.location.prompt.options[1]!.id = 'north')), /duplicate option id "north"/);
   rejects(withChange((f) => (f.nodes.location.prompt.options[1]!.id = '__menu')), /may not start with "__"/);
+});
+
+test('the schema rejects a handoff action without a top-level handoff block', () => {
+  rejects(
+    withChange((f) => {
+      delete (f as { handoff?: unknown }).handoff;
+      f.nodes.timings.footerButtons = ['menu']; // so the handoff action is the first problem
+    }),
+    /nodes\.human\.action: a handoff action needs a top-level handoff block/,
+  );
+});
+
+test('the schema rejects an action on the start node', () => {
+  rejects(
+    withChange((f) => ((f.nodes.main as { action?: unknown }).action = { type: 'handoff' })),
+    /nodes\.main\.action: the start node may not have an action/,
+  );
+  rejects(
+    withChange(
+      (f) => ((f.nodes.main as { action?: unknown }).action = { type: 'save', kind: 'enquiry', fields: {} }),
+    ),
+    /nodes\.main\.action: the start node may not have an action/,
+  );
 });

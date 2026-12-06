@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { startReservationExpiry } from './reservations';
 import { startBatchExpiry } from './batch-expiry';
 import { startPaymentReconciliation } from './reconcile-payments';
+import { startWhatsappBotJob } from './whatsapp-bot';
 
 /**
  * Background jobs started with the API process. Each job must be idempotent and safe to run on
@@ -13,6 +14,7 @@ export function startJobs(app: FastifyInstance): void {
   startReservationExpiry(log); // BR-03: release stock held by checkouts left unpaid
   startBatchExpiry(log); // expired lots → unavailable
   startPaymentReconciliation(log); // BRF-06: nightly gateway vs database check
+  startWhatsappBotJob(log, app.log); // outbox ordering fallback + stuck inbound retries (flag whatsapp_bot)
 }
 
 export interface JobLogger {

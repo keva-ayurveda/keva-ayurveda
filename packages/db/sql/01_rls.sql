@@ -170,6 +170,14 @@ create policy feature_flags_read on public.feature_flags for select using (true)
 -- otp_channel: which channel (WhatsApp or SMS) a phone gets its sign-in code on. API-only: RLS on and
 -- no policy, so anon and customers can neither read which phones exist nor steer another phone's codes.
 alter table public.otp_channel enable row level security;
+
+-- WhatsApp bot: chat sessions, the reply outbox and appointments. API-only: RLS on and no policy.
+-- Answers, topics and call-back requests can describe a health concern, and sessions map WhatsApp
+-- ids to phones, so neither anon, customers nor staff read them directly; the admin goes through the API.
+alter table public.wa_sessions enable row level security;
+alter table public.wa_outbox enable row level security;
+alter table public.appointments enable row level security;
+
 drop policy if exists audit_staff on public.audit_log;
 create policy audit_staff on public.audit_log for select using (public.is_staff());
 
