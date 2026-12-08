@@ -37,14 +37,25 @@ The source brand name and the therapist's WhatsApp prompts are not in the JSON (
 Loads `data/catalog.json` into the yoga tables (categories, courses, lessons, price options).
 
 ```
-pnpm --filter yoga-import seed -- --dry-run   # print what would be written; never opens the database
-pnpm --filter yoga-import seed                # insert what is missing
-pnpm --filter yoga-import seed -- --force     # also overwrite existing rows from the JSON
+npx pnpm@9.15.9 --filter yoga-import seed --dry-run         # print what would be written; never opens the database
+npx pnpm@9.15.9 --filter yoga-import seed                   # print the target database and what would be written; writes nothing
+npx pnpm@9.15.9 --filter yoga-import seed --yes             # insert what is missing
+npx pnpm@9.15.9 --filter yoga-import seed --yes --force     # also refresh catalogue text on existing rows
 ```
 
-- Needs `DATABASE_URL` (root `.env` or the environment); the script exits with a message if it is missing.
-- Without `--force`, rows that already exist are left alone, so admin edits survive a re-run. With
-  `--force`, existing rows are updated from the JSON (this overwrites admin edits to them).
-- It never deletes rows. All writes run in one transaction; it prints inserted / skipped / updated counts per table.
-- Prices are set in `src/seed-plan.ts` (paise): 1 month 199900 (249900 for pregnancy courses), 3 months
-  349900 (inactive, non-pregnancy courses only). Coming-soon courses get no price options.
+- Needs `DATABASE_URL` (root `.env` or the environment); it exits with a message if it is missing.
+- A real write needs `--yes`. Before anything is written it prints the target as host and database
+  name only (never the user or password). Without `--yes` it stops after printing the target.
+- Without `--force`, rows that already exist are left alone, so admin edits survive a re-run.
+- `--force` only refreshes catalogue text on existing rows:
+  - categories: name, position;
+  - courses: title, subtitle, description, length, category, position. Never `status`, so a course an
+    admin hid stays hidden;
+  - lessons: only when the JSON has a video, it sets provider, video reference and `ready`. A lesson
+    the JSON has no video for is not touched, and an existing title is never replaced with an empty one;
+  - price options: never updated, with or without `--force`. Prices and the active flag belong to the
+    admin once a row exists; only missing options are inserted.
+- It never deletes rows. All writes run in one transaction and it prints inserted / skipped / updated
+  counts per table.
+- Prices for new rows are set in `src/seed-plan.ts` (paise): 1 month 199900 (249900 for pregnancy
+  courses), 3 months 349900 (inactive, non-pregnancy courses only). Coming-soon courses get no price options.

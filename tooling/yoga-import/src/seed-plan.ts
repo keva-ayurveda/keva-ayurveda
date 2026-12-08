@@ -28,7 +28,7 @@ export interface PlanCourse {
 export interface PlanLesson {
   courseSlug: string;
   dayNumber: number;
-  title: null;
+  title: string | null;
   videoProvider: 'vimeo' | null;
   videoRef: string | null;
   status: 'ready' | 'coming_soon';
@@ -98,4 +98,43 @@ export function buildSeedPlan(catalog: Catalog): SeedPlan {
   });
 
   return { categories, courses, lessons, priceOptions };
+}
+
+/**
+ * What `--force` may change on an EXISTING row. Only catalogue text is refreshed; anything an
+ * admin owns (course status, attached videos, titles, prices, the active flag) is never touched.
+ * Each function returns the columns to set, or null for "change nothing".
+ */
+export function categoryForceSet(p: PlanCategory) {
+  return { name: p.name, position: p.position };
+}
+
+/** Never includes `status`: an admin may have hidden the course. `categoryId` is resolved by the caller. */
+export function courseForceSet(p: PlanCourse, categoryId: string) {
+  return {
+    title: p.title,
+    subtitle: p.subtitle,
+    description: p.description,
+    lengthDays: p.lengthDays,
+    categoryId,
+    position: p.position,
+  };
+}
+
+export function lessonForceSet(planned: PlanLesson) {
+  // No video in the JSON: leave an existing lesson (and any video an admin attached) alone.
+  if (!planned.videoRef) return null;
+  const set: { videoProvider: 'vimeo' | null; videoRef: string; status: 'ready'; title?: string } = {
+    videoProvider: 'vimeo',
+    videoRef: planned.videoRef,
+    status: 'ready',
+  };
+  // Never overwrite an existing title with null.
+  if (planned.title) set.title = planned.title;
+  return set;
+}
+
+/** Price options are never updated once created: prices and the active flag belong to the admin. */
+export function priceOptionForceSet(_planned: PlanPriceOption): null {
+  return null;
 }

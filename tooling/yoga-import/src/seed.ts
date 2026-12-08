@@ -1,17 +1,19 @@
 /**
  * Seeds the yoga tables from data/catalog.json.
  *
- *   pnpm --filter yoga-import seed [--dry-run] [--force]
+ *   pnpm --filter yoga-import seed [--dry-run] [--yes] [--force]
  *
- * Existing rows are left alone unless --force is given, so admin edits survive a re-run. Nothing is
- * ever deleted. All writes run in one transaction. --dry-run prints the counts and never touches
+ * Existing rows are left alone unless --force is given, and --force refreshes catalogue text only
+ * (see the *ForceSet functions in seed-plan.ts). Price options are never updated. Nothing is ever
+ * deleted. A real write needs --yes and prints its target first. All writes run in one transaction. --dry-run prints the counts and never touches
  * the database module.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Catalog } from './extract.js';
-import { buildSeedPlan, type SeedPlan } from './seed-plan.js';
+import { describeTarget } from './db-target.js';
+import { buildSeedPlan, categoryForceSet, courseForceSet, lessonForceSet, type SeedPlan } from './seed-plan.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CATALOG_PATH = resolve(HERE, '../data/catalog.json');
@@ -23,10 +25,10 @@ interface Counts {
 }
 type Summary = Record<'categories' | 'courses' | 'lessons' | 'priceOptions', Counts>;
 
-function printSummary(title: string, s: Summary): void {
+function printSummary(title: string, s: Summary, verb = 'inserted'): void {
   console.log(title);
   for (const [table, c] of Object.entries(s)) {
-    console.log(`  ${table}: inserted ${c.inserted}, skipped ${c.skipped}, updated ${c.updated}`);
+    console.log(`  ${table}: ${verb} ${c.inserted}, skipped ${c.skipped}, updated ${c.updated}`);
   }
 }
 
@@ -43,7 +45,7 @@ function dryRunSummary(plan: SeedPlan): Summary {
 async function write(plan: SeedPlan, force: boolean): Promise<Summary> {
   // @store/db opens its connection from DATABASE_URL when first imported, so import it only here.
   const { db, yogaCategories, yogaCourses, yogaLessons, yogaPriceOptions } = await import('@store/db');
-  const { and, eq } = await import('drizzle-orm');
+  const { eq } = await import('drizzle-orm');
   const summary: Summary = {
     categories: { inserted: 0, skipped: 0, updated: 0 },
     courses: { inserted: 0, skipped: 0, updated: 0 },
@@ -67,7 +69,7 @@ async function write(plan: SeedPlan, force: boolean): Promise<Summary> {
         throw new Error(`Category ${c.slug} appeared during the seed; run again.`);
       }
       if (force) {
-        await tx.update(yogaCategories).set({ name: c.name, position: c.position, updatedAt: now }).where(eq(yogaCategories.id, id));
+        await tx.update(yogaCategories).set({ ...categoryForceSet(c), updatedAt: now }).where(eq(yogaCategories.id, id));
         summary.categories.updated++;
       } else summary.categories.skipped++;
     }
@@ -86,7 +88,7 @@ async function write(plan: SeedPlan, force: boolean): Promise<Summary> {
         courseIds.set(c.slug, row.id);
         summary.courses.inserted++;
       } else if (force) {
-        await tx.update(yogaCourses).set({ ...values, updatedAt: now }).where(eq(yogaCourses.id, id));
+        await tx.update(yogaCourses).set({ ...courseForceSet(c, categoryId), updatedAt: now }).where(eq(yogaCourses.id, id));
         summary.courses.updated++;
       } else summary.courses.skipped++;
     }
@@ -103,10 +105,13 @@ async function write(plan: SeedPlan, force: boolean): Promise<Summary> {
       const values = { ...rest, courseId };
       const id = existingLessons.get(`${courseId}:${l.dayNumber}`);
       if (!id) newLessons.push(values);
-      else if (force) {
-        await tx.update(yogaLessons).set({ ...values, updatedAt: now }).where(eq(yogaLessons.id, id));
-        summary.lessons.updated++;
-      } else summary.lessons.skipped++;
+      else {
+        const set = force ? lessonForceSet(l) : null;
+        if (set) {
+          await tx.update(yogaLessons).set({ ...set, updatedAt: now }).where(eq(yogaLessons.id, id));
+          summary.lessons.updated++;
+        } else summary.lessons.skipped++;
+      }
     }
     for (let i = 0; i < newLessons.length; i += 200) {
       const chunk = newLessons.slice(i, i + 200);
@@ -128,26 +133,26 @@ async function write(plan: SeedPlan, force: boolean): Promise<Summary> {
       if (!id) {
         await tx.insert(yogaPriceOptions).values(values);
         summary.priceOptions.inserted++;
-      } else if (force) {
-        await tx.update(yogaPriceOptions).set({ ...values, updatedAt: now }).where(and(eq(yogaPriceOptions.id, id)));
-        summary.priceOptions.updated++;
-      } else summary.priceOptions.skipped++;
+      } else summary.priceOptions.skipped++; // never updated, even with --force
     }
   });
+  // Close the connection so the process can exit on its own.
+  await db.$client.end();
   return summary;
 }
 
 async function main(): Promise<void> {
   const args = new Set(process.argv.slice(2));
-  const unknown = [...args].filter((a) => a !== '--dry-run' && a !== '--force');
+  args.delete('--'); // pnpm forwards a literal `--`
+  const unknown = [...args].filter((a) => !['--dry-run', '--force', '--yes'].includes(a));
   if (unknown.length) {
-    console.error(`Unknown option: ${unknown.join(' ')}. Use --dry-run and/or --force.`);
+    console.error(`Unknown option: ${unknown.join(' ')}. Use --dry-run, --yes and/or --force.`);
     process.exit(2);
   }
   const plan = buildSeedPlan(JSON.parse(readFileSync(CATALOG_PATH, 'utf8')) as Catalog);
 
   if (args.has('--dry-run')) {
-    printSummary('Dry run (no database opened):', dryRunSummary(plan));
+    printSummary('Dry run (no database opened):', dryRunSummary(plan), 'would write');
     return;
   }
 
@@ -157,9 +162,14 @@ async function main(): Promise<void> {
     console.error('DATABASE_URL is not set. Put it in the root .env or the environment, then run again.');
     process.exit(1);
   }
+  console.log(`Target: ${describeTarget(process.env.DATABASE_URL)}`);
+  if (!args.has('--yes')) {
+    printSummary('Would write at most (existing rows are skipped):', dryRunSummary(plan), 'would write');
+    console.log('Nothing written. Re-run with --yes to write.');
+    return;
+  }
   const summary = await write(plan, args.has('--force'));
   printSummary(args.has('--force') ? 'Seeded (--force):' : 'Seeded:', summary);
-  process.exit(0);
 }
 
 main().catch((err) => {

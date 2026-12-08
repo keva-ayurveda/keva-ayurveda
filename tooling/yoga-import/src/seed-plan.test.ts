@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import type { Catalog } from './extract.js';
-import { buildSeedPlan } from './seed-plan.js';
+import { buildSeedPlan, categoryForceSet, courseForceSet, lessonForceSet, priceOptionForceSet } from './seed-plan.js';
 
 const catalog = JSON.parse(readFileSync(new URL('../data/catalog.json', import.meta.url), 'utf8')) as Catalog;
 const plan = buildSeedPlan(catalog);
@@ -72,4 +72,37 @@ test('amounts are integers and keys are unique', () => {
   assert.equal(new Set(keys).size, keys.length);
   const cats = new Set(plan.categories.map((c) => c.slug));
   for (const c of plan.courses) assert.ok(cats.has(c.categorySlug), c.slug);
+});
+
+test('catalogue slugs are unique', () => {
+  assert.equal(new Set(catalog.courses.map((c) => c.slug)).size, catalog.courses.length);
+  assert.equal(new Set(catalog.categories.map((c) => c.slug)).size, catalog.categories.length);
+});
+
+test('force: categories refresh name and position only', () => {
+  assert.deepEqual(Object.keys(categoryForceSet(plan.categories[0]!)).sort(), ['name', 'position']);
+});
+
+test('force: hidden course stays hidden (status is never set)', () => {
+  const set = courseForceSet(plan.courses[0]!, 'cat-id');
+  assert.ok(!('status' in set));
+  assert.deepEqual(Object.keys(set).sort(), ['categoryId', 'description', 'lengthDays', 'position', 'subtitle', 'title']);
+});
+
+test('force: lesson with a video sets provider, ref and ready', () => {
+  const l = plan.lessons.find((x) => x.videoRef)!;
+  assert.deepEqual(lessonForceSet(l), { videoProvider: 'vimeo', videoRef: l.videoRef, status: 'ready' });
+});
+
+test('force: admin-attached video survives when JSON has none', () => {
+  const l = plan.lessons.find((x) => !x.videoRef)!;
+  assert.equal(lessonForceSet(l), null);
+});
+
+test('force: a null title never overwrites an existing title', () => {
+  for (const l of plan.lessons) assert.ok(!('title' in (lessonForceSet(l) ?? {})));
+});
+
+test('force: deactivated or re-priced option is untouched', () => {
+  for (const o of plan.priceOptions) assert.equal(priceOptionForceSet(o), null);
 });
