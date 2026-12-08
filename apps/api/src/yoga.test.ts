@@ -16,6 +16,7 @@ import {
   startChallengeInput,
   verifyInput,
 } from './lib/yoga';
+import { canComplete, lessonAccess, lessonPayload, toCourseSummary } from './routes/yoga';
 
 /** Pure rules of the yoga courses and the 21-day challenge. */
 
@@ -183,4 +184,89 @@ test('checkinInput', () => {
   assert.equal(checkinInput.safeParse({ ...ok, dietNote: 'x'.repeat(500) }).success, true);
   assert.equal(checkinInput.safeParse({ ...ok, dietNote: 'x'.repeat(501) }).success, false);
   assert.equal(checkinInput.safeParse({ ...ok, extra: 1 }).success, false);
+});
+
+// ---- Course API helpers (routes/yoga.ts) ----
+
+const course = {
+  slug: 'hatha',
+  title: 'Hatha',
+  subtitle: null,
+  description: 'd',
+  keywords: 'k',
+  lengthDays: 21 as number | null,
+  status: 'live',
+};
+const price = (amount: number, accessDays: number, isActive = true) => ({ amount, accessDays, isActive });
+
+test('toCourseSummary: live course with a ready lesson and an active price is enrollable', () => {
+  const s = toCourseSummary(course, [{ status: 'ready' }, { status: 'coming_soon' }], [price(99900, 90)]);
+  assert.equal(s.enrollable, true);
+  assert.deepEqual(s.priceFrom, { amount: 99900, accessDays: 90 });
+  assert.equal(s.lengthDays, 21);
+  assert.equal('id' in s, false);
+});
+
+test('toCourseSummary: zero ready lessons is not enrollable', () => {
+  assert.equal(toCourseSummary(course, [{ status: 'coming_soon' }], [price(100, 30)]).enrollable, false);
+  assert.equal(toCourseSummary(course, [], [price(100, 30)]).enrollable, false);
+});
+
+test('toCourseSummary: coming_soon course, or no active price, is not enrollable', () => {
+  assert.equal(toCourseSummary({ ...course, status: 'coming_soon' }, [{ status: 'ready' }], [price(100, 30)]).enrollable, false);
+  const none = toCourseSummary(course, [{ status: 'ready' }], [price(100, 30, false)]);
+  assert.equal(none.enrollable, false);
+  assert.equal(none.priceFrom, null);
+});
+
+test('toCourseSummary: priceFrom is the cheapest active option; null length passes through', () => {
+  const s = toCourseSummary(
+    { ...course, lengthDays: null },
+    [{ status: 'ready' }],
+    [price(50000, 30), price(20000, 7, false), price(30000, 60), price(40000, 90)],
+  );
+  assert.deepEqual(s.priceFrom, { amount: 30000, accessDays: 60 });
+  assert.equal(s.lengthDays, null);
+});
+
+const lesson = { dayNumber: 2, title: 'Day 2', videoProvider: 'vimeo', videoRef: 'abc' };
+
+test('lessonPayload: video only when videos are on and the lesson has a ref', () => {
+  assert.deepEqual(lessonPayload(lesson, 'open', true), {
+    dayNumber: 2,
+    title: 'Day 2',
+    state: 'open',
+    video: { provider: 'vimeo', ref: 'abc' },
+  });
+  assert.equal(lessonPayload(lesson, 'open', false).video, null);
+  assert.equal(lessonPayload({ ...lesson, videoRef: null }, 'open', true).video, null);
+  assert.equal(lessonPayload({ ...lesson, videoProvider: null }, 'open', true).video, null);
+});
+
+test('lessonAccess: no enrolment or an expired one is no_access, even with progress', () => {
+  assert.equal(lessonAccess(null, 'open', NOW), 'no_access');
+  const expired = { status: 'active', endsAt: ago(DAY) };
+  assert.equal(lessonAccess(expired, 'done', NOW), 'no_access');
+  assert.equal(lessonAccess({ status: 'pending', endsAt: null }, 'open', NOW), 'no_access');
+  assert.equal(lessonAccess({ status: 'cancelled', endsAt: new Date(NOW.getTime() + DAY) }, 'open', NOW), 'no_access');
+});
+
+test('lessonAccess: usable enrolment opens open/done days and locks the rest', () => {
+  const live = { status: 'active', endsAt: new Date(NOW.getTime() + DAY) };
+  assert.equal(lessonAccess(live, 'open', NOW), 'ok');
+  assert.equal(lessonAccess(live, 'done', NOW), 'ok');
+  for (const st of ['waiting', 'locked', 'coming_soon'] as const) assert.equal(lessonAccess(live, st, NOW), 'locked');
+});
+
+test('canComplete', () => {
+  const base = { state: 'open' as const, hasVideo: true, videosEnabled: true, watched: true };
+  assert.equal(canComplete(base), 'ok');
+  assert.equal(canComplete({ ...base, watched: false }), 'watch_required');
+  assert.equal(canComplete({ ...base, watched: undefined }), 'watch_required');
+  assert.equal(canComplete({ ...base, hasVideo: false, watched: undefined }), 'ok');
+  assert.equal(canComplete({ ...base, videosEnabled: false, watched: undefined }), 'ok');
+  assert.equal(canComplete({ ...base, state: 'done', watched: undefined }), 'already_done');
+  for (const state of ['waiting', 'locked', 'coming_soon'] as const) {
+    assert.equal(canComplete({ ...base, state }), 'locked');
+  }
 });
