@@ -132,6 +132,10 @@ class Reader {
     return null;
   }
 
+  private assertMore(): void {
+    if (this.pos >= this.src.length) throw new Error('Unexpected end of bundle inside a literal');
+  }
+
   private key(): string {
     const c = this.src[this.pos];
     if (c === '"' || c === '`' || c === "'") return this.string();
@@ -145,6 +149,7 @@ class Reader {
     this.pos++; // {
     const out: Obj = {};
     while (this.src[this.pos] !== '}') {
+      this.assertMore();
       const k = this.key();
       if (this.src[this.pos] !== ':') throw new Error(`Expected ':' after key ${k} at ${this.pos}`);
       this.pos++;
@@ -159,8 +164,11 @@ class Reader {
     this.pos++; // [
     const out: Literal[] = [];
     while (this.src[this.pos] !== ']') {
+      this.assertMore();
+      const before = this.pos;
       out.push(this.value());
       if (this.src[this.pos] === ',') this.pos++;
+      else if (this.pos === before) throw new Error(`Unreadable array element at ${this.pos}`);
     }
     this.pos++; // ]
     return out;
@@ -251,6 +259,12 @@ export function extractCatalog(bundle: string): Catalog {
       lessons,
     });
   }
+  if (categories.length === 0 || courses.length === 0) throw new Error('Catalogue is empty');
+  const known = new Set(categories.map((c) => c.slug));
+  for (const c of courses) {
+    if (!c.title) throw new Error(`Course ${c.slug} has no title (catalogue changed shape?)`);
+    if (!known.has(c.categorySlug)) throw new Error(`Course ${c.slug} has unknown category "${c.categorySlug}"`);
+  }
   return { categories, courses };
 }
 
@@ -330,6 +344,10 @@ export function extractChallenge(bundle: string): Challenge {
     }
   }
 
+  if (levels.length === 0 || levels.some((l) => !l.id || !l.name || !l.minutes)) throw new Error('Challenge levels are incomplete');
+  if (quiz.length === 0 || quiz.some((q) => !q.id || !q.question || q.options.length === 0)) throw new Error('Challenge quiz is incomplete');
+  if (talks.length !== 21) throw new Error(`Expected 21 challenge talks, found ${talks.length}`);
+  if (poses.length === 0) throw new Error('No challenge poses found');
   return { levels, quiz, talks, poses, recommend: recommendationRule(bundle).rule };
 }
 

@@ -10,7 +10,7 @@ const bundle =
   'var ju=[{id:`spine_joint`,icon:`spine`,name:`Spine & Joint Care`,courseIds:[`meru_dhanda`,`arthritis_care`]},{id:`womens_health`,icon:`f`,name:`Women\'s Health`,courseIds:[`pregnancy_gdm`,`trimester_3`]}];' +
   'var Jp=[{id:`seedling`,emoji:`a`,name:`Seedling`,tagline:`First breath`,duration:`15–20 mins/day`,tier:`Gentle`,color:`#fff`,medal:`m`},{id:`sapling`,emoji:`b`,name:`Sapling`,tagline:`Roots`,duration:`20–30 mins/day`,tier:`Beginner`,color:`#fff`,medal:`m`}],' +
   'Yp=[{id:`experience`,q:`Your experience?`,options:[`Complete beginner`,`Regular practitioner`]}],' +
-  'Xp=[`Why yoga therapy is different from exercise yoga`,`Second talk`],' +
+  'Xp=[`Why yoga therapy is different from exercise yoga`,' + Array.from({ length: 20 }, (_, i) => '`Talk ' + (i + 2) + '`').join(',') + '],' +
   'Zp={default:[{sanskrit:`Tadasana`,english:`Mountain Pose`}],"Back pain":[{sanskrit:`Tadasana`,english:`Mountain Pose`},{sanskrit:`Balasana`,english:`Child\'s Pose`}]};';
 
 test('extractCatalog reads categories in order with slugs', () => {
@@ -123,4 +123,24 @@ test('a live course with more day entries than its duration keeps them all', () 
   const b = bundle.replace('duration:4,category:`womens_health`,days:{1:`1`,3:`3`}', 'duration:2,category:`womens_health`,days:{1:`1`,3:`3`}');
   const c = extractCatalog(b).courses.find((x) => x.slug === 'trimester-3');
   assert.equal(c?.lessons.length, 3);
+});
+
+test('a truncated array throws instead of looping', () => {
+  assert.throws(() => extractCatalog('var ju=[{id:`a`,icon:`b`,name:`c`,courseIds:[`x`'), /end of bundle|catalogue/i);
+  assert.throws(() => extractCatalog('var ju=[{id:`a`,icon:`b`,name:`c`,courseIds:[f(x]}]'), /./);
+});
+
+test('a course without a title throws', () => {
+  const b = bundle.replace('title:`GDM`,', '');
+  assert.throws(() => extractCatalog(b), /no title/);
+});
+
+test('a course with an unknown category throws', () => {
+  const b = bundle.replace('category:`womens_health`,showcase', 'category:`nope`,showcase');
+  assert.throws(() => extractCatalog(b), /unknown category/);
+});
+
+test('a challenge with other than 21 talks throws', () => {
+  const b = bundle.replace('`Talk 21`', '`Talk 21`,`Extra`');
+  assert.throws(() => extractChallenge(b), /21 challenge talks/);
 });
