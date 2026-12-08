@@ -31,3 +31,20 @@ The source brand name and the therapist's WhatsApp prompts are not in the JSON (
 ## Tests
 
 `pnpm --filter yoga-import test`
+
+## Seed
+
+Loads `data/catalog.json` into the yoga tables (categories, courses, lessons, price options).
+
+```
+pnpm --filter yoga-import seed -- --dry-run   # print what would be written; never opens the database
+pnpm --filter yoga-import seed                # insert what is missing
+pnpm --filter yoga-import seed -- --force     # also overwrite existing rows from the JSON
+```
+
+- Needs `DATABASE_URL` (root `.env` or the environment); the script exits with a message if it is missing.
+- Without `--force`, rows that already exist are left alone, so admin edits survive a re-run. With
+  `--force`, existing rows are updated from the JSON (this overwrites admin edits to them).
+- It never deletes rows. All writes run in one transaction; it prints inserted / skipped / updated counts per table.
+- Prices are set in `src/seed-plan.ts` (paise): 1 month 199900 (249900 for pregnancy courses), 3 months
+  349900 (inactive, non-pregnancy courses only). Coming-soon courses get no price options.

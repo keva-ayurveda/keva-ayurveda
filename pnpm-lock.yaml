@@ -397,10 +397,20 @@ importers:
         version: 5.9.3
 
   tooling/yoga-import:
+    dependencies:
+      '@store/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      drizzle-orm:
+        specifier: ^0.38.3
+        version: 0.38.4(@types/react@19.3.3)(postgres@3.4.10)(react@19.3.0)
     devDependencies:
       '@types/node':
         specifier: ^20.17.12
         version: 20.19.43
+      dotenv:
+        specifier: ^16.4.7
+        version: 16.6.1
       tsx:
         specifier: ^4.19.2
         version: 4.23.15
