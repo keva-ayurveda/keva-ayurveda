@@ -863,6 +863,106 @@
         {
           "dayNumber": 40,
           "videoRef": "11148709"
+        },
+        {
+          "dayNumber": 41,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 42,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 43,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 44,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 45,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 46,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 47,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 48,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 49,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 50,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 51,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 52,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 53,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 54,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 55,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 56,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 57,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 58,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 59,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 60,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 61,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 62,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 63,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 64,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 65,
+          "videoRef": null
         }
       ]
     },
@@ -1536,6 +1636,206 @@
         {
           "dayNumber": 10,
           "videoRef": "12512492"
+        },
+        {
+          "dayNumber": 11,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 12,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 13,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 14,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 15,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 16,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 17,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 18,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 19,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 20,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 21,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 22,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 23,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 24,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 25,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 26,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 27,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 28,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 29,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 30,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 31,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 32,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 33,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 34,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 35,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 36,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 37,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 38,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 39,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 40,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 41,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 42,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 43,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 44,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 45,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 46,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 47,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 48,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 49,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 50,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 51,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 52,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 53,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 54,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 55,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 56,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 57,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 58,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 59,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 60,
+          "videoRef": null
         }
       ]
     },
@@ -2047,6 +2347,106 @@
         {
           "dayNumber": 5,
           "videoRef": "12276059"
+        },
+        {
+          "dayNumber": 6,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 7,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 8,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 9,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 10,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 11,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 12,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 13,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 14,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 15,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 16,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 17,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 18,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 19,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 20,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 21,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 22,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 23,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 24,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 25,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 26,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 27,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 28,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 29,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 30,
+          "videoRef": null
         }
       ]
     },
@@ -2116,6 +2516,66 @@
         {
           "dayNumber": 6,
           "videoRef": "12276011"
+        },
+        {
+          "dayNumber": 7,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 8,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 9,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 10,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 11,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 12,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 13,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 14,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 15,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 16,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 17,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 18,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 19,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 20,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 21,
+          "videoRef": null
         }
       ]
     },
@@ -2421,6 +2881,326 @@
         {
           "dayNumber": 10,
           "videoRef": "12512604"
+        },
+        {
+          "dayNumber": 11,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 12,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 13,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 14,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 15,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 16,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 17,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 18,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 19,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 20,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 21,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 22,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 23,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 24,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 25,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 26,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 27,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 28,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 29,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 30,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 31,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 32,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 33,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 34,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 35,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 36,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 37,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 38,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 39,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 40,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 41,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 42,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 43,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 44,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 45,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 46,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 47,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 48,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 49,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 50,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 51,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 52,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 53,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 54,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 55,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 56,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 57,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 58,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 59,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 60,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 61,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 62,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 63,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 64,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 65,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 66,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 67,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 68,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 69,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 70,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 71,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 72,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 73,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 74,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 75,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 76,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 77,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 78,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 79,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 80,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 81,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 82,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 83,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 84,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 85,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 86,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 87,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 88,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 89,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 90,
+          "videoRef": null
         }
       ]
     },
@@ -2581,6 +3361,110 @@
         {
           "dayNumber": 4,
           "videoRef": "11646018"
+        },
+        {
+          "dayNumber": 5,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 6,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 7,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 8,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 9,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 10,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 11,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 12,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 13,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 14,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 15,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 16,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 17,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 18,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 19,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 20,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 21,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 22,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 23,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 24,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 25,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 26,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 27,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 28,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 29,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 30,
+          "videoRef": null
         }
       ]
     },

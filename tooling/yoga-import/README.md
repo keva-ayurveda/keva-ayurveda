@@ -9,8 +9,9 @@ pnpm --filter yoga-import extract <bundle.js> <sitemap.xml>
 ```
 
 - `data/catalog.json`: 9 categories, 55 courses (14 live, 41 coming soon). A course with no published
-  videos is `coming_soon` with no lessons. Gaps between published days of a live course are lessons with
-  `videoRef: null`.
+  videos is `coming_soon` with no lessons. A live course has one lesson per day from 1 to its length
+  (or its highest day entry, if larger); days without a video have `videoRef: null`. `lengthDays` is
+  `null` for coming-soon courses that have no duration.
 - `data/challenge.json`: 4 levels, 5 quiz questions, 21 talk titles, poses (Sanskrit and English) and
   the level `recommend` rule.
 - `data/redirects.json`: every sitemap path, plus `/kevaayurveda`, mapped to the new `/yoga` pages.

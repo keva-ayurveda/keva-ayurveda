@@ -235,9 +235,8 @@ export function extractCatalog(bundle: string): Catalog {
     if (live && days) {
       const refs = new Map<number, string>();
       for (const [d, ref] of Object.entries(days)) refs.set(Number(d), String(ref));
-      // Gaps between the first and last published day become null lessons; days past the last
-      // published one are not invented.
-      const last = Math.max(...refs.keys());
+      // Every day from 1 to the course length is a lesson; days without a video are null.
+      const last = Math.max(duration ?? 0, ...refs.keys());
       lessons = Array.from({ length: last }, (_, i) => ({ dayNumber: i + 1, videoRef: refs.get(i + 1) ?? null }));
     }
     courses.push({

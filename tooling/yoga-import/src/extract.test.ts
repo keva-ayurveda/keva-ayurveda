@@ -31,10 +31,13 @@ test('extractCatalog reads a live course with lessons, ignoring braces in string
   assert.equal(c.categorySlug, 'spine-joint');
   assert.equal(c.status, 'live');
   assert.equal(c.pregnancy, false);
-  assert.deepEqual(c.lessons, [
+  assert.equal(c.lessons.length, 60);
+  assert.deepEqual(c.lessons.slice(0, 2), [
     { dayNumber: 1, videoRef: '123' },
     { dayNumber: 2, videoRef: '456' },
   ]);
+  assert.equal(c.lessons.filter((l) => l.videoRef === null).length, 58);
+  assert.equal(c.lessons[59]?.dayNumber, 60);
 });
 
 test('coming_soon entries use name as title and have no lessons', () => {
@@ -54,7 +57,7 @@ test('a showcase course without days is coming_soon with zero lessons and is pre
   assert.equal(c.pregnancy, true);
 });
 
-test('days missing between published days are emitted with a null videoRef', () => {
+test('days without a video, inside or after the published days, are emitted with a null videoRef', () => {
   const c = extractCatalog(bundle).courses.find((x) => x.slug === 'trimester-3');
   assert.ok(c);
   assert.equal(c.pregnancy, true);
@@ -62,6 +65,7 @@ test('days missing between published days are emitted with a null videoRef', () 
     { dayNumber: 1, videoRef: '1' },
     { dayNumber: 2, videoRef: null },
     { dayNumber: 3, videoRef: '3' },
+    { dayNumber: 4, videoRef: null },
   ]);
 });
 
@@ -113,4 +117,10 @@ test('buildRedirects maps sitemap paths and adds /kevaayurveda', () => {
   assert.equal(to('/terms'), '/yoga');
   assert.equal(to('/kevaayurveda'), '/yoga');
   assert.equal(r.length, 8);
+});
+
+test('a live course with more day entries than its duration keeps them all', () => {
+  const b = bundle.replace('duration:4,category:`womens_health`,days:{1:`1`,3:`3`}', 'duration:2,category:`womens_health`,days:{1:`1`,3:`3`}');
+  const c = extractCatalog(b).courses.find((x) => x.slug === 'trimester-3');
+  assert.equal(c?.lessons.length, 3);
 });
