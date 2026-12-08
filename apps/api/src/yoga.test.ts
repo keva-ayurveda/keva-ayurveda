@@ -1,0 +1,186 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  CHALLENGE_DAYS,
+  CHALLENGE_LEVELS,
+  LESSON_WAIT_MS,
+  challengeCalendar,
+  challengeDayNumber,
+  checkinInput,
+  completeLessonInput,
+  enrolInput,
+  enrolmentUsable,
+  extendAccess,
+  lessonStates,
+  recommendLevel,
+  startChallengeInput,
+  verifyInput,
+} from './lib/yoga';
+
+/** Pure rules of the yoga courses and the 21-day challenge. */
+
+const HOUR = 60 * 60_000;
+const DAY = 24 * HOUR;
+const NOW = new Date('2026-12-06T06:00:00Z');
+const ago = (ms: number) => new Date(NOW.getTime() - ms);
+const ready = (dayNumber: number) => ({ dayNumber, status: 'ready' as const });
+const soon = (dayNumber: number) => ({ dayNumber, status: 'coming_soon' as const });
+const states = (r: ReturnType<typeof lessonStates>) => r.map((x) => x.state);
+
+test('lessonStates: nothing completed opens day 1 and locks day 2', () => {
+  const r = lessonStates([ready(1), ready(2)], [], NOW);
+  assert.deepEqual(states(r), ['open', 'locked']);
+  assert.ok(r.every((x) => x.opensAt === null));
+});
+
+test('lessonStates: the next lesson waits 20 hours after the last completion', () => {
+  const at = ago(19 * HOUR);
+  const r = lessonStates([ready(1), ready(2)], [{ dayNumber: 1, completedAt: at }], NOW);
+  assert.deepEqual(states(r), ['done', 'waiting']);
+  assert.equal(r[1]!.opensAt!.getTime(), at.getTime() + LESSON_WAIT_MS);
+  assert.equal(r[0]!.opensAt, null);
+  const r2 = lessonStates([ready(1), ready(2)], [{ dayNumber: 1, completedAt: ago(20 * HOUR) }], NOW);
+  assert.deepEqual(states(r2), ['done', 'open']);
+  assert.equal(r2[1]!.opensAt, null);
+});
+
+test('lessonStates: a coming_soon day never blocks', () => {
+  const r = lessonStates([ready(1), soon(2), ready(3)], [{ dayNumber: 1, completedAt: ago(21 * HOUR) }], NOW);
+  assert.deepEqual(states(r), ['done', 'coming_soon', 'open']);
+});
+
+test('lessonStates: only coming_soon lessons means nothing opens', () => {
+  assert.deepEqual(states(lessonStates([soon(1), soon(2)], [], NOW)), ['coming_soon', 'coming_soon']);
+});
+
+test('lessonStates: later lessons stay locked, input order is irrelevant, unknown completions ignored', () => {
+  const r = lessonStates(
+    [ready(3), ready(1), ready(2)],
+    [{ dayNumber: 1, completedAt: ago(30 * HOUR) }, { dayNumber: 9, completedAt: ago(HOUR) }],
+    NOW,
+  );
+  assert.deepEqual(r.map((x) => x.dayNumber), [1, 2, 3]);
+  assert.deepEqual(states(r), ['done', 'open', 'locked']);
+});
+
+test('enrolmentUsable', () => {
+  assert.equal(enrolmentUsable({ status: 'pending', endsAt: new Date(NOW.getTime() + DAY) }, NOW), false);
+  assert.equal(enrolmentUsable({ status: 'active', endsAt: new Date(NOW.getTime() - 1000) }, NOW), false);
+  assert.equal(enrolmentUsable({ status: 'active', endsAt: new Date(NOW.getTime() + DAY) }, NOW), true);
+});
+
+test('extendAccess', () => {
+  const a = extendAccess(null, 30, NOW);
+  assert.equal(a.startsAt.getTime(), NOW.getTime());
+  assert.equal(a.endsAt.getTime(), NOW.getTime() + 30 * DAY);
+  const b = extendAccess(new Date(NOW.getTime() + 10 * DAY), 30, NOW);
+  assert.equal(b.endsAt.getTime(), NOW.getTime() + 40 * DAY);
+  const c = extendAccess(new Date(NOW.getTime() - 5 * DAY), 30, NOW);
+  assert.equal(c.startsAt.getTime(), NOW.getTime());
+  assert.equal(c.endsAt.getTime(), NOW.getTime() + 30 * DAY);
+});
+
+test('challengeDayNumber uses India time, not the machine zone', () => {
+  assert.equal(challengeDayNumber('2026-12-06', new Date('2026-12-06T18:29:00Z')), 1);
+  assert.equal(challengeDayNumber('2026-12-06', new Date('2026-12-06T18:31:00Z')), 2);
+  assert.equal(challengeDayNumber('2026-12-06', new Date('2026-12-27T00:00:00Z')), 22);
+});
+
+test('challengeCalendar marks completed, skipped, today and upcoming', () => {
+  const now = new Date('2026-12-09T06:00:00Z'); // day 4 when started 6 Dec
+  const cal = challengeCalendar('2026-12-06', [1, 3], now);
+  assert.equal(cal.length, CHALLENGE_DAYS);
+  assert.deepEqual(cal.map((d) => d.dayNumber), Array.from({ length: 21 }, (_, i) => i + 1));
+  const at = (n: number) => cal[n - 1]!.state;
+  assert.equal(at(1), 'completed');
+  assert.equal(at(2), 'skipped');
+  assert.equal(at(3), 'completed');
+  assert.equal(at(4), 'today');
+  assert.equal(at(5), 'upcoming');
+  assert.equal(at(21), 'upcoming');
+});
+
+test('challengeCalendar: today checked in is completed; after day 21 nothing is today or upcoming', () => {
+  const now = new Date('2026-12-09T06:00:00Z');
+  assert.equal(challengeCalendar('2026-12-06', [4], now)[3]!.state, 'completed');
+  const late = challengeCalendar('2026-12-06', [1, 21], new Date('2027-02-01T06:00:00Z'));
+  assert.equal(late.length, 21);
+  assert.ok(late.every((d) => d.state === 'completed' || d.state === 'skipped'));
+  assert.equal(late[0]!.state, 'completed');
+  assert.equal(late[1]!.state, 'skipped');
+});
+
+// Quiz positions: experience 0 Complete beginner, 1 Tried a few classes, 2 Occasional, 3 Regular;
+// time 0 15-20, 1 20-30, 2 30-45, 3 45+.
+test('recommendLevel follows the recorded rule, first match wins', () => {
+  assert.equal(recommendLevel({ experience: 0, time: 2 }), 'seedling');
+  assert.equal(recommendLevel({ experience: 2, time: 0 }), 'seedling');
+  assert.equal(recommendLevel({ experience: 1, time: 2 }), 'sapling');
+  assert.equal(recommendLevel({ experience: 2, time: 1 }), 'sapling');
+  assert.equal(recommendLevel({ experience: 3, time: 2 }), 'phoenix');
+  assert.equal(recommendLevel({ experience: 2, time: 3 }), 'phoenix');
+  assert.equal(recommendLevel({ experience: 2, time: 2 }), 'warrior');
+});
+
+test('recommendLevel: earlier branches win over later ones', () => {
+  assert.equal(recommendLevel({ experience: 3, time: 0 }), 'seedling'); // phoenix vs seedling
+  assert.equal(recommendLevel({ experience: 1, time: 0 }), 'seedling'); // sapling vs seedling
+  assert.equal(recommendLevel({ experience: 3, time: 1 }), 'sapling'); // phoenix vs sapling
+  assert.equal(recommendLevel({ experience: 0, time: 3 }), 'seedling');
+});
+
+test('recommendLevel: missing answers fall back to warrior', () => {
+  assert.equal(recommendLevel({}), 'warrior');
+  assert.equal(recommendLevel({ concern: 0, goal: 1 }), 'warrior');
+  assert.equal(recommendLevel({ experience: 2 }), 'warrior');
+  assert.ok((CHALLENGE_LEVELS as readonly string[]).includes(recommendLevel({})));
+});
+
+test('completeLessonInput, enrolInput, verifyInput', () => {
+  assert.equal(completeLessonInput.safeParse({}).success, true);
+  assert.equal(completeLessonInput.safeParse({ watched: true }).success, true);
+  assert.equal(completeLessonInput.safeParse({ watched: 'yes' }).success, false);
+  assert.equal(completeLessonInput.safeParse({ extra: 1 }).success, false);
+
+  const id = '3f8c1d52-7a6e-4b1c-9d0e-2a5b6c7d8e9f';
+  assert.equal(enrolInput.safeParse({ priceOptionId: id }).success, true);
+  assert.equal(enrolInput.safeParse({ priceOptionId: 'nope' }).success, false);
+  assert.equal(enrolInput.safeParse({ priceOptionId: id, x: 1 }).success, false);
+
+  const v = { paymentId: id, razorpayOrderId: 'order_1', razorpayPaymentId: 'pay_1', razorpaySignature: 'sig' };
+  assert.equal(verifyInput.safeParse(v).success, true);
+  assert.equal(verifyInput.safeParse({ ...v, razorpayOrderId: '' }).success, false);
+  assert.equal(verifyInput.safeParse({ ...v, razorpayOrderId: 'x'.repeat(65) }).success, false);
+  assert.equal(verifyInput.safeParse({ ...v, razorpaySignature: 'x'.repeat(257) }).success, false);
+  assert.equal(verifyInput.safeParse({ ...v, extra: 1 }).success, false);
+});
+
+test('startChallengeInput', () => {
+  assert.equal(startChallengeInput.safeParse({ level: 'warrior' }).success, true);
+  assert.equal(startChallengeInput.safeParse({ level: 'warrior', quizAnswers: { experience: 2 } }).success, true);
+  assert.equal(startChallengeInput.safeParse({ level: 'guru' }).success, false);
+  assert.equal(startChallengeInput.safeParse({ level: 'warrior', quizAnswers: { a: 21 } }).success, false);
+  assert.equal(startChallengeInput.safeParse({ level: 'warrior', quizAnswers: { a: -1 } }).success, false);
+  assert.equal(startChallengeInput.safeParse({ level: 'warrior', quizAnswers: { a: 1.5 } }).success, false);
+  const eleven = Object.fromEntries(Array.from({ length: 11 }, (_, i) => [`q${i}`, 0]));
+  assert.equal(startChallengeInput.safeParse({ level: 'warrior', quizAnswers: eleven }).success, false);
+  assert.equal(startChallengeInput.safeParse({ level: 'warrior', other: 1 }).success, false);
+});
+
+test('checkinInput', () => {
+  const ok = { mood: 3, energy: 4, waterGlasses: 8, sleepHours: 7.5 };
+  assert.equal(checkinInput.safeParse(ok).success, true);
+  assert.equal(checkinInput.safeParse({ ...ok, dietNote: '  light dinner ' }).data?.dietNote, 'light dinner');
+  assert.equal(checkinInput.safeParse({ ...ok, mood: 0 }).success, false);
+  assert.equal(checkinInput.safeParse({ ...ok, mood: 6 }).success, false);
+  assert.equal(checkinInput.safeParse({ ...ok, energy: 0 }).success, false);
+  assert.equal(checkinInput.safeParse({ ...ok, energy: 6 }).success, false);
+  assert.equal(checkinInput.safeParse({ ...ok, waterGlasses: -1 }).success, false);
+  assert.equal(checkinInput.safeParse({ ...ok, waterGlasses: 21 }).success, false);
+  assert.equal(checkinInput.safeParse({ ...ok, waterGlasses: 20, sleepHours: 24 }).success, true);
+  assert.equal(checkinInput.safeParse({ ...ok, sleepHours: 25 }).success, false);
+  assert.equal(checkinInput.safeParse({ ...ok, sleepHours: -1 }).success, false);
+  assert.equal(checkinInput.safeParse({ ...ok, dietNote: 'x'.repeat(500) }).success, true);
+  assert.equal(checkinInput.safeParse({ ...ok, dietNote: 'x'.repeat(501) }).success, false);
+  assert.equal(checkinInput.safeParse({ ...ok, extra: 1 }).success, false);
+});
