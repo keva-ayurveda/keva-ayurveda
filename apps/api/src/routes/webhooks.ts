@@ -196,7 +196,8 @@ export async function webhookRoutes(app: FastifyInstance) {
             .update(schema.payments)
             .set({ status: 'failed' })
             .where(eq(schema.payments.providerOrderId, providerOrderId));
-          await markYogaPaymentFailed(providerOrderId); // yoga (client module, see YOGA.md)
+          // yoga (client module, see YOGA.md): never let it fail the shop event
+          await markYogaPaymentFailed(providerOrderId).catch((e) => req.log.error(e));
           // Razorpay's own reason for the decline, so a spike can be traced to one cause
           // (bank down, UPI timeout, card declined) without opening the dashboard.
           void capturePaymentFailed(

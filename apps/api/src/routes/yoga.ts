@@ -4,6 +4,10 @@ import { db, schema } from '@store/db';
 import { requireAuth } from '../lib/auth';
 import { isFeatureEnabled } from '../lib/feature-flags';
 import { yogaCustomerLimit, yogaEnrolRoutes } from './yoga-enrol';
+import { toCourseSummary } from '../lib/yoga-course';
+
+export { toCourseSummary };
+export type { CourseRow, CourseSummary } from '../lib/yoga-course';
 import { completeLessonInput, enrolmentUsable, lessonStates, type LessonState } from '../lib/yoga';
 
 /**
@@ -26,46 +30,6 @@ import { completeLessonInput, enrolmentUsable, lessonStates, type LessonState } 
  */
 
 const NO_DB = { error: 'database not configured' } as const;
-
-export type CourseRow = {
-  slug: string;
-  title: string;
-  subtitle: string | null;
-  description: string | null;
-  keywords: string | null;
-  lengthDays: number | null;
-  status: string;
-};
-
-export type CourseSummary = CourseRow & {
-  enrollable: boolean;
-  priceFrom: { amount: number; accessDays: number } | null;
-};
-
-/** The public shape of a course. `enrollable` needs a live course, a ready lesson and an active price. */
-export function toCourseSummary(
-  row: CourseRow,
-  lessons: { status: string }[],
-  options: { amount: number; accessDays: number; isActive: boolean }[],
-): CourseSummary {
-  const active = options.filter((o) => o.isActive);
-  const cheapest = active.reduce<(typeof active)[number] | null>(
-    (best, o) => (best === null || o.amount < best.amount ? o : best),
-    null,
-  );
-  const hasReady = lessons.some((l) => l.status === 'ready');
-  return {
-    slug: row.slug,
-    title: row.title,
-    subtitle: row.subtitle,
-    description: row.description,
-    keywords: row.keywords,
-    lengthDays: row.lengthDays,
-    status: row.status,
-    enrollable: row.status === 'live' && hasReady && cheapest !== null,
-    priceFrom: cheapest ? { amount: cheapest.amount, accessDays: cheapest.accessDays } : null,
-  };
-}
 
 /** One lesson for a learner who already has access. The only place video fields leave the API. */
 export function lessonPayload(
@@ -277,7 +241,7 @@ export async function yogaRoutes(app: FastifyInstance) {
     yoga.register(async (me) => {
       me.addHook('preHandler', requireAuth);
       // Paying for a course; also needs the yoga_payments flag (checked inside).
-      me.register(yogaEnrolRoutes, { toCourseSummary });
+      me.register(yogaEnrolRoutes);
 
       me.get('/v1/yoga/me/enrolments', async (req) => {
         const now = new Date();

@@ -77,5 +77,7 @@ test('confirmation email: title, India date, course link, no health wording', ()
   const m = renderYogaEnrolment({ courseTitle: 'Calm Mind', courseSlug: 'calm-mind', endsAt: new Date('2026-12-31T20:00:00Z') });
   assert.match(m.text, /1 Jan 2027/); // 20:00 UTC on 31 Dec is already 1 Jan in India
   assert.match(m.text, /\/yoga\/courses\/calm-mind/);
+  assert.ok(!m.subject.includes('Calm Mind'), 'subject must not carry the course title');
+  assert.doesNotMatch(m.html.match(/<title>.*?<\/title>/s)?.[0] ?? '', /Calm Mind/);
   assert.doesNotMatch(m.html + m.text + m.subject, /Aureva|health|medical|condition/i);
 });

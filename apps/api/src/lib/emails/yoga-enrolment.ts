@@ -36,8 +36,8 @@ export function renderYogaEnrolment(d: { courseTitle: string; courseSlug: string
     row(cta('Go to the course', url), '26px 36px 0;text-align:center'),
   ].join('\n');
   const html = shell({
-    title: `Enrolment confirmed: ${d.courseTitle}`,
-    preheader: `Your access runs until ${until}.`,
+    title: `Enrolment confirmed | ${brand.name}`,
+    preheader: 'Your enrolment is confirmed.',
     body,
   });
   const text = [
@@ -48,7 +48,7 @@ export function renderYogaEnrolment(d: { courseTitle: string; courseSlug: string
     `Go to the course: ${url}`,
     ...textFooter(),
   ].join('\n');
-  return { subject: `Your enrolment is confirmed: ${d.courseTitle} | ${brand.name}`, html, text };
+  return { subject: `Your ${brand.name} yoga course is ready`, html, text };
 }
 
 export async function sendYogaEnrolmentEmail(

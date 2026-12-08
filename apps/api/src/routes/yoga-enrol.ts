@@ -8,7 +8,7 @@ import { isFeatureEnabled } from '../lib/feature-flags';
 import { fetchPayment, razorpay, razorpayConfigured, razorpayKeyId, verifyPaymentSignature } from '../lib/razorpay';
 import { enrolInput, verifyInput } from '../lib/yoga';
 import { confirmYogaPayment } from '../lib/yoga-payments';
-import type { toCourseSummary as ToCourseSummary } from './yoga';
+import { toCourseSummary } from '../lib/yoga-course';
 
 /**
  * Paying for a yoga course (Keva-owned; see YOGA.md). Registered from inside the customer child of
@@ -33,7 +33,7 @@ export const yogaCustomerLimit = (name: string, max: number): RateLimitOptions =
 
 const userIdOf = (req: FastifyRequest) => (req as FastifyRequest & { userId?: string }).userId!;
 
-export async function yogaEnrolRoutes(app: FastifyInstance, opts: { toCourseSummary: typeof ToCourseSummary }) {
+export async function yogaEnrolRoutes(app: FastifyInstance) {
   app.addHook('onRequest', async (_req, reply) => {
     if (!(await isFeatureEnabled('yoga_payments'))) return reply.code(404).send({ error: 'not_found' });
   });
@@ -84,7 +84,7 @@ export async function yogaEnrolRoutes(app: FastifyInstance, opts: { toCourseSumm
           .where(eq(schema.yogaPriceOptions.courseId, option.courseId))
           .orderBy(asc(schema.yogaPriceOptions.position)),
       ]);
-      if (!opts.toCourseSummary(option, lessons, options).enrollable) {
+      if (!toCourseSummary(option, lessons, options).enrollable) {
         return reply.code(409).send({ error: 'not_enrollable' });
       }
 
