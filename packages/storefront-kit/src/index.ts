@@ -8,3 +8,4 @@ export * from './structured-data';
 export * from './feed';
 export * from './blog';
 export * from './blog-html';
+export * from './yoga'; // yoga (client module, see YOGA.md)

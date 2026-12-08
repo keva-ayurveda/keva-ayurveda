@@ -8,7 +8,7 @@ import { NavIcon } from "@/components/ui/nav-icon";
 import { CtaLink } from "@/components/ui/cta-link";
 import { Container } from "@/components/ui/container";
 import { cn } from "@/lib/cn";
-import { ctaHref, mainNav, site, tel } from "@/content/site";
+import { ctaHref, navFor, site, tel } from "@/content/site";
 import type { NavGroup, NavLink } from "@/types";
 import { STORE_ENABLED } from "@/lib/store";
 import { CartButton } from "@/components/store/cart/cart-button";
@@ -142,7 +142,9 @@ function MobileItem({ item, onNavigate }: { item: NavGroup; onNavigate: () => vo
   );
 }
 
-export function Header() {
+/** `yogaEnabled` is read on the server (root layout) from the `yoga_courses` flag. */
+export function Header({ yogaEnabled = false }: { yogaEnabled?: boolean }) {
+  const nav = navFor(yogaEnabled);
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
 
@@ -184,7 +186,7 @@ export function Header() {
           aria-label="Primary"
           className={cn("hidden items-center gap-0.5 xl:flex", STORE_ENABLED && "[&>div>a]:px-2 [&>div>a]:whitespace-nowrap")}
         >
-          {mainNav.map((item) => (
+          {nav.map((item) => (
             <DesktopItem key={item.label} item={item} />
           ))}
           {STORE_ENABLED && <DesktopItem item={shopNav} />}
@@ -217,7 +219,7 @@ export function Header() {
         )}
       >
         <ul className="divide-y divide-forest-900/10">
-          {mainNav.map((item) => (
+          {nav.map((item) => (
             <MobileItem key={item.label} item={item} onNavigate={() => setOpen(false)} />
           ))}
           {STORE_ENABLED && <MobileItem item={shopNav} onNavigate={() => setOpen(false)} />}
