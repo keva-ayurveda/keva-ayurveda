@@ -1,0 +1,81 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { accessWindow, decideConfirmation, toDbPayment } from './lib/yoga-payments';
+import { renderYogaEnrolment } from './lib/emails/yoga-enrolment';
+import { reconcile } from './lib/reconcile';
+
+const created = { status: 'created', amount: 249900, currency: 'INR' };
+
+test('decideConfirmation: an already captured payment is a no-op', () => {
+  assert.equal(decideConfirmation({ ...created, status: 'captured' }, { amount: 249900, currency: 'INR' }), 'noop');
+});
+test('decideConfirmation: equal amount and currency confirm', () => {
+  assert.equal(decideConfirmation(created, { amount: 249900, currency: 'INR' }), 'confirm');
+});
+test('decideConfirmation: a different amount is a mismatch', () => {
+  assert.equal(decideConfirmation({ ...created, amount: 199900 }, { amount: 249900, currency: 'INR' }), 'mismatch');
+});
+test('decideConfirmation: a different currency is a mismatch', () => {
+  assert.equal(decideConfirmation(created, { amount: 249900, currency: 'USD' }), 'mismatch');
+});
+test('decideConfirmation: no gateway amount confirms', () => {
+  assert.equal(decideConfirmation(created, {}), 'confirm');
+});
+test('decideConfirmation: a failed attempt that is later paid is confirmed', () => {
+  assert.equal(decideConfirmation({ ...created, status: 'failed' }, { amount: 249900, currency: 'INR' }), 'confirm');
+});
+
+const NOW = new Date('2026-12-09T06:00:00Z');
+const DAY = 24 * 60 * 60_000;
+
+test('accessWindow: first purchase starts now', () => {
+  const w = accessWindow({ startsAt: null, endsAt: null }, 30, NOW);
+  assert.equal(w.startsAt.getTime(), NOW.getTime());
+  assert.equal(w.endsAt.getTime(), NOW.getTime() + 30 * DAY);
+});
+test('accessWindow: extending running access keeps the start and adds to the end', () => {
+  const startsAt = new Date(NOW.getTime() - 10 * DAY);
+  const endsAt = new Date(NOW.getTime() + 5 * DAY);
+  const w = accessWindow({ startsAt, endsAt }, 30, NOW);
+  assert.equal(w.startsAt.getTime(), startsAt.getTime());
+  assert.equal(w.endsAt.getTime(), endsAt.getTime() + 30 * DAY);
+});
+test('accessWindow: expired access restarts from now', () => {
+  const w = accessWindow({ startsAt: new Date(NOW.getTime() - 60 * DAY), endsAt: new Date(NOW.getTime() - DAY) }, 30, NOW);
+  assert.equal(w.startsAt.getTime(), NOW.getTime());
+  assert.equal(w.endsAt.getTime(), NOW.getTime() + 30 * DAY);
+});
+
+test('a captured gateway payment matches its yoga row: no missing_in_db', () => {
+  const row = toDbPayment({
+    id: 'p1',
+    enrolmentId: 'e1',
+    courseSlug: 'calm-mind',
+    providerOrderId: 'order_1',
+    providerPaymentId: 'pay_1',
+    amount: 249900,
+    currency: 'INR',
+    status: 'captured',
+    capturedAt: new Date('2026-12-09T05:00:00Z'),
+  });
+  assert.equal(row.orderNumber, 'YOGA-calm-mind');
+  assert.equal(row.orderId, 'e1');
+  const from = Math.floor(Date.parse('2026-12-08T18:30:00Z') / 1000);
+  const result = reconcile({
+    window: { from, to: from + 86400 },
+    gatewayPayments: [
+      { id: 'pay_1', orderId: 'order_1', amount: 249900, currency: 'INR', status: 'captured', createdAt: from + 3600 * 10 },
+    ],
+    gatewayRefunds: [],
+    dbPayments: [row],
+    dbRefunds: [],
+  });
+  assert.equal(result.differences.filter((d) => d.kind === 'missing_in_db').length, 0);
+});
+
+test('confirmation email: title, India date, course link, no health wording', () => {
+  const m = renderYogaEnrolment({ courseTitle: 'Calm Mind', courseSlug: 'calm-mind', endsAt: new Date('2026-12-31T20:00:00Z') });
+  assert.match(m.text, /1 Jan 2027/); // 20:00 UTC on 31 Dec is already 1 Jan in India
+  assert.match(m.text, /\/yoga\/courses\/calm-mind/);
+  assert.doesNotMatch(m.html + m.text + m.subject, /Aureva|health|medical|condition/i);
+});

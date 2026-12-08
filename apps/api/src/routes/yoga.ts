@@ -3,6 +3,7 @@ import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
 import { db, schema } from '@store/db';
 import { requireAuth } from '../lib/auth';
 import { isFeatureEnabled } from '../lib/feature-flags';
+import { yogaCustomerLimit, yogaEnrolRoutes } from './yoga-enrol';
 import { completeLessonInput, enrolmentUsable, lessonStates, type LessonState } from '../lib/yoga';
 
 /**
@@ -17,6 +18,7 @@ import { completeLessonInput, enrolmentUsable, lessonStates, type LessonState } 
  *   GET  /v1/yoga/me/courses/:slug
  *   GET  /v1/yoga/me/courses/:slug/days/:day
  *   POST /v1/yoga/me/courses/:slug/days/:day/complete   { watched?: boolean }
+ *   POST /v1/yoga/enrol, /v1/yoga/enrol/verify          see routes/yoga-enrol.ts (also needs `yoga_payments`)
  *
  * Every route answers 404 { error: 'not_found' } while the `yoga_courses` flag is off. Hidden
  * courses are invisible. Video fields never appear in a public response; a customer gets them
@@ -274,6 +276,8 @@ export async function yogaRoutes(app: FastifyInstance) {
 
     yoga.register(async (me) => {
       me.addHook('preHandler', requireAuth);
+      // Paying for a course; also needs the yoga_payments flag (checked inside).
+      me.register(yogaEnrolRoutes, { toCourseSummary });
 
       me.get('/v1/yoga/me/enrolments', async (req) => {
         const now = new Date();
@@ -343,7 +347,7 @@ export async function yogaRoutes(app: FastifyInstance) {
 
       me.post<{ Params: { slug: string; day: string } }>(
         '/v1/yoga/me/courses/:slug/days/:day/complete',
-        { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } },
+        { config: { rateLimit: yogaCustomerLimit('yoga-complete', 30) } },
         async (req, reply) => {
           const day = dayOf(req.params.day);
           const body = completeLessonInput.safeParse(req.body ?? {});

@@ -74,12 +74,12 @@ function DifferenceRow({ d }: { d: ReconciliationDifference }) {
         <div className="muted">{d.note ? `${meta.help} (${d.note})` : meta.help}</div>
       </td>
       <td>
-        {d.orderId ? (
+        {d.orderId && !d.orderNumber?.startsWith('YOGA-') ? ( // yoga (client module, see YOGA.md): no order page for a course payment
           <Link to={`/orders/${d.orderId}`} style={{ textDecoration: 'underline' }}>
             {d.orderNumber ?? 'View order'}
           </Link>
         ) : (
-          <span className="muted">—</span>
+          <span className="muted">{d.orderNumber ?? '—'}</span> // yoga (client module, see YOGA.md)
         )}
       </td>
       <td>
