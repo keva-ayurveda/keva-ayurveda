@@ -143,13 +143,15 @@ export const verifyInput = z
   })
   .strict();
 
+/** Quiz answers: question id to 0-based option index. Health data; never logged. */
+export const quizAnswers = z
+  .record(z.string(), z.number().int().min(0).max(20))
+  .refine((r) => Object.keys(r).length <= 10, { message: 'at most 10 answers' });
+
 export const startChallengeInput = z
   .object({
     level: z.enum(CHALLENGE_LEVELS),
-    quizAnswers: z
-      .record(z.string(), z.number().int().min(0).max(20))
-      .refine((r) => Object.keys(r).length <= 10, { message: 'at most 10 answers' })
-      .optional(),
+    quizAnswers: quizAnswers.optional(),
   })
   .strict();
 

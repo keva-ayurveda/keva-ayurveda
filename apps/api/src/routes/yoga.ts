@@ -24,6 +24,9 @@ import { completeLessonInput, enrolmentUsable, lessonStates, type LessonState } 
  *   GET  /v1/yoga/me/courses/:slug/days/:day
  *   POST /v1/yoga/me/courses/:slug/days/:day/complete   { watched?: boolean }
  *   POST /v1/yoga/enrol, /v1/yoga/enrol/verify          see routes/yoga-enrol.ts (also needs `yoga_payments`)
+ *   GET  /v1/yoga/me/challenge, POST /v1/yoga/me/challenge, POST /v1/yoga/me/challenge/checkin
+ *                                                       see routes/yoga-challenge.ts
+ * Public: POST /v1/yoga/challenge/recommend             see routes/yoga-challenge.ts
  *
  * Every route answers 404 { error: 'not_found' } while the `yoga_courses` flag is off. Hidden
  * courses are invisible. Video fields never appear in a public response; a customer gets them

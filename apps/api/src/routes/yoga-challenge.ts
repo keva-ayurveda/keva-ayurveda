@@ -1,8 +1,8 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { and, desc, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { db, schema } from '@store/db';
 import { istDate } from '../lib/appointments';
-import { CHALLENGE_DAYS, challengeDayNumber, checkinInput, recommendLevel, startChallengeInput } from '../lib/yoga';
+import { CHALLENGE_DAYS, challengeDayNumber, checkinInput, quizAnswers, recommendLevel, startChallengeInput } from '../lib/yoga';
 import { challengeView } from '../lib/yoga-challenge';
 import { yogaCustomerLimit } from './yoga-enrol';
 import { z } from 'zod';
@@ -27,14 +27,18 @@ const userIdOf = (req: FastifyRequest) => (req as FastifyRequest & { userId?: st
 
 const recommendInput = z
   .object({
-    quizAnswers: z
-      .record(z.string(), z.number().int().min(0).max(20))
-      .refine((r) => Object.keys(r).length <= 10, { message: 'at most 10 answers' }),
+    quizAnswers,
   })
   .strict();
 
-async function currentView(customerId: string, now: Date) {
-  const [run] = await db!
+type Executor = Pick<NonNullable<typeof db>, 'select'>;
+
+/** One lock per customer for the length of a transaction; serialises start and check-in. */
+const lockCustomer = (tx: Pick<NonNullable<typeof db>, 'execute'>, customerId: string) =>
+  tx.execute(sql`select pg_advisory_xact_lock(hashtext(${'yoga_challenge:' + customerId}))`);
+
+async function currentView(customerId: string, now: Date, ex: Executor = db!) {
+  const [run] = await ex
     .select({
       id: schema.yogaChallengeRuns.id,
       level: schema.yogaChallengeRuns.level,
@@ -42,10 +46,10 @@ async function currentView(customerId: string, now: Date) {
     })
     .from(schema.yogaChallengeRuns)
     .where(and(eq(schema.yogaChallengeRuns.customerId, customerId), isNull(schema.yogaChallengeRuns.endedAt)))
-    .orderBy(desc(schema.yogaChallengeRuns.createdAt))
+    .orderBy(desc(schema.yogaChallengeRuns.createdAt), desc(schema.yogaChallengeRuns.id))
     .limit(1);
   if (!run) return { run: null, view: challengeView(null, [], now) };
-  const checkins = await db!
+  const checkins = await ex
     .select({ dayNumber: schema.yogaChallengeCheckins.dayNumber })
     .from(schema.yogaChallengeCheckins)
     .where(eq(schema.yogaChallengeCheckins.runId, run.id));
@@ -78,6 +82,7 @@ export async function yogaChallengeMeRoutes(app: FastifyInstance) {
       const customerId = userIdOf(req);
       const now = new Date();
       await db!.transaction(async (tx) => {
+        await lockCustomer(tx, customerId);
         await tx
           .update(schema.yogaChallengeRuns)
           .set({ endedAt: now })
@@ -101,26 +106,31 @@ export async function yogaChallengeMeRoutes(app: FastifyInstance) {
       if (!body.success) return reply.code(400).send({ error: 'invalid' });
       const customerId = userIdOf(req);
       const now = new Date();
-      const cur = await currentView(customerId, now);
-      if (!cur.run) return reply.code(404).send({ error: 'no_challenge' });
-      const day = challengeDayNumber(cur.run.startedOn, now);
-      if (day > CHALLENGE_DAYS) return reply.code(409).send({ error: 'finished' });
-      const values = {
-        mood: body.data.mood,
-        energy: body.data.energy,
-        waterGlasses: body.data.waterGlasses,
-        sleepHours: String(body.data.sleepHours),
-        dietNote: body.data.dietNote || null,
-        completedAt: now,
-      };
-      await db!
-        .insert(schema.yogaChallengeCheckins)
-        .values({ runId: cur.run.id, dayNumber: day, ...values })
-        .onConflictDoUpdate({
-          target: [schema.yogaChallengeCheckins.runId, schema.yogaChallengeCheckins.dayNumber],
-          set: values,
-        });
-      return (await currentView(customerId, now)).view;
+      const result = await db!.transaction(async (tx) => {
+        await lockCustomer(tx, customerId);
+        const cur = await currentView(customerId, now, tx);
+        if (!cur.run) return { error: 'no_challenge' as const };
+        const day = challengeDayNumber(cur.run.startedOn, now);
+        if (day > CHALLENGE_DAYS) return { error: 'finished' as const };
+        const values = {
+          mood: body.data.mood,
+          energy: body.data.energy,
+          waterGlasses: body.data.waterGlasses,
+          sleepHours: String(body.data.sleepHours),
+          dietNote: body.data.dietNote || null,
+          completedAt: now,
+        };
+        await tx
+          .insert(schema.yogaChallengeCheckins)
+          .values({ runId: cur.run.id, dayNumber: day, ...values })
+          .onConflictDoUpdate({
+            target: [schema.yogaChallengeCheckins.runId, schema.yogaChallengeCheckins.dayNumber],
+            set: values,
+          });
+        return { view: (await currentView(customerId, now, tx)).view };
+      });
+      if ('error' in result) return reply.code(result.error === 'finished' ? 409 : 404).send({ error: result.error });
+      return result.view;
     },
   );
 }
