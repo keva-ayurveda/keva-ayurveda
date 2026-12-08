@@ -57,6 +57,7 @@ test('yoga admin routes declare the permission the contract gives them', async (
   const routes = await collectAdminRoutes();
   const permissionOf = (method: string, url: string) => routes.find((r) => r.method === method && r.url === url)?.permission;
   assert.equal(permissionOf('GET', '/v1/admin/yoga/courses'), 'yoga.read');
+  assert.equal(permissionOf('GET', '/v1/admin/yoga/categories'), 'yoga.read');
   assert.equal(permissionOf('PUT', '/v1/admin/yoga/courses/:id/prices'), 'yoga.manage');
   assert.equal(permissionOf('POST', '/v1/admin/yoga/enrolments/:id/access'), 'yoga.manage');
   assert.equal(permissionOf('GET', '/v1/admin/yoga/challenge/runs'), 'yoga.read');

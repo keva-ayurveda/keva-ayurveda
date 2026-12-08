@@ -9,7 +9,9 @@
  */
 import { and, eq, gte, lt, or } from 'drizzle-orm';
 import { db, schema } from '@store/db';
-import { extendAccess } from './yoga';
+import { accessWindow } from './yoga';
+
+export { accessWindow };
 import { sendYogaEnrolmentEmail } from './emails/yoga-enrolment';
 import type { DbPayment } from './reconcile';
 
@@ -27,21 +29,6 @@ export function decideConfirmation(
   if (gateway.amount != null && gateway.amount !== pay.amount) return 'mismatch';
   if (gateway.currency != null && gateway.currency.toUpperCase() !== pay.currency.toUpperCase()) return 'mismatch';
   return 'confirm';
-}
-
-/**
- * The access window after a purchase. The end moves by extendAccess (added to unexpired access,
- * else counted from now). The start is kept while the access is still running, so topping up does
- * not rewrite when the learner began.
- */
-export function accessWindow(
-  current: { startsAt: Date | null; endsAt: Date | null },
-  accessDays: number,
-  now: Date,
-): { startsAt: Date; endsAt: Date } {
-  const next = extendAccess(current.endsAt, accessDays, now);
-  const running = current.startsAt !== null && current.endsAt !== null && current.endsAt.getTime() > now.getTime();
-  return { startsAt: running ? current.startsAt! : next.startsAt, endsAt: next.endsAt };
 }
 
 type Log = { info: (m: string) => void; error: (e: unknown) => void };

@@ -3,7 +3,6 @@
  * so tests import this directly. Routes live in routes/admin-yoga.ts.
  */
 import { z } from 'zod';
-import { extendAccess } from './yoga';
 
 export const COURSE_STATUSES = ['live', 'coming_soon', 'hidden'] as const;
 export const LESSON_STATUSES = ['ready', 'coming_soon'] as const;
@@ -68,6 +67,14 @@ export const lessonsPutInput = z
   .refine((b) => new Set(b.lessons.map((l) => l.dayNumber)).size === b.lessons.length, {
     message: 'day numbers must be unique',
     path: ['lessons'],
+  })
+  .superRefine((b, ctx) => {
+    b.lessons.forEach((x, i) => {
+      if (x.status !== 'ready') return;
+      for (const f of ['videoProvider', 'videoRef'] as const) {
+        if (!x[f]) ctx.addIssue({ code: 'custom', message: 'a ready lesson needs a video', path: ['lessons', i, f] });
+      }
+    });
   });
 
 export const pricesPutInput = z
@@ -115,17 +122,7 @@ export const enrolmentListQuery = z.object({
 
 export const runListQuery = z.object({ q: z.string().trim().max(YOGA_SEARCH_MAX).optional() });
 
-/**
- * The access window after staff grant days. Same rule as a purchase (lib/yoga-payments.ts
- * accessWindow): the end moves from the current end while access is running, else from now; the
- * stored start is kept while access is running.
- */
-export function grantWindow(
-  current: { startsAt: Date | null; endsAt: Date | null },
-  days: number,
-  now: Date,
-): { startsAt: Date; endsAt: Date } {
-  const next = extendAccess(current.endsAt, days, now);
-  const running = current.startsAt !== null && current.endsAt !== null && current.endsAt.getTime() > now.getTime();
-  return { startsAt: running ? current.startsAt! : next.startsAt, endsAt: next.endsAt };
+/** What a grant starts from: stored dates only while the enrolment is active, else a fresh window. */
+export function grantBase(e: { status: string; startsAt: Date | null; endsAt: Date | null }) {
+  return e.status === 'active' ? { startsAt: e.startsAt, endsAt: e.endsAt } : { startsAt: null, endsAt: null };
 }

@@ -11,12 +11,13 @@ import {
   enrolInput,
   enrolmentUsable,
   extendAccess,
+  accessWindow,
   lessonStates,
   recommendLevel,
   startChallengeInput,
   verifyInput,
 } from './lib/yoga';
-import { lessonsPutInput, pricesPutInput, accessInput, courseCreateInput, coursePatchInput, grantWindow } from './lib/yoga-admin';
+import { lessonsPutInput, pricesPutInput, accessInput, courseCreateInput, coursePatchInput, grantBase } from './lib/yoga-admin';
 import { challengeView } from './lib/yoga-challenge';
 import { canComplete, lessonAccess, lessonPayload, toCourseSummary } from './routes/yoga';
 
@@ -309,7 +310,7 @@ test('challengeView: day 21 is still open, day 22 is finished', () => {
 
 // ---- Admin request bodies ----
 
-const adminLesson = (dayNumber: number) => ({ dayNumber, status: 'ready' as const });
+const adminLesson = (dayNumber: number) => ({ dayNumber, status: 'ready' as const, videoProvider: 'vimeo', videoRef: String(dayNumber) });
 
 test('lessonsPutInput accepts unique day numbers from 1', () => {
   assert.equal(lessonsPutInput.safeParse({ lessons: [adminLesson(1), adminLesson(2)] }).success, true);
@@ -346,10 +347,28 @@ test('grantWindow keeps the start while access runs and extends from the end', (
   const now = new Date('2026-12-10T00:00:00Z');
   const start = new Date('2026-12-01T00:00:00Z');
   const end = new Date('2026-12-20T00:00:00Z');
-  const running = grantWindow({ startsAt: start, endsAt: end }, 10, now);
+  const running = accessWindow({ startsAt: start, endsAt: end }, 10, now);
   assert.equal(running.startsAt.getTime(), start.getTime());
   assert.equal(running.endsAt.toISOString(), '2026-12-30T00:00:00.000Z');
-  const lapsed = grantWindow({ startsAt: start, endsAt: new Date('2026-12-05T00:00:00Z') }, 10, now);
+  const lapsed = accessWindow({ startsAt: start, endsAt: new Date('2026-12-05T00:00:00Z') }, 10, now);
   assert.equal(lapsed.startsAt.getTime(), now.getTime());
   assert.equal(lapsed.endsAt.toISOString(), '2026-12-20T00:00:00.000Z');
+});
+
+test('grant on a cancelled enrolment with a future end starts a fresh window from now', () => {
+  const now = new Date('2026-12-10T00:00:00Z');
+  const cancelled = { status: 'cancelled', startsAt: new Date('2026-12-01T00:00:00Z'), endsAt: new Date('2026-12-20T00:00:00Z') };
+  const w = accessWindow(grantBase(cancelled), 10, now);
+  assert.equal(w.startsAt.getTime(), now.getTime());
+  assert.equal(w.endsAt.toISOString(), '2026-12-20T00:00:00.000Z');
+  const active = accessWindow(grantBase({ ...cancelled, status: 'active' }), 10, now);
+  assert.equal(active.endsAt.toISOString(), '2026-12-30T00:00:00.000Z');
+});
+
+test('lessonsPutInput: a ready lesson needs both video fields, coming_soon needs neither', () => {
+  const ready = { dayNumber: 1, status: 'ready' as const };
+  assert.equal(lessonsPutInput.safeParse({ lessons: [ready] }).success, false);
+  assert.equal(lessonsPutInput.safeParse({ lessons: [{ ...ready, videoProvider: 'vimeo' }] }).success, false);
+  assert.equal(lessonsPutInput.safeParse({ lessons: [{ ...ready, videoProvider: 'vimeo', videoRef: '123' }] }).success, true);
+  assert.equal(lessonsPutInput.safeParse({ lessons: [{ dayNumber: 1, status: 'coming_soon' }] }).success, true);
 });

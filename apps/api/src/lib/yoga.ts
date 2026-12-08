@@ -76,6 +76,21 @@ export function extendAccess(
   return { startsAt: now, endsAt: new Date(base.getTime() + accessDays * DAY_MS) };
 }
 
+/**
+ * The access window after a purchase. The end moves by extendAccess (added to unexpired access,
+ * else counted from now). The start is kept while the access is still running, so topping up does
+ * not rewrite when the learner began.
+ */
+export function accessWindow(
+  current: { startsAt: Date | null; endsAt: Date | null },
+  accessDays: number,
+  now: Date,
+): { startsAt: Date; endsAt: Date } {
+  const next = extendAccess(current.endsAt, accessDays, now);
+  const running = current.startsAt !== null && current.endsAt !== null && current.endsAt.getTime() > now.getTime();
+  return { startsAt: running ? current.startsAt! : next.startsAt, endsAt: next.endsAt };
+}
+
 // ---- Challenge ----
 
 /** Day of the challenge in India today, 1-based. It can exceed CHALLENGE_DAYS. */

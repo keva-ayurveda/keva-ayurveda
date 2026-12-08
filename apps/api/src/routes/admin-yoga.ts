@@ -5,13 +5,13 @@ import { perm } from '../lib/admin-route';
 import { auditInTx } from '../lib/audit';
 import { isFeatureEnabled } from '../lib/feature-flags';
 import { parseAppointmentSearch } from '../lib/appointments';
-import { enrolmentUsable } from '../lib/yoga';
+import { accessWindow, enrolmentUsable } from '../lib/yoga';
 import {
   accessInput,
   courseCreateInput,
   coursePatchInput,
   enrolmentListQuery,
-  grantWindow,
+  grantBase,
   lessonsPutInput,
   pricesPutInput,
   runListQuery,
@@ -126,6 +126,16 @@ export async function yogaAdminRoutes(app: FastifyInstance) {
 
   // ---- Courses ----
 
+  app.get('/v1/admin/yoga/categories', perm('yoga.read'), async (_req, reply) => {
+    if (!db) return reply.code(503).send(NO_DB);
+    const cat = schema.yogaCategories;
+    const categories = await db
+      .select({ id: cat.id, slug: cat.slug, name: cat.name, position: cat.position })
+      .from(cat)
+      .orderBy(asc(cat.position), asc(cat.name));
+    return { categories };
+  });
+
   app.get('/v1/admin/yoga/courses', perm('yoga.read'), async (_req, reply) => {
     if (!db) return reply.code(503).send(NO_DB);
     const rows = await db
@@ -223,7 +233,7 @@ export async function yogaAdminRoutes(app: FastifyInstance) {
     }
     try {
       return await db.transaction(async (tx) => {
-        const [before] = await tx.select().from(c).where(eq(c.id, req.params.id)).limit(1).for('update');
+        const [before] = await tx.select().from(c).where(eq(c.id, req.params.id)).limit(1).for('no key update');
         if (!before) throw new Refusal(404, { error: 'not found' });
         if (body.data.slug !== undefined && body.data.slug !== before.slug && before.status === 'live') {
           throw new Refusal(409, { error: 'slug_locked' });
@@ -259,7 +269,7 @@ export async function yogaAdminRoutes(app: FastifyInstance) {
     if (!body.success) return reply.code(400).send({ error: 'invalid', details: body.error.flatten() });
     try {
       return await db.transaction(async (tx) => {
-        const [course] = await tx.select({ id: c.id }).from(c).where(eq(c.id, req.params.id)).limit(1).for('update');
+        const [course] = await tx.select({ id: c.id }).from(c).where(eq(c.id, req.params.id)).limit(1).for('no key update');
         if (!course) throw new Refusal(404, { error: 'not found' });
         const before = await tx.select().from(l).where(eq(l.courseId, course.id)).orderBy(asc(l.dayNumber));
         const days = body.data.lessons.map((x) => x.dayNumber);
@@ -309,7 +319,7 @@ export async function yogaAdminRoutes(app: FastifyInstance) {
     if (!body.success) return reply.code(400).send({ error: 'invalid', details: body.error.flatten() });
     try {
       return await db.transaction(async (tx) => {
-        const [course] = await tx.select({ id: c.id }).from(c).where(eq(c.id, req.params.id)).limit(1).for('update');
+        const [course] = await tx.select({ id: c.id }).from(c).where(eq(c.id, req.params.id)).limit(1).for('no key update');
         if (!course) throw new Refusal(404, { error: 'not found' });
         const before = await tx.select().from(po).where(eq(po.courseId, course.id));
         const own = new Set(before.map((o) => o.id));
@@ -411,7 +421,7 @@ export async function yogaAdminRoutes(app: FastifyInstance) {
         const now = new Date();
         const patch =
           body.data.action === 'grant'
-            ? { status: 'active', endedReason: null, ...grantWindow(before, body.data.days, now) }
+            ? { status: 'active', endedReason: null, ...accessWindow(grantBase(before), body.data.days, now) }
             : // 'cancelled' is the schema's ended status; endsAt = now so access stops at once.
               { status: 'cancelled', endsAt: now, endedReason: body.data.reason };
         const [after] = await tx
