@@ -1,0 +1,17 @@
+{
+  "name": "yoga-import",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Captures the source yoga site's course catalogue and 21-day challenge as JSON data",
+  "scripts": {
+    "extract": "tsx src/cli.ts",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "tsx --test 'src/**/*.test.ts'"
+  },
+  "devDependencies": {
+    "@types/node": "^20.17.12",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3"
+  }
+}
