@@ -16,6 +16,7 @@ import {
   startChallengeInput,
   verifyInput,
 } from './lib/yoga';
+import { challengeView } from './lib/yoga-challenge';
 import { canComplete, lessonAccess, lessonPayload, toCourseSummary } from './routes/yoga';
 
 /** Pure rules of the yoga courses and the 21-day challenge. */
@@ -269,4 +270,38 @@ test('canComplete', () => {
   for (const state of ['waiting', 'locked', 'coming_soon'] as const) {
     assert.equal(canComplete({ ...base, state }), 'locked');
   }
+});
+
+test('challengeView: no run gives an empty view', () => {
+  assert.deepEqual(challengeView(null, [], NOW), { run: null, today: null, calendar: [] });
+});
+
+test('challengeView: a running challenge shows today and the calendar', () => {
+  const run = { id: 'r1', level: 'sapling', startedOn: '2026-12-04' };
+  const v = challengeView(run, [{ dayNumber: 1 }, { dayNumber: 2 }], NOW);
+  assert.deepEqual(v.run, { id: 'r1', level: 'sapling', startedOn: '2026-12-04', finished: false });
+  assert.equal(v.today, 3);
+  assert.equal(v.calendar.length, CHALLENGE_DAYS);
+  assert.deepEqual(
+    v.calendar.slice(0, 4).map((d) => d.state),
+    ['completed', 'completed', 'today', 'upcoming'],
+  );
+});
+
+test('challengeView: 25 days after the start the challenge is finished', () => {
+  const run = { id: 'r1', level: 'warrior', startedOn: '2026-11-11' };
+  const v = challengeView(run, [{ dayNumber: 1 }], NOW);
+  assert.equal(v.run?.finished, true);
+  assert.equal(v.today, null);
+  assert.equal(v.calendar.length, CHALLENGE_DAYS);
+});
+
+test('challengeView: day 21 is still open, day 22 is finished', () => {
+  const run = { id: 'r1', level: 'warrior', startedOn: '2026-11-16' };
+  const v21 = challengeView(run, [], NOW);
+  assert.equal(v21.today, 21);
+  assert.equal(v21.run?.finished, false);
+  const v22 = challengeView(run, [], new Date(NOW.getTime() + DAY));
+  assert.equal(v22.today, null);
+  assert.equal(v22.run?.finished, true);
 });

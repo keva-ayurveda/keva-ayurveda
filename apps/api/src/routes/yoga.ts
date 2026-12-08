@@ -4,6 +4,7 @@ import { db, schema } from '@store/db';
 import { requireAuth } from '../lib/auth';
 import { isFeatureEnabled } from '../lib/feature-flags';
 import { yogaCustomerLimit, yogaEnrolRoutes } from './yoga-enrol';
+import { yogaChallengeMeRoutes, yogaChallengePublicRoutes } from './yoga-challenge';
 import { toCourseSummary } from '../lib/yoga-course';
 
 export { toCourseSummary };
@@ -153,6 +154,8 @@ export async function yogaRoutes(app: FastifyInstance) {
 
     // ---------- public ----------
 
+    yoga.register(yogaChallengePublicRoutes); // yoga (client module, see YOGA.md)
+
     yoga.get('/v1/yoga/catalog', async () => {
       const [cats, courses, lessons, options] = await Promise.all([
         db!.select().from(schema.yogaCategories).orderBy(asc(schema.yogaCategories.position)),
@@ -242,6 +245,7 @@ export async function yogaRoutes(app: FastifyInstance) {
       me.addHook('preHandler', requireAuth);
       // Paying for a course; also needs the yoga_payments flag (checked inside).
       me.register(yogaEnrolRoutes);
+      me.register(yogaChallengeMeRoutes); // yoga (client module, see YOGA.md)
 
       me.get('/v1/yoga/me/enrolments', async (req) => {
         const now = new Date();
