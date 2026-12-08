@@ -16,6 +16,7 @@ import {
   startChallengeInput,
   verifyInput,
 } from './lib/yoga';
+import { lessonsPutInput, pricesPutInput, accessInput, courseCreateInput, coursePatchInput, grantWindow } from './lib/yoga-admin';
 import { challengeView } from './lib/yoga-challenge';
 import { canComplete, lessonAccess, lessonPayload, toCourseSummary } from './routes/yoga';
 
@@ -304,4 +305,51 @@ test('challengeView: day 21 is still open, day 22 is finished', () => {
   const v22 = challengeView(run, [], new Date(NOW.getTime() + DAY));
   assert.equal(v22.today, null);
   assert.equal(v22.run?.finished, true);
+});
+
+// ---- Admin request bodies ----
+
+const adminLesson = (dayNumber: number) => ({ dayNumber, status: 'ready' as const });
+
+test('lessonsPutInput accepts unique day numbers from 1', () => {
+  assert.equal(lessonsPutInput.safeParse({ lessons: [adminLesson(1), adminLesson(2)] }).success, true);
+});
+test('lessonsPutInput rejects duplicate day numbers and day 0', () => {
+  assert.equal(lessonsPutInput.safeParse({ lessons: [adminLesson(1), adminLesson(1)] }).success, false);
+  assert.equal(lessonsPutInput.safeParse({ lessons: [adminLesson(0)] }).success, false);
+});
+
+const option = (amount: number) => ({ label: '3 months', amount, accessDays: 90, isActive: true });
+
+test('pricesPutInput accepts 100 paise and rejects 99 and non-integers', () => {
+  assert.equal(pricesPutInput.safeParse({ options: [option(100)] }).success, true);
+  assert.equal(pricesPutInput.safeParse({ options: [option(99)] }).success, false);
+  assert.equal(pricesPutInput.safeParse({ options: [option(199.5)] }).success, false);
+});
+
+test('accessInput bounds days and requires a reason', () => {
+  assert.equal(accessInput.safeParse({ action: 'grant', days: 30, reason: 'goodwill' }).success, true);
+  assert.equal(accessInput.safeParse({ action: 'grant', days: 0, reason: 'x' }).success, false);
+  assert.equal(accessInput.safeParse({ action: 'grant', days: 3651, reason: 'x' }).success, false);
+  assert.equal(accessInput.safeParse({ action: 'grant', days: 5, reason: '  ' }).success, false);
+  assert.equal(accessInput.safeParse({ action: 'end', reason: 'refunded' }).success, true);
+  assert.equal(accessInput.safeParse({ action: 'end' }).success, false);
+});
+
+test('course bodies: create needs a slug and category, patch cannot be empty', () => {
+  assert.equal(courseCreateInput.safeParse({ slug: 'a-b', title: 'T', categoryId: '3f2b8c1e-1111-4222-8333-444455556666' }).success, true);
+  assert.equal(courseCreateInput.safeParse({ slug: 'Bad Slug', title: 'T', categoryId: '3f2b8c1e-1111-4222-8333-444455556666' }).success, false);
+  assert.equal(coursePatchInput.safeParse({}).success, false);
+});
+
+test('grantWindow keeps the start while access runs and extends from the end', () => {
+  const now = new Date('2026-12-10T00:00:00Z');
+  const start = new Date('2026-12-01T00:00:00Z');
+  const end = new Date('2026-12-20T00:00:00Z');
+  const running = grantWindow({ startsAt: start, endsAt: end }, 10, now);
+  assert.equal(running.startsAt.getTime(), start.getTime());
+  assert.equal(running.endsAt.toISOString(), '2026-12-30T00:00:00.000Z');
+  const lapsed = grantWindow({ startsAt: start, endsAt: new Date('2026-12-05T00:00:00Z') }, 10, now);
+  assert.equal(lapsed.startsAt.getTime(), now.getTime());
+  assert.equal(lapsed.endsAt.toISOString(), '2026-12-20T00:00:00.000Z');
 });
