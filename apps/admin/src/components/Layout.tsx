@@ -9,11 +9,13 @@ import {
   KeyRound,
   Layers,
   LayoutDashboard,
+  ListChecks, // yoga (client module, see YOGA.md)
   LibraryBig,
   LogOut,
   MapPin,
   Menu,
   Newspaper,
+  Flower2, // yoga (client module, see YOGA.md)
   Package,
   PackagePlus,
   Receipt,
@@ -93,6 +95,17 @@ const NAV: NavEntry[][] = [
   [
     { to: '/content', label: 'Content', icon: FileText },
     { to: '/blog', label: 'Blog', icon: Newspaper },
+    // yoga (client module, see YOGA.md)
+    {
+      to: '/yoga',
+      label: 'Yoga',
+      icon: Flower2,
+      flags: ['yoga_courses'],
+      children: [
+        { to: '/yoga/enrolments', label: 'Enrolments', icon: Users },
+        { to: '/yoga/challenge', label: 'Challenge', icon: ListChecks },
+      ],
+    },
     { to: '/staff', label: 'Staff', icon: UserCog, managers: true },
     { to: '/settings', label: 'Settings', icon: Settings, managers: true },
   ],
