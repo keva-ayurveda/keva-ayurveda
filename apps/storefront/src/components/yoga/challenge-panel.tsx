@@ -148,6 +148,7 @@ export function ChallengePanel() {
             </Link>
           </p>
         )}
+        <PregnancyNote />
         <h3 className="mb-3 mt-8 font-display text-xl font-semibold text-forest-900">{part.calendarTitle}</h3>
         <ChallengeCalendar calendar={calendar} />
         <div className="mt-6">

@@ -1,11 +1,9 @@
 "use client";
 
 import { useRef, useState } from "react";
-import Link from "next/link";
 import type { YogaChallengeView } from "@store/storefront-kit";
 import { useAuth } from "@store/storefront-kit/react";
 import { challengeTracker as copy } from "@/content/yoga-challenge";
-import { site } from "@/content/site";
 import { storeApi } from "@/lib/store";
 import { apiCode } from "@/lib/yoga-learn";
 import { ChoiceGroup } from "@/components/yoga/choice-group";
@@ -26,11 +24,9 @@ const numberInput =
   "block min-h-12 w-full max-w-40 rounded-2xl border border-forest-900/25 bg-white px-4 text-base text-forest-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest-900";
 
 export function TrackerForm({
-  day,
   alreadyCheckedIn,
   onSaved,
 }: {
-  day: number;
   alreadyCheckedIn: boolean;
   onSaved: (view: YogaChallengeView) => void;
 }) {
@@ -41,8 +37,7 @@ export function TrackerForm({
   const [sleep, setSleep] = useState("");
   const [diet, setDiet] = useState("");
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
-  const [savedElsewhere, setSavedElsewhere] = useState<number | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
   const inFlight = useRef(false);
 
   const waterN = water.trim() === "" ? NaN : Number(water);
@@ -65,10 +60,7 @@ export function TrackerForm({
         { mood: mood + 1, energy: energy + 1, waterGlasses: waterN, sleepHours: sleepN, ...(note ? { dietNote: note } : {}) },
         accessToken,
       );
-      // The API decides the day (India time); if midnight passed while this page was open, say so.
-      const savedDay = view.today ?? day;
-      setMessage({ ok: true, text: savedDay === day ? copy.saved(savedDay) : copy.savedAs(savedDay) });
-      setSavedElsewhere(savedDay === day ? null : savedDay);
+      // The saved message lives in DailySession (this form unmounts if the API's day moved on).
       onSaved(view);
     } catch (err) {
       const code = apiCode(err);
@@ -77,7 +69,7 @@ export function TrackerForm({
         : code === "finished" ? copy.errors.finished
         : code === "no_challenge" ? copy.errors.no_challenge
         : copy.errors.generic;
-      setMessage({ ok: false, text });
+      setMessage(text);
     } finally {
       inFlight.current = false;
       setBusy(false);
@@ -156,15 +148,7 @@ export function TrackerForm({
         {!valid && !busy && <p className="text-sm text-ink-soft">{copy.needAll}</p>}
       </div>
       <div aria-live="polite" className="text-[15px]">
-        {message && <p className={message.ok ? "font-medium text-forest-900" : "text-red-800"}>{message.text}</p>}
-        {savedElsewhere !== null && (
-          <Link
-            href={`${site.yogaPath}/challenge/day/${savedElsewhere}`}
-            className="inline-flex min-h-11 items-center font-medium text-forest-900 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest-900"
-          >
-            {copy.goToDay(savedElsewhere)}
-          </Link>
-        )}
+        {message && <p className="text-red-800">{message}</p>}
       </div>
     </form>
   );

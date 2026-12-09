@@ -5,7 +5,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@store/storefront-kit/react";
 import {
+  CHALLENGE_DAYS,
   challengeDay as copy,
+  challengeTracker as tracker,
   challengeJoin as join,
   challengePage,
   challengePoses,
@@ -30,7 +32,7 @@ export function DailySession({ day }: { day: number }) {
   const { ready, signedIn } = useAuth();
   const pathname = usePathname();
   const { load, set, retry } = useChallengeView();
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState<{ day: number; link: number | null } | null>(null);
 
   if (!ready || (signedIn && load.state === "loading")) {
     return (
@@ -88,7 +90,19 @@ export function DailySession({ day }: { day: number }) {
 
   return (
     <div className="space-y-10">
-      {!isToday && (
+      <div aria-live="polite">
+        {saved && (
+          <div>
+            <p className="font-medium text-forest-900">{saved.link === null ? tracker.saved(saved.day) : tracker.savedAs(saved.day)}</p>
+            {saved.link !== null && (
+              <Link className={linkClass} href={`${site.yogaPath}/challenge/day/${saved.link}`}>
+                {tracker.goToDay(saved.link)}
+              </Link>
+            )}
+          </div>
+        )}
+      </div>
+      {!isToday && !saved && (
         <div role="status">
           <p className="font-display text-xl font-semibold text-forest-900">{copy.past}</p>
           <p className="mt-1 text-[15px] text-ink-soft">{view.today === null ? copy.finished : copy.pastHint}</p>
@@ -127,17 +141,21 @@ export function DailySession({ day }: { day: number }) {
             {copy.steps.track}
           </h2>
           <TrackerForm
-            day={day}
             alreadyCheckedIn={checkedIn}
             onSaved={(v) => {
               set(v);
-              setSaved(true);
+              // The API decides the day (India time). Keep the result here: the form unmounts if that day is no longer this page's.
+              const savedDay = v.today ?? day;
+              setSaved({
+                day: savedDay,
+                link: v.today !== null && v.today !== day ? Math.min(CHALLENGE_DAYS, Math.max(1, v.today)) : null,
+              });
             }}
           />
         </section>
       )}
 
-      {isToday && saved && (
+      {saved && (
         <section aria-labelledby="step-done">
           <h2 id="step-done" className="font-display text-2xl font-semibold text-forest-900">
             {copy.steps.done}
@@ -150,7 +168,7 @@ export function DailySession({ day }: { day: number }) {
           </p>
         </section>
       )}
-      {!(isToday && saved) && (
+      {!saved && (
         <p>
           <Link className={linkClass} href={`${site.yogaPath}/challenge`}>
             {copy.back}
