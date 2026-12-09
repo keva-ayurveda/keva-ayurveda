@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Plus, Trash } from 'lucide-react';
 import {
@@ -10,10 +10,13 @@ import {
   useUpdateYogaCourse,
   useYogaCategories,
   useYogaCourse,
+  type CourseRowOnly,
   yogaError,
   type CourseInput,
   type CourseStatus,
   type LessonStatus,
+  type YogaLesson,
+  type YogaPriceOption,
   type YogaCourseDetail,
 } from '../../lib/yoga-api';
 import { useAuth } from '../../lib/auth';
@@ -26,27 +29,40 @@ import './yoga.css';
 const STATUSES: CourseStatus[] = ['hidden', 'coming_soon', 'live'];
 const LESSON_STATUS_LABEL: Record<LessonStatus, string> = { ready: 'Ready', coming_soon: 'Coming soon' };
 
+const DIGITS = /^\d+$/;
+
+/** Keyed on the course id, so state is never shared between two courses. */
 export default function YogaCourseForm() {
   const { id } = useParams();
+  return <CourseScreen key={id ?? 'new'} id={id} />;
+}
+
+function CourseScreen({ id }: { id: string | undefined }) {
   const { role } = useAuth();
   const canManage = role === 'owner' || role === 'manager';
-  const { data: course, isLoading, error } = useYogaCourse(id);
+  const { data: course, error, dataUpdatedAt, refetch } = useYogaCourse(id);
+  // The forms are seeded only from data fetched during this visit, never from a cached copy.
+  const [mountedAt] = useState(() => Date.now());
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (course && dataUpdatedAt >= mountedAt) setReady(true);
+  }, [course, dataUpdatedAt, mountedAt]);
 
-  if (id && isLoading) {
+  if (role === null) return null; // wait for the role: no flash of the wrong state
+  if (id && !ready) {
     return (
       <>
         <Header title="Edit course" />
-        <BlockSkeleton lines={8} />
-      </>
-    );
-  }
-  if (id && !course) {
-    return (
-      <>
-        <Header title="Edit course" />
-        <div className="err" role="alert">
-          {error ? yogaError(error).message : 'This course could not be loaded.'}
-        </div>
+        {error ? (
+          <div className="err" role="alert">
+            <span>{yogaError(error).message}</span>
+            <button type="button" className="btn btn-sm err-action" onClick={() => void refetch()}>
+              Try again
+            </button>
+          </div>
+        ) : (
+          <BlockSkeleton lines={8} />
+        )}
       </>
     );
   }
@@ -67,6 +83,53 @@ export default function YogaCourseForm() {
       {course && <PricesCard course={course} canManage={canManage} />}
       {!course && <p className="yoga-note">Save the details first. Lessons and prices are added after that.</p>}
     </>
+  );
+}
+
+/**
+ * A card's form state, kept in step with the server. Not edited: it follows the server. Edited
+ * (dirty): it is left alone and `stale` says the server copy moved on underneath it.
+ */
+function useCardState<T>(server: T) {
+  const serverKey = JSON.stringify(server);
+  const [value, setValue] = useState<T>(server);
+  const [baseKey, setBaseKey] = useState(serverKey);
+  const [stale, setStale] = useState(false);
+  const dirty = JSON.stringify(value) !== baseKey;
+  useEffect(() => {
+    if (serverKey === baseKey) return setStale(false);
+    if (!dirty) {
+      setValue(JSON.parse(serverKey) as T);
+      setBaseKey(serverKey);
+      setStale(false);
+    } else setStale(true);
+    // Reacts to the server copy changing only; edits do not re-run it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [serverKey]);
+  const reseed = (v: T) => {
+    setValue(v);
+    setBaseKey(JSON.stringify(v));
+    setStale(false);
+  };
+  return { value, setValue, dirty, stale, reseed, reload: () => reseed(JSON.parse(serverKey) as T) };
+}
+
+function StaleNotice({ onReload }: { onReload: () => void }) {
+  return (
+    <div className="err" role="alert">
+      <span>This course was changed by someone else. Reload to see the latest before saving.</span>
+      <button type="button" className="btn btn-sm err-action" onClick={onReload}>
+        Reload
+      </button>
+    </div>
+  );
+}
+
+function OverwriteConfirm({ what, busy, onConfirm, onClose }: { what: string; busy: boolean; onConfirm: () => void; onClose: () => void }) {
+  return (
+    <ConfirmDialog title="Save over someone else's changes?" confirmLabel={`Save ${what}`} busy={busy} onConfirm={onConfirm} onClose={onClose}>
+      Someone else changed this course after you opened it. Saving now replaces their {what} with what is on your screen.
+    </ConfirmDialog>
   );
 }
 
@@ -100,13 +163,8 @@ function Msg({ err, ok }: { err: string; ok: string }) {
 
 // ---------- details ----------
 
-function DetailsCard({ course, canManage }: { course: YogaCourseDetail | null; canManage: boolean }) {
-  const uid = useId();
-  const navigate = useNavigate();
-  const { data: categories = [] } = useYogaCategories();
-  const create = useCreateYogaCourse();
-  const update = useUpdateYogaCourse();
-  const [f, setF] = useState({
+function detailsInit(course: CourseRowOnly | YogaCourseDetail | null) {
+  return {
     slug: course?.slug ?? '',
     title: course?.title ?? '',
     subtitle: course?.subtitle ?? '',
@@ -116,23 +174,41 @@ function DetailsCard({ course, canManage }: { course: YogaCourseDetail | null; c
     categoryId: course?.categoryId ?? '',
     status: (course?.status ?? 'hidden') as CourseStatus,
     position: String(course?.position ?? 0),
-  });
+  };
+}
+
+function DetailsCard({ course, canManage }: { course: YogaCourseDetail | null; canManage: boolean }) {
+  const uid = useId();
+  const navigate = useNavigate();
+  const { data: categories = [] } = useYogaCategories();
+  const create = useCreateYogaCourse();
+  const update = useUpdateYogaCourse();
+  const card = useCardState(detailsInit(course));
+  const f = card.value;
+  const [confirming, setConfirming] = useState(false);
   const [err, setErr] = useState('');
   const [slugErr, setSlugErr] = useState('');
   const [ok, setOk] = useState('');
-  const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((p) => ({ ...p, [k]: v }));
+  const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => card.setValue((p) => ({ ...p, [k]: v }));
   const locked = course?.status === 'live';
   const busy = create.isPending || update.isPending;
 
-  async function save(e: React.FormEvent) {
+  function save(e: React.FormEvent) {
     e.preventDefault();
+    if (card.stale) setConfirming(true);
+    else void run();
+  }
+
+  async function run() {
+    setConfirming(false);
     setErr('');
     setSlugErr('');
     setOk('');
-    const length = f.lengthDays.trim() === '' ? null : Number(f.lengthDays);
-    const position = Number(f.position);
-    if (length !== null && (!Number.isInteger(length) || length < 1)) return setErr('Length must be a whole number of days, at least 1.');
-    if (!Number.isInteger(position) || position < 0) return setErr('Order must be a whole number, 0 or more.');
+    const lenText = f.lengthDays.trim();
+    const length = lenText === '' ? null : Number(lenText);
+    const position = Number(f.position.trim());
+    if (lenText !== '' && (!DIGITS.test(lenText) || !length || length < 1)) return setErr('Length must be a whole number of days, at least 1.');
+    if (!DIGITS.test(f.position.trim())) return setErr('Order must be a whole number, 0 or more.');
     const input: CourseInput = {
       slug: f.slug.trim(),
       title: f.title.trim(),
@@ -146,7 +222,8 @@ function DetailsCard({ course, canManage }: { course: YogaCourseDetail | null; c
     };
     try {
       if (course) {
-        await update.mutateAsync({ id: course.id, input });
+        const saved = await update.mutateAsync({ id: course.id, input });
+        card.reseed(detailsInit(saved));
         setOk('Details saved.');
       } else {
         const created = await create.mutateAsync(input);
@@ -164,6 +241,7 @@ function DetailsCard({ course, canManage }: { course: YogaCourseDetail | null; c
       <div className="card-head">
         <h3 id={`${uid}-h`}>Details</h3>
       </div>
+      {course && card.stale && <StaleNotice onReload={card.reload} />}
       <Msg err={err} ok={ok} />
       <fieldset disabled={!canManage || busy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
         <div className="yoga-grid">
@@ -240,6 +318,7 @@ function DetailsCard({ course, canManage }: { course: YogaCourseDetail | null; c
           {busy ? 'Saving…' : course ? 'Save details' : 'Create course'}
         </button>
       )}
+      {confirming && <OverwriteConfirm what="details" busy={busy} onConfirm={() => void run()} onClose={() => setConfirming(false)} />}
     </form>
   );
 }
@@ -255,49 +334,61 @@ interface LessonRow {
   status: LessonStatus;
 }
 
+function lessonRows(lessons: YogaLesson[]): LessonRow[] {
+  return lessons.map((l, i) => ({
+    key: i,
+    day: String(l.dayNumber),
+    title: l.title ?? '',
+    provider: l.videoProvider ?? '',
+    ref: l.videoRef ?? '',
+    status: l.status,
+  }));
+}
+
 function LessonsCard({ course, canManage }: { course: YogaCourseDetail; canManage: boolean }) {
   const uid = useId();
   const save = useSaveYogaLessons();
-  const [nextKey, setNextKey] = useState(course.lessons.length);
-  const [rows, setRows] = useState<LessonRow[]>(() =>
-    course.lessons.map((l, i) => ({
-      key: i,
-      day: String(l.dayNumber),
-      title: l.title ?? '',
-      provider: l.videoProvider ?? '',
-      ref: l.videoRef ?? '',
-      status: l.status,
-    })),
-  );
+  const card = useCardState(lessonRows(course.lessons));
+  const rows = card.value;
+  const setRows = card.setValue;
+  const [confirming, setConfirming] = useState(false);
   const [removing, setRemoving] = useState<LessonRow | null>(null);
   const [err, setErr] = useState('');
   const [ok, setOk] = useState('');
 
   const patch = (key: number, p: Partial<LessonRow>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...p } : r)));
-  const dayCounts = new Map<string, number>();
-  rows.forEach((r) => dayCounts.set(r.day.trim(), (dayCounts.get(r.day.trim()) ?? 0) + 1));
+  // Days are compared as numbers, so "07" and "7" are the same day.
+  const dayCounts = new Map<number, number>();
+  rows.forEach((r) => {
+    if (DIGITS.test(r.day.trim())) dayCounts.set(Number(r.day), (dayCounts.get(Number(r.day)) ?? 0) + 1);
+  });
   const rowProblem = (r: LessonRow): string => {
-    const d = Number(r.day);
-    if (!/^\d+$/.test(r.day.trim()) || d < 1) return 'Day must be a whole number, at least 1.';
-    if ((dayCounts.get(r.day.trim()) ?? 0) > 1) return 'Another lesson uses this day.';
+    if (!DIGITS.test(r.day.trim()) || Number(r.day) < 1) return 'Day must be a whole number, at least 1.';
+    if ((dayCounts.get(Number(r.day)) ?? 0) > 1) return 'Another lesson uses this day.';
     if (r.status === 'ready' && (!r.provider.trim() || !r.ref.trim())) return 'A ready lesson needs a video provider and reference.';
     return '';
   };
 
   function add() {
-    const max = rows.reduce((m, r) => Math.max(m, Number(r.day) || 0), 0);
-    setRows((rs) => [...rs, { key: nextKey, day: String(max + 1), title: '', provider: '', ref: '', status: 'coming_soon' }]);
-    setNextKey((k) => k + 1);
+    const max = rows.reduce((m, r) => Math.max(m, DIGITS.test(r.day.trim()) ? Number(r.day) : 0), 0);
+    const key = rows.reduce((m, r) => Math.max(m, r.key), -1) + 1;
+    setRows((rs) => [...rs, { key, day: String(max + 1), title: '', provider: '', ref: '', status: 'coming_soon' }]);
   }
 
-  async function submit(e: React.FormEvent) {
+  function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (card.stale) setConfirming(true);
+    else void run();
+  }
+
+  async function run() {
+    setConfirming(false);
     setErr('');
     setOk('');
-    const bad = rows.find((r) => /^\d+$/.test(r.day.trim()) === false || Number(r.day) < 1);
-    if (bad) return setErr('Every lesson needs a day number of 1 or more.');
+    const bad = rows.find((r) => !DIGITS.test(r.day.trim()) || Number(r.day) < 1);
+    if (bad) return setErr('Every lesson needs a day number of 1 or more, in digits only.');
     try {
-      await save.mutateAsync({
+      const saved = await save.mutateAsync({
         id: course.id,
         lessons: rows.map((r) => ({
           dayNumber: Number(r.day),
@@ -307,7 +398,8 @@ function LessonsCard({ course, canManage }: { course: YogaCourseDetail; canManag
           status: r.status,
         })),
       });
-      setOk(`Saved ${rows.length} lessons.`);
+      card.reseed(lessonRows(saved.lessons));
+      setOk(`Saved ${saved.lessons.length} lessons.`);
     } catch (e2) {
       setErr(yogaError(e2).message);
     }
@@ -330,6 +422,7 @@ function LessonsCard({ course, canManage }: { course: YogaCourseDetail; canManag
           </button>
         )}
       </div>
+      {card.stale && <StaleNotice onReload={card.reload} />}
       <Msg err={err} ok={ok} />
       {rows.length === 0 ? (
         <p className="muted">No lessons yet.</p>
@@ -395,6 +488,7 @@ function LessonsCard({ course, canManage }: { course: YogaCourseDetail; canManag
           </button>
         </div>
       )}
+      {confirming && <OverwriteConfirm what="lessons" busy={save.isPending} onConfirm={() => void run()} onClose={() => setConfirming(false)} />}
       {removing && (
         <ConfirmDialog
           title="Remove this lesson?"
@@ -423,39 +517,51 @@ interface PriceRow {
   active: boolean;
 }
 
+function priceRows(options: YogaPriceOption[]): PriceRow[] {
+  return options.map((o, i) => ({
+    key: i,
+    id: o.id,
+    label: o.label,
+    rupees: paiseToRupees(o.amount),
+    days: String(o.accessDays),
+    active: o.isActive,
+  }));
+}
+
 function PricesCard({ course, canManage }: { course: YogaCourseDetail; canManage: boolean }) {
   const uid = useId();
   const save = useSaveYogaPrices();
-  const [nextKey, setNextKey] = useState(course.priceOptions.length);
-  const [rows, setRows] = useState<PriceRow[]>(() =>
-    course.priceOptions.map((o, i) => ({
-      key: i,
-      id: o.id,
-      label: o.label,
-      rupees: paiseToRupees(o.amount),
-      days: String(o.accessDays),
-      active: o.isActive,
-    })),
-  );
+  const card = useCardState(priceRows(course.priceOptions));
+  const rows = card.value;
+  const setRows = card.setValue;
+  const [confirming, setConfirming] = useState(false);
   const [err, setErr] = useState('');
   const [ok, setOk] = useState('');
   const patch = (key: number, p: Partial<PriceRow>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...p } : r)));
 
-  async function submit(e: React.FormEvent) {
+  function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (card.stale) setConfirming(true);
+    else void run();
+  }
+
+  async function run() {
+    setConfirming(false);
     setErr('');
     setOk('');
     const options = [];
     for (const r of rows) {
       const amount = rupeesToPaise(r.rupees);
-      const days = Number(r.days);
+      const days = DIGITS.test(r.days.trim()) ? Number(r.days) : NaN;
       if (!r.label.trim()) return setErr('Every price option needs a name.');
       if (amount === null || amount < 100) return setErr(`“${r.label}”: enter a price in rupees, at least 1.00, with up to two decimals.`);
       if (!Number.isInteger(days) || days < 1 || days > 3650) return setErr(`“${r.label}”: access must be a whole number of days from 1 to 3650.`);
       options.push({ ...(r.id ? { id: r.id } : {}), label: r.label.trim(), amount, accessDays: days, isActive: r.active });
     }
     try {
-      await save.mutateAsync({ id: course.id, options });
+      const saved = await save.mutateAsync({ id: course.id, options });
+      // Reseed from the response, so rows added here now carry their ids and a second save updates them.
+      card.reseed(priceRows(saved.options));
       setOk('Prices saved.');
     } catch (e2) {
       setErr(yogaError(e2).message);
@@ -474,8 +580,8 @@ function PricesCard({ course, canManage }: { course: YogaCourseDetail; canManage
             type="button"
             className="btn"
             onClick={() => {
-              setRows((rs) => [...rs, { key: nextKey, label: '', rupees: '', days: '30', active: true }]);
-              setNextKey((k) => k + 1);
+              const key = rows.reduce((m, r) => Math.max(m, r.key), -1) + 1;
+              setRows((rs) => [...rs, { key, label: '', rupees: '', days: '30', active: true }]);
             }}
           >
             <Plus size={16} aria-hidden="true" />
@@ -483,6 +589,7 @@ function PricesCard({ course, canManage }: { course: YogaCourseDetail; canManage
           </button>
         )}
       </div>
+      {card.stale && <StaleNotice onReload={card.reload} />}
       <Msg err={err} ok={ok} />
       {rows.length === 0 ? (
         <p className="muted">No price options yet.</p>
@@ -538,6 +645,7 @@ function PricesCard({ course, canManage }: { course: YogaCourseDetail; canManage
           </button>
         </div>
       )}
+      {confirming && <OverwriteConfirm what="prices" busy={save.isPending} onConfirm={() => void run()} onClose={() => setConfirming(false)} />}
     </form>
   );
 }

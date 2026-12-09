@@ -17,7 +17,7 @@ import {
   startChallengeInput,
   verifyInput,
 } from './lib/yoga';
-import { lessonsPutInput, pricesPutInput, accessInput, courseCreateInput, coursePatchInput, grantBase } from './lib/yoga-admin';
+import { lessonsPutInput, pricesPutInput, accessInput, courseCreateInput, coursePatchInput, grantBase, groupActivePrices } from './lib/yoga-admin';
 import { challengeView } from './lib/yoga-challenge';
 import { canComplete, lessonAccess, lessonPayload, toCourseSummary } from './routes/yoga';
 
@@ -371,4 +371,18 @@ test('lessonsPutInput: a ready lesson needs both video fields, coming_soon needs
   assert.equal(lessonsPutInput.safeParse({ lessons: [{ ...ready, videoProvider: 'vimeo' }] }).success, false);
   assert.equal(lessonsPutInput.safeParse({ lessons: [{ ...ready, videoProvider: 'vimeo', videoRef: '123' }] }).success, true);
   assert.equal(lessonsPutInput.safeParse({ lessons: [{ dayNumber: 1, status: 'coming_soon' }] }).success, true);
+});
+
+test('groupActivePrices keeps active options per course in the given order', () => {
+  const m = groupActivePrices([
+    { courseId: 'a', label: 'Month', amount: 199900, accessDays: 30, isActive: true },
+    { courseId: 'a', label: 'Old', amount: 100, accessDays: 30, isActive: false },
+    { courseId: 'a', label: 'Year', amount: 999900, accessDays: 365, isActive: true },
+    { courseId: 'b', label: 'Month', amount: 50000, accessDays: 30, isActive: true },
+  ]);
+  assert.deepEqual(m.get('a'), [
+    { label: 'Month', amount: 199900, accessDays: 30 },
+    { label: 'Year', amount: 999900, accessDays: 365 },
+  ]);
+  assert.equal(m.get('c'), undefined);
 });

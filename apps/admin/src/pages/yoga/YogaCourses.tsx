@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Flower2, Plus } from 'lucide-react';
-import { rupees, useYogaCoursePrices, useYogaCourses, type CourseStatus, type YogaPriceOption } from '../../lib/yoga-api';
+import { rupees, useYogaCourses, yogaError, type CourseStatus } from '../../lib/yoga-api';
 import { useAuth } from '../../lib/auth';
 import { TableCardSkeleton } from '../../components/Skeleton';
 import EmptyState from '../../components/EmptyState';
@@ -15,14 +15,12 @@ export const COURSE_STATUS_LABEL: Record<CourseStatus, string> = {
 };
 const STATUS_BADGE: Record<CourseStatus, string> = { live: 'active', coming_soon: 'draft', hidden: 'archived' };
 
-/** The cheapest active option as a per-month price: amount / access days * 30. */
-function priceText(options: YogaPriceOption[] | undefined): string {
-  if (!options) return '…';
-  const active = options.filter((o) => o.isActive);
-  if (active.length === 0) return 'No active price';
-  const perMonth = Math.min(...active.map((o) => (o.amount / o.accessDays) * 30));
-  const base = `${rupees(Math.round(perMonth))} per month`;
-  return active.length > 1 ? `from ${base} (${active.length} options)` : base;
+/** The row's own active options: "₹1,999 for 30 days", plus "+1 more" when there are several. */
+function priceText(prices: { label: string; amount: number; accessDays: number }[]): string {
+  const first = prices[0];
+  if (!first) return 'No active price';
+  const base = `${rupees(first.amount)} for ${first.accessDays} ${first.accessDays === 1 ? 'day' : 'days'}`;
+  return prices.length > 1 ? `${base} +${prices.length - 1} more` : base;
 }
 
 export default function YogaCourses() {
@@ -30,7 +28,6 @@ export default function YogaCourses() {
   const canManage = role === 'owner' || role === 'manager';
   const { data, isLoading, error, refetch } = useYogaCourses();
   const items = data ?? [];
-  const prices = useYogaCoursePrices(items.map((c) => c.id));
 
   const add = (label: string) =>
     canManage ? (
@@ -58,13 +55,13 @@ export default function YogaCourses() {
       </div>
       {error && (
         <div className="err" role="alert">
-          <span>Courses could not be loaded. {String(error)}</span>
+          <span>Courses could not be loaded. {yogaError(error).message}</span>
           <button type="button" className="btn btn-sm err-action" onClick={() => void refetch()}>
             Try again
           </button>
         </div>
       )}
-      {!canManage && !isLoading && (
+      {role !== null && !canManage && !isLoading && (
         <p className="yoga-note">You can view courses. Owners and managers can change them.</p>
       )}
       {isLoading ? (
@@ -100,7 +97,7 @@ export default function YogaCourses() {
                     {c.readyLessonCount} of {c.lessonCount}
                     {c.lengthDays ? <div className="muted">{c.lengthDays} days planned</div> : null}
                   </td>
-                  <td>{priceText(prices.get(c.id))}</td>
+                  <td>{priceText(c.prices)}</td>
                 </tr>
               ))}
             </tbody>

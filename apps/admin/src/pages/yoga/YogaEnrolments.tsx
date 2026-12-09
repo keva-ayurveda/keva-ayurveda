@@ -176,7 +176,7 @@ function AccessDialog({ kind, enrolment, onClose }: { kind: 'grant' | 'end'; enr
   const [reason, setReason] = useState('');
   const [err, setErr] = useState('');
   const n = Number(days);
-  const daysOk = Number.isInteger(n) && n >= 1 && n <= 3650;
+  const daysOk = /^\d+$/.test(days.trim()) && n >= 1 && n <= 3650;
   const valid = reason.trim().length > 0 && (kind === 'end' || daysOk);
 
   async function confirm() {

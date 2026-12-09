@@ -126,3 +126,23 @@ export const runListQuery = z.object({ q: z.string().trim().max(YOGA_SEARCH_MAX)
 export function grantBase(e: { status: string; startsAt: Date | null; endsAt: Date | null }) {
   return e.status === 'active' ? { startsAt: e.startsAt, endsAt: e.endsAt } : { startsAt: null, endsAt: null };
 }
+
+export interface ListedPrice {
+  label: string;
+  amount: number;
+  accessDays: number;
+}
+
+/** Active options per course for the courses list, in the order given (the query orders by position). */
+export function groupActivePrices(
+  rows: { courseId: string; label: string; amount: number; accessDays: number; isActive: boolean }[],
+): Map<string, ListedPrice[]> {
+  const out = new Map<string, ListedPrice[]>();
+  for (const r of rows) {
+    if (!r.isActive) continue;
+    const list = out.get(r.courseId) ?? [];
+    list.push({ label: r.label, amount: r.amount, accessDays: r.accessDays });
+    out.set(r.courseId, list);
+  }
+  return out;
+}

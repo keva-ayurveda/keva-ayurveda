@@ -12,6 +12,7 @@ import {
   coursePatchInput,
   enrolmentListQuery,
   grantBase,
+  groupActivePrices,
   lessonsPutInput,
   pricesPutInput,
   runListQuery,
@@ -150,8 +151,19 @@ export async function yogaAdminRoutes(app: FastifyInstance) {
       .innerJoin(schema.yogaCategories, eq(schema.yogaCategories.id, c.categoryId))
       .orderBy(asc(schema.yogaCategories.position), asc(c.position), asc(c.title))
       .limit(LIST_LIMIT);
+    // One extra query for every course's active options, grouped here (no per-course query).
+    const prices = rows.length
+      ? groupActivePrices(
+          await db
+            .select({ courseId: po.courseId, label: po.label, amount: po.amount, accessDays: po.accessDays, isActive: po.isActive })
+            .from(po)
+            .where(and(eq(po.isActive, true), inArray(po.courseId, rows.map((r) => r.course.id))))
+            .orderBy(asc(po.position), asc(po.createdAt)),
+        )
+      : new Map();
     return rows.map((r) => ({
       ...r.course,
+      prices: prices.get(r.course.id) ?? [],
       categoryName: r.categoryName,
       lessonCount: r.lessonCount,
       readyLessonCount: r.readyLessonCount,

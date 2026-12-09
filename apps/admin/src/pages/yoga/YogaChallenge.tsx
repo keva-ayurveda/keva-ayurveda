@@ -1,6 +1,6 @@
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { Search, SearchX, ListChecks } from 'lucide-react';
-import { useYogaRunCheckins, useYogaRuns, yogaError, type YogaRun } from '../../lib/yoga-api';
+import { fetchYogaRunCheckins, useYogaRuns, yogaError, type YogaRun, type YogaRunCheckins } from '../../lib/yoga-api';
 import { useAuth } from '../../lib/auth';
 import { TableCardSkeleton } from '../../components/Skeleton';
 import EmptyState from '../../components/EmptyState';
@@ -18,7 +18,27 @@ export default function YogaChallenge() {
   const [q, setQ] = useState('');
   const dq = useDebounced(q.trim(), 300);
   const { data, isLoading, isPlaceholderData, error, refetch } = useYogaRuns(dq);
-  const [viewing, setViewing] = useState<YogaRun | null>(null);
+  // The answers live only in this state: set by the click, cleared on close. Never in a query cache.
+  const [viewing, setViewing] = useState<ViewState | null>(null);
+  const token = useRef(0);
+
+  /** One click, one audited request (also under StrictMode: this is an event handler, not an effect). */
+  function openAnswers(run: YogaRun) {
+    const mine = ++token.current;
+    setViewing({ run, status: 'loading' });
+    fetchYogaRunCheckins(run.id).then(
+      (data) => {
+        if (token.current === mine) setViewing({ run, status: 'ready', data });
+      },
+      (e: unknown) => {
+        if (token.current === mine) setViewing({ run, status: 'error', message: yogaError(e).message });
+      },
+    );
+  }
+  function closeAnswers() {
+    token.current++;
+    setViewing(null);
+  }
   const uid = useId();
   const items = data ?? [];
 
@@ -99,7 +119,7 @@ export default function YogaChallenge() {
                   {canHealth && (
                     <td>
                       <div className="row-actions">
-                        <button type="button" className="btn btn-sm" onClick={() => setViewing(r)}>
+                        <button type="button" className="btn btn-sm" onClick={() => openAnswers(r)}>
                           View answers
                         </button>
                       </div>
@@ -111,11 +131,15 @@ export default function YogaChallenge() {
           </table>
         </div>
       )}
-      {/* Mounted only after the click: the audited request starts here and never earlier. */}
-      {viewing && canHealth && <AnswersDialog run={viewing} onClose={() => setViewing(null)} />}
+      {viewing && canHealth && <AnswersDialog view={viewing} onClose={closeAnswers} />}
     </>
   );
 }
+
+type ViewState =
+  | { run: YogaRun; status: 'loading' }
+  | { run: YogaRun; status: 'error'; message: string }
+  | { run: YogaRun; status: 'ready'; data: YogaRunCheckins };
 
 function show(v: unknown): string {
   if (v === null || v === undefined || v === '') return 'Not given';
@@ -124,8 +148,9 @@ function show(v: unknown): string {
   return String(v);
 }
 
-function AnswersDialog({ run, onClose }: { run: YogaRun; onClose: () => void }) {
-  const { data, isLoading, error } = useYogaRunCheckins(run.id);
+function AnswersDialog({ view, onClose }: { view: ViewState; onClose: () => void }) {
+  const run = view.run;
+  const data = view.status === 'ready' ? view.data : null;
   const quiz = data?.run.quizAnswers;
   const quizRows =
     quiz && typeof quiz === 'object' && !Array.isArray(quiz) ? Object.entries(quiz as Record<string, unknown>) : null;
@@ -135,10 +160,10 @@ function AnswersDialog({ run, onClose }: { run: YogaRun; onClose: () => void }) 
       <p className="yoga-note" role="note">
         Viewing health answers is recorded in the audit log, with your name and the time. Close this window when you are done.
       </p>
-      {isLoading && <p className="muted">Loading…</p>}
-      {error && (
+      {view.status === 'loading' && <p className="muted">Loading…</p>}
+      {view.status === 'error' && (
         <div className="err" role="alert">
-          {yogaError(error).message} Close this window and open it again to retry.
+          {view.message} Close this window and open it again to retry.
         </div>
       )}
       {data && (

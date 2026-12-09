@@ -3,8 +3,7 @@
  * and the TanStack Query hooks the yoga screens use. Every mutation invalidates every yoga query,
  * so a saved lesson list or a granted window is right everywhere without each page knowing.
  */
-import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './api';
 
 // ---------- types ----------
@@ -37,6 +36,8 @@ export interface YogaCourseRow {
   lessonCount: number;
   readyLessonCount: number;
   activePriceCount: number;
+  /** Active price options, in order; amount in paise. */
+  prices: { label: string; amount: number; accessDays: number }[];
 }
 
 export interface YogaLesson {
@@ -58,11 +59,14 @@ export interface YogaPriceOption {
   position: number;
 }
 
-export interface YogaCourseDetail extends Omit<YogaCourseRow, 'categoryName' | 'lessonCount' | 'readyLessonCount' | 'activePriceCount'> {
+export interface YogaCourseDetail extends Omit<YogaCourseRow, 'categoryName' | 'lessonCount' | 'readyLessonCount' | 'activePriceCount' | 'prices'> {
   category: { id: string; slug: string; name: string } | null;
   lessons: (YogaLesson & { id: string })[];
   priceOptions: YogaPriceOption[];
 }
+
+/** What PATCH and POST return: the course row. */
+export type CourseRowOnly = Omit<YogaCourseDetail, 'category' | 'lessons' | 'priceOptions'>;
 
 export interface CourseInput {
   slug: string;
@@ -208,7 +212,6 @@ export const yogaKeys = {
   course: (id: string) => [...ROOT, 'course', id] as const,
   enrolments: (p: { q: string; courseId: string; status: string }) => [...ROOT, 'enrolments', p] as const,
   runs: (q: string) => [...ROOT, 'runs', q] as const,
-  checkins: (id: string) => [...ROOT, 'checkins', id] as const,
 };
 
 // ---------- reads ----------
@@ -235,22 +238,6 @@ export function useYogaCourse(id: string | undefined) {
   });
 }
 
-/** The list route carries no prices, so the list reads each course's detail (a dozen or so rows). */
-export function useYogaCoursePrices(ids: string[]) {
-  const results = useQueries({
-    queries: ids.map((id) => ({
-      queryKey: yogaKeys.course(id),
-      queryFn: () => api.get<YogaCourseDetail>(`/v1/admin/yoga/courses/${id}`),
-    })),
-  });
-  const out = new Map<string, YogaPriceOption[]>();
-  ids.forEach((id, i) => {
-    const d = results[i]?.data;
-    if (d) out.set(id, d.priceOptions);
-  });
-  return out;
-}
-
 export function useYogaEnrolments(p: { q: string; courseId: string; status: string }) {
   return useQuery({
     queryKey: yogaKeys.enrolments(p),
@@ -266,25 +253,12 @@ export function useYogaRuns(q: string) {
 }
 
 /**
- * Health answers. Each call writes an audit row, so: nothing fetches until the component that uses
- * this is mounted (the dialog opens on a click), no refetch, no retry, and the result is dropped
- * the moment the dialog closes (gcTime 0, plus an explicit remove on unmount).
+ * Health answers. Each call writes an audit row, so this is a plain function the click handler calls
+ * once: no query, no cache, no refetch, no retry, nothing shared with the invalidation of the other
+ * yoga queries. The caller keeps the result in its own state and drops it when the dialog closes.
  */
-export function useYogaRunCheckins(runId: string) {
-  const qc = useQueryClient();
-  const key = yogaKeys.checkins(runId);
-  useEffect(() => () => qc.removeQueries({ queryKey: key }), [qc, runId]); // eslint-disable-line react-hooks/exhaustive-deps
-  return useQuery({
-    queryKey: key,
-    queryFn: () => api.get<YogaRunCheckins>(`/v1/admin/yoga/challenge/runs/${runId}/checkins`),
-    gcTime: 0,
-    staleTime: Infinity,
-    retry: false,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-    refetchOnMount: false,
-    refetchInterval: false,
-  });
+export function fetchYogaRunCheckins(runId: string) {
+  return api.get<YogaRunCheckins>(`/v1/admin/yoga/challenge/runs/${runId}/checkins`);
 }
 
 // ---------- writes ----------
@@ -302,12 +276,12 @@ export const useCreateYogaCourse = () =>
 
 export const useUpdateYogaCourse = () =>
   useInvalidating(({ id, input }: { id: string; input: Partial<CourseInput> }) =>
-    api.patch<{ id: string }>(`/v1/admin/yoga/courses/${id}`, input),
+    api.patch<CourseRowOnly>(`/v1/admin/yoga/courses/${id}`, input),
   );
 
 export const useSaveYogaLessons = () =>
   useInvalidating(({ id, lessons }: { id: string; lessons: YogaLesson[] }) =>
-    api.put<unknown>(`/v1/admin/yoga/courses/${id}/lessons`, {
+    api.put<{ lessons: (YogaLesson & { id: string })[] }>(`/v1/admin/yoga/courses/${id}/lessons`, {
       lessons: lessons.map((l) => ({
         dayNumber: l.dayNumber,
         title: l.title,
@@ -326,7 +300,7 @@ export const useSaveYogaPrices = () =>
     }: {
       id: string;
       options: { id?: string; label: string; amount: number; accessDays: number; isActive: boolean }[];
-    }) => api.put<unknown>(`/v1/admin/yoga/courses/${id}/prices`, { options }),
+    }) => api.put<{ options: YogaPriceOption[] }>(`/v1/admin/yoga/courses/${id}/prices`, { options }),
   );
 
 export const useYogaAccess = () =>
