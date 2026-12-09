@@ -38,8 +38,8 @@ export const therapist = {
   ],
 };
 
-/** The challenge page ships in a later task, which sets this to true. Until then the hub shows the text without a link. */
-export const YOGA_CHALLENGE_LIVE = false;
+/** The challenge pages exist (Task 11). Set to false to hide the hub's links to them. */
+export const YOGA_CHALLENGE_LIVE = true;
 
 export const challengeTeaser = {
   eyebrow: "Free, no payment",

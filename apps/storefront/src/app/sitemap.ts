@@ -25,7 +25,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       ? [
           { url: `${base}${site.yogaPath}` },
           { url: `${base}${site.yogaPath}/courses` },
-          // /yoga/challenge is added by the challenge page task.
+          { url: `${base}${site.yogaPath}/challenge` },
           ...yoga.map((c) => ({ url: `${base}${site.yogaPath}/courses/${c.slug}`, lastModified: c.updatedAt })),
         ]
       : []),
