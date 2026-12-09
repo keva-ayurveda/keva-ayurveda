@@ -22,7 +22,9 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function YogaCoursesPage() {
   if (!(await getYogaEnabled())) notFound();
   const catalog = await getYogaCatalog();
-  const categories = catalog?.categories ?? [];
+  // Null means the API itself says the module is off; an outage throws (see lib/yoga.ts) and keeps the last good page.
+  if (!catalog) notFound();
+  const categories = catalog.categories;
 
   return (
     <Container className="pb-16 pt-8 sm:pb-24 sm:pt-12">
@@ -43,7 +45,7 @@ export default async function YogaCoursesPage() {
           <CourseSearch categories={categories} />
         ) : (
           <p className="rounded-3xl border border-forest-900/10 bg-white/75 p-8 text-center text-ink-soft">
-            The courses could not be loaded just now. Please try again in a few minutes.
+            No courses are listed yet.
           </p>
         )}
       </div>

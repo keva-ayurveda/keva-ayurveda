@@ -6,12 +6,12 @@
 
 export const yogaHub = {
   eyebrow: "Yoga therapy",
-  title: "Clinical yoga therapy, guided at home",
+  title: "Yoga therapy courses you can follow at home",
   intro:
-    "Yoga therapy for pregnancy, pain, hormones and everyday health, taught step by step by a hospital-trained therapist, with a beginner version of every pose.",
+    "Yoga therapy for pregnancy, pain, hormones and everyday health, taught by a hospital-trained therapist, one lesson a day.",
   metaTitle: "Yoga therapy courses",
   metaDescription:
-    "Guided yoga therapy courses you follow at home: back and spine care, women's health, stress and breath, weight, detox, rehab and more. Start with the free 21-day challenge.",
+    "Guided yoga therapy courses you can follow at home, one lesson a day, taught by a hospital-trained yoga therapist.",
 };
 
 export const yogaCourses = {
@@ -19,24 +19,27 @@ export const yogaCourses = {
   intro: "Choose a programme by the health concern you want to work on. Courses marked “Coming soon” are not open for enrolment yet.",
   metaTitle: "Yoga therapy course catalogue",
   metaDescription:
-    "Browse every yoga therapy course by concern: spine and joint care, women's health, weight, stress and breath, gut health, neurological health, athletic yoga, post-surgery rehab and elderly yoga.",
+    "Browse the yoga therapy courses by health concern, with the length and price of each course.",
 };
 
 export const therapist = {
   name: "Arpitha Kadubi",
   role: "Yoga therapist and nutritionist",
   summary:
-    "Arpitha spent 7.5 years at Narayana Health, building a yoga therapy service inside a hospital and working alongside doctors. Her courses bring that clinical approach to your home.",
+    "Arpitha spent 7.5 years at Narayana Health, building a yoga therapy service inside a hospital and working alongside doctors. Her courses bring that experience to your home.",
   facts: [
     "7.5 years at Narayana Health",
-    "Taught yoga therapy to BNYS intern doctors",
+    "Trained BNYS intern doctors",
     "Certified nutritionist",
-    "500-hour registered yoga teacher, prenatal certified",
+    "500-hour RYT, prenatal certified",
     "Registered with Yoga Australia",
-    "Has worked with more than 5,000 patients",
-    "Co-author of Janani, a pregnancy and postnatal wellness journal",
+    "5,000+ patients",
+    "Co-author of Janani, a pregnancy journal",
   ],
 };
+
+/** The challenge page ships in a later task, which sets this to true. Until then the hub shows the text without a link. */
+export const YOGA_CHALLENGE_LIVE = false;
 
 export const challengeTeaser = {
   eyebrow: "Free, no payment",
@@ -47,34 +50,29 @@ export const challengeTeaser = {
 };
 
 export const howItWorks = [
-  { title: "Share your health history", text: "We check it before you start, so the practice suits your body." },
-  { title: "Practise daily at home", text: "Short guided sessions, with a beginner version of every pose." },
-  { title: "Send a video for feedback", text: "Your therapist looks at your posture and corrects it personally." },
+  { title: "Choose a course", text: "Browse by health concern and pick the course that fits." },
+  { title: "Enrol", text: "Pay once for the access period shown on the course page." },
+  { title: "Follow one lesson a day", text: "Each day's lesson opens in turn; poses are shown with a beginner version." },
+  { title: "Track your progress", text: "Mark each day complete and see how far you have come." },
 ];
 
 export const safety = [
-  "We check your medical history before you begin.",
-  "Every pose has a safe, beginner version.",
-  "We tell you when to stop and speak to your doctor.",
-  "Pregnancy practice starts from the first trimester, with your doctor's go-ahead.",
+  "Check with your doctor before starting, especially during pregnancy or if you have a medical condition, and stop if anything hurts.",
+  "Poses are shown with a beginner version.",
 ];
 
 export const yogaFaqs: { q: string; a: string }[] = [
   {
     q: "Is it safe in my first trimester?",
-    a: "Yes, with your doctor's go-ahead. If you have had bleeding or miscarriages, check with your doctor first.",
+    a: "Only with your doctor's go-ahead. If you have had bleeding or miscarriages, check with your doctor first.",
   },
   {
     q: "I've never done yoga. Can I do this?",
-    a: "Yes. Every session is beginner-friendly, with a simpler version of each pose.",
+    a: "The courses are made for beginners, and poses are shown with a beginner version.",
   },
   {
     q: "What if I have high blood pressure, gestational diabetes or a low-lying placenta?",
-    a: "Tell us in your health form and we will adapt your practice or advise you to check with your doctor.",
-  },
-  {
-    q: "Will yoga help me have a normal delivery?",
-    a: "It prepares your body and can improve your chances, but the final decision is a medical one.",
+    a: "Check with your doctor before you start, and follow their advice.",
   },
   {
     q: "What do I need?",
@@ -83,13 +81,5 @@ export const yogaFaqs: { q: string; a: string }[] = [
   {
     q: "Is it only for pregnancy?",
     a: "No. There are courses for back pain, women's health, weight, sleep and stress, gut health and more.",
-  },
-  {
-    q: "Can I continue after delivery?",
-    a: "Yes, with a post-natal recovery course.",
-  },
-  {
-    q: "I'm in Australia. Can I join?",
-    a: "Yes. Everything is online, so you can join from India or Australia.",
   },
 ];

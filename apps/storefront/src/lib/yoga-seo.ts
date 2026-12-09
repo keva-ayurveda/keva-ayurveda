@@ -11,7 +11,7 @@ export function courseDescription(course: Pick<YogaCourse, "title" | "subtitle" 
   return `${what}. ${kind} from ${siteName}.`;
 }
 
-/** schema.org Course; offers (price in rupees, from the API's paise) only when there are active price options. */
+/** schema.org Course; offers (price in rupees, from the API's paise) only when the course is enrollable and has active price options. */
 export function courseJsonLd(course: YogaCourse, site: { name: string; url: string }, description: string) {
   const url = `${origin(site.url)}/yoga/courses/${course.slug}`;
   return {
@@ -22,7 +22,7 @@ export function courseJsonLd(course: YogaCourse, site: { name: string; url: stri
     url,
     provider: { "@type": "Organization", name: site.name, url: origin(site.url) },
     ...(course.lengthDays ? { timeRequired: `P${course.lengthDays}D` } : {}),
-    ...(course.priceOptions.length
+    ...(course.enrollable && course.status !== "coming_soon" && course.priceOptions.length
       ? {
           offers: course.priceOptions.map((o) => ({
             "@type": "Offer",

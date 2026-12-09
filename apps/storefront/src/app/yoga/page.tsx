@@ -6,7 +6,7 @@ import { JsonLd } from "@/components/store/catalog/product-notes";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Container } from "@/components/ui/container";
 import { CtaLink } from "@/components/ui/cta-link";
-import { challengeTeaser, howItWorks, safety, therapist, yogaFaqs, yogaHub } from "@/content/yoga";
+import { YOGA_CHALLENGE_LIVE, challengeTeaser, howItWorks, safety, therapist, yogaFaqs, yogaHub } from "@/content/yoga";
 import { site } from "@/content/site";
 import { serializeJsonLd } from "@/lib/blog-seo";
 import { getYogaCatalog, getYogaEnabled } from "@/lib/yoga";
@@ -36,7 +36,8 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function YogaHubPage() {
   if (!(await getYogaEnabled())) notFound();
   const catalog = await getYogaCatalog();
-  const categories = catalog?.categories ?? [];
+  if (!catalog) notFound();
+  const categories = catalog.categories;
 
   return (
     <>
@@ -51,9 +52,11 @@ export default async function YogaHubPage() {
           <p className="mt-6 max-w-2xl text-lg leading-relaxed text-ink-soft">{yogaHub.intro}</p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
             <CtaLink href={`${site.yogaPath}/courses`}>Browse all courses</CtaLink>
-            <CtaLink href={`${site.yogaPath}/challenge`} variant="outline">
-              Try the free 21-day challenge
-            </CtaLink>
+            {YOGA_CHALLENGE_LIVE && (
+              <CtaLink href={`${site.yogaPath}/challenge`} variant="outline">
+                Try the free 21-day challenge
+              </CtaLink>
+            )}
           </div>
         </Container>
       </section>
@@ -116,7 +119,7 @@ export default async function YogaHubPage() {
             </h2>
             <p className="mt-4 max-w-2xl text-base leading-relaxed text-ink-soft sm:text-lg">{challengeTeaser.body}</p>
             <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
-              <CtaLink href={`${site.yogaPath}/challenge`}>{challengeTeaser.cta}</CtaLink>
+              {YOGA_CHALLENGE_LIVE && <CtaLink href={`${site.yogaPath}/challenge`}>{challengeTeaser.cta}</CtaLink>}
               <p className="text-sm text-ink-soft">{challengeTeaser.note}</p>
             </div>
           </div>
@@ -128,7 +131,7 @@ export default async function YogaHubPage() {
           <h2 id="how-title" className="font-display text-3xl font-semibold text-forest-900 sm:text-4xl">
             How it works
           </h2>
-          <ol className="mt-8 grid gap-5 md:grid-cols-3">
+          <ol className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {howItWorks.map((step, i) => (
               <li key={step.title} className="rounded-3xl border border-forest-900/10 bg-white/75 p-6 shadow-soft">
                 <span aria-hidden className="font-display text-3xl font-semibold text-gold-700">
@@ -149,7 +152,7 @@ export default async function YogaHubPage() {
         <Container className="max-w-4xl">
           <h2 id="safety-title" className="flex items-center gap-3 font-display text-3xl font-semibold text-forest-900 sm:text-4xl">
             <ShieldCheck aria-hidden className="size-8 shrink-0 text-gold-700" strokeWidth={1.5} />
-            Safe, every step
+            Before you start
           </h2>
           <ul className="mt-6 space-y-3 text-base leading-relaxed text-forest-900 sm:text-lg">
             {safety.map((s) => (

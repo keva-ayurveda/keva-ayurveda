@@ -40,7 +40,7 @@ export function CourseCard({ course, className }: { course: YogaCourseSummary; c
             Coming soon
           </Badge>
         ) : (
-          <PriceTag price={course.priceFrom} />
+          <PriceTag price={course.enrollable ? course.priceFrom : null} />
         )}
       </div>
     </article>

@@ -36,6 +36,13 @@ test("Course structured data has offers in rupees", () => {
   assert.equal((ld.offers as { price: string }[])[0]!.price, "1999.00");
 });
 
+test("Course structured data leaves out offers when the course is not enrollable or coming soon", () => {
+  const a = courseJsonLd({ ...course, enrollable: false }, { name: "S", url: "https://x.test" }, "d");
+  assert.equal("offers" in a, false);
+  const b = courseJsonLd({ ...course, status: "coming_soon" }, { name: "S", url: "https://x.test" }, "d");
+  assert.equal("offers" in b, false);
+});
+
 test("Course structured data leaves out offers without price options", () => {
   const ld = courseJsonLd({ ...course, priceOptions: [] }, { name: "S", url: "https://x.test" }, "d");
   assert.equal("offers" in ld, false);

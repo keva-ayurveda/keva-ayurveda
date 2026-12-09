@@ -79,7 +79,7 @@ export default async function YogaCoursePage({ params }: PageProps<"/yoga/course
             {course.description && <p className="mt-6 text-lg leading-relaxed text-forest-900/90">{course.description}</p>}
           </header>
 
-          {!soon && course.priceOptions.length > 0 && (
+          {course.enrollable && course.priceOptions.length > 0 && (
             <section aria-labelledby="prices-title" className="mt-12">
               <h2 id="prices-title" className="font-display text-2xl font-semibold text-forest-900 sm:text-3xl">
                 Price options

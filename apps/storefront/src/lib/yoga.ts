@@ -18,10 +18,17 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL?.trim() ?? "";
 /** The feature key declared in packages/core/src/feature-flags.ts. */
 const FLAG = "yoga_courses";
 
-/** Flag read: client reuse 30 s, refresh after 60 s, dropped after 5 min without visits. */
+/**
+ * Flag read: client reuse 30 s, refresh after 60 s, dropped after 5 min without visits.
+ * Keep `expire` at 300 or more: below that the root layout (which reads this) turns dynamic and the build fails.
+ * Not yet verified against a live API: after the `yoga_courses` flag is flipped, redeploy the storefront or
+ * purge cache tag `yoga` (POST /api/revalidate with tags ["yoga"]) to be sure the change shows.
+ */
 const FLAG_CACHE_LIFE = { stale: 30, revalidate: 60, expire: 300 } as const;
 /** Catalogue reads: client reuse 5 min, refresh after 10 min, dropped after a day without visits. */
 const YOGA_CACHE_LIFE = { stale: 300, revalidate: 600, expire: 86400 } as const;
+
+const FLAG_TIMEOUT_MS = 2000;
 
 export const yogaCourseTag = (slug: string) => `yoga:${slug}`;
 
@@ -39,7 +46,9 @@ async function fetchFlag(): Promise<boolean> {
 export async function getYogaEnabled(): Promise<boolean> {
   if (!API_URL) return false;
   try {
-    return await fetchFlag();
+    // A slow API must not stall every page (the root layout waits for this): give up after 2 s.
+    const timeout = new Promise<boolean>((resolve) => setTimeout(() => resolve(false), FLAG_TIMEOUT_MS));
+    return await Promise.race([fetchFlag(), timeout]);
   } catch (err) {
     console.error("[yoga] feature flag read failed", err);
     return false;
@@ -58,15 +67,13 @@ async function fetchCatalog(): Promise<YogaCatalog | null> {
   }
 }
 
-/** Categories with their courses; null when the module is off, there is no API, or it cannot be reached. */
+/**
+ * Categories with their courses; null when the module is off or there is no API.
+ * Throws when the API cannot be reached, so an outage never becomes a static 200 page (the previous good page is kept).
+ */
 export async function getYogaCatalog(): Promise<YogaCatalog | null> {
   if (!API_URL) return null;
-  try {
-    return await fetchCatalog();
-  } catch (err) {
-    console.error("[yoga] catalogue failed", err);
-    return null;
-  }
+  return fetchCatalog();
 }
 
 /** Placeholder for generateStaticParams: Cache Components refuses an empty list; the page turns it into a 404. */
