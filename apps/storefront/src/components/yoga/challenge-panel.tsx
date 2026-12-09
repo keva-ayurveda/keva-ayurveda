@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import type { YogaChallengeLevel, YogaQuizAnswers } from "@store/storefront-kit";
+import type { YogaChallengeLevel } from "@store/storefront-kit";
 import { useAuth } from "@store/storefront-kit/react";
 import {
   challengeJoin as join,
@@ -12,6 +12,7 @@ import {
 import { site } from "@/content/site";
 import { LOGIN_PATH } from "@/lib/auth";
 import { storeApi } from "@/lib/store";
+import { PregnancyNote } from "@/components/yoga/pregnancy-note";
 import { ChallengeCalendar } from "@/components/yoga/challenge-calendar";
 import { LevelPicker } from "@/components/yoga/level-picker";
 import { LevelQuiz } from "@/components/yoga/level-quiz";
@@ -34,7 +35,6 @@ export function ChallengePanel() {
   const { load, set, retry } = useChallengeView();
   const [suggested, setSuggested] = useState<YogaChallengeLevel | null>(null);
   const [quizKey, setQuizKey] = useState(0);
-  const [answers, setAnswers] = useState<YogaQuizAnswers | null>(null);
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState(false);
   const [restartOpen, setRestartOpen] = useState(false);
@@ -42,15 +42,20 @@ export function ChallengePanel() {
 
   if (!ready || (signedIn && load.state === "loading")) {
     return (
-      <div aria-hidden className="space-y-4">
-        <div className="h-40 w-full rounded-3xl bg-forest-900/10 motion-safe:animate-pulse" />
+      <div className="space-y-4">
+        <p role="status" className="sr-only">{join.loading}</p>
+        <div aria-hidden className="h-40 w-full rounded-3xl bg-forest-900/10 motion-safe:animate-pulse" />
       </div>
     );
   }
 
-  const onQuiz = (level: YogaChallengeLevel, a: YogaQuizAnswers) => {
+  // Only the suggested level is kept; the answers stay inside the quiz and are never sent when joining.
+  const onQuiz = (level: YogaChallengeLevel) => {
     setSuggested(level);
-    setAnswers(a);
+    setQuizKey((k) => k + 1);
+  };
+  const onQuizChange = () => {
+    setSuggested(null);
     setQuizKey((k) => k + 1);
   };
 
@@ -59,10 +64,8 @@ export function ChallengePanel() {
     setStarting(true);
     setStartError(false);
     try {
-      // Quiz answers go in the request body (never a URL) and are dropped from state once sent.
-      const view = await storeApi.yoga.startChallenge(level, accessToken, answers ?? undefined);
+      const view = await storeApi.yoga.startChallenge(level, accessToken);
       set(view);
-      setAnswers(null);
       setSuggested(null);
       setChoosing(false);
     } catch {
@@ -79,6 +82,7 @@ export function ChallengePanel() {
           <h2 className="font-display text-2xl font-semibold text-forest-900">{join.signedOutTitle}</h2>
           <p className="mt-2 text-[15px] text-ink-soft">{join.signedOutBody}</p>
           <p className="mt-2 text-[15px] text-ink-soft">{join.quizNotCarried}</p>
+          <PregnancyNote />
           <p className="mt-4">
             <Link className={primaryLink} href={`${LOGIN_PATH}?next=${encodeURIComponent(CHALLENGE_PATH)}`}>
               {join.join}
@@ -86,7 +90,7 @@ export function ChallengePanel() {
           </p>
         </div>
         <div className="rounded-3xl border border-forest-900/10 bg-white/75 p-6 shadow-soft">
-          <LevelQuiz onResult={onQuiz} />
+          <LevelQuiz onResult={onQuiz} onAnswerChange={onQuizChange} />
         </div>
       </div>
     );
@@ -109,6 +113,7 @@ export function ChallengePanel() {
     return (
       <div className="space-y-8">
         <div className="rounded-3xl border border-forest-900/10 bg-white/75 p-6 shadow-soft">
+          <PregnancyNote />
           <LevelPicker
             key={quizKey}
             suggested={suggested}
@@ -119,7 +124,7 @@ export function ChallengePanel() {
           />
         </div>
         <div className="rounded-3xl border border-forest-900/10 bg-white/75 p-6 shadow-soft">
-          <LevelQuiz onResult={onQuiz} />
+          <LevelQuiz onResult={onQuiz} onAnswerChange={onQuizChange} />
         </div>
       </div>
     );
@@ -152,7 +157,7 @@ export function ChallengePanel() {
         </div>
       </div>
       <Dialog open={restartOpen} onOpenChange={setRestartOpen}>
-        <DialogContent>
+        <DialogContent showCloseButton={false}>
           <DialogHeader>
             <DialogTitle>{part.restartTitle}</DialogTitle>
             <DialogDescription>{part.restartBody}</DialogDescription>

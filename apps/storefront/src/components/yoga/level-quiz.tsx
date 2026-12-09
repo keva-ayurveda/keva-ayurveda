@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { YogaChallengeLevel, YogaQuizAnswers } from "@store/storefront-kit";
+import type { YogaChallengeLevel } from "@store/storefront-kit";
 import { challengeLevels, challengeQuiz, challengeQuizCopy as copy } from "@/content/yoga-challenge";
 import { storeApi } from "@/lib/store";
 import { ChoiceGroup } from "@/components/yoga/choice-group";
@@ -11,11 +11,11 @@ const primaryButton =
 
 /**
  * The five-question quiz. Answers are health data: they live only in this component's state, go to the API in the
- * request body of POST /v1/yoga/challenge/recommend (which needs no sign-in and stores nothing), and are handed to
- * `onResult` for the parent to send with "start" if the visitor is signed in. Never in a URL, storage, log or event.
+ * request body of POST /v1/yoga/challenge/recommend (which needs no sign-in and stores nothing), and go nowhere else:
+ * only the suggested level is handed to the parent. Never in a URL, storage, log or event.
  * The form carries `ph-no-capture` (see tracker-form.tsx for what PostHog does on this site today).
  */
-export function LevelQuiz({ onResult }: { onResult: (level: YogaChallengeLevel, answers: YogaQuizAnswers) => void }) {
+export function LevelQuiz({ onResult, onAnswerChange }: { onResult: (level: YogaChallengeLevel) => void; onAnswerChange: () => void }) {
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
@@ -31,7 +31,7 @@ export function LevelQuiz({ onResult }: { onResult: (level: YogaChallengeLevel, 
     try {
       const { level } = await storeApi.yoga.recommendLevel(answers);
       setDone(level);
-      onResult(level, answers);
+      onResult(level);
     } catch {
       // Deliberately nothing logged: the request held health answers.
       setError(true);
@@ -43,7 +43,7 @@ export function LevelQuiz({ onResult }: { onResult: (level: YogaChallengeLevel, 
   const name = done ? challengeLevels.find((l) => l.id === done)?.name : null;
 
   return (
-    <form onSubmit={submit} className="ph-no-capture space-y-6" aria-labelledby="quiz-title" data-ph-no-capture>
+    <form onSubmit={submit} className="ph-no-capture space-y-6" aria-labelledby="quiz-title">
       <div>
         <h3 id="quiz-title" className="font-display text-2xl font-semibold text-forest-900">
           {copy.title}
@@ -58,6 +58,7 @@ export function LevelQuiz({ onResult }: { onResult: (level: YogaChallengeLevel, 
           value={answers[q.id] ?? null}
           onChange={(i) => {
             setAnswers((a) => ({ ...a, [q.id]: i }));
+            if (done) onAnswerChange();
             setDone(null);
           }}
           columns

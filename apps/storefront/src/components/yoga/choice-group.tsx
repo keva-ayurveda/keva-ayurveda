@@ -3,8 +3,7 @@ import { cn } from "@/lib/cn";
 
 /**
  * A group of radio buttons in a real fieldset with a legend. Each choice is a 44px-high labelled row, so the
- * choice is always in words (never colour alone). Controlled: `value` is the chosen index or null. The `data-ph-no-capture`
- * on each input is for the health-data forms (see the notes in tracker-form.tsx).
+ * choice is always in words (never colour alone). Controlled: `value` is the chosen index or null.
  */
 export function ChoiceGroup({
   legend,
@@ -36,7 +35,6 @@ export function ChoiceGroup({
               name={name}
               checked={value === i}
               onChange={() => onChange(i)}
-              data-ph-no-capture
               className="size-5 shrink-0 cursor-pointer accent-forest-900"
             />
             <span>{label}</span>

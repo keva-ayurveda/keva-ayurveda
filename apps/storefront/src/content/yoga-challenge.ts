@@ -63,7 +63,7 @@ export const challengeTalks: string[] = [
   "Mind-body unity: how thoughts affect tissue",
   "Building your post-challenge practice",
   "Gratitude and the wisdom of the body",
-  "Day 21: You have changed. Here is the proof.",
+  "Day 21: Looking back on your 21 days",
 ];
 
 export const challengePoses: { sanskrit: string; english: string }[] = [
@@ -90,6 +90,9 @@ export const challengePage = {
   intro:
     "One short talk and one guided practice a day for 21 days, at the level that suits you. It is free, and there is nothing to buy or send.",
   notAdvice: "General guidance, not medical advice.",
+  pregnancy: "This challenge is a general practice and is not adapted for pregnancy. If you are pregnant, speak to your doctor first.",
+  pregnancyLink: "See the women's health courses",
+  pregnancyLinkHash: "category-womens-health",
   doctor: "Check with your doctor before starting if you are pregnant or have a medical condition, and stop if anything hurts.",
   levelsTitle: "Four levels",
   levelsIntro: "Each level is a different length and intensity of practice. You can pick one, or answer five questions to get a suggestion.",
@@ -143,11 +146,11 @@ export const challengeParticipant = {
   days: {
     completed: "completed",
     today: "today",
-    skipped: "not checked in",
+    skipped: "no check-in",
     upcoming: "coming up",
   } as Record<string, string>,
   dayLabel: (n: number, state: string) => `Day ${n}, ${state}`,
-  legend: "Each day is marked in words as well as by its look: completed, today, not checked in, or coming up.",
+  legend: "Each day is described in words for screen readers, and shown by its look: a tick for completed, a ring for today, a dashed outline for no check-in.",
   restart: "Restart",
   restartTitle: "Restart the challenge?",
   restartBody:
@@ -195,6 +198,8 @@ export const challengeTracker = {
   update: "Update today's check-in",
   saving: "Saving…",
   saved: (n: number) => `Day ${n} saved`,
+  savedAs: (n: number) => `Saved as day ${n}`,
+  goToDay: (n: number) => `Go to day ${n}`,
   alreadyDone: "You have checked in today. You can send an update, which replaces the earlier check-in.",
   needAll: "Choose a mood and an energy level, and enter water and sleep.",
   errors: {

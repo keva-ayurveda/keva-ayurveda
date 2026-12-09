@@ -13,6 +13,7 @@ import {
 } from "@/content/yoga-challenge";
 import { site } from "@/content/site";
 import { LOGIN_PATH } from "@/lib/auth";
+import { PregnancyNote } from "@/components/yoga/pregnancy-note";
 import { TrackerForm } from "@/components/yoga/tracker-form";
 import { useChallengeView } from "@/components/yoga/use-challenge-view";
 import { VideoPlaceholder } from "@/components/yoga/video-placeholder";
@@ -32,7 +33,12 @@ export function DailySession({ day }: { day: number }) {
   const [saved, setSaved] = useState(false);
 
   if (!ready || (signedIn && load.state === "loading")) {
-    return <div aria-hidden className="h-48 w-full rounded-3xl bg-forest-900/10 motion-safe:animate-pulse" />;
+    return (
+      <div>
+        <p role="status" className="sr-only">{join.loading}</p>
+        <div aria-hidden className="h-48 w-full rounded-3xl bg-forest-900/10 motion-safe:animate-pulse" />
+      </div>
+    );
   }
   if (!signedIn) {
     return (
@@ -101,7 +107,10 @@ export function DailySession({ day }: { day: number }) {
         <h2 id="step-practice" className="font-display text-2xl font-semibold text-forest-900">
           {copy.steps.practice}
         </h2>
-        <p className="mb-4 mt-2 text-[15px] text-ink-soft">{copy.practiceIntro}</p>
+        <p className="mt-2 text-[15px] text-ink-soft">{copy.practiceIntro}</p>
+        <div className="mb-4">
+          <PregnancyNote />
+        </div>
         <VideoPlaceholder />
         <ul className="mt-5 grid gap-2 sm:grid-cols-2">
           {challengePoses.map((p) => (

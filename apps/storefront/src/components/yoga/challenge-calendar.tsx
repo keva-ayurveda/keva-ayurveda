@@ -21,6 +21,7 @@ export function ChallengeCalendar({ calendar }: { calendar: YogaChallengeView["c
           <li key={dayNumber}>
             <Link
               href={`${site.yogaPath}/challenge/day/${dayNumber}`}
+              aria-current={state === "today" ? "date" : undefined}
               className={cn(
                 "flex min-h-11 flex-col items-center justify-center rounded-2xl border px-1 py-1 text-sm font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest-900 motion-reduce:transition-none",
                 stateStyle[state] ?? stateStyle.upcoming,
@@ -31,7 +32,7 @@ export function ChallengeCalendar({ calendar }: { calendar: YogaChallengeView["c
                 {state === "completed" && <Check className="size-3.5" strokeWidth={2.5} />}
               </span>
               <span aria-hidden className="text-[10px] font-medium leading-tight">
-                {state === "today" ? "Today" : state === "skipped" ? "No check-in" : ""}
+                {state === "today" ? "Today" : state === "skipped" ? "–" : ""}
               </span>
               <span className="sr-only">{copy.dayLabel(dayNumber, copy.days[state] ?? state)}</span>
             </Link>
