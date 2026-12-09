@@ -1,6 +1,6 @@
 # Yoga on kevaayurveda.com: courses and 21-day challenge (version 1)
 
-Status: design, awaiting approval. Plan IDs: WEB-09, DEC-19, GAP-14 (Keva Platform Plan, 01 §9.7).
+Status: built on branch `feature/yoga`, local and unpushed; runtime checks pending (see `YOGA.md`). Plan IDs: WEB-09, DEC-19, GAP-14 (Keva Platform Plan, 01 §9.7).
 This goes beyond WEB-09 as written there (content pages plus an enquiry type) and should be recorded in the
 plan as a change request.
 
