@@ -114,6 +114,11 @@ export const accessInput = z.discriminatedUnion('action', [
   z.object({ action: z.literal('end'), reason: text(REASON_MAX).min(1) }).strict(),
 ]);
 
+/** Ending access only makes sense for an enrolment that has started; an unpaid `pending` one has nothing to end. */
+export function canEndAccess(e: { status: string }): boolean {
+  return e.status !== 'pending';
+}
+
 export const enrolmentListQuery = z.object({
   q: z.string().trim().max(YOGA_SEARCH_MAX).optional(),
   courseId: z.string().uuid().optional(),

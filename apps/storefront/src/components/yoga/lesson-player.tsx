@@ -166,11 +166,6 @@ function Lesson({ slug, day }: { slug: string; day: number }) {
           <Link className={linkClass} href={back}>
             {fail === "ended" ? yogaLearn.renew : fail === "not_enrolled" ? L.enrolLink : L.back}
           </Link>
-          {(fail === "ended" || fail === "not_enrolled") && (
-            <Link className={linkClass} href={back}>
-              {L.back}
-            </Link>
-          )}
         </p>
       </div>
     );

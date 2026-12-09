@@ -95,6 +95,8 @@ export const yogaLearn = {
   confirming: "Confirming your payment…",
   stillConfirming: "We are confirming your payment. This page will update when your payment is confirmed. You can also refresh in a minute.",
   stillConfirmingStopped: "We are still confirming your payment. Please refresh this page in a few minutes.",
+  checkingPayment: "Checking whether a payment went through…",
+  noPaymentFound: "No payment was found. You can try again.",
   paidLoading: "Payment confirmed. Loading your course…",
   paidFailed: "We could not confirm this payment. If money was taken, it will be matched or returned; please contact us with your payment reference.",
   paymentRef: (id: string) => `Payment reference: ${id}`,
@@ -103,9 +105,7 @@ export const yogaLearn = {
     generic: "We could not start your enrolment. You have not been charged. Please try again.",
     not_enrollable: "This course cannot be bought right now.",
     prepaid_unavailable: "Online payment is not available right now. You have not been charged. Please try again later.",
-    amount_mismatch: "We could not match your payment to this course. If money was taken, it will be refunded; please contact us.",
-    payment_not_captured: "Your payment has not been completed, so you have not been enrolled. If money was taken, it will be returned.",
-    invalid_signature: "We could not confirm your payment. If money was taken, please contact us and we will sort it out.",
+    windowFailed: "We could not open the payment window. You have not been charged. Please try again.",
     gateway: "Online payment is not working right now. You have not been charged. Please try again in a few minutes.",
   },
   progress: {
@@ -119,6 +119,7 @@ export const yogaLearn = {
     open: "Ready to watch",
     opensAt: (when: string) => `Opens at ${when}`,
     loadFailed: "We could not load your progress.",
+    stillFailing: "It is still not loading. Please try again in a moment.",
   },
   lesson: {
     back: "Back to the course",

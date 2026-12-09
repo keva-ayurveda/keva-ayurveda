@@ -14,6 +14,8 @@ import { formatYogaPrice } from "@/lib/yoga-format";
 import { apiStatus, enrolErrorText, isFinalVerifyFailure } from "@/lib/yoga-learn";
 
 const FAST_POLL = { every: 3000, forMs: 60_000 };
+/** Gaps (ms) between re-reads after the window is closed: at about 5 s, 15 s and 30 s. */
+const DISMISS_CHECKS = [5000, 10_000, 15_000];
 const SLOW_POLL = { every: 15_000, forMs: 600_000 };
 
 const buttonClass =
@@ -24,7 +26,7 @@ const buttonClass =
  * confirming / slow / slowStopped / confirmed / paidFailed: after it. The pay buttons stay disabled for the
  * rest of this page view, so a second payment cannot be started from here.
  */
-type Phase = "idle" | "working" | "confirming" | "slow" | "slowStopped" | "confirmed" | "paidFailed" | "soon";
+type Phase = "idle" | "working" | "checking" | "confirming" | "slow" | "slowStopped" | "confirmed" | "paidFailed" | "soon";
 const isBusy = (p: Phase) => p !== "idle" && p !== "soon";
 
 /**
@@ -52,6 +54,7 @@ export function EnrolButton({
   const pathname = usePathname();
   const [phase, setPhaseState] = useState<Phase>("idle");
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [reference, setReference] = useState<string | null>(null);
   const lastOption = useRef<string | null>(null);
   const busy = useRef(false);
@@ -151,6 +154,7 @@ export function EnrolButton({
       busy.current = true;
       lastOption.current = priceOptionId;
       setError(null);
+      setNotice(null);
       setPhase("working");
       try {
         let order;
@@ -166,21 +170,45 @@ export function EnrolButton({
           setPhase("idle");
           return;
         }
-        const outcome = await openRazorpay({
-          keyId: order.keyId,
-          orderId: order.razorpayOrderId,
-          amount: order.amount,
-          currency: order.currency,
-          name: site.name,
-          description: order.courseTitle,
-          themeColor: "#3c6b22",
-        });
+        let outcome;
+        try {
+          outcome = await openRazorpay({
+            keyId: order.keyId,
+            orderId: order.razorpayOrderId,
+            amount: order.amount,
+            currency: order.currency,
+            name: site.name,
+            description: order.courseTitle,
+            themeColor: "#3c6b22",
+          });
+        } catch {
+          // The window never opened, so nothing was paid.
+          setError(yogaLearn.errors.windowFailed);
+          setPhase("idle");
+          return;
+        }
         if (outcome.status === "unavailable") {
           setError(yogaLearn.errors.gateway);
           setPhase("idle");
           return;
         }
         if (outcome.status === "dismissed") {
+          // A UPI payment can still be approved after the window is closed: look before offering the buttons again.
+          setPhase("checking");
+          for (const wait of DISMISS_CHECKS) {
+            await new Promise((res) => setTimeout(res, wait));
+            if (!alive.current) return;
+            try {
+              const c = token.current ? await storeApi.yoga.myCourse(courseSlug, token.current) : null;
+              if (c?.enrolment?.usable) {
+                await loadCourse();
+                return;
+              }
+            } catch {
+              /* check again at the next time */
+            }
+          }
+          setNotice(yogaLearn.noPaymentFound);
           setPhase("idle");
           return;
         }
@@ -190,13 +218,21 @@ export function EnrolButton({
         busy.current = false;
       }
     },
-    [afterPayment, setPhase],
+    [afterPayment, setPhase, courseSlug, loadCourse],
   );
 
   if (priceOptions.length === 0) return null;
 
   if (!ready) {
     return <div aria-hidden className="h-12 w-48 rounded-full bg-forest-900/10 motion-safe:animate-pulse" />;
+  }
+
+  if (phase === "soon" || (!paymentsOn && !isBusy(phase))) {
+    return (
+      <p role="status" className="inline-flex min-h-12 items-center rounded-full border border-forest-900/30 px-6 text-sm font-medium text-forest-900">
+        {yogaLearn.paymentsSoon}
+      </p>
+    );
   }
 
   if (!signedIn) {
@@ -208,15 +244,7 @@ export function EnrolButton({
     );
   }
 
-  if (phase === "soon" || (!paymentsOn && phase === "idle")) {
-    return (
-      <p role="status" className="inline-flex min-h-12 items-center rounded-full border border-forest-900/30 px-6 text-sm font-medium text-forest-900">
-        {yogaLearn.paymentsSoon}
-      </p>
-    );
-  }
-
-  const paid = phase !== "idle" && phase !== "working";
+  const paid = !["idle", "working", "checking"].includes(phase);
   const locked = isBusy(phase);
 
   return (
@@ -229,15 +257,15 @@ export function EnrolButton({
               <button type="button" className={buttonClass} disabled={locked} onClick={() => void start(o.id)}>
                 {phase === "working"
                   ? yogaLearn.enrolling
-                  : paid
-                    ? yogaLearn.confirming
-                    : `${renew ? yogaLearn.renew : yogaLearn.enrol}: ${formatYogaPrice(o.amount, o.accessDays)}`}
+                  : `${renew ? yogaLearn.renew : yogaLearn.enrol}: ${formatYogaPrice(o.amount, o.accessDays)}`}
               </button>
             </li>
           ))}
         </ul>
       )}
       <div aria-live="polite" className="mt-3 space-y-2 text-[15px]">
+        {phase === "checking" && <p className="text-ink-soft">{yogaLearn.checkingPayment}</p>}
+        {notice && <p className="text-forest-900">{notice}</p>}
         {phase === "confirming" && <p className="text-ink-soft">{yogaLearn.confirming}</p>}
         {phase === "slow" && <p className="text-forest-900">{yogaLearn.stillConfirming}</p>}
         {phase === "slowStopped" && <p className="text-forest-900">{yogaLearn.stillConfirmingStopped}</p>}

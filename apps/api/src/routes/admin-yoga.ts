@@ -8,6 +8,7 @@ import { parseAppointmentSearch } from '../lib/appointments';
 import { accessWindow, enrolmentUsable } from '../lib/yoga';
 import {
   accessInput,
+  canEndAccess,
   courseCreateInput,
   coursePatchInput,
   enrolmentListQuery,
@@ -430,6 +431,7 @@ export async function yogaAdminRoutes(app: FastifyInstance) {
       return await db.transaction(async (tx) => {
         const [before] = await tx.select().from(en).where(eq(en.id, req.params.id)).limit(1).for('update');
         if (!before) throw new Refusal(404, { error: 'not found' });
+        if (body.data.action === 'end' && !canEndAccess(before)) throw new Refusal(409, { error: 'not_started' });
         const now = new Date();
         const patch =
           body.data.action === 'grant'

@@ -9,13 +9,14 @@ import { vimeoEmbedUrl } from "@/lib/yoga-learn";
 const VIMEO_ORIGIN = "https://player.vimeo.com";
 const READY_TIMEOUT_MS = 20_000;
 const WATCHED_AT = 0.95;
-const EVENTS = ["ended", "playProgress", "error"] as const;
+/** Current and legacy player event names: `timeupdate` / `playProgress`, `ended` / `finish`. */
+const EVENTS = ["ended", "finish", "timeupdate", "playProgress", "play", "error"] as const;
 
 /**
  * The lesson video. Only a Vimeo id of digits is embedded; anything else, and a lesson with no video yet, shows the
  * placeholder (the player page uses the same `vimeoEmbedUrl` check to decide whether a video is "shown").
  * Playback is followed through Vimeo's postMessage protocol (the one its player library speaks): we subscribe to
- * `ended`, `playProgress` and `error`, accepting messages only from the player's origin and this iframe's own window.
+ * `ended`/`finish`, `timeupdate`/`playProgress`, `play` and `error`, accepting messages only from the player's origin and this iframe's own window.
  * `onWatched` fires once, on `ended` or at 95% played. If the player reports an error, or says nothing within 20 s,
  * the learner is told the video did not load and can reload it. There is no way to complete without playback.
  */
@@ -41,6 +42,7 @@ export function VideoFrame({
   useEffect(() => {
     if (!src) return;
     let heard = false;
+    let playing = false;
     const subscribe = () => {
       const w = frame.current?.contentWindow;
       if (!w) return;
@@ -66,15 +68,26 @@ export function VideoFrame({
         setFailed(false);
         subscribe();
       } else if (msg.event === "error") {
-        setFailed(true);
-      } else if (msg.event === "ended" || (msg.event === "playProgress" && typeof msg.data?.percent === "number" && msg.data.percent >= WATCHED_AT)) {
+        // An error that names a `method` is a rejected call, not a failed video; and a video that has played is fine.
+        const rejectedCall = typeof (msg.data as { method?: unknown } | undefined)?.method === "string";
+        if (!rejectedCall && !playing) setFailed(true);
+      } else if (
+        msg.event === "ended" ||
+        msg.event === "finish" ||
+        ((msg.event === "timeupdate" || msg.event === "playProgress") && typeof msg.data?.percent === "number" && msg.data.percent >= WATCHED_AT)
+      ) {
         heard = true;
+        playing = true;
         if (!fired.current) {
           fired.current = true;
           cb.current();
         }
       } else {
         heard = true;
+        if (msg.event === "play" || msg.event === "timeupdate" || msg.event === "playProgress") {
+          playing = true;
+          setFailed(false);
+        }
       }
     };
     window.addEventListener("message", onMessage);

@@ -17,7 +17,7 @@ import {
   startChallengeInput,
   verifyInput,
 } from './lib/yoga';
-import { lessonsPutInput, pricesPutInput, accessInput, courseCreateInput, coursePatchInput, grantBase, groupActivePrices } from './lib/yoga-admin';
+import { lessonsPutInput, pricesPutInput, accessInput, canEndAccess, courseCreateInput, coursePatchInput, grantBase, groupActivePrices } from './lib/yoga-admin';
 import { challengeView } from './lib/yoga-challenge';
 import { learnerVisibleEnrolment } from './lib/yoga';
 import { canComplete, lessonAccess, lessonPayload, toCourseSummary } from './routes/yoga';
@@ -398,4 +398,9 @@ test('learnerVisibleEnrolment: a pending enrolment is none; active, expired and 
   assert.equal(learnerVisibleEnrolment(expired), expired);
   const cancelled = { status: 'cancelled', endsAt: null };
   assert.equal(learnerVisibleEnrolment(cancelled), cancelled);
+});
+
+test('canEndAccess: a pending (unpaid) enrolment has nothing to end', () => {
+  assert.equal(canEndAccess({ status: 'pending' }), false);
+  for (const status of ['active', 'cancelled', 'expired']) assert.equal(canEndAccess({ status }), true);
 });

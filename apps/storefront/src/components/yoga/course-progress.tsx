@@ -33,6 +33,7 @@ export function CourseAccess(props: Props) {
 function CourseAccessFor({ slug, enrollable, paymentsOn, priceOptions }: Props) {
   const { ready, signedIn, accessToken } = useAuth();
   const [load, setLoad] = useState<Load>({ state: "loading" });
+  const [retryNote, setRetryNote] = useState(false);
   const [paying, setPaying] = useState(false);
   const token = useRef<string | null>(accessToken);
   useEffect(() => {
@@ -58,6 +59,12 @@ function CourseAccessFor({ slug, enrollable, paymentsOn, priceOptions }: Props) 
     return l.state === "ready" && !!l.data?.enrolment?.usable;
   }, [fetchLoad]);
 
+  const retry = useCallback(async () => {
+    const l = await fetchLoad();
+    setLoad(l);
+    setRetryNote(l.state === "error");
+  }, [fetchLoad]);
+
   const hasToken = !!accessToken;
   useEffect(() => {
     if (!signedIn || !hasToken) return;
@@ -80,11 +87,15 @@ function CourseAccessFor({ slug, enrollable, paymentsOn, priceOptions }: Props) 
   const p = yogaLearn.progress;
   const canBuy = enrollable && priceOptions.length > 0;
   // One stable slot for the button: it stays mounted for the whole payment, whatever the view does around it.
+  // Nothing to offer and nothing to show: render nothing (no card, no skeleton).
+  const nothing = !canBuy && !enrolled && !failed && !paying;
   const showEnrol = !waiting && !failed && canBuy && (!enrolled || ended || paying);
 
   const done = days.filter((d) => d.state === "done").length;
   const real = days.filter((d) => d.state !== "coming_soon");
   const total = real.length || days.length;
+
+  if (nothing) return null;
 
   return (
     <section aria-labelledby="access-title" className="mt-10 rounded-3xl border border-forest-900/10 bg-white/75 p-6 shadow-soft sm:p-8">
@@ -95,8 +106,8 @@ function CourseAccessFor({ slug, enrollable, paymentsOn, priceOptions }: Props) 
         </div>
       ) : failed ? (
         <p role="alert" className="text-red-800">
-          {p.loadFailed}{" "}
-          <button type="button" className="min-h-11 cursor-pointer font-medium underline underline-offset-4" onClick={() => void refresh()}>
+          {retryNote ? p.stillFailing : p.loadFailed}{" "}
+          <button type="button" className="min-h-11 cursor-pointer font-medium underline underline-offset-4" onClick={() => void retry()}>
             {yogaLearn.retry}
           </button>
         </p>

@@ -153,6 +153,7 @@ export interface YogaError {
 }
 
 const CODE_TEXT: Record<string, string> = {
+  not_started: 'This customer has not paid or been granted access yet, so there is nothing to end.',
   slug_locked: 'This course is live, so its address (slug) cannot change. Set it to hidden or coming soon first.',
   slug_taken: 'Another course already uses this slug. Choose a different one.',
   option_not_in_course: 'A price option does not belong to this course. Reload the page and try again.',
