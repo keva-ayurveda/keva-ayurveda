@@ -179,6 +179,22 @@ export const startChallengeInput = z.object({
   level: z.enum(CHALLENGE_LEVELS),
 });
 
+/** The partial unique index that allows one open challenge run per customer (schema-yoga.ts, migration 0012). */
+export const OPEN_RUN_INDEX = 'yoga_challenge_runs_one_open_uq';
+
+/**
+ * A unique violation (`23505`) from the one-open-run index: another start won the race. When the driver names the
+ * constraint it must be that index. Drizzle wraps the driver error, so the fields may sit on `cause`.
+ */
+export function isOpenRunConflict(err: unknown): boolean {
+  if (err == null || typeof err !== 'object') return false;
+  type PgErr = { code?: unknown; constraint_name?: unknown };
+  const e = err as PgErr & { cause?: PgErr | null };
+  if ((e.code ?? e.cause?.code) !== '23505') return false;
+  const name = e.constraint_name ?? e.cause?.constraint_name;
+  return name === undefined || name === OPEN_RUN_INDEX;
+}
+
 export const checkinInput = z
   .object({
     mood: z.number().int().min(1).max(5),

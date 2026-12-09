@@ -53,8 +53,10 @@ npx pnpm@9.15.9 --filter yoga-import seed --yes --force     # also refresh catal
     admin hid stays hidden;
   - lessons: only when the JSON has a video, it sets provider, video reference and `ready`. A lesson
     the JSON has no video for is not touched, and an existing title is never replaced with an empty one;
-  - price options: never updated, with or without `--force`. Prices and the active flag belong to the
-    admin once a row exists; only missing options are inserted.
+  - price options: never updated, with or without `--force`.
+- Price options are inserted only for courses created in the same run. A course that already exists gets no
+  option from the seed, even if the admin renamed, replaced or removed its options, so a re-run never puts an
+  old price back on sale. The output says so, and `--dry-run` counts every planned option (as for an empty database).
 - It never deletes rows. All writes run in one transaction and it prints inserted / skipped / updated
   counts per table.
 - Prices for new rows are set in `src/seed-plan.ts` (paise): 1 month 199900 (249900 for pregnancy

@@ -134,6 +134,14 @@ export function lessonForceSet(planned: PlanLesson) {
   return set;
 }
 
+/**
+ * Price options are written only for courses the same run created. A course that already exists keeps whatever
+ * options the admin left it (renamed, replaced or removed), so a re-run can never put an old price back on sale.
+ */
+export function priceOptionsToInsert(plan: SeedPlan, createdCourseSlugs: ReadonlySet<string>): PlanPriceOption[] {
+  return plan.priceOptions.filter((o) => createdCourseSlugs.has(o.courseSlug));
+}
+
 /** Price options are never updated once created: prices and the active flag belong to the admin. */
 export function priceOptionForceSet(_planned: PlanPriceOption): null {
   return null;

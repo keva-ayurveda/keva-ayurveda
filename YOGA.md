@@ -20,7 +20,7 @@ Razorpay or a browser yet; see "Before go-live".
 | Switch | Where | Effect |
 |---|---|---|
 | `yoga_courses` | `feature_flags` table | Off (default): every `/v1/yoga` and `/v1/admin/yoga` route answers 404, the storefront yoga pages 404, the nav keeps the old external Yoga link, the sitemap lists nothing, the admin hides Yoga. |
-| `yoga_payments` | `feature_flags` table | Off (default): a paid course cannot be bought (`routes/yoga-enrol.ts`). Needs `yoga_courses` too. |
+| `yoga_payments` | `feature_flags` table | Off (default): a paid course cannot be bought (`POST /v1/yoga/enrol` answers 404, `routes/yoga-enrol.ts`). `verify` stays open. Needs `yoga_courses` too. |
 | `yoga` / `{ "videosEnabled": true }` | `settings` table, key `yoga` | On: lesson video embeds and the watch-to-the-end rule for completing a lesson. Off: lessons are completed without video. |
 
 Flags are flipped only by the developer, in the database (`docs/feature-flags.md`). The API caches them for 30 seconds.
@@ -57,7 +57,7 @@ of this branch.
 | `apps/api/src/index.ts` | 13, 186 | import and `await app.register(yogaRoutes);` |
 | `apps/api/src/routes/admin.ts` | 57, 432 | import and `await app.register(yogaAdminRoutes);` |
 | `apps/api/src/routes/webhooks.ts` | 8, 181, 199 | import; `else` branch of the shop-payment lookup calls `confirmYogaPayment`; `payment.failed` calls `markYogaPaymentFailed` (both are no-ops when the yoga tables do not exist) |
-| `apps/api/src/jobs/reconcile-payments.ts` | 25, 99 | import; `paymentRows.push(...yogaPaymentsForReconcile(start, end))` (empty when the yoga tables do not exist) |
+| `apps/api/src/jobs/reconcile-payments.ts` | 25, 99 | import; `paymentRows.push(...yogaPaymentsForReconcile(start, end, gatewayOrderIds))` (empty when the yoga tables do not exist) |
 | `apps/api/src/lib/permissions.ts` | 130 | `yoga.read`, `yoga.manage`, `yoga.health` |
 | `apps/api/src/lib/storefront-cache.ts` | 34, 60, 128 | `YOGA_PREFIX`/`YOGA_TAG`; prefix in `PURGING_PREFIXES`; purge picks tag `yoga` for yoga course writes (the purge now reads the path without its query string) |
 | `apps/admin/src/App.tsx` | 26, 282 | import and `{yogaRoutes((page) => <Protected>{page}</Protected>)}` |
@@ -79,8 +79,9 @@ Also touched, not hooks: `apps/api/src/feature-flags.test.ts`, `apps/api/src/per
 
 1. **A `failed` payment can still be confirmed.** Razorpay allows a retry on the same order, so a later capture
    is honoured (`apps/api/src/lib/yoga-payments.ts`, `decideConfirmation`). A different amount or currency is never auto-confirmed.
-2. **The webhook activates a paid course even with the flags off.** The money was taken. Only starting a new
-   payment is blocked (`routes/webhooks.ts`, `routes/yoga-enrol.ts`).
+2. **A payment already taken is confirmed with `yoga_payments` off.** Only starting a new payment (`POST /v1/yoga/enrol`)
+   is blocked. The customer's `verify` call still works while `yoga_courses` is on (it sits behind that flag), and the
+   webhook confirms whatever the flags say (`routes/webhooks.ts`, `routes/yoga-enrol.ts`).
 3. **Access windows.** A cancelled enrolment that is paid again, or granted days, gets a fresh window. An active
    one is extended from its current end date and keeps its start date (`lib/yoga-payments.ts`, `lib/yoga-admin.ts`).
 4. **Refunds are manual.** Refund in the Razorpay dashboard, then use "End access" in Admin → Yoga → Enrolments.
@@ -92,9 +93,10 @@ Also touched, not hooks: `apps/api/src/feature-flags.test.ts`, `apps/api/src/per
    (`yoga.health`) through "View answers", and each viewing writes an audit row (`routes/admin-yoga.ts`). Health data
    never goes into URLs, logs, analytics or emails. The confirmation email's subject does not name the course
    (`lib/emails/yoga-enrolment.ts`).
-7. **Challenge runs need the customer lock.** Starting a challenge and checking in take a per-customer advisory lock
-   (`lockCustomer` in `routes/yoga-challenge.ts`). No unique index enforces one open run, so any future code that
-   creates or ends challenge runs must take the same lock.
+7. **One open challenge run per customer.** Starting a challenge and checking in take a per-customer advisory lock
+   (`lockCustomer` in `routes/yoga-challenge.ts`), and a partial unique index (`yoga_challenge_runs_one_open_uq` on
+   `customer_id` where `ended_at is null`, migration 0012) backs it up: a start that loses a race answers with the run
+   that won. Any future code that creates or ends challenge runs should still take the same lock.
 8. **The course slug is locked while the course is live** (`409 slug_locked`, `routes/admin-yoga.ts`).
 9. **Storefront freshness.** After an admin changes a course, lessons or prices, the API asks the storefront to purge
    cache tag `yoga`. This needs `APP_BASE_URL` and `REVALIDATE_SECRET` on the API and `REVALIDATE_SECRET` on the

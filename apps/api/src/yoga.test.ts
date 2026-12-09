@@ -12,6 +12,7 @@ import {
   enrolmentUsable,
   extendAccess,
   accessWindow,
+  isOpenRunConflict,
   lessonStates,
   quizAnswers,
   recommendLevel,
@@ -415,4 +416,19 @@ test('learnerVisibleEnrolment: a pending enrolment is none; active, expired and 
 test('canEndAccess: a pending (unpaid) enrolment has nothing to end', () => {
   assert.equal(canEndAccess({ status: 'pending' }), false);
   for (const status of ['active', 'cancelled', 'expired']) assert.equal(canEndAccess({ status }), true);
+});
+
+test('isOpenRunConflict: 23505 from the one-open-run index, directly or on cause', () => {
+  assert.equal(isOpenRunConflict(Object.assign(new Error('duplicate key'), { code: '23505' })), true);
+  assert.equal(
+    isOpenRunConflict(new Error('Failed query', { cause: { code: '23505', constraint_name: 'yoga_challenge_runs_one_open_uq' } })),
+    true,
+  );
+});
+test('isOpenRunConflict: another constraint, another code or a non-error is not', () => {
+  assert.equal(isOpenRunConflict(Object.assign(new Error('dup'), { code: '23505', constraint_name: 'other_uq' })), false);
+  assert.equal(isOpenRunConflict(Object.assign(new Error('fk'), { code: '23503' })), false);
+  assert.equal(isOpenRunConflict(new Error('boom')), false);
+  assert.equal(isOpenRunConflict(undefined), false);
+  assert.equal(isOpenRunConflict('23505'), false);
 });

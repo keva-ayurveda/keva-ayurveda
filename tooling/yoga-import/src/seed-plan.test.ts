@@ -2,7 +2,14 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import type { Catalog } from './extract.js';
-import { buildSeedPlan, categoryForceSet, courseForceSet, lessonForceSet, priceOptionForceSet } from './seed-plan.js';
+import {
+  buildSeedPlan,
+  categoryForceSet,
+  courseForceSet,
+  lessonForceSet,
+  priceOptionForceSet,
+  priceOptionsToInsert,
+} from './seed-plan.js';
 
 const catalog = JSON.parse(readFileSync(new URL('../data/catalog.json', import.meta.url), 'utf8')) as Catalog;
 const plan = buildSeedPlan(catalog);
@@ -105,4 +112,17 @@ test('force: a null title never overwrites an existing title', () => {
 
 test('force: deactivated or re-priced option is untouched', () => {
   for (const o of plan.priceOptions) assert.equal(priceOptionForceSet(o), null);
+});
+
+test('price options are inserted only for courses created in the same run', () => {
+  // A first run on an empty database creates every course: every planned option is inserted.
+  const all = new Set(plan.courses.map((c) => c.slug));
+  assert.deepEqual(priceOptionsToInsert(plan, all), plan.priceOptions);
+  // A re-run creates nothing: no option is inserted, so a renamed or replaced admin price never comes back.
+  assert.deepEqual(priceOptionsToInsert(plan, new Set()), []);
+  // A run that adds one new live course inserts that course's options only.
+  const picked = priceOptionsToInsert(plan, new Set(['meru-dhanda']));
+  assert.ok(picked.length > 0);
+  assert.ok(picked.every((o) => o.courseSlug === 'meru-dhanda'));
+  assert.deepEqual(picked, optionsOf('meru-dhanda'));
 });

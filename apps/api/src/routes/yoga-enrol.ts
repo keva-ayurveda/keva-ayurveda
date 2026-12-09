@@ -12,8 +12,8 @@ import { toCourseSummary } from '../lib/yoga-course';
 
 /**
  * Paying for a yoga course (Keva-owned; see YOGA.md). Registered from inside the customer child of
- * yogaRoutes, so requireAuth and the `yoga_courses` flag already apply; this plugin adds the
- * `yoga_payments` flag.
+ * yogaRoutes, so requireAuth and the `yoga_courses` flag already apply. `enrol` also needs the
+ * `yoga_payments` flag; `verify` does not, so a payment already taken confirms with the flag off.
  *
  *   POST /v1/yoga/enrol         { priceOptionId } -> { paymentId, razorpayOrderId, amount, currency, keyId, courseTitle }
  *   POST /v1/yoga/enrol/verify  { paymentId, razorpayOrderId, razorpayPaymentId, razorpaySignature }
@@ -34,14 +34,12 @@ export const yogaCustomerLimit = (name: string, max: number): RateLimitOptions =
 const userIdOf = (req: FastifyRequest) => (req as FastifyRequest & { userId?: string }).userId!;
 
 export async function yogaEnrolRoutes(app: FastifyInstance) {
-  app.addHook('onRequest', async (_req, reply) => {
-    if (!(await isFeatureEnabled('yoga_payments'))) return reply.code(404).send({ error: 'not_found' });
-  });
-
   app.post(
     '/v1/yoga/enrol',
     { config: { rateLimit: yogaCustomerLimit('yoga-enrol', 10) } },
     async (req, reply) => {
+      // Only starting a payment needs `yoga_payments`; verify stays open so money already taken confirms at once.
+      if (!(await isFeatureEnabled('yoga_payments'))) return reply.code(404).send({ error: 'not_found' });
       const body = enrolInput.safeParse(req.body);
       if (!body.success) return reply.code(400).send({ error: 'invalid' });
       if (!razorpayConfigured) return reply.code(503).send({ error: 'prepaid_unavailable' });
@@ -200,8 +198,16 @@ export async function yogaEnrolRoutes(app: FastifyInstance) {
         return reply.code(502).send({ error: 'payment_gateway_error' });
       }
       if (gateway.order_id !== razorpayOrderId) return reply.code(400).send({ error: 'payment_order_mismatch' });
-      if (gateway.amount !== pay.amount) return reply.code(400).send({ error: 'amount_mismatch' });
+      // Logged for a human: the payment row id and the amounts only, nothing about the customer.
+      if (gateway.amount !== pay.amount) {
+        req.log.error({ yogaPaymentId: pay.id, expected: pay.amount, received: gateway.amount }, 'yoga verify amount_mismatch');
+        return reply.code(400).send({ error: 'amount_mismatch' });
+      }
       if ((gateway.currency ?? '').toUpperCase() !== pay.currency.toUpperCase()) {
+        req.log.error(
+          { yogaPaymentId: pay.id, expected: pay.currency, received: gateway.currency ?? null },
+          'yoga verify currency_mismatch',
+        );
         return reply.code(400).send({ error: 'currency_mismatch' });
       }
       // Authorised but not yet captured: the payment.captured webhook confirms it.

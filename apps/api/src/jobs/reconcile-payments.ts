@@ -96,7 +96,7 @@ async function buildReport(tx: DbTx, date: string): Promise<ReconciliationReport
     .from(schema.payments)
     .leftJoin(schema.orders, eq(schema.orders.id, schema.payments.orderId))
     .where(and(eq(schema.payments.provider, 'razorpay'), or(...paymentScope)));
-  paymentRows.push(...(await yogaPaymentsForReconcile(start, end))); // yoga (client module, see YOGA.md)
+  paymentRows.push(...(await yogaPaymentsForReconcile(start, end, gatewayOrderIds))); // yoga (client module, see YOGA.md)
 
   // Refunds created that day, plus rows a gateway refund points at: by refund id, or (for a
   // refund whose gateway call errored and never stored an id) by the payment it is against.

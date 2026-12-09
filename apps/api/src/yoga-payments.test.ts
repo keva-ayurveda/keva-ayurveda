@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { accessWindow, decideConfirmation, isMissingTable, reusableOrder, toDbPayment } from './lib/yoga-payments';
+import { PgDialect } from 'drizzle-orm/pg-core';
+import { accessWindow, decideConfirmation, isMissingTable, reconcileScope, reusableOrder, toDbPayment } from './lib/yoga-payments';
 import { renderYogaEnrolment } from './lib/emails/yoga-enrolment';
 import { reconcile } from './lib/reconcile';
 
@@ -125,4 +126,22 @@ test('isMissingTable: a non-error value is not missing', () => {
   assert.equal(isMissingTable(null), false);
   assert.equal(isMissingTable('42P01'), false);
   assert.equal(isMissingTable(42), false);
+});
+
+const pg = new PgDialect();
+const DAY_START = new Date('2026-12-08T18:30:00Z');
+const DAY_END = new Date('2026-12-09T18:30:00Z');
+
+test('reconcileScope: no gateway order ids gives the time window only, with no in clause', () => {
+  const q = pg.sqlToQuery(reconcileScope(DAY_START, DAY_END, [])!);
+  assert.doesNotMatch(q.sql, / in /i);
+  assert.match(q.sql, /"captured_at"/);
+  assert.match(q.sql, /"created_at"/);
+});
+test('reconcileScope: gateway order ids add the provider order id match, de-duplicated', () => {
+  const q = pg.sqlToQuery(reconcileScope(DAY_START, DAY_END, ['order_A', 'order_B', 'order_A'])!);
+  assert.match(q.sql, /"provider_order_id" in \(\$\d+, \$\d+\)/i);
+  assert.equal(q.params.filter((p) => p === 'order_A').length, 1);
+  assert.ok(q.params.includes('order_B'));
+  assert.ok(q.params.includes('razorpay'));
 });

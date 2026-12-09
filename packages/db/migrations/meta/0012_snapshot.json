@@ -5460,6 +5460,22 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "yoga_challenge_runs_one_open_uq": {
+          "name": "yoga_challenge_runs_one_open_uq",
+          "columns": [
+            {
+              "expression": "customer_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "ended_at is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {},

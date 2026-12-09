@@ -2,7 +2,15 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { db, schema } from '@store/db';
 import { istDate } from '../lib/appointments';
-import { CHALLENGE_DAYS, challengeDayNumber, checkinInput, quizAnswers, recommendLevel, startChallengeInput } from '../lib/yoga';
+import {
+  CHALLENGE_DAYS,
+  challengeDayNumber,
+  checkinInput,
+  isOpenRunConflict,
+  quizAnswers,
+  recommendLevel,
+  startChallengeInput,
+} from '../lib/yoga';
 import { challengeView } from '../lib/yoga-challenge';
 import { yogaCustomerLimit } from './yoga-enrol';
 import { z } from 'zod';
@@ -81,18 +89,24 @@ export async function yogaChallengeMeRoutes(app: FastifyInstance) {
       if (!body.success) return reply.code(400).send({ error: 'invalid' });
       const customerId = userIdOf(req);
       const now = new Date();
-      await db!.transaction(async (tx) => {
-        await lockCustomer(tx, customerId);
-        await tx
-          .update(schema.yogaChallengeRuns)
-          .set({ endedAt: now })
-          .where(and(eq(schema.yogaChallengeRuns.customerId, customerId), isNull(schema.yogaChallengeRuns.endedAt)));
-        await tx.insert(schema.yogaChallengeRuns).values({
-          customerId,
-          level: body.data.level,
-          startedOn: istDate(now),
+      try {
+        await db!.transaction(async (tx) => {
+          await lockCustomer(tx, customerId);
+          await tx
+            .update(schema.yogaChallengeRuns)
+            .set({ endedAt: now })
+            .where(and(eq(schema.yogaChallengeRuns.customerId, customerId), isNull(schema.yogaChallengeRuns.endedAt)));
+          await tx.insert(schema.yogaChallengeRuns).values({
+            customerId,
+            level: body.data.level,
+            startedOn: istDate(now),
+          });
         });
-      });
+      } catch (err) {
+        // The one-open-run index (backstop to the lock): a simultaneous start already opened a run, so answer
+        // with that run, exactly as a successful start does.
+        if (!isOpenRunConflict(err)) throw err;
+      }
       return (await currentView(customerId, now)).view;
     },
   );

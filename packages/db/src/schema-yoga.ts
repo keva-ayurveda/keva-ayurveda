@@ -18,7 +18,9 @@ import {
   primaryKey,
   unique,
   index,
+  uniqueIndex,
 } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 
 export const yogaCategories = pgTable('yoga_categories', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -175,6 +177,8 @@ export const yogaChallengeRuns = pgTable(
   },
   (t) => ({
     byCustomer: index('yoga_challenge_runs_customer_idx').on(t.customerId),
+    /** At most one open run per customer; the start route also takes the customer lock. */
+    oneOpen: uniqueIndex('yoga_challenge_runs_one_open_uq').on(t.customerId).where(sql`ended_at is null`),
   }),
 );
 

@@ -8,7 +8,7 @@
  * webhook or calling verify twice never moves `endsAt`. Nothing here logs health data (there is
  * none), and no amount ever comes from the client.
  */
-import { and, eq, gte, lt, or } from 'drizzle-orm';
+import { and, eq, gte, inArray, lt, or, type SQL } from 'drizzle-orm';
 import { db, schema } from '@store/db';
 import { accessWindow } from './yoga';
 
@@ -194,17 +194,36 @@ export function toDbPayment(r: {
 }
 
 /**
- * Yoga payments captured or created in [start, end), shaped for the nightly reconciliation. Empty when the
- * yoga tables do not exist (migration 0012 not applied).
+ * Which yoga payment rows a reconciliation day needs: captured or created in [start, end), plus every row a gateway
+ * payment of that day points at by order id (as the shop query in jobs/reconcile-payments.ts). So an order created
+ * before midnight and paid after it still maps to its `YOGA-<slug>` row. An empty id list adds no `in` clause.
  */
-export async function yogaPaymentsForReconcile(start: Date, end: Date): Promise<DbPayment[]> {
+export function reconcileScope(start: Date, end: Date, gatewayOrderIds: readonly string[]): SQL | undefined {
+  const scope: (SQL | undefined)[] = [
+    and(gte(schema.yogaPayments.capturedAt, start), lt(schema.yogaPayments.capturedAt, end)),
+    and(gte(schema.yogaPayments.createdAt, start), lt(schema.yogaPayments.createdAt, end)),
+  ];
+  const ids = [...new Set(gatewayOrderIds)];
+  if (ids.length) scope.push(inArray(schema.yogaPayments.providerOrderId, ids));
+  return and(eq(schema.yogaPayments.provider, 'razorpay'), or(...scope));
+}
+
+/**
+ * Yoga payments for one reconciliation day (see `reconcileScope`), shaped for the report. Empty when the yoga tables
+ * do not exist (migration 0012 not applied).
+ */
+export async function yogaPaymentsForReconcile(
+  start: Date,
+  end: Date,
+  gatewayOrderIds: readonly string[] = [],
+): Promise<DbPayment[]> {
   const conn = db;
   if (!conn) return [];
-  const rows = await unlessMissing(() => selectForReconcile(conn, start, end), []);
+  const rows = await unlessMissing(() => selectForReconcile(conn, reconcileScope(start, end, gatewayOrderIds)), []);
   return rows.map(toDbPayment);
 }
 
-function selectForReconcile(conn: NonNullable<typeof db>, start: Date, end: Date) {
+function selectForReconcile(conn: NonNullable<typeof db>, where: SQL | undefined) {
   return conn
     .select({
       id: schema.yogaPayments.id,
@@ -220,13 +239,5 @@ function selectForReconcile(conn: NonNullable<typeof db>, start: Date, end: Date
     .from(schema.yogaPayments)
     .innerJoin(schema.yogaEnrolments, eq(schema.yogaEnrolments.id, schema.yogaPayments.enrolmentId))
     .innerJoin(schema.yogaCourses, eq(schema.yogaCourses.id, schema.yogaEnrolments.courseId))
-    .where(
-      and(
-        eq(schema.yogaPayments.provider, 'razorpay'),
-        or(
-          and(gte(schema.yogaPayments.capturedAt, start), lt(schema.yogaPayments.capturedAt, end)),
-          and(gte(schema.yogaPayments.createdAt, start), lt(schema.yogaPayments.createdAt, end)),
-        ),
-      ),
-    );
+    .where(where);
 }

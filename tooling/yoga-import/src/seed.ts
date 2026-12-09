@@ -4,7 +4,8 @@
  *   pnpm --filter yoga-import seed [--dry-run] [--yes] [--force]
  *
  * Existing rows are left alone unless --force is given, and --force refreshes catalogue text only
- * (see the *ForceSet functions in seed-plan.ts). Price options are never updated. Nothing is ever
+ * (see the *ForceSet functions in seed-plan.ts). Price options are inserted only for courses created in the
+ * same run, and never updated. Nothing is ever
  * deleted. A real write needs --yes and prints its target first. All writes run in one transaction. --dry-run prints the counts and never touches
  * the database module.
  */
@@ -13,7 +14,14 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Catalog } from './extract.js';
 import { describeTarget } from './db-target.js';
-import { buildSeedPlan, categoryForceSet, courseForceSet, lessonForceSet, type SeedPlan } from './seed-plan.js';
+import {
+  buildSeedPlan,
+  categoryForceSet,
+  courseForceSet,
+  lessonForceSet,
+  priceOptionsToInsert,
+  type SeedPlan,
+} from './seed-plan.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CATALOG_PATH = resolve(HERE, '../data/catalog.json');
@@ -25,11 +33,14 @@ interface Counts {
 }
 type Summary = Record<'categories' | 'courses' | 'lessons' | 'priceOptions', Counts>;
 
+const PRICE_RULE = 'Price options are written only for courses created in this run; existing courses keep their prices.';
+
 function printSummary(title: string, s: Summary, verb = 'inserted'): void {
   console.log(title);
   for (const [table, c] of Object.entries(s)) {
     console.log(`  ${table}: ${verb} ${c.inserted}, skipped ${c.skipped}, updated ${c.updated}`);
   }
+  console.log(`  ${PRICE_RULE}`);
 }
 
 function dryRunSummary(plan: SeedPlan): Summary {
@@ -74,7 +85,8 @@ async function write(plan: SeedPlan, force: boolean): Promise<Summary> {
       } else summary.categories.skipped++;
     }
 
-    // Courses, keyed by slug.
+    // Courses, keyed by slug. Remember which ones this run creates: only those get price options.
+    const createdCourses = new Set<string>();
     const courseIds = new Map((await tx.select({ id: yogaCourses.id, slug: yogaCourses.slug }).from(yogaCourses)).map((r) => [r.slug, r.id]));
     for (const c of plan.courses) {
       const categoryId = catIds.get(c.categorySlug);
@@ -86,6 +98,7 @@ async function write(plan: SeedPlan, force: boolean): Promise<Summary> {
         const [row] = await tx.insert(yogaCourses).values(values).onConflictDoNothing().returning({ id: yogaCourses.id });
         if (!row) throw new Error(`Course ${c.slug} appeared during the seed; run again.`);
         courseIds.set(c.slug, row.id);
+        createdCourses.add(c.slug);
         summary.courses.inserted++;
       } else if (force) {
         await tx.update(yogaCourses).set({ ...courseForceSet(c, categoryId), updatedAt: now }).where(eq(yogaCourses.id, id));
@@ -120,21 +133,17 @@ async function write(plan: SeedPlan, force: boolean): Promise<Summary> {
       summary.lessons.skipped += chunk.length - rows.length;
     }
 
-    // Price options have no unique key: match on (course, label).
-    const existingOptions = new Map(
-      (await tx.select({ id: yogaPriceOptions.id, courseId: yogaPriceOptions.courseId, label: yogaPriceOptions.label }).from(yogaPriceOptions)).map((r) => [`${r.courseId}:${r.label}`, r.id]),
-    );
-    for (const o of plan.priceOptions) {
+    // Price options only for courses created above; an existing course's options belong to the admin and are
+    // never inserted, matched or updated, even with --force.
+    const toInsert = priceOptionsToInsert(plan, createdCourses);
+    for (const o of toInsert) {
       const courseId = courseIds.get(o.courseSlug);
       if (!courseId) throw new Error(`Price option ${o.label} for ${o.courseSlug}: unknown course`);
       const { courseSlug: _unused, ...rest } = o;
-      const values = { ...rest, courseId };
-      const id = existingOptions.get(`${courseId}:${o.label}`);
-      if (!id) {
-        await tx.insert(yogaPriceOptions).values(values);
-        summary.priceOptions.inserted++;
-      } else summary.priceOptions.skipped++; // never updated, even with --force
+      await tx.insert(yogaPriceOptions).values({ ...rest, courseId });
+      summary.priceOptions.inserted++;
     }
+    summary.priceOptions.skipped = plan.priceOptions.length - toInsert.length;
   });
   // Close the connection so the process can exit on its own.
   await db.$client.end();

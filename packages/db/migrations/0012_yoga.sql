@@ -118,6 +118,7 @@ ALTER TABLE "yoga_payments" ADD CONSTRAINT "yoga_payments_enrolment_id_yoga_enro
 ALTER TABLE "yoga_payments" ADD CONSTRAINT "yoga_payments_price_option_id_yoga_price_options_id_fk" FOREIGN KEY ("price_option_id") REFERENCES "public"."yoga_price_options"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "yoga_price_options" ADD CONSTRAINT "yoga_price_options_course_id_yoga_courses_id_fk" FOREIGN KEY ("course_id") REFERENCES "public"."yoga_courses"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "yoga_challenge_runs_customer_idx" ON "yoga_challenge_runs" USING btree ("customer_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "yoga_challenge_runs_one_open_uq" ON "yoga_challenge_runs" USING btree ("customer_id") WHERE ended_at is null;--> statement-breakpoint
 CREATE INDEX "yoga_courses_category_position_idx" ON "yoga_courses" USING btree ("category_id","position");--> statement-breakpoint
 CREATE INDEX "yoga_enrolments_customer_idx" ON "yoga_enrolments" USING btree ("customer_id");--> statement-breakpoint
 CREATE INDEX "yoga_payments_enrolment_idx" ON "yoga_payments" USING btree ("enrolment_id");
