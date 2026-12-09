@@ -1,42 +1,54 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Clapperboard } from "lucide-react";
 import type { YogaLesson } from "@store/storefront-kit";
 import { yogaLearn } from "@/content/yoga";
 import { vimeoEmbedUrl } from "@/lib/yoga-learn";
 
 const VIMEO_ORIGIN = "https://player.vimeo.com";
+const READY_TIMEOUT_MS = 20_000;
+const WATCHED_AT = 0.95;
+const EVENTS = ["ended", "playProgress", "error"] as const;
 
 /**
- * The lesson video. Only a Vimeo id of digits (the format the catalogue holds) is embedded; anything else, and a
- * lesson with no video yet, shows the placeholder. The end of the video is detected through Vimeo's postMessage
- * protocol (the same one its player library speaks): we ask for the `ended` event and accept messages only from
- * the player's origin and from this iframe's own window. `onEnded` fires at most once per mount.
+ * The lesson video. Only a Vimeo id of digits is embedded; anything else, and a lesson with no video yet, shows the
+ * placeholder (the player page uses the same `vimeoEmbedUrl` check to decide whether a video is "shown").
+ * Playback is followed through Vimeo's postMessage protocol (the one its player library speaks): we subscribe to
+ * `ended`, `playProgress` and `error`, accepting messages only from the player's origin and this iframe's own window.
+ * `onWatched` fires once, on `ended` or at 95% played. If the player reports an error, or says nothing within 20 s,
+ * the learner is told the video did not load and can reload it. There is no way to complete without playback.
  */
 export function VideoFrame({
   video,
   title,
-  onEnded,
+  onWatched,
 }: {
   video: YogaLesson["video"];
   title: string;
-  onEnded: () => void;
+  onWatched: () => void;
 }) {
   const src = vimeoEmbedUrl(video);
   const frame = useRef<HTMLIFrameElement>(null);
   const fired = useRef(false);
-  const cb = useRef(onEnded);
+  const cb = useRef(onWatched);
+  const [attempt, setAttempt] = useState(0);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
-    cb.current = onEnded;
+    cb.current = onWatched;
   });
 
   useEffect(() => {
     if (!src) return;
-    fired.current = false;
+    let heard = false;
     const subscribe = () => {
-      frame.current?.contentWindow?.postMessage(JSON.stringify({ method: "addEventListener", value: "ended" }), VIMEO_ORIGIN);
+      const w = frame.current?.contentWindow;
+      if (!w) return;
+      for (const value of EVENTS) w.postMessage(JSON.stringify({ method: "addEventListener", value }), VIMEO_ORIGIN);
     };
+    const timer = setTimeout(() => {
+      if (!heard) setFailed(true);
+    }, READY_TIMEOUT_MS);
     const onMessage = (e: MessageEvent) => {
       if (e.origin !== VIMEO_ORIGIN || e.source !== frame.current?.contentWindow) return;
       let data: unknown = e.data;
@@ -47,16 +59,30 @@ export function VideoFrame({
           return;
         }
       }
-      const ev = (data as { event?: unknown } | null)?.event;
-      if (ev === "ready") subscribe();
-      else if (ev === "ended" && !fired.current) {
-        fired.current = true;
-        cb.current();
+      const msg = data as { event?: unknown; data?: { percent?: unknown } } | null;
+      if (!msg || typeof msg.event !== "string") return;
+      if (msg.event === "ready") {
+        heard = true;
+        setFailed(false);
+        subscribe();
+      } else if (msg.event === "error") {
+        setFailed(true);
+      } else if (msg.event === "ended" || (msg.event === "playProgress" && typeof msg.data?.percent === "number" && msg.data.percent >= WATCHED_AT)) {
+        heard = true;
+        if (!fired.current) {
+          fired.current = true;
+          cb.current();
+        }
+      } else {
+        heard = true;
       }
     };
     window.addEventListener("message", onMessage);
-    return () => window.removeEventListener("message", onMessage);
-  }, [src]);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("message", onMessage);
+    };
+  }, [src, attempt]);
 
   if (!src) {
     return (
@@ -68,17 +94,40 @@ export function VideoFrame({
   }
 
   return (
-    <div className="aspect-video w-full overflow-hidden rounded-3xl bg-forest-950">
-      <iframe
-        ref={frame}
-        src={src}
-        title={yogaLearn.lesson.videoTitle(title)}
-        allow="fullscreen; picture-in-picture"
-        allowFullScreen
-        referrerPolicy="strict-origin-when-cross-origin"
-        onLoad={() => frame.current?.contentWindow?.postMessage(JSON.stringify({ method: "addEventListener", value: "ended" }), VIMEO_ORIGIN)}
-        className="size-full border-0"
-      />
+    <div>
+      <div className="aspect-video w-full overflow-hidden rounded-3xl bg-forest-950">
+        <iframe
+          key={attempt}
+          ref={frame}
+          src={src}
+          title={yogaLearn.lesson.videoTitle(title)}
+          allow="fullscreen; picture-in-picture"
+          allowFullScreen
+          referrerPolicy="strict-origin-when-cross-origin"
+          onLoad={() => {
+            const w = frame.current?.contentWindow;
+            if (w) for (const value of EVENTS) w.postMessage(JSON.stringify({ method: "addEventListener", value }), VIMEO_ORIGIN);
+          }}
+          className="size-full border-0"
+        />
+      </div>
+      <div aria-live="polite" className="mt-3 text-[15px]">
+        {failed && (
+          <p role="alert" className="text-red-800">
+            {yogaLearn.lesson.videoDidNotLoad}{" "}
+            <button
+              type="button"
+              className="min-h-11 cursor-pointer font-medium underline underline-offset-4"
+              onClick={() => {
+                setFailed(false);
+                setAttempt((a) => a + 1);
+              }}
+            >
+              {yogaLearn.lesson.reload}
+            </button>
+          </p>
+        )}
+      </div>
     </div>
   );
 }

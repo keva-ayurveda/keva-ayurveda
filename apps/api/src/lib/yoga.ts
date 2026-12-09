@@ -66,6 +66,14 @@ export function enrolmentUsable(e: { status: string; endsAt: Date | null }, now:
   return e.status === 'active' && e.endsAt !== null && e.endsAt.getTime() > now.getTime();
 }
 
+/**
+ * What the learner routes may see of an enrolment row: a `pending` one (payment started, never finished) is
+ * not an enrolment yet, so it is treated as none. Payment code reads the row itself and is not affected.
+ */
+export function learnerVisibleEnrolment<T extends { status: string }>(row: T | null | undefined): T | null {
+  return row && row.status !== 'pending' ? row : null;
+}
+
 /** A purchase adds days to the end of unexpired access; otherwise it starts now. */
 export function extendAccess(
   currentEndsAt: Date | null,

@@ -8,7 +8,7 @@ import { CourseAccess } from "@/components/yoga/course-progress";
 import { Container } from "@/components/ui/container";
 import { site } from "@/content/site";
 import { serializeJsonLd } from "@/lib/blog-seo";
-import { getYogaCourse, getYogaEnabled, yogaParams } from "@/lib/yoga";
+import { getYogaCourse, getYogaEnabled, getYogaPaymentsEnabled, yogaParams } from "@/lib/yoga";
 import { accessPhrase, formatYogaPrice } from "@/lib/yoga-format";
 import { courseDescription, courseJsonLd } from "@/lib/yoga-seo";
 
@@ -43,6 +43,7 @@ export default async function YogaCoursePage({ params }: PageProps<"/yoga/course
   const course = await getYogaCourse(slug);
   if (!course) notFound();
 
+  const paymentsOn = await getYogaPaymentsEnabled();
   const soon = course.status === "coming_soon";
   const description = course.description?.trim() || courseDescription(course, site.name);
 
@@ -81,7 +82,7 @@ export default async function YogaCoursePage({ params }: PageProps<"/yoga/course
             {course.description && <p className="mt-6 text-lg leading-relaxed text-forest-900/90">{course.description}</p>}
           </header>
 
-          <CourseAccess slug={course.slug} enrollable={course.enrollable} priceOptions={course.priceOptions} />
+          <CourseAccess slug={course.slug} enrollable={course.enrollable} paymentsOn={paymentsOn} priceOptions={course.priceOptions} />
 
           {course.enrollable && course.priceOptions.length > 0 && (
             <section aria-labelledby="prices-title" className="mt-12">

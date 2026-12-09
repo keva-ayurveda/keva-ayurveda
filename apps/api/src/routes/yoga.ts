@@ -9,7 +9,7 @@ import { toCourseSummary } from '../lib/yoga-course';
 
 export { toCourseSummary };
 export type { CourseRow, CourseSummary } from '../lib/yoga-course';
-import { completeLessonInput, enrolmentUsable, lessonStates, type LessonState } from '../lib/yoga';
+import { completeLessonInput, enrolmentUsable, learnerVisibleEnrolment, lessonStates, type LessonState } from '../lib/yoga';
 
 /**
  * Yoga courses (Keva-owned; see YOGA.md). Course catalogue, and the signed-in learner's lessons.
@@ -102,7 +102,7 @@ async function learnerCourse(customerId: string, slug: string, now: Date) {
     .where(and(eq(schema.yogaCourses.slug, slug), ne(schema.yogaCourses.status, 'hidden')))
     .limit(1);
   if (!c) return null;
-  const [enrolment] = await db!
+  const [enrolmentRow] = await db!
     .select({
       id: schema.yogaEnrolments.id,
       status: schema.yogaEnrolments.status,
@@ -111,6 +111,8 @@ async function learnerCourse(customerId: string, slug: string, now: Date) {
     .from(schema.yogaEnrolments)
     .where(and(eq(schema.yogaEnrolments.customerId, customerId), eq(schema.yogaEnrolments.courseId, c.id)))
     .limit(1);
+  // A pending (unpaid) enrolment is no enrolment for the learner routes.
+  const enrolment = learnerVisibleEnrolment(enrolmentRow);
   const lessons = await db!
     .select({
       dayNumber: schema.yogaLessons.dayNumber,

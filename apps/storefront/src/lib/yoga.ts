@@ -55,6 +55,26 @@ export async function getYogaEnabled(): Promise<boolean> {
   }
 }
 
+/** The payments flag, so the course page can say "Enrolment opens soon" without a click. The API still decides. */
+async function fetchPaymentsFlag(): Promise<boolean> {
+  "use cache";
+  cacheLife(FLAG_CACHE_LIFE);
+  cacheTag(YOGA_TAG);
+  const features = await storeApi.features();
+  return features["yoga_payments"] === true;
+}
+
+/** True when payments are on. On any error or timeout: true, because the enrol call itself answers 404 when off. */
+export async function getYogaPaymentsEnabled(): Promise<boolean> {
+  if (!API_URL) return false;
+  try {
+    const timeout = new Promise<boolean>((resolve) => setTimeout(() => resolve(true), FLAG_TIMEOUT_MS));
+    return await Promise.race([fetchPaymentsFlag(), timeout]);
+  } catch {
+    return true;
+  }
+}
+
 async function fetchCatalog(): Promise<YogaCatalog | null> {
   "use cache";
   cacheLife(YOGA_CACHE_LIFE);

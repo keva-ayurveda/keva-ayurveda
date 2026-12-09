@@ -19,6 +19,7 @@ import {
 } from './lib/yoga';
 import { lessonsPutInput, pricesPutInput, accessInput, courseCreateInput, coursePatchInput, grantBase, groupActivePrices } from './lib/yoga-admin';
 import { challengeView } from './lib/yoga-challenge';
+import { learnerVisibleEnrolment } from './lib/yoga';
 import { canComplete, lessonAccess, lessonPayload, toCourseSummary } from './routes/yoga';
 
 /** Pure rules of the yoga courses and the 21-day challenge. */
@@ -385,4 +386,16 @@ test('groupActivePrices keeps active options per course in the given order', () 
     { label: 'Year', amount: 999900, accessDays: 365 },
   ]);
   assert.equal(m.get('c'), undefined);
+});
+
+test('learnerVisibleEnrolment: a pending enrolment is none; active, expired and cancelled rows stay visible', () => {
+  assert.equal(learnerVisibleEnrolment(null), null);
+  assert.equal(learnerVisibleEnrolment(undefined), null);
+  assert.equal(learnerVisibleEnrolment({ status: 'pending', endsAt: null }), null);
+  const active = { status: 'active', endsAt: new Date(NOW.getTime() + DAY) };
+  assert.equal(learnerVisibleEnrolment(active), active);
+  const expired = { status: 'active', endsAt: new Date(NOW.getTime() - DAY) };
+  assert.equal(learnerVisibleEnrolment(expired), expired);
+  const cancelled = { status: 'cancelled', endsAt: null };
+  assert.equal(learnerVisibleEnrolment(cancelled), cancelled);
 });

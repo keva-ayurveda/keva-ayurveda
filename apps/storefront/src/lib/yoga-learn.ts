@@ -35,21 +35,26 @@ export function dayStateText(day: Pick<YogaLearnerDay, "state" | "opensAt">): st
   }
 }
 
-/** Plain sentence for a failed enrol or verify call. Never shows a raw code or exception. */
+/** Plain sentence for a failed enrol call (before any payment, so "not charged" is true). */
 export function enrolErrorText(err: unknown): string {
   const e = yogaLearn.errors;
-  const code = (err as { body?: { error?: unknown } } | null)?.body?.error;
-  switch (code) {
+  switch (apiCode(err)) {
     case "not_enrollable": return e.not_enrollable;
     case "prepaid_unavailable": return e.prepaid_unavailable;
-    case "amount_mismatch": case "currency_mismatch": case "payment_mismatch": case "payment_order_mismatch": case "order_mismatch":
-      return e.amount_mismatch;
-    case "payment_not_captured": return e.payment_not_captured;
-    case "invalid_signature": return e.invalid_signature;
     case "payment_gateway_error": return e.gateway;
     default: return e.generic;
   }
 }
+
+/** Verify answers after which the payment itself is wrong or unmatched; polling cannot fix them. */
+const FINAL_VERIFY_CODES = new Set([
+  "invalid_signature", "amount_mismatch", "currency_mismatch", "payment_mismatch",
+  "payment_order_mismatch", "order_mismatch", "payment_not_captured",
+]);
+export const isFinalVerifyFailure = (err: unknown): boolean => {
+  const code = apiCode(err);
+  return apiStatus(err) === 400 && code !== undefined && FINAL_VERIFY_CODES.has(code);
+};
 
 export const apiStatus = (err: unknown): number | undefined => (err as { status?: number } | null)?.status;
 export const apiCode = (err: unknown): string | undefined => {
@@ -57,7 +62,11 @@ export const apiCode = (err: unknown): string | undefined => {
   return typeof c === "string" ? c : undefined;
 };
 
-/** Vimeo ids in the catalogue are digits only. Anything else is not embedded. */
+/**
+ * Only a digits-only Vimeo ref is embedded. UNCONFIRMED: the catalogue's refs are 7 to 8 digits, which is the range
+ * of Vimeo showcase ids, not current video ids (9 to 10 digits). `player.vimeo.com/video/<id>` plays video ids only,
+ * so confirm the ref type with one real embed before the `videosEnabled` setting is turned on.
+ */
 export function vimeoEmbedUrl(video: { provider: string; ref: string } | null): string | null {
   if (!video || video.provider !== "vimeo" || !/^\d{1,12}$/.test(video.ref)) return null;
   return `https://player.vimeo.com/video/${video.ref}?dnt=1`;
