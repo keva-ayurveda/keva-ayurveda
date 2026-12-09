@@ -96,7 +96,10 @@ export const yogaLearn = {
   stillConfirming: "We are confirming your payment. This page will update when your payment is confirmed. You can also refresh in a minute.",
   stillConfirmingStopped: "We are still confirming your payment. Please refresh this page in a few minutes.",
   checkingPayment: "Checking whether a payment went through…",
-  noPaymentFound: "No payment was found. You can try again.",
+  noPaymentSeen:
+    "We have not seen a payment yet. If you approved one in your UPI or banking app, please wait a few minutes and refresh before paying again.",
+  paymentCheckFailed:
+    "We could not check for a payment just now. If you approved one, please wait a few minutes and refresh before paying again.",
   paidLoading: "Payment confirmed. Loading your course…",
   paidFailed: "We could not confirm this payment. If money was taken, it will be matched or returned; please contact us with your payment reference.",
   paymentRef: (id: string) => `Payment reference: ${id}`,

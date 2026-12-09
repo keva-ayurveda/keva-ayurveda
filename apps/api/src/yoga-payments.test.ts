@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { accessWindow, decideConfirmation, toDbPayment } from './lib/yoga-payments';
+import { accessWindow, decideConfirmation, reusableOrder, toDbPayment } from './lib/yoga-payments';
 import { renderYogaEnrolment } from './lib/emails/yoga-enrolment';
 import { reconcile } from './lib/reconcile';
 
@@ -80,4 +80,31 @@ test('confirmation email: title, India date, course link, no health wording', ()
   assert.ok(!m.subject.includes('Calm Mind'), 'subject must not carry the course title');
   assert.doesNotMatch(m.html.match(/<title>.*?<\/title>/s)?.[0] ?? '', /Calm Mind/);
   assert.doesNotMatch(m.html + m.text + m.subject, /Aureva|health|medical|condition/i);
+});
+
+const reuseNow = new Date('2026-12-09T06:00:00Z');
+const reuseOpt = { id: 'opt-1', amount: 249900, accessDays: 30 };
+const reuseRow = (over: Partial<Parameters<typeof reusableOrder>[0]> = {}) => ({
+  status: 'created',
+  priceOptionId: 'opt-1',
+  amount: 249900,
+  accessDays: 30,
+  createdAt: new Date(reuseNow.getTime() - 5 * 60_000),
+  ...over,
+});
+
+test('reusableOrder: a fresh unpaid order for the same option and price is reused', () => {
+  assert.equal(reusableOrder(reuseRow(), reuseOpt, reuseNow), true);
+});
+test('reusableOrder: not reused at 15 minutes or older', () => {
+  assert.equal(reusableOrder(reuseRow({ createdAt: new Date(reuseNow.getTime() - 15 * 60_000) }), reuseOpt, reuseNow), false);
+  assert.equal(reusableOrder(reuseRow({ createdAt: new Date(reuseNow.getTime() - 14 * 60_000) }), reuseOpt, reuseNow), true);
+});
+test('reusableOrder: not reused unless status is created', () => {
+  for (const status of ['captured', 'failed']) assert.equal(reusableOrder(reuseRow({ status }), reuseOpt, reuseNow), false);
+});
+test('reusableOrder: not reused when amount, access days or option differ', () => {
+  assert.equal(reusableOrder(reuseRow(), { ...reuseOpt, amount: 199900 }, reuseNow), false);
+  assert.equal(reusableOrder(reuseRow(), { ...reuseOpt, accessDays: 90 }, reuseNow), false);
+  assert.equal(reusableOrder(reuseRow({ priceOptionId: 'opt-2' }), reuseOpt, reuseNow), false);
 });

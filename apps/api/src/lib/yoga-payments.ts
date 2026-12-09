@@ -15,6 +15,30 @@ export { accessWindow };
 import { sendYogaEnrolmentEmail } from './emails/yoga-enrolment';
 import type { DbPayment } from './reconcile';
 
+/** How long an unpaid order is offered again to the same customer instead of creating a new one. */
+export const ORDER_REUSE_MS = 15 * 60_000;
+
+/**
+ * Can this earlier payment row be handed out again for a new enrol call? Only an unpaid (`created`) order for the
+ * same price option, at the same amount and access length the option has now, made in the last 15 minutes.
+ * Reuse means two payment attempts hit one Razorpay order, which accepts a single captured payment, so a customer
+ * who closed the window and approved a UPI request later cannot be charged twice for one purchase.
+ */
+export function reusableOrder(
+  row: { status: string; priceOptionId: string; amount: number; accessDays: number; createdAt: Date },
+  option: { id: string; amount: number; accessDays: number },
+  now: Date,
+): boolean {
+  return (
+    row.status === 'created' &&
+    row.priceOptionId === option.id &&
+    row.amount === option.amount &&
+    row.accessDays === option.accessDays &&
+    now.getTime() - row.createdAt.getTime() < ORDER_REUSE_MS &&
+    row.createdAt.getTime() <= now.getTime()
+  );
+}
+
 /**
  * What to do with a payment row given the gateway's view of it. Only `captured` is final: a
  * `failed` row can still be paid (Razorpay lets a customer retry on the same order), so a later

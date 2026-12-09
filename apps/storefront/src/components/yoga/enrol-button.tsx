@@ -195,11 +195,13 @@ export function EnrolButton({
         if (outcome.status === "dismissed") {
           // A UPI payment can still be approved after the window is closed: look before offering the buttons again.
           setPhase("checking");
+          let reads = 0;
           for (const wait of DISMISS_CHECKS) {
             await new Promise((res) => setTimeout(res, wait));
             if (!alive.current) return;
             try {
               const c = token.current ? await storeApi.yoga.myCourse(courseSlug, token.current) : null;
+              if (c) reads += 1;
               if (c?.enrolment?.usable) {
                 await loadCourse();
                 return;
@@ -208,7 +210,7 @@ export function EnrolButton({
               /* check again at the next time */
             }
           }
-          setNotice(yogaLearn.noPaymentFound);
+          setNotice(reads > 0 ? yogaLearn.noPaymentSeen : yogaLearn.paymentCheckFailed);
           setPhase("idle");
           return;
         }

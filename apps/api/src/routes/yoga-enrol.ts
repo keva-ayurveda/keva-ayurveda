@@ -1,13 +1,13 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { RateLimitOptions } from '@fastify/rate-limit';
 import { randomUUID } from 'node:crypto';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq } from 'drizzle-orm';
 import { db, schema } from '@store/db';
 import { getUserId } from '../lib/auth';
 import { isFeatureEnabled } from '../lib/feature-flags';
 import { fetchPayment, razorpay, razorpayConfigured, razorpayKeyId, verifyPaymentSignature } from '../lib/razorpay';
 import { enrolInput, verifyInput } from '../lib/yoga';
-import { confirmYogaPayment } from '../lib/yoga-payments';
+import { confirmYogaPayment, reusableOrder } from '../lib/yoga-payments';
 import { toCourseSummary } from '../lib/yoga-course';
 
 /**
@@ -98,6 +98,33 @@ export async function yogaEnrolRoutes(app: FastifyInstance) {
         .where(and(eq(schema.yogaEnrolments.customerId, customerId), eq(schema.yogaEnrolments.courseId, option.courseId)))
         .limit(1);
       if (!enrolment) return reply.code(500).send({ error: 'enrol_failed' });
+
+      // A second attempt pays the SAME Razorpay order while the first is fresh, so two captures for one purchase
+      // cannot happen (this relies on Razorpay accepting one captured payment per order).
+      const [last] = await db!
+        .select({
+          id: schema.yogaPayments.id,
+          providerOrderId: schema.yogaPayments.providerOrderId,
+          status: schema.yogaPayments.status,
+          priceOptionId: schema.yogaPayments.priceOptionId,
+          amount: schema.yogaPayments.amount,
+          accessDays: schema.yogaPayments.accessDays,
+          createdAt: schema.yogaPayments.createdAt,
+        })
+        .from(schema.yogaPayments)
+        .where(and(eq(schema.yogaPayments.enrolmentId, enrolment.id), eq(schema.yogaPayments.priceOptionId, option.id)))
+        .orderBy(desc(schema.yogaPayments.createdAt))
+        .limit(1);
+      if (last && reusableOrder(last, option, new Date())) {
+        return reply.code(201).send({
+          paymentId: last.id,
+          razorpayOrderId: last.providerOrderId,
+          amount: last.amount,
+          currency: 'INR',
+          keyId: razorpayKeyId,
+          courseTitle: option.title,
+        });
+      }
 
       const paymentId = randomUUID();
       let providerOrderId: string;
