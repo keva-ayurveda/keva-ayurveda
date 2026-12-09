@@ -4,6 +4,7 @@ import { CalendarDays } from "lucide-react";
 import { Breadcrumbs } from "@/components/store/catalog/breadcrumbs";
 import { JsonLd } from "@/components/store/catalog/product-notes";
 import { Badge } from "@/components/ui/badge";
+import { CourseAccess } from "@/components/yoga/course-progress";
 import { Container } from "@/components/ui/container";
 import { site } from "@/content/site";
 import { serializeJsonLd } from "@/lib/blog-seo";
@@ -14,7 +15,8 @@ import { courseDescription, courseJsonLd } from "@/lib/yoga-seo";
 /*
  * /yoga/courses/<slug>. Prerendered for every visible course; one added later renders on first visit
  * and is then cached (tags `yoga` and `yoga:<slug>`). Flag off, unknown or hidden slug: 404.
- * The Enrol button and the enrolled view arrive with the lesson player; for now prices are information.
+ * Prices below are information; the Enrol button and the enrolled view are client-side (CourseAccess), so
+ * nothing customer-specific is rendered or cached here.
  */
 export async function generateStaticParams() {
   return yogaParams();
@@ -78,6 +80,8 @@ export default async function YogaCoursePage({ params }: PageProps<"/yoga/course
             </p>
             {course.description && <p className="mt-6 text-lg leading-relaxed text-forest-900/90">{course.description}</p>}
           </header>
+
+          <CourseAccess slug={course.slug} enrollable={course.enrollable} priceOptions={course.priceOptions} />
 
           {course.enrollable && course.priceOptions.length > 0 && (
             <section aria-labelledby="prices-title" className="mt-12">

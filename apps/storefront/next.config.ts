@@ -40,7 +40,7 @@ const FULL_CSP = [
   `img-src 'self' blob: data: https://i.ytimg.com ${SUPABASE} ${MEDIA}`.replace(/\s+/g, " ").trim(),
   "font-src 'self'",
   `connect-src 'self' ${API} ${SUPABASE} ${SUPABASE_WS} https://lumberjack.razorpay.com`.replace(/\s+/g, " ").trim(),
-  "frame-src https://www.youtube-nocookie.com https://api.razorpay.com https://checkout.razorpay.com",
+  "frame-src https://www.youtube-nocookie.com https://api.razorpay.com https://checkout.razorpay.com https://player.vimeo.com", // yoga: lesson videos
   "frame-ancestors 'self'",
   "object-src 'none'",
   "base-uri 'self'",
