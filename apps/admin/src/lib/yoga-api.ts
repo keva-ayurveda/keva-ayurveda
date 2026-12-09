@@ -113,7 +113,7 @@ export interface YogaRun {
 
 /** Health data: only ever held by the dialog that asked for it. */
 export interface YogaRunCheckins {
-  run: { id: string; level: string; startedOn: string; endedAt: string | null; quizAnswers: unknown };
+  run: { id: string; level: string; startedOn: string; endedAt: string | null };
   checkins: {
     dayNumber: number;
     mood: string | number | null;

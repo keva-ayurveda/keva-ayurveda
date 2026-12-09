@@ -525,7 +525,7 @@ export async function yogaAdminRoutes(app: FastifyInstance) {
           await auditInTx(tx, req, { action: 'yoga.health_view', entityType: 'yoga_challenge_run', entityId: r.id });
           const checkins = await tx.select().from(ck).where(eq(ck.runId, r.id)).orderBy(asc(ck.dayNumber));
           return {
-            run: { id: r.id, level: r.level, startedOn: r.startedOn, endedAt: r.endedAt, quizAnswers: r.quizAnswers },
+            run: { id: r.id, level: r.level, startedOn: r.startedOn, endedAt: r.endedAt },
             checkins: checkins.map((x) => ({
               dayNumber: x.dayNumber,
               mood: x.mood,

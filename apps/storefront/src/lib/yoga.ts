@@ -19,12 +19,15 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL?.trim() ?? "";
 const FLAG = "yoga_courses";
 
 /**
- * Flag read: client reuse 30 s, refresh after 60 s, dropped after 5 min without visits.
- * Keep `expire` at 300 or more: below that the root layout (which reads this) turns dynamic and the build fails.
- * Not yet verified against a live API: after the `yoga_courses` flag is flipped, redeploy the storefront or
- * purge cache tag `yoga` (POST /api/revalidate with tags ["yoga"]) to be sure the change shows.
+ * `yoga_courses` flag read, which the root layout (so every page) waits for: the blog's life, client reuse 5 min,
+ * refresh after 10 min, dropped after a day without visits. A page takes the shortest life of the cached reads it
+ * makes, so a shorter life here would shorten the cache of every page on the site, flag on or off.
+ * After the `yoga_courses` flag is flipped, purge cache tag `yoga` (POST /api/revalidate with tags ["yoga"]) or
+ * redeploy the storefront; otherwise the change can take up to 10 minutes to show. Not yet verified against a live API.
  */
-const FLAG_CACHE_LIFE = { stale: 30, revalidate: 60, expire: 300 } as const;
+const FLAG_CACHE_LIFE = { stale: 300, revalidate: 600, expire: 86400 } as const;
+/** `yoga_payments` flag read, used by the course page only (never the root layout or header): as before. */
+const PAYMENTS_FLAG_CACHE_LIFE = { stale: 30, revalidate: 60, expire: 300 } as const;
 /** Catalogue reads: client reuse 5 min, refresh after 10 min, dropped after a day without visits. */
 const YOGA_CACHE_LIFE = { stale: 300, revalidate: 600, expire: 86400 } as const;
 
@@ -58,7 +61,7 @@ export async function getYogaEnabled(): Promise<boolean> {
 /** The payments flag, so the course page can say "Enrolment opens soon" without a click. The API still decides. */
 async function fetchPaymentsFlag(): Promise<boolean> {
   "use cache";
-  cacheLife(FLAG_CACHE_LIFE);
+  cacheLife(PAYMENTS_FLAG_CACHE_LIFE);
   cacheTag(YOGA_TAG);
   const features = await storeApi.features();
   return features["yoga_payments"] === true;

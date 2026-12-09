@@ -43,19 +43,21 @@ Flags are flipped only by the developer, in the database (`docs/feature-flags.md
 
 ## Hook lines in engine files (re-apply these after a conflict)
 
-Lines marked with a comment containing `yoga (client module, see YOGA.md)` unless noted. Find them with
-`grep -rn "see YOGA.md" apps packages`. Line numbers are as of this branch.
+Every engine hook line carries a comment containing `yoga (client module, see YOGA.md)` (on the line or the line
+above), except `_journal.json`, which cannot hold comments. Find them with `grep -rn "see YOGA.md" apps packages`.
+The storefront rows are client-owned files and are listed for completeness; some have no marker. Line numbers are as
+of this branch.
 
 | File | Line | Hook |
 |---|---|---|
-| `packages/core/src/feature-flags.ts` | 44 | the `yoga_courses` and `yoga_payments` flag entries (no marker; both `defaultEnabled: false`) |
-| `packages/db/src/schema.ts` | 1178 | `export * from './schema-yoga';` (comment above it names YOGA.md) |
-| `packages/db/src/apply-sql.ts` | 17 | `'05_yoga.sql'` at the end of `FILES` (no marker) |
+| `packages/core/src/feature-flags.ts` | 44 | the `yoga_courses` and `yoga_payments` flag entries, marker on the line above (both `defaultEnabled: false`) |
+| `packages/db/src/schema.ts` | 1178 | `export * from './schema-yoga';` (marker on the line above) |
+| `packages/db/src/apply-sql.ts` | 17 | `'05_yoga.sql'` at the end of `FILES` |
 | `packages/db/migrations/meta/_journal.json` | 88 | entry idx 12, tag `0012_yoga` (no marker; JSON has no comments). Renumber if the engine adds its own `0012_*`. |
-| `apps/api/src/index.ts` | 13, 186 | import and `await app.register(yogaRoutes);` (the comment on 186 says "see YOGA.md" without the full marker) |
+| `apps/api/src/index.ts` | 13, 186 | import and `await app.register(yogaRoutes);` |
 | `apps/api/src/routes/admin.ts` | 57, 432 | import and `await app.register(yogaAdminRoutes);` |
-| `apps/api/src/routes/webhooks.ts` | 8, 181, 199 | import; `else` branch of the shop-payment lookup calls `confirmYogaPayment`; `payment.failed` calls `markYogaPaymentFailed` |
-| `apps/api/src/jobs/reconcile-payments.ts` | 25, 99 | import; `paymentRows.push(...yogaPaymentsForReconcile(start, end))` |
+| `apps/api/src/routes/webhooks.ts` | 8, 181, 199 | import; `else` branch of the shop-payment lookup calls `confirmYogaPayment`; `payment.failed` calls `markYogaPaymentFailed` (both are no-ops when the yoga tables do not exist) |
+| `apps/api/src/jobs/reconcile-payments.ts` | 25, 99 | import; `paymentRows.push(...yogaPaymentsForReconcile(start, end))` (empty when the yoga tables do not exist) |
 | `apps/api/src/lib/permissions.ts` | 130 | `yoga.read`, `yoga.manage`, `yoga.health` |
 | `apps/api/src/lib/storefront-cache.ts` | 34, 60, 128 | `YOGA_PREFIX`/`YOGA_TAG`; prefix in `PURGING_PREFIXES`; purge picks tag `yoga` for yoga course writes (the purge now reads the path without its query string) |
 | `apps/admin/src/App.tsx` | 26, 282 | import and `{yogaRoutes((page) => <Protected>{page}</Protected>)}` |
@@ -85,7 +87,8 @@ Also touched, not hooks: `apps/api/src/feature-flags.test.ts`, `apps/api/src/per
    A manual refund shows up as a difference in Admin → Reconciliation; yoga payments appear there as `YOGA-<course slug>`.
 5. **An unfinished payment is not an enrolment.** A customer who started paying and never finished counts as not
    enrolled; "End access" on such a `pending` enrolment is refused (`lib/yoga-admin.ts`).
-6. **Health data.** Quiz answers are not stored. Daily tracker values are health data, visible only to managers
+6. **Health data.** Quiz answers are not stored: the site does not send them, and the API strips them from a start
+   request if a client does (`lib/yoga.ts`, `startChallengeInput`). The `quiz_answers` column is unused. Daily tracker values are health data, visible only to managers
    (`yoga.health`) through "View answers", and each viewing writes an audit row (`routes/admin-yoga.ts`). Health data
    never goes into URLs, logs, analytics or emails. The confirmation email's subject does not name the course
    (`lib/emails/yoga-enrolment.ts`).
@@ -95,8 +98,18 @@ Also touched, not hooks: `apps/api/src/feature-flags.test.ts`, `apps/api/src/per
 8. **The course slug is locked while the course is live** (`409 slug_locked`, `routes/admin-yoga.ts`).
 9. **Storefront freshness.** After an admin changes a course, lessons or prices, the API asks the storefront to purge
    cache tag `yoga`. This needs `APP_BASE_URL` and `REVALIDATE_SECRET` on the API and `REVALIDATE_SECRET` on the
-   storefront, as for the blog. After flipping `yoga_courses`, redeploy the storefront or purge tag `yoga`
-   (`POST /api/revalidate` with tags `["yoga"]`); not yet verified against a running site.
+   storefront, as for the blog. After flipping `yoga_courses` (or `yoga_payments`), purge tag `yoga`
+   (`POST /api/revalidate` with tags `["yoga"]`) or redeploy the storefront; otherwise the change can take up to
+   10 minutes to show (the flag read has the blog's cache life, `lib/yoga.ts`). Not yet verified against a running site.
+10. **Paid but not activated.** If the customer's verify call fails and the webhook has not arrived, the payment row
+    stays `created` and the customer has no access. Admin → Reconciliation shows it as a `YOGA-<course slug>`
+    `status_mismatch`. Nothing re-checks it automatically: wait for Razorpay's webhook retries (up to 24 hours) before
+    using "Grant access". A webhook that lands after a grant extends the enrolment again, so one payment would give two
+    windows; if you must grant sooner, grant only the days paid for and accept that a late webhook adds them again.
+    Meanwhile the course page offers Enrol again, and after 15 minutes a second click creates a new order, so the
+    customer could pay twice; refund the second payment in that case (rule 4).
+11. **Use "coming soon", not "hidden", for a course that has enrolments.** A hidden course answers 404 to everyone,
+    including paid learners (`routes/yoga.ts`), so hiding it locks them out of lessons they paid for.
 
 ## Seeding the catalogue
 
@@ -141,7 +154,9 @@ No database, Razorpay account or browser was available while this was built. Tic
 
 ## Go-live order
 
-1. Apply the migration and `05_yoga.sql`; run the seed; work through the checklist above.
+1. Apply migration 0012 before or with the API deploy (`pnpm db:migrate`), then `05_yoga.sql` (`pnpm db:sql`); run the
+   seed; work through the checklist above. The API tolerates the migration's absence: with no yoga tables the webhook
+   and the nightly reconciliation skip yoga, and the yoga routes stay behind their off flags.
 2. Flip `yoga_courses` on.
 3. Move the Vimeo account, then set `videosEnabled` to true in the `settings` row `yoga`.
 4. Flip `yoga_payments` on.

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { accessWindow, decideConfirmation, reusableOrder, toDbPayment } from './lib/yoga-payments';
+import { accessWindow, decideConfirmation, isMissingTable, reusableOrder, toDbPayment } from './lib/yoga-payments';
 import { renderYogaEnrolment } from './lib/emails/yoga-enrolment';
 import { reconcile } from './lib/reconcile';
 
@@ -107,4 +107,22 @@ test('reusableOrder: not reused when amount, access days or option differ', () =
   assert.equal(reusableOrder(reuseRow(), { ...reuseOpt, amount: 199900 }, reuseNow), false);
   assert.equal(reusableOrder(reuseRow(), { ...reuseOpt, accessDays: 90 }, reuseNow), false);
   assert.equal(reusableOrder(reuseRow({ priceOptionId: 'opt-2' }), reuseOpt, reuseNow), false);
+});
+
+test('isMissingTable: a plain error with code 42P01', () => {
+  assert.equal(isMissingTable(Object.assign(new Error('relation "yoga_payments" does not exist'), { code: '42P01' })), true);
+});
+test('isMissingTable: the code nested in cause (drizzle wraps the driver error)', () => {
+  assert.equal(isMissingTable(new Error('Failed query', { cause: { code: '42P01' } })), true);
+});
+test('isMissingTable: any other code is not missing', () => {
+  assert.equal(isMissingTable(Object.assign(new Error('deadlock'), { code: '40P01' })), false);
+  assert.equal(isMissingTable(new Error('Failed query', { cause: { code: '57014' } })), false);
+  assert.equal(isMissingTable(new Error('connection reset')), false);
+});
+test('isMissingTable: a non-error value is not missing', () => {
+  assert.equal(isMissingTable(undefined), false);
+  assert.equal(isMissingTable(null), false);
+  assert.equal(isMissingTable('42P01'), false);
+  assert.equal(isMissingTable(42), false);
 });

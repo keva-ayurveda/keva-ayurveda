@@ -24,6 +24,7 @@ CREATE TABLE "yoga_challenge_runs" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"customer_id" uuid NOT NULL,
 	"level" text NOT NULL,
+	-- quiz_answers is unused: quiz answers are not stored (the API never writes it).
 	"quiz_answers" jsonb DEFAULT '{}'::jsonb NOT NULL,
 	"started_on" date NOT NULL,
 	"ended_at" timestamp with time zone,

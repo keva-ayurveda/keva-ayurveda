@@ -99,8 +99,8 @@ export async function yogaEnrolRoutes(app: FastifyInstance) {
         .limit(1);
       if (!enrolment) return reply.code(500).send({ error: 'enrol_failed' });
 
-      // A second attempt pays the SAME Razorpay order while the first is fresh, so two captures for one purchase
-      // cannot happen (this relies on Razorpay accepting one captured payment per order).
+      // Within 15 minutes a second attempt pays the SAME Razorpay order (one captured payment per order), so those two
+      // attempts cannot both be charged. After that, or for another option, a new order is made (see reusableOrder).
       const [last] = await db!
         .select({
           id: schema.yogaPayments.id,

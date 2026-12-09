@@ -13,6 +13,7 @@ import {
   extendAccess,
   accessWindow,
   lessonStates,
+  quizAnswers,
   recommendLevel,
   startChallengeInput,
   verifyInput,
@@ -162,14 +163,25 @@ test('completeLessonInput, enrolInput, verifyInput', () => {
 
 test('startChallengeInput', () => {
   assert.equal(startChallengeInput.safeParse({ level: 'warrior' }).success, true);
-  assert.equal(startChallengeInput.safeParse({ level: 'warrior', quizAnswers: { experience: 2 } }).success, true);
   assert.equal(startChallengeInput.safeParse({ level: 'guru' }).success, false);
-  assert.equal(startChallengeInput.safeParse({ level: 'warrior', quizAnswers: { a: 21 } }).success, false);
-  assert.equal(startChallengeInput.safeParse({ level: 'warrior', quizAnswers: { a: -1 } }).success, false);
-  assert.equal(startChallengeInput.safeParse({ level: 'warrior', quizAnswers: { a: 1.5 } }).success, false);
+  assert.equal(startChallengeInput.safeParse({}).success, false);
+});
+
+test('startChallengeInput: quiz answers and other unknown keys are stripped, never kept', () => {
+  const parsed = startChallengeInput.safeParse({ level: 'warrior', quizAnswers: { experience: 2 }, other: 1 });
+  assert.equal(parsed.success, true);
+  assert.deepEqual(parsed.data, { level: 'warrior' });
+  // Even an answer the recommend route would refuse does not fail the start: it is dropped unread.
+  assert.equal(startChallengeInput.safeParse({ level: 'warrior', quizAnswers: { a: 21 } }).success, true);
+});
+
+test('quizAnswers (recommend only): bounded indexes, at most 10 answers', () => {
+  assert.equal(quizAnswers.safeParse({ experience: 2 }).success, true);
+  assert.equal(quizAnswers.safeParse({ a: 21 }).success, false);
+  assert.equal(quizAnswers.safeParse({ a: -1 }).success, false);
+  assert.equal(quizAnswers.safeParse({ a: 1.5 }).success, false);
   const eleven = Object.fromEntries(Array.from({ length: 11 }, (_, i) => [`q${i}`, 0]));
-  assert.equal(startChallengeInput.safeParse({ level: 'warrior', quizAnswers: eleven }).success, false);
-  assert.equal(startChallengeInput.safeParse({ level: 'warrior', other: 1 }).success, false);
+  assert.equal(quizAnswers.safeParse(eleven).success, false);
 });
 
 test('checkinInput', () => {

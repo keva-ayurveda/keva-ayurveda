@@ -217,11 +217,8 @@ export function createYogaApi(request: Request) {
     // ---- free challenge (Bearer token) ----
     challenge: (bearer: string) => request<YogaChallengeView>('/v1/yoga/me/challenge', { bearer }),
     /** Ends any open run and starts a new one. */
-    startChallenge: (level: YogaChallengeLevel, bearer: string, quizAnswers?: YogaQuizAnswers) =>
-      request<YogaChallengeView>('/v1/yoga/me/challenge', {
-        bearer,
-        body: quizAnswers ? { level, quizAnswers } : { level },
-      }),
+    startChallenge: (level: YogaChallengeLevel, bearer: string) =>
+      request<YogaChallengeView>('/v1/yoga/me/challenge', { bearer, body: { level } }),
     /** Today's check-in. 404 `no_challenge`, 409 `finished`. */
     checkin: (input: YogaCheckinInput, bearer: string) =>
       request<YogaChallengeView>('/v1/yoga/me/challenge/checkin', { bearer, body: input }),

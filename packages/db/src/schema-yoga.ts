@@ -167,6 +167,7 @@ export const yogaChallengeRuns = pgTable(
     /** profiles.id; FK added in the migration SQL only (see yoga_enrolments.customer_id). */
     customerId: uuid('customer_id').notNull(),
     level: text('level').notNull(),
+    /** Unused: quiz answers are not stored (the API never writes this; it keeps its default `{}`). */
     quizAnswers: jsonb('quiz_answers').notNull().default({}),
     startedOn: date('started_on').notNull(),
     endedAt: timestamp('ended_at', { withTimezone: true }),

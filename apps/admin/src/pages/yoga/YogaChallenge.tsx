@@ -151,9 +151,6 @@ function show(v: unknown): string {
 function AnswersDialog({ view, onClose }: { view: ViewState; onClose: () => void }) {
   const run = view.run;
   const data = view.status === 'ready' ? view.data : null;
-  const quiz = data?.run.quizAnswers;
-  const quizRows =
-    quiz && typeof quiz === 'object' && !Array.isArray(quiz) ? Object.entries(quiz as Record<string, unknown>) : null;
 
   return (
     <Dialog title={`Health answers: ${customerLabel(run.customer)}`} onClose={onClose} wide>
@@ -168,19 +165,6 @@ function AnswersDialog({ view, onClose }: { view: ViewState; onClose: () => void
       )}
       {data && (
         <>
-          <h4>Starting quiz</h4>
-          {quizRows && quizRows.length > 0 ? (
-            <dl className="yoga-dl">
-              {quizRows.map(([k, v]) => (
-                <div key={k} style={{ display: 'contents' }}>
-                  <dt>{k.replace(/_/g, ' ')}</dt>
-                  <dd>{show(v)}</dd>
-                </div>
-              ))}
-            </dl>
-          ) : (
-            <p className="muted">{quiz ? show(quiz) : 'No quiz answers.'}</p>
-          )}
           <h4>Daily check-ins</h4>
           {data.checkins.length === 0 ? (
             <p className="muted">No check-ins yet.</p>

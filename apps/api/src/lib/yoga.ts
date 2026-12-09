@@ -171,12 +171,13 @@ export const quizAnswers = z
   .record(z.string(), z.number().int().min(0).max(20))
   .refine((r) => Object.keys(r).length <= 10, { message: 'at most 10 answers' });
 
-export const startChallengeInput = z
-  .object({
-    level: z.enum(CHALLENGE_LEVELS),
-    quizAnswers: quizAnswers.optional(),
-  })
-  .strict();
+/**
+ * Starting a run takes the level only. Quiz answers are not stored: a client that still sends `quizAnswers` (or any
+ * other key) has it stripped, not refused.
+ */
+export const startChallengeInput = z.object({
+  level: z.enum(CHALLENGE_LEVELS),
+});
 
 export const checkinInput = z
   .object({

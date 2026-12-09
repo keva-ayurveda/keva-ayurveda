@@ -15,7 +15,7 @@ import { z } from 'zod';
  *   POST /v1/yoga/challenge/recommend   { quizAnswers } -> { level }   (nothing stored)
  * Customer (registered under the requireAuth child):
  *   GET  /v1/yoga/me/challenge
- *   POST /v1/yoga/me/challenge          { level, quizAnswers? }  ends any open run, starts a new one
+ *   POST /v1/yoga/me/challenge          { level }  ends any open run, starts a new one (quiz answers are not stored)
  *   POST /v1/yoga/me/challenge/checkin  { mood, energy, waterGlasses, sleepHours, dietNote? }
  *
  * Quiz answers and check-ins are health data. They are never logged (Fastify's request line has
@@ -90,7 +90,6 @@ export async function yogaChallengeMeRoutes(app: FastifyInstance) {
         await tx.insert(schema.yogaChallengeRuns).values({
           customerId,
           level: body.data.level,
-          quizAnswers: body.data.quizAnswers ?? {},
           startedOn: istDate(now),
         });
       });

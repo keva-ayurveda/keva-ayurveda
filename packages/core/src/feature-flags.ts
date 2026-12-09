@@ -41,6 +41,7 @@ export const FEATURE_FLAGS = {
       'Take appointment requests through the storefront booking form and list them in Appointments. Off: the form is refused. Bookings from the WhatsApp menu follow "WhatsApp menu and bookings" instead.',
     defaultEnabled: false,
   },
+  // yoga (client module, see YOGA.md): yoga_courses and yoga_payments
   yoga_courses: {
     label: 'Yoga courses',
     description:

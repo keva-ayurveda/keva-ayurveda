@@ -49,8 +49,10 @@ begin
     for select to authenticated using (customer_id = auth.uid() or public.is_staff());
 
   drop policy if exists yoga_challenge_runs_own_read on public.yoga_challenge_runs;
+  -- Challenge runs and check-ins hold health data: the customer's own rows only, never staff through
+  -- PostgREST. Managers read them through the API (yoga.health), which writes an audit row.
   create policy yoga_challenge_runs_own_read on public.yoga_challenge_runs
-    for select to authenticated using (customer_id = auth.uid() or public.is_staff());
+    for select to authenticated using (customer_id = auth.uid());
 
   drop policy if exists yoga_payments_own_read on public.yoga_payments;
   create policy yoga_payments_own_read on public.yoga_payments
@@ -69,8 +71,7 @@ begin
   drop policy if exists yoga_challenge_checkins_own_read on public.yoga_challenge_checkins;
   create policy yoga_challenge_checkins_own_read on public.yoga_challenge_checkins
     for select to authenticated using (
-      public.is_staff()
-      or exists (select 1 from public.yoga_challenge_runs r where r.id = run_id and r.customer_id = auth.uid())
+      exists (select 1 from public.yoga_challenge_runs r where r.id = run_id and r.customer_id = auth.uid())
     );
 
   -- Belt and braces (as 04_blog.sql): no PostgREST writes whichever order migration and SQL ran in.

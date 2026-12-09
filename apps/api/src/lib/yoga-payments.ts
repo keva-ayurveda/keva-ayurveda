@@ -1,7 +1,8 @@
 /**
  * Paying for a yoga course (Keva-owned; see YOGA.md). The payment is a Razorpay one-time order
- * against a `yoga_price_options` row; confirming it (client verify, webhook or reconciliation
- * follow-up) activates or extends the customer's enrolment.
+ * against a `yoga_price_options` row; confirming it (client verify or the Razorpay webhook)
+ * activates or extends the customer's enrolment. Nothing else confirms a payment: reconciliation
+ * only reports it, and an operator's "Grant access" is separate (YOGA.md rule 10).
  *
  * Confirmation is idempotent: a payment that is already captured is a no-op, so replaying the
  * webhook or calling verify twice never moves `endsAt`. Nothing here logs health data (there is
@@ -21,8 +22,9 @@ export const ORDER_REUSE_MS = 15 * 60_000;
 /**
  * Can this earlier payment row be handed out again for a new enrol call? Only an unpaid (`created`) order for the
  * same price option, at the same amount and access length the option has now, made in the last 15 minutes.
- * Reuse means two payment attempts hit one Razorpay order, which accepts a single captured payment, so a customer
- * who closed the window and approved a UPI request later cannot be charged twice for one purchase.
+ * Within that window a second attempt pays the same Razorpay order, which accepts a single captured payment, so the
+ * two attempts cannot both be charged. Outside it (after 15 minutes, another option, a changed price) a new order is
+ * made: a capture on the old order that has not been confirmed yet does not stop a second charge (YOGA.md rule 10).
  */
 export function reusableOrder(
   row: { status: string; priceOptionId: string; amount: number; accessDays: number; createdAt: Date },
@@ -57,6 +59,27 @@ export function decideConfirmation(
 
 type Log = { info: (m: string) => void; error: (e: unknown) => void };
 
+/**
+ * Postgres `42P01` (undefined table): migration 0012 has not been applied to this database. The engine
+ * hooks that reach yoga (webhook, reconciliation) treat it as "no yoga here", so the shop keeps working.
+ * Drizzle wraps the driver error, so the code may sit on `cause` (as `pgCode` in routes/admin-yoga.ts).
+ */
+export function isMissingTable(err: unknown): boolean {
+  if (err == null || typeof err !== 'object') return false;
+  const e = err as { code?: unknown; cause?: { code?: unknown } | null };
+  return (e.code ?? e.cause?.code) === '42P01';
+}
+
+/** Run a yoga query: a missing yoga table gives `fallback`; every other error is rethrown. */
+async function unlessMissing<T>(run: () => Promise<T>, fallback: T): Promise<T> {
+  try {
+    return await run();
+  } catch (err) {
+    if (isMissingTable(err)) return fallback;
+    throw err;
+  }
+}
+
 type Confirmed = {
   result: 'confirmed';
   customerId: string;
@@ -68,8 +91,27 @@ export async function confirmYogaPayment(
   providerOrderId: string,
   opts: { providerPaymentId?: string; amount?: number; currency?: string; log?: Log },
 ): Promise<'confirmed' | 'noop' | 'missing' | 'mismatch'> {
-  if (!db) return 'missing';
-  const outcome = await db.transaction(async (tx): Promise<Confirmed | 'noop' | 'missing' | 'mismatch'> => {
+  const conn = db;
+  if (!conn) return 'missing';
+  const outcome = await unlessMissing(() => confirmInTx(conn, providerOrderId, opts), 'missing' as const);
+
+  if (typeof outcome === 'string') return outcome;
+
+  // After commit; a failed email never undoes a payment.
+  try {
+    await sendYogaEnrolmentEmail(outcome.customerId, outcome.courseId, outcome.endsAt, opts.log);
+  } catch (err) {
+    opts.log?.error(err);
+  }
+  return 'confirmed';
+}
+
+function confirmInTx(
+  conn: NonNullable<typeof db>,
+  providerOrderId: string,
+  opts: { providerPaymentId?: string; amount?: number; currency?: string },
+): Promise<Confirmed | 'noop' | 'missing' | 'mismatch'> {
+  return conn.transaction(async (tx): Promise<Confirmed | 'noop' | 'missing' | 'mismatch'> => {
     const [pay] = await tx
       .select()
       .from(schema.yogaPayments)
@@ -109,25 +151,21 @@ export async function confirmYogaPayment(
       .where(eq(schema.yogaEnrolments.id, enrolment.id));
     return { result: 'confirmed', customerId: enrolment.customerId, courseId: enrolment.courseId, endsAt: window.endsAt };
   });
-
-  if (typeof outcome === 'string') return outcome;
-
-  // After commit; a failed email never undoes a payment.
-  try {
-    await sendYogaEnrolmentEmail(outcome.customerId, outcome.courseId, outcome.endsAt, opts.log);
-  } catch (err) {
-    opts.log?.error(err);
-  }
-  return 'confirmed';
 }
 
-/** payment.failed: only a payment still waiting is marked; a captured one is never downgraded. */
+/**
+ * payment.failed: only a payment still waiting is marked; a captured one is never downgraded. Quiet when the
+ * yoga tables do not exist, so a failed shop payment does not log an error.
+ */
 export async function markYogaPaymentFailed(providerOrderId: string): Promise<void> {
-  if (!db) return;
-  await db
-    .update(schema.yogaPayments)
-    .set({ status: 'failed', updatedAt: new Date() })
-    .where(and(eq(schema.yogaPayments.providerOrderId, providerOrderId), eq(schema.yogaPayments.status, 'created')));
+  const conn = db;
+  if (!conn) return;
+  await unlessMissing(async () => {
+    await conn
+      .update(schema.yogaPayments)
+      .set({ status: 'failed', updatedAt: new Date() })
+      .where(and(eq(schema.yogaPayments.providerOrderId, providerOrderId), eq(schema.yogaPayments.status, 'created')));
+  }, undefined);
 }
 
 /** Map a yoga payment to the reconciliation row shape: orderId is the enrolment id. */
@@ -155,10 +193,19 @@ export function toDbPayment(r: {
   };
 }
 
-/** Yoga payments captured or created in [start, end), shaped for the nightly reconciliation. */
+/**
+ * Yoga payments captured or created in [start, end), shaped for the nightly reconciliation. Empty when the
+ * yoga tables do not exist (migration 0012 not applied).
+ */
 export async function yogaPaymentsForReconcile(start: Date, end: Date): Promise<DbPayment[]> {
-  if (!db) return [];
-  const rows = await db
+  const conn = db;
+  if (!conn) return [];
+  const rows = await unlessMissing(() => selectForReconcile(conn, start, end), []);
+  return rows.map(toDbPayment);
+}
+
+function selectForReconcile(conn: NonNullable<typeof db>, start: Date, end: Date) {
+  return conn
     .select({
       id: schema.yogaPayments.id,
       enrolmentId: schema.yogaPayments.enrolmentId,
@@ -182,5 +229,4 @@ export async function yogaPaymentsForReconcile(start: Date, end: Date): Promise<
         ),
       ),
     );
-  return rows.map(toDbPayment);
 }
