@@ -1,12 +1,14 @@
 import type { MetadataRoute } from "next";
 import { getBlogCategories, getBlogSlugs } from "@/lib/blog";
 import { site } from "@/content/site";
+import { rejuvenativeTreatments } from "@/content/treatments/rejuvenative-treatments";
+import { specialTreatments } from "@/content/treatments/special-treatments";
 
 /*
  * /sitemap.xml. Lists the home page, /blog, every category with published posts and every published post (docs/plans/
  * 2026-12-05-blog-migration.md, "SEO details"). Post URLs come from the API's slug list, cached with the
  * rest of the blog; with no API configured the sitemap is just the two fixed entries.
- * The clinic's other pages are not listed yet: add them here as the wider site migration settles their URLs.
+ * The two treatment listing pages are listed too. The clinic's other pages are not listed yet: add them here as the wider site migration settles their URLs.
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = site.url.replace(/\/+$/, "");
@@ -15,6 +17,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   return [
     { url: `${base}/` },
+    { url: `${base}/rejuvenative-treatments-details`, lastModified: rejuvenativeTreatments.modifiedAt },
+    { url: `${base}/special-ayurveda-treatments`, lastModified: specialTreatments.modifiedAt },
     { url: `${base}/blog`, ...(newest ? { lastModified: newest } : {}) },
     ...categories.map((c) => ({ url: `${base}/category/${c.slug}`, lastModified: c.updatedAt })),
     ...posts.map((p) => ({ url: `${base}/blog/${p.slug}`, lastModified: p.updatedAt })),

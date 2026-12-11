@@ -1,9 +1,6 @@
 import type { Clinic, NavGroup, NavLink } from "@/types";
 import { conditionCategories } from "@/content/home";
 
-const slug = (s: string) =>
-  s.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
-
 export const site = {
   name: "Keva Ayurveda",
   tagline: "Authentic, Affordable, Accessible Ayurveda for All",
@@ -33,8 +30,6 @@ export const tel = (n: string) => `tel:${n.replace(/[^+\d]/g, "")}`;
 /** Same WhatsApp appointment link the original site uses. */
 export const ctaHref = "https://api.whatsapp.com/send?phone=918050080058&text=Hello";
 
-const L = (label: string, base: string): NavLink => ({ label, href: `${base}/${slug(label)}` });
-
 export const specialityLinks: NavLink[] = [
   { label: "Weight Management", href: "/weight-management" },
   { label: "Spine & Joint Care", href: "/spine-joint-care" },
@@ -56,18 +51,46 @@ const conditionLinks: NavLink[] = conditionCategories.map((c) => ({
   href: `/conditions/category/${c.id}`,
 }));
 
-const treatmentLinks: NavLink[] = [
-  "Akshi Sekam", "Abhyangam and Swedam", "Basthi (Colon Therapy)", "Choorna Swedam", "Greeva Basthi (For neck pain)",
-  "Janu Vasthi", "Kati Basti", "Ksheeradhara", "Nasyam", "Netra Tarpanam", "Njavarakizhi / Navaralepam",
-  "Paadabhyagam", "Patrapotala Swedam", "Pichu (for pain relief)", "Pizhichil", "Shiroabhyangam", "Shirolepam", "Shirodhara",
-  "Takradhara", "Thalapothichil", "Udwartana (for weight loss)",
-].map((l) => L(l, "/ayurveda-treatments"));
+/** label -> anchor id on the listing page (the ids the WordPress pages use; src/content/treatments). */
+const anchors = (base: string, links: [label: string, id: string][]): NavLink[] =>
+  links.map(([label, id]) => ({ label, href: `${base}#${id}` }));
 
-const specialTreatmentLinks: NavLink[] = [
-  "Tejomayi Therapy", "Ayurvardhini Therapy", "Sandhirujahara Therapy", "Pre & Post Natal Care",
-  "Corporate Wellness Programme", "Traveller's Detoxification Programme", "Nirvana Therapy", "De-stress Package",
-  "One Day Post-Delivery Package", "Geriatric Care Package",
-].map((l) => L(l, "/special-ayurveda-treatments"));
+const treatmentLinks: NavLink[] = anchors("/rejuvenative-treatments-details", [
+  ["Akshi Sekam", "akshi-sekam"],
+  ["Abhyangam and Swedam", "abhyangam-swedam"],
+  ["Basthi (Colon Therapy)", "basthi"],
+  ["Choorna Swedam", "choorna-swedam"],
+  ["Greeva Basthi (For neck pain)", "greeva-basthi"],
+  ["Janu Vasthi", "janu-vasthi"],
+  ["Kati Basti", "kati-basti"],
+  ["Ksheeradhara", "ksheeradhara"],
+  ["Nasyam", "nasyam"],
+  ["Netra Tarpanam", "netra-tarpanam"],
+  ["Njavarakizhi / Navaralepam", "najavarakizhi"],
+  ["Paadabhyagam", "paadabhyagam"],
+  ["Patrapotala Swedam", "patrapotala-swedam"],
+  ["Pichu (for pain relief)", "pichu"],
+  ["Pizhichil", "pizhichil"],
+  ["Shiroabhyangam", "shiroabhyangam"],
+  ["Shirolepam", "shirolepam"],
+  ["Shirodhara", "shirodhara"],
+  ["Takradhara", "takradhara"],
+  ["Thalapothichil", "thalapothichil"],
+  ["Udwartana (for weight loss)", "udwartana"],
+]);
+
+const specialTreatmentLinks: NavLink[] = anchors("/special-ayurveda-treatments", [
+  ["Tejomayi Therapy", "tejomayi-therapy"],
+  ["Ayurvardhini Therapy", "ayurvardhini-therapy"],
+  ["Sandhirujahara Therapy", "sandhirujahara-therapy"],
+  ["Pre & Post Natal Care", "pre-post-natal-care"],
+  ["Corporate wellness Programme", "corporate-wellness-programme"],
+  ["Traveller’s detoxification Programme", "travellers-detoxification-programme"],
+  ["Nirvana Therapy", "nirvana-therapy"],
+  ["De-stress package", "de-stress-package"],
+  ["One Day Post delivery package", "one-day-post-delivery-package"],
+  ["Geriatric care package", "geriatric-care-package"],
+]);
 
 export const mainNav: NavGroup[] = [
   {
@@ -77,10 +100,7 @@ export const mainNav: NavGroup[] = [
       { title: "Specialities", items: specialityLinks },
       { title: "Ayurveda Can Treat", items: conditionLinks },
       { title: "Ayurveda Treatments", items: treatmentLinks },
-      {
-        title: "Special Treatments",
-        items: [...specialTreatmentLinks, { label: "Integrated Care", href: "/integrated-care" }],
-      },
+      { title: "Special Treatments", items: specialTreatmentLinks },
     ],
   },
   {
