@@ -4,7 +4,9 @@ import {
   Baby,
   Bone,
   Droplets,
+  Feather,
   Flower2,
+  HandHeart,
   Leaf,
   Package,
   Pill,
@@ -34,12 +36,14 @@ const ICONS: [RegExp, LucideIcon][] = [
   [/women|fertility/i, Flower2],
   [/kit/i, Package],
   [/supp?li?ment|tablet|capsule/i, Pill],
-  [/skin|hair|beauty|body/i, Sparkles],
+  [/hair/i, Feather],
+  [/body|massage/i, HandHeart],
+  [/skin|beauty/i, Sparkles],
   [/sale|offer/i, Tag],
   [/featured|best/i, Star],
   [/new/i, Sparkles],
 ];
-const iconFor = (title: string) => ICONS.find(([re]) => re.test(title))?.[1] ?? Leaf;
+export const iconFor = (title: string) => ICONS.find(([re]) => re.test(title))?.[1] ?? Leaf;
 
 /** Tile colours for categories without an image, cycled so neighbours differ. */
 const TINTS = [
@@ -50,16 +54,18 @@ const TINTS = [
 ];
 
 /**
- * "Shop by category" on /shop: one card per collection, linking to its own page. Scrolls sideways on
- * phones; on larger screens the cards share the row (up to six across).
+ * "Shop by category" on /shop: one square-cornered card per collection, linking to its own page.
+ * Scrolls sideways on phones; two across on tablets and four across from laptop width.
+ * With `collapseAfter`, cards past that count stay hidden from tablet up until a CategoryReveal parent
+ * (group/cats) is expanded; phones always get the full sideways row.
  */
-export function CategoryCards({ categories }: { categories: ShopCollection[] }) {
+export function CategoryCards({ categories, collapseAfter }: { categories: ShopCollection[]; collapseAfter?: number }) {
   return (
     <ul
       aria-label="Product categories"
       className={cn(
         "scrollbar-none -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 scroll-px-4",
-        "sm:mx-0 sm:grid sm:snap-none sm:grid-cols-[repeat(auto-fit,minmax(10.5rem,1fr))] sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0",
+        "sm:mx-0 sm:grid sm:snap-none sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-4 lg:gap-5",
       )}
     >
       {categories.map((c, i) => {
@@ -68,11 +74,17 @@ export function CategoryCards({ categories }: { categories: ShopCollection[] }) 
         const count = c.productHandles.length;
         const photo = !!c.imageUrl;
         return (
-          <li key={c.handle} className="w-[42%] shrink-0 snap-start sm:w-auto">
+          <li
+            key={c.handle}
+            className={cn(
+              "w-[70%] shrink-0 snap-start sm:w-auto",
+              collapseAfter !== undefined && i >= collapseAfter && "sm:hidden sm:group-data-[expanded=true]/cats:block",
+            )}
+          >
             <Link
               href={`/collections/${c.handle}`}
               className={cn(
-                "group relative isolate flex aspect-[4/5] flex-col justify-between overflow-hidden rounded-2xl p-4 ring-1 ring-forest-900/[0.06] sm:aspect-[5/4] sm:p-5",
+                "group relative isolate flex aspect-[4/5] flex-col justify-between overflow-hidden p-5 ring-1 ring-forest-900/[0.06] sm:aspect-[4/3] sm:p-6 lg:aspect-[3/2]",
                 "transition-shadow duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:shadow-[0_24px_48px_-28px_rgb(13_31_23/0.45)]",
                 "focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-500",
                 photo ? "bg-forest-950" : tint.tile,
@@ -84,7 +96,7 @@ export function CategoryCards({ categories }: { categories: ShopCollection[] }) 
                     src={c.imageUrl!}
                     alt=""
                     fill
-                    sizes="(min-width: 1280px) 14rem, (min-width: 640px) 30vw, 42vw"
+                    sizes="(min-width: 1280px) 20rem, (min-width: 1024px) 25vw, (min-width: 640px) 50vw, 70vw"
                     className="-z-10 object-cover transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.04] motion-reduce:group-hover:scale-100"
                   />
                   <span aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-t from-forest-950/85 via-forest-950/20 to-transparent" />
@@ -102,10 +114,10 @@ export function CategoryCards({ categories }: { categories: ShopCollection[] }) 
                 </span>
               )}
               <span>
-                <span className={cn("block text-balance font-display text-base font-medium leading-tight sm:text-lg", photo ? "text-ivory" : tint.text)}>
+                <span className={cn("block text-balance font-display text-lg font-medium leading-tight sm:text-xl", photo ? "text-ivory" : tint.text)}>
                   {c.title}
                 </span>
-                <span className={cn("mt-1 block text-xs tabular-nums sm:text-[13px]", photo ? "text-ivory/75" : tint.sub)}>
+                <span className={cn("mt-1 block text-xs tabular-nums sm:text-sm", photo ? "text-ivory/75" : tint.sub)}>
                   {count} {count === 1 ? "product" : "products"}
                 </span>
               </span>

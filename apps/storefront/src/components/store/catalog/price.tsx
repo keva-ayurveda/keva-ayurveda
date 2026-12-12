@@ -34,7 +34,7 @@ export function Price({
         {v.price}
       </span>
       {v.mrp && (
-        <span aria-hidden className={cn("tabular-nums text-ink-soft", size === "lg" ? "text-base" : "text-sm")}>
+        <span aria-hidden className={cn("tabular-nums text-ink-soft", size === "lg" ? "text-base" : size === "sm" ? "text-xs" : "text-sm")}>
           MRP <s className="decoration-forest-900/50">{v.mrp}</s>
         </span>
       )}

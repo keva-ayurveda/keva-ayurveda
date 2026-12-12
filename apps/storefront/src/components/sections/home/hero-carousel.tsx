@@ -27,7 +27,7 @@ export function HeroCarousel() {
       role="region"
       aria-roledescription="carousel"
       aria-label="Featured care"
-      className="relative h-[calc(100vw*859/1832)] overflow-hidden bg-ivory lg:h-[80dvh] lg:min-h-[32rem]"
+      className="relative h-[calc(100vw*859/1832)] overflow-hidden bg-white lg:bg-[radial-gradient(circle_at_0%_calc(100%-1.5rem),rgb(181_217_138/0.3),transparent_28rem),linear-gradient(to_bottom,var(--color-ivory)_4rem,#fff_4rem)] lg:[--hero-h:min(100vw*859/1832,100dvh-8rem)] lg:h-[calc(var(--hero-h)*0.88+5.5rem)]"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocusCapture={() => setPaused(true)}
@@ -45,20 +45,27 @@ export function HeroCarousel() {
             aria-hidden={!active}
             className={cn("absolute inset-0 transition-opacity duration-1000 ease-in-out", active ? "opacity-100" : "pointer-events-none opacity-0")}
           >
-            {/* below lg the photo sits at its natural 1832:859 ratio (no crop/zoom) with the copy underneath; lg+ goes full-bleed */}
-            <div className="load-zoom absolute inset-x-0 top-0 aspect-[1832/859] lg:inset-0 lg:aspect-auto">
+            {/* blurred copy of the same photo (same URL, so no extra download) behind the copy. It is a plain CSS filter, not a
+                backdrop-filter, so the translucent navbar above it has nothing live to re-blur and does not flicker. */}
+            <div aria-hidden className="absolute inset-x-0 top-0 aspect-[1832/859] overflow-hidden lg:bottom-6 lg:top-16 lg:aspect-auto">
+              <Image src={s.image} alt="" fill priority={idx === 0} sizes="100vw" className="scale-110 object-cover blur-2xl" />
+            </div>
+
+            {/* the sharp photo always keeps its natural 1832:859 ratio, so it is never cropped. On lg+ it starts below the 4rem
+                navbar and its height is capped so the banner plus the stats bar fit the first screen (8rem = top bar + navbar +
+                the 1.5rem strip under the photo, which the stats bar overlaps); when capped it sits on the right. On lg+ the bottom 12% of the photo (floor / table edge) is trimmed to keep the banner
+                shorter; the top is never cut, and the GIC trophy base ends at ~87% so it stays in view. Its left side fades into the blurred copy, so the
+                headline sits on blurred photo, and the subjects on the right stay sharp. */}
+            <div className="load-zoom absolute inset-x-0 top-0 aspect-[1832/859] [mask-image:linear-gradient(to_right,transparent_8%,#000_48%)] lg:left-auto lg:right-0 lg:top-16 lg:aspect-auto lg:h-[calc(var(--hero-h)*0.88)] lg:w-[calc(var(--hero-h)*1832/859)] lg:[mask-image:linear-gradient(to_right,transparent_10%,#000_40%)]">
               <Image
                 src={s.image}
                 alt={s.alt}
                 fill
                 priority={idx === 0}
                 sizes="100vw"
-                className={s.fit === "contain" ? "object-contain object-right [mask-image:linear-gradient(to_right,transparent,#000_35%)] lg:pb-0" : "object-cover object-[85%_50%] lg:object-[right_6%]"}
+                className="object-cover lg:object-top"
               />
             </div>
-
-            {/* palette-toned scrim so the headline stays legible; one continuous layer, so there is no visible seam where the sharp photo begins */}
-            <div aria-hidden className="absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-ivory/95 via-ivory/70 via-45% to-ivory/0 lg:inset-0 lg:w-auto lg:via-ivory/45 lg:via-30% lg:to-60%" />
 
             <div className={cn("relative mx-auto flex h-full w-full max-w-7xl flex-col justify-center px-4 pb-5 pt-0 transition-opacity sm:pb-10 lg:justify-center lg:pt-16 sm:px-6 lg:px-10 lg:pb-24", active ? "opacity-100 delay-500 duration-500" : "opacity-0 duration-300")}>
               <p className="load-rise load-d2 mb-1.5 inline-flex w-fit items-center gap-1.5 rounded-full border border-forest-900/15 bg-white/60 px-2 py-0.5 text-[7px] font-semibold uppercase tracking-[0.14em] sm:mb-4 sm:gap-2 sm:px-3.5 sm:py-1.5 sm:text-[11px] sm:tracking-[0.2em] text-forest-900 backdrop-blur-md">
@@ -100,7 +107,7 @@ export function HeroCarousel() {
       })}
 
       {/* Controls */}
-      <div className="load-rise load-d5 absolute inset-x-0 bottom-0 z-10 lg:bottom-24">
+      <div className="load-rise load-d5 absolute inset-x-0 bottom-0 z-10 lg:bottom-[6.75rem]">
         <div className="mx-auto flex w-full max-w-7xl items-center gap-5 px-4 sm:px-6 lg:px-10">
           <div className="flex items-center gap-2" role="tablist" aria-label="Choose slide">
             {heroSlides.map((s, idx) => (

@@ -14,8 +14,9 @@ export const metadata: Metadata = {
 
 /**
  * Desktop: the photo fills the left half and the form sits centred on the right.
- * Phones: the photo fills the screen under the header and the form rises over it as a sheet 60% of
- * the viewport tall (it scrolls inside itself when the code step or the keyboard needs more room).
+ * Phones: the photo fills the screen under the header and the form rises over it as a sheet at least
+ * 60% of the viewport tall. The form is compact there so it fits whole; if a step needs more room
+ * (the code step, a small screen) the sheet grows up over the photo rather than cutting it off.
  * The heading is prerendered; the sign-in options load in the browser behind Suspense.
  */
 export default function SignInPage() {
@@ -28,7 +29,8 @@ export default function SignInPage() {
       {/* The floating call/chat buttons would sit on top of the sheet on phones. */}
       <span hidden data-hide-floating-actions />
 
-      <div className="absolute inset-x-0 top-0 bottom-[calc(60dvh-2rem)] lg:relative lg:inset-auto lg:bottom-auto lg:h-full">
+      {/* Desktop: the photo (with its caption shade) fades out towards the form instead of ending in a hard edge. */}
+      <div className="absolute inset-x-0 top-0 bottom-[calc(60dvh-2rem)] lg:relative lg:inset-auto lg:bottom-auto lg:h-full lg:[-webkit-mask-image:linear-gradient(to_right,#000_45%,rgb(0_0_0/0.85)_62%,rgb(0_0_0/0.5)_78%,rgb(0_0_0/0.18)_90%,transparent)] lg:[mask-image:linear-gradient(to_right,#000_45%,rgb(0_0_0/0.85)_62%,rgb(0_0_0/0.5)_78%,rgb(0_0_0/0.18)_90%,transparent)]">
         <Image
           src="/images/store/yoga-sunrise.jpg"
           alt="A woman holding a low lunge with one arm raised, silhouetted against a sunrise over the sea"
@@ -48,19 +50,19 @@ export default function SignInPage() {
 
       <div
         data-lenis-prevent
-        className="absolute inset-x-0 bottom-0 z-10 h-[60dvh] overflow-y-auto overscroll-contain rounded-t-[1.75rem] bg-ivory px-5 pb-10 pt-3 shadow-[0_-18px_40px_-20px_rgb(13_31_23/0.55)] max-lg:motion-safe:animate-in max-lg:motion-safe:slide-in-from-bottom-12 max-lg:motion-safe:duration-500 sm:px-8 lg:static lg:flex lg:h-auto lg:items-center lg:justify-center lg:overflow-visible lg:rounded-none lg:px-12 lg:py-16 lg:shadow-none"
+        className="absolute inset-x-0 bottom-0 z-10 max-h-[calc(100%-1.5rem)] min-h-[60dvh] overflow-y-auto overscroll-contain rounded-t-[1.75rem] bg-ivory px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-18px_40px_-20px_rgb(13_31_23/0.55)] max-lg:motion-safe:animate-in max-lg:motion-safe:slide-in-from-bottom-12 max-lg:motion-safe:duration-500 sm:px-8 lg:static lg:flex lg:h-auto lg:max-h-none lg:min-h-0 lg:items-center lg:justify-center lg:overflow-visible lg:rounded-none lg:px-12 lg:py-16 lg:shadow-none"
       >
-        <span aria-hidden className="mx-auto mb-5 block h-1 w-10 rounded-full bg-forest-900/15 lg:hidden" />
+        <span aria-hidden className="mx-auto mb-4 block h-1 w-10 rounded-full bg-forest-900/15 lg:hidden" />
         <div className="mx-auto w-full max-w-md">
-          <h1 id="signin-title" className="text-[1.75rem] font-medium text-forest-950 sm:text-4xl">
+          <h1 id="signin-title" className="text-2xl font-medium text-forest-950 sm:text-4xl">
             Sign in to {site.name}
           </h1>
-          <p className="mt-2.5 leading-relaxed text-ink-soft lg:mt-3.5">
+          <p className="mt-1.5 text-sm leading-relaxed text-ink-soft sm:text-base lg:mt-3.5">
             See your orders, track deliveries and check out faster.
           </p>
-          <div className="mt-6 lg:mt-9">
+          <div className="mt-4 lg:mt-9">
             <Suspense fallback={<SignInSkeleton plain />}>
-              <SignIn plain />
+              <SignIn plain compact />
             </Suspense>
           </div>
         </div>

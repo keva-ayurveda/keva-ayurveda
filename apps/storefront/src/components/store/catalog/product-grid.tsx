@@ -4,8 +4,8 @@ import { cn } from "@/lib/cn";
 import { ProductCard, type CardProduct } from "./product-card";
 import { TrackListView } from "@/components/analytics/track-views";
 
-/** Two columns on phones, three on tablets, four on desktops. */
-const GRID = "grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-5 sm:gap-y-10 md:grid-cols-3 xl:grid-cols-4 xl:gap-x-6 xl:gap-y-12";
+/** Two columns on phones, three on tablets, four on laptops, five on wide screens. */
+const GRID = "grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 sm:gap-x-4 sm:gap-y-8 lg:grid-cols-4 xl:grid-cols-5 xl:gap-x-5 xl:gap-y-10";
 
 export function ProductGrid({
   products,
@@ -65,8 +65,8 @@ export function ProductGridSkeleton({ count = 8, className }: { count?: number; 
     <div role="status" aria-label="Loading products" className={cn(GRID, className)}>
       {Array.from({ length: count }, (_, i) => (
         <div key={i} aria-hidden>
-          <div className="aspect-[4/5] animate-pulse rounded-2xl bg-white/70 ring-1 ring-forest-900/[0.05] motion-reduce:animate-none" />
-          <div className="space-y-2.5 pt-4">
+          <div className="aspect-square animate-pulse bg-white/70 ring-1 ring-forest-900/[0.05] motion-reduce:animate-none" />
+          <div className="space-y-2 pt-3">
             <div className="h-4 w-4/5 animate-pulse rounded-full bg-forest-900/10 motion-reduce:animate-none" />
             <div className="h-4 w-1/3 animate-pulse rounded-full bg-forest-900/10 motion-reduce:animate-none" />
           </div>

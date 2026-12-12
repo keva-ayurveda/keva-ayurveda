@@ -9,6 +9,7 @@ import {
   useSaveCollection,
 } from '../lib/queries';
 import { BlockSkeleton } from '../components/Skeleton';
+import ImageField from '../components/ImageField';
 import { SITE_HOST } from '../lib/brand';
 
 interface CollectionDetail {
@@ -20,6 +21,7 @@ interface CollectionDetail {
   seoDescription: string | null;
   isFeatured: boolean;
   publishedAt: string | null;
+  imagePath: string | null;
   products: { id: string; title: string; handle: string; status: string }[];
 }
 
@@ -87,6 +89,7 @@ export default function CollectionForm() {
   const [isFeatured, setIsFeatured] = useState(false);
   // New collections go live unless switched off; existing ones load their current state.
   const [published, setPublished] = useState(true);
+  const [imagePath, setImagePath] = useState('');
   const [productIds, setProductIds] = useState<string[]>([]);
   const [err, setErr] = useState('');
 
@@ -128,6 +131,7 @@ export default function CollectionForm() {
       setSeoDescription('');
       setIsFeatured(false);
       setPublished(true);
+      setImagePath('');
       setProductIds([]);
       setErr('');
       return;
@@ -141,6 +145,7 @@ export default function CollectionForm() {
     setSeoDescription(collection.seoDescription || '');
     setIsFeatured(collection.isFeatured);
     setPublished(collection.publishedAt != null);
+    setImagePath(collection.imagePath || '');
     setProductIds(collection.products.map((p) => p.id));
     setErr('');
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -189,6 +194,7 @@ export default function CollectionForm() {
         seoDescription,
         isFeatured,
         published,
+        imagePath: imagePath || null,
         productIds,
       });
       nav('/collections');
@@ -313,6 +319,13 @@ export default function CollectionForm() {
               onChange={(e) => setDescription(e.target.value)}
             />
           </div>
+          <ImageField
+            label="Image"
+            hint="Shown on this collection's card in the store. Landscape photos (about 4:3) suit it best; without one the card shows an icon."
+            url={imagePath}
+            onChange={setImagePath}
+            folder="collections"
+          />
           <label
             style={{
               display: 'flex',

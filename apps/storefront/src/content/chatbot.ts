@@ -65,9 +65,9 @@ export const chatbot = {
   },
 
   launcher: {
-    label: "Chat with Keva Ayurveda",
-    title: "Click to chat",
-    text: "Welcome to Keva Ayurveda!",
+    label: "Book an appointment or chat with Keva Ayurveda",
+    title: "Book an appointment",
+    text: "Chat with our care team",
   },
 
   /** What the bot says. `{name}` is filled in from the visitor's answers. */

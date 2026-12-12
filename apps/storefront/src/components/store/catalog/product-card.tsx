@@ -38,7 +38,7 @@ function percentOff(price: number, compareAt: number | null | undefined) {
  */
 export function ProductCard({
   product,
-  sizes = "(min-width: 1280px) 20rem, (min-width: 1024px) 30vw, (min-width: 640px) 45vw, 50vw",
+  sizes = "(min-width: 1280px) 15rem, (min-width: 1024px) 23vw, (min-width: 640px) 31vw, 50vw",
   headingLevel: Heading = "h3",
   compact = false,
   className,
@@ -59,8 +59,8 @@ export function ProductCard({
     <article className={cn("group relative flex h-full flex-col", className)}>
       <div
         className={cn(
-          "relative aspect-[4/5] overflow-hidden rounded-2xl bg-[#fbfcf8] ring-1 ring-forest-900/[0.06]",
-          "transition-shadow duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:shadow-[0_24px_48px_-28px_rgb(13_31_23/0.35)]",
+          "relative aspect-square overflow-hidden bg-[#fbfcf8] ring-1 ring-forest-900/[0.06]",
+          "transition-shadow duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:shadow-[0_18px_36px_-22px_rgb(13_31_23/0.35)]",
           "group-has-[[data-card-link]:focus-visible]:outline-2 group-has-[[data-card-link]:focus-visible]:outline-offset-4 group-has-[[data-card-link]:focus-visible]:outline-gold-500",
         )}
       >
@@ -80,18 +80,18 @@ export function ProductCard({
         )}
 
         {(off || product.rxRequired || soldOut) && (
-          <div className="absolute inset-x-2.5 top-2.5 flex flex-wrap items-start gap-1.5 sm:inset-x-3 sm:top-3">
+          <div className="absolute inset-x-2 top-2 flex flex-wrap items-start gap-1">
             {soldOut ? (
-              <span className="rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-ink-soft shadow-[0_1px_2px_rgb(13_31_23/0.08)]">
+              <span className="rounded-full bg-white/95 px-2 py-0.5 text-[10.5px] font-semibold text-ink-soft shadow-[0_1px_2px_rgb(13_31_23/0.08)]">
                 Sold out
               </span>
             ) : off ? (
-              <span className="rounded-full bg-forest-900 px-2.5 py-1 text-[11px] font-semibold tabular-nums text-ivory">
+              <span className="rounded-full bg-forest-900 px-2 py-0.5 text-[10.5px] font-semibold tabular-nums text-ivory">
                 Save {off}%
               </span>
             ) : null}
             {product.rxRequired && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-forest-900 shadow-[0_1px_2px_rgb(13_31_23/0.08)]">
+              <span className="inline-flex items-center gap-1 rounded-full bg-white/95 px-2 py-0.5 text-[10.5px] font-semibold text-forest-900 shadow-[0_1px_2px_rgb(13_31_23/0.08)]">
                 <FileText aria-hidden className="size-3" strokeWidth={2} />
                 Rx<span className="sr-only">: prescription may be required</span>
               </span>
@@ -100,11 +100,11 @@ export function ProductCard({
         )}
       </div>
 
-      <div className={cn("flex flex-1 flex-col", compact ? "pt-3" : "pt-3.5 sm:pt-4")}>
+      <div className={cn("flex flex-1 flex-col", compact ? "pt-2.5" : "pt-3")}>
         <Heading
           className={cn(
             "line-clamp-2 font-sans font-medium leading-snug tracking-normal text-forest-950",
-            compact ? "text-sm" : "text-[15px] sm:text-base",
+            compact ? "text-[13px]" : "text-sm",
           )}
         >
           <Link href={href} data-card-link className="outline-none after:absolute after:inset-0 after:z-10 after:content-['']">
@@ -113,7 +113,7 @@ export function ProductCard({
         </Heading>
 
         {!compact && (rated || options > 1) && (
-          <p className="mt-1 flex items-center gap-2 text-xs text-ink-soft">
+          <p className="mt-0.5 flex items-center gap-1.5 text-[11.5px] text-ink-soft">
             {rated && (
               <span className="inline-flex items-center gap-1">
                 <Star aria-hidden className="size-3.5 fill-gold-500 text-gold-500" />
@@ -130,9 +130,9 @@ export function ProductCard({
           </p>
         )}
 
-        <div className="mt-auto flex items-center justify-between gap-2 pt-2.5">
+        <div className="mt-auto flex items-center justify-between gap-2 pt-2">
           <Price amount={product.priceAmount} compareAt={product.compareAtAmount} size="sm" showSaving={false} />
-          <QuickAddButton title={product.title} variants={product.variants} inStock={product.inStock} />
+          <QuickAddButton title={product.title} href={href} variants={product.variants} inStock={product.inStock} />
         </div>
       </div>
     </article>

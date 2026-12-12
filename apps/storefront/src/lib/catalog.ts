@@ -186,7 +186,7 @@ export function browsableCollections(data: ShopData): ShopCollection[] {
  * Joint Care...). Until any of those are published, the merchandising ones (Featured, New Arrivals, Sale)
  * stand in so the section isn't empty.
  */
-export function shopCategories(data: ShopData, limit = 12): ShopCollection[] {
+export function shopCategories(data: ShopData, limit = Infinity): ShopCollection[] {
   const browsable = browsableCollections(data);
   const kinds = browsable.filter((c) => !c.merchandising);
   return (kinds.length ? kinds : browsable).slice(0, limit);
@@ -195,6 +195,33 @@ export function shopCategories(data: ShopData, limit = 12): ShopCollection[] {
 export function productsIn(data: ShopData, collection: ShopCollection): ShopProduct[] {
   const byHandle = new Map(data.products.map((p) => [p.handle, p]));
   return collection.productHandles.map((h) => byHandle.get(h)).filter((p): p is ShopProduct => !!p);
+}
+
+/** Active products in the published collection with this handle; empty when it isn't published or doesn't exist. */
+export function productsInHandle(data: ShopData, handle: string): ShopProduct[] {
+  const collection = data.collections.find((c) => c.handle === handle);
+  return collection ? productsIn(data, collection) : [];
+}
+
+/**
+ * The top row of the /shop landing. The published Featured collection when it has products (`curated`);
+ * otherwise one product from each category in turn, so the row shows the range rather than whatever was
+ * added last.
+ */
+export function shopPicks(data: ShopData, limit = 10): { products: ShopProduct[]; curated: boolean } {
+  const featured = productsInHandle(data, FEATURED_HANDLE);
+  if (featured.length) return { products: featured.slice(0, limit), curated: true };
+
+  const shelves = shopCategories(data).map((c) => productsIn(data, c));
+  const picked = new Map<string, ShopProduct>();
+  for (let round = 0; picked.size < limit && shelves.some((s) => s.length > round); round++) {
+    for (const shelf of shelves) {
+      const p = shelf[round];
+      if (p && !picked.has(p.handle)) picked.set(p.handle, p);
+      if (picked.size >= limit) break;
+    }
+  }
+  return { products: [...picked.values()], curated: false };
 }
 
 export interface CollectionPage {

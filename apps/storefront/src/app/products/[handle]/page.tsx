@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { Star } from "lucide-react";
 import { sanitizeHtml } from "@store/storefront-kit";
+import { formatIngredients } from "@/lib/ingredients";
 import { Container } from "@/components/ui/container";
 import { Breadcrumbs } from "@/components/store/catalog/breadcrumbs";
 import { BuyBox, type BuyVariant } from "@/components/store/catalog/buy-box";
@@ -65,7 +66,7 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[handle]">, 
     getRelatedProducts(handle, page.collections.map((c) => c.handle)),
   ]);
   const crumbs = productCrumbs(page);
-  const description = product.description ? sanitizeHtml(product.description).trim() : "";
+  const description = product.description ? formatIngredients(sanitizeHtml(product.description).trim()) : "";
   const variants: BuyVariant[] = product.variants
     .filter((v) => v.priceAmount > 0)
     .map(({ id, priceAmount, compareAtAmount, option1, option2, option3 }) => ({
