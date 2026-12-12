@@ -10,7 +10,20 @@ import { createStoreApi } from "@store/storefront-kit";
  * the shop routes 404 until launch. Locally they live in apps/storefront/.env.development.local.
  */
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL?.trim() ?? "";
+/**
+ * Dev only: opened on a phone (Wi-Fi IP or an ngrok tunnel), "localhost" in NEXT_PUBLIC_API_URL would mean the phone
+ * itself, so the browser calls the API through this dev server instead (next.config.ts rewrites /__dev-api to the API).
+ * Production builds and localhost browsing use NEXT_PUBLIC_API_URL unchanged; the server always does.
+ */
+function browserApiUrl(url: string): string {
+  if (process.env.NODE_ENV !== "development" || typeof window === "undefined") return url;
+  const apiIsLocal = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(url);
+  const pageIsLocal = ["localhost", "127.0.0.1"].includes(window.location.hostname);
+  return apiIsLocal && !pageIsLocal ? `${window.location.origin}/__dev-api` : url;
+}
+
+/** The API address for this context (see browserApiUrl). */
+export const API_URL = browserApiUrl(process.env.NEXT_PUBLIC_API_URL?.trim() ?? "");
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ?? "";
 const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim() ?? "";
 

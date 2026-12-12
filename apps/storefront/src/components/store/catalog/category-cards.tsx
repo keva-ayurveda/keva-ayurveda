@@ -55,17 +55,24 @@ const TINTS = [
 
 /**
  * "Shop by category" on /shop: one square-cornered card per collection, linking to its own page.
- * Scrolls sideways on phones; two across on tablets and four across from laptop width.
- * With `collapseAfter`, cards past that count stay hidden from tablet up until a CategoryReveal parent
- * (group/cats) is expanded; phones always get the full sideways row.
+ * Two across on phones and tablets, four across from laptop width.
+ * With `collapseAfter` (tablet up) and `mobileCollapseAfter` (phones), cards past that count stay hidden
+ * until a CategoryReveal parent (group/cats) is expanded.
  */
-export function CategoryCards({ categories, collapseAfter }: { categories: ShopCollection[]; collapseAfter?: number }) {
+export function CategoryCards({
+  categories,
+  collapseAfter,
+  mobileCollapseAfter,
+}: {
+  categories: ShopCollection[];
+  collapseAfter?: number;
+  mobileCollapseAfter?: number;
+}) {
   return (
     <ul
       aria-label="Product categories"
       className={cn(
-        "scrollbar-none -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 scroll-px-4",
-        "sm:mx-0 sm:grid sm:snap-none sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-4 lg:gap-5",
+        "grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 lg:gap-5",
       )}
     >
       {categories.map((c, i) => {
@@ -77,14 +84,14 @@ export function CategoryCards({ categories, collapseAfter }: { categories: ShopC
           <li
             key={c.handle}
             className={cn(
-              "w-[70%] shrink-0 snap-start sm:w-auto",
               collapseAfter !== undefined && i >= collapseAfter && "sm:hidden sm:group-data-[expanded=true]/cats:block",
+              mobileCollapseAfter !== undefined && i >= mobileCollapseAfter && "max-sm:hidden max-sm:group-data-[expanded=true]/cats:block",
             )}
           >
             <Link
               href={`/collections/${c.handle}`}
               className={cn(
-                "group relative isolate flex aspect-[4/5] flex-col justify-between overflow-hidden p-5 ring-1 ring-forest-900/[0.06] sm:aspect-[4/3] sm:p-6 lg:aspect-[3/2]",
+                "group relative isolate flex aspect-square flex-col justify-between overflow-hidden p-3.5 ring-1 ring-forest-900/[0.06] sm:aspect-[4/3] sm:p-6 lg:aspect-[3/2]",
                 "transition-shadow duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:shadow-[0_24px_48px_-28px_rgb(13_31_23/0.45)]",
                 "focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-500",
                 photo ? "bg-forest-950" : tint.tile,
@@ -96,7 +103,7 @@ export function CategoryCards({ categories, collapseAfter }: { categories: ShopC
                     src={c.imageUrl!}
                     alt=""
                     fill
-                    sizes="(min-width: 1280px) 20rem, (min-width: 1024px) 25vw, (min-width: 640px) 50vw, 70vw"
+                    sizes="(min-width: 1280px) 20rem, (min-width: 1024px) 25vw, 50vw"
                     className="-z-10 object-cover transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.04] motion-reduce:group-hover:scale-100"
                   />
                   <span aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-t from-forest-950/85 via-forest-950/20 to-transparent" />
@@ -106,18 +113,18 @@ export function CategoryCards({ categories, collapseAfter }: { categories: ShopC
                 <span
                   aria-hidden
                   className={cn(
-                    "grid size-11 place-items-center rounded-full transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 motion-reduce:group-hover:scale-100",
+                    "grid size-9 place-items-center rounded-full transition-transform sm:size-11 duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 motion-reduce:group-hover:scale-100",
                     tint.chip,
                   )}
                 >
-                  <Icon className="size-5" strokeWidth={1.6} />
+                  <Icon className="size-4 sm:size-5" strokeWidth={1.6} />
                 </span>
               )}
               <span>
-                <span className={cn("block text-balance font-display text-lg font-medium leading-tight sm:text-xl", photo ? "text-ivory" : tint.text)}>
+                <span className={cn("block text-balance font-display text-[15px] font-medium leading-tight sm:text-xl", photo ? "text-ivory" : tint.text)}>
                   {c.title}
                 </span>
-                <span className={cn("mt-1 block text-xs tabular-nums sm:text-sm", photo ? "text-ivory/75" : tint.sub)}>
+                <span className={cn("mt-0.5 block text-[11px] tabular-nums sm:mt-1 sm:text-sm", photo ? "text-ivory/75" : tint.sub)}>
                   {count} {count === 1 ? "product" : "products"}
                 </span>
               </span>

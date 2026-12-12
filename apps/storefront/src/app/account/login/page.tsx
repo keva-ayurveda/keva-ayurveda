@@ -24,10 +24,9 @@ export default function SignInPage() {
   return (
     <section
       aria-labelledby="signin-title"
-      className="relative isolate h-[calc(100dvh-4rem)] min-h-[34rem] overflow-hidden bg-forest-950 lg:grid lg:h-auto lg:min-h-[calc(100dvh-6rem)] lg:grid-cols-2 lg:bg-ivory"
+      className="relative isolate h-[calc(100dvh-4rem-var(--tabbar-h,0px))] min-h-[34rem] overflow-hidden bg-forest-950 lg:grid lg:h-auto lg:min-h-[calc(100dvh-6rem)] lg:grid-cols-2 lg:bg-ivory"
     >
       {/* The floating call/chat buttons would sit on top of the sheet on phones. */}
-      <span hidden data-hide-floating-actions />
 
       {/* Desktop: the photo (with its caption shade) fades out towards the form instead of ending in a hard edge. */}
       <div className="absolute inset-x-0 top-0 bottom-[calc(60dvh-2rem)] lg:relative lg:inset-auto lg:bottom-auto lg:h-full lg:[-webkit-mask-image:linear-gradient(to_right,#000_45%,rgb(0_0_0/0.85)_62%,rgb(0_0_0/0.5)_78%,rgb(0_0_0/0.18)_90%,transparent)] lg:[mask-image:linear-gradient(to_right,#000_45%,rgb(0_0_0/0.85)_62%,rgb(0_0_0/0.5)_78%,rgb(0_0_0/0.18)_90%,transparent)]">
@@ -50,7 +49,7 @@ export default function SignInPage() {
 
       <div
         data-lenis-prevent
-        className="absolute inset-x-0 bottom-0 z-10 max-h-[calc(100%-1.5rem)] min-h-[60dvh] overflow-y-auto overscroll-contain rounded-t-[1.75rem] bg-ivory px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-18px_40px_-20px_rgb(13_31_23/0.55)] max-lg:motion-safe:animate-in max-lg:motion-safe:slide-in-from-bottom-12 max-lg:motion-safe:duration-500 sm:px-8 lg:static lg:flex lg:h-auto lg:max-h-none lg:min-h-0 lg:items-center lg:justify-center lg:overflow-visible lg:rounded-none lg:px-12 lg:py-16 lg:shadow-none"
+        className="absolute inset-x-0 bottom-0 z-10 max-h-[calc(100%-1.5rem)] min-h-[60dvh] overflow-y-auto overscroll-contain rounded-t-[1.75rem] bg-ivory px-5 pb-[max(1.25rem,calc(env(safe-area-inset-bottom)-var(--tabbar-h,0px)))] pt-3 shadow-[0_-18px_40px_-20px_rgb(13_31_23/0.55)] max-lg:motion-safe:animate-in max-lg:motion-safe:slide-in-from-bottom-12 max-lg:motion-safe:duration-500 sm:px-8 lg:static lg:flex lg:h-auto lg:max-h-none lg:min-h-0 lg:items-center lg:justify-center lg:overflow-visible lg:rounded-none lg:px-12 lg:py-16 lg:shadow-none"
       >
         <span aria-hidden className="mx-auto mb-4 block h-1 w-10 rounded-full bg-forest-900/15 lg:hidden" />
         <div className="mx-auto w-full max-w-md">

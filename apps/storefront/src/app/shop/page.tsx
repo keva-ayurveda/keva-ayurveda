@@ -41,7 +41,7 @@ async function ShopCategories() {
     <section aria-labelledby="categories-title" className="pt-12 sm:pt-16">
       <Container>
         <CategoryReveal title="Shop by category" titleId="categories-title" total={categories.length} initial={CATEGORIES_SHOWN}>
-          <CategoryCards categories={categories} collapseAfter={CATEGORIES_SHOWN} />
+          <CategoryCards categories={categories} collapseAfter={CATEGORIES_SHOWN} mobileCollapseAfter={4} />
         </CategoryReveal>
       </Container>
     </section>

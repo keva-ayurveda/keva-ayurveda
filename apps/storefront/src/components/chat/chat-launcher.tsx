@@ -7,10 +7,10 @@ import { AssistantAvatar } from "./assistant-avatar";
 import { useChat } from "./chat-provider";
 
 const launcherClass =
-  "glass-ios fixed bottom-3 right-3 sm:bottom-4 sm:right-4 z-40 flex min-h-16 cursor-pointer items-center gap-3 rounded-full p-2 text-forest-950 transition-transform hover:scale-[1.03] min-[1700px]:pl-5 sm:bottom-6 sm:right-6";
+  "glass-ios fixed bottom-3 right-3 sm:bottom-4 sm:right-4 z-40 max-lg:hidden flex min-h-16 cursor-pointer items-center gap-3 rounded-full p-2 text-forest-950 transition-transform hover:scale-[1.03] min-[1700px]:pl-5 sm:bottom-6 sm:right-6";
 
 /**
- * The floating chat button. While the store has the chat switched off (or the switch cannot be
+ * The floating chat button (desktop only; phones and tablets use the Book tab in the bottom tab bar). While the store has the chat switched off (or the switch cannot be
  * read) it is the WhatsApp link it has always been; with the chat on, it opens the chat widget.
  */
 export function ChatLauncher() {

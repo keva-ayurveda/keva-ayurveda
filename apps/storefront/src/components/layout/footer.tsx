@@ -133,7 +133,7 @@ export function Footer() {
         </div>
 
         {/* legal */}
-        <div className="flex flex-col gap-3 border-t border-ivory/10 pb-28 pt-8 text-[13px] text-ivory/55 sm:flex-row sm:pb-8 sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 border-t border-ivory/10 py-8 text-[13px] text-ivory/55 sm:flex-row sm:items-center sm:justify-between">
           <p>
             © 2018–25 {site.name}. All rights reserved. Serving since 2011.
             <span aria-hidden className="mx-2 text-ivory/25">|</span>
