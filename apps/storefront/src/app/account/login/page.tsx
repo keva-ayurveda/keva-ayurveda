@@ -26,7 +26,7 @@ export default function SignInPage() {
       aria-labelledby="signin-title"
       className="relative isolate h-[calc(100dvh-4rem-var(--tabbar-h,0px))] min-h-[34rem] overflow-hidden bg-forest-950 lg:grid lg:h-auto lg:min-h-[calc(100dvh-6rem)] lg:grid-cols-2 lg:bg-ivory"
     >
-      {/* The floating call/chat buttons would sit on top of the sheet on phones. */}
+      {/* Phones: the bottom tab bar stays, so the section ends at its top edge and the sheet rises from there. */}
 
       {/* Desktop: the photo (with its caption shade) fades out towards the form instead of ending in a hard edge. */}
       <div className="absolute inset-x-0 top-0 bottom-[calc(60dvh-2rem)] lg:relative lg:inset-auto lg:bottom-auto lg:h-full lg:[-webkit-mask-image:linear-gradient(to_right,#000_45%,rgb(0_0_0/0.85)_62%,rgb(0_0_0/0.5)_78%,rgb(0_0_0/0.18)_90%,transparent)] lg:[mask-image:linear-gradient(to_right,#000_45%,rgb(0_0_0/0.85)_62%,rgb(0_0_0/0.5)_78%,rgb(0_0_0/0.18)_90%,transparent)]">
