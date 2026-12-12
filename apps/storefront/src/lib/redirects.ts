@@ -73,13 +73,17 @@ export function createRedirectResolver(pairs: RedirectEntry[]) {
   };
 }
 
+/** Short or guessed addresses for pages that keep their WordPress URL. Hand-kept; redirects.json is generated. */
+const PAGE_ALIASES: RedirectEntry[] = [{ from: "/insurance", to: "/medical-insurance" }];
+
 /**
  * Where an incoming path should be sent, or null to serve it as it is.
  * `pathname` is the raw request path (may be percent-encoded, may end in `/`), without the query string.
  */
-export const resolveRedirect: (pathname: string) => Redirect | null = createRedirectResolver(
-  entries as unknown as RedirectEntry[],
-);
+export const resolveRedirect: (pathname: string) => Redirect | null = createRedirectResolver([
+  ...(entries as unknown as RedirectEntry[]),
+  ...PAGE_ALIASES,
+]);
 
 /**
  * `/blog?page=n` only exists for n ≥ 2. A value that is not a whole number, or is 0 or 1, goes back to
