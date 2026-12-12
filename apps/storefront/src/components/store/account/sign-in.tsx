@@ -17,6 +17,8 @@ const input =
   "h-12 w-full rounded-xl border border-forest-900/20 bg-white/80 px-4 text-base text-forest-950 placeholder:text-ink-soft/60 focus:border-gold-500 focus:outline-none focus-visible:ring-3 focus-visible:ring-gold-500/30 aria-invalid:border-destructive";
 const primaryButton =
   "inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-forest-900 px-6 font-semibold text-ivory transition-colors hover:bg-forest-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-500 disabled:cursor-not-allowed disabled:opacity-60";
+/** The boxed look, for pages that don't give the form its own panel. */
+const CARD = "rounded-3xl border border-forest-900/10 bg-card/80 p-6 shadow-soft sm:p-8";
 const linkButton =
   "inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-sm font-medium text-gold-700 underline-offset-4 hover:underline disabled:cursor-not-allowed disabled:text-ink-soft disabled:no-underline";
 
@@ -33,7 +35,7 @@ async function trackSignedIn(method: "phone_otp" | "email_otp") {
  * and the API can deliver a code (WhatsApp first, else SMS), and an email code when the store has the
  * `email_login` feature flag on (Settings → Features) and Supabase's Email provider is on.
  */
-export function SignIn() {
+export function SignIn({ plain = false }: { plain?: boolean } = {}) {
   use(browser("Sign-in reads the session and the sign-in options in the browser."));
 
   const router = useRouter();
@@ -95,10 +97,10 @@ export function SignIn() {
   const emailAvailable = !!providers?.email && emailLogin;
   const active = phoneAvailable && (mode === "phone" || !emailAvailable) ? "phone" : emailAvailable ? "email" : null;
 
-  if (!providers) return <SignInSkeleton />;
+  if (!providers) return <SignInSkeleton plain={plain} />;
 
   return (
-    <div className="rounded-3xl border border-forest-900/10 bg-card/80 p-6 shadow-soft sm:p-8">
+    <div className={plain ? undefined : CARD}>
       {callbackError && <Alert>We couldn’t finish signing you in with Google. Please try again.</Alert>}
 
       {!providers.google && !active && <Alert>Sign-in isn’t available right now. Please try again later.</Alert>}
@@ -425,9 +427,9 @@ function Alert({ children, id }: { children: ReactNode; id?: string }) {
   );
 }
 
-export function SignInSkeleton() {
+export function SignInSkeleton({ plain = false }: { plain?: boolean } = {}) {
   return (
-    <div aria-busy="true" aria-label="Loading sign-in options" className="rounded-3xl border border-forest-900/10 bg-card/80 p-6 shadow-soft sm:p-8">
+    <div aria-busy="true" aria-label="Loading sign-in options" className={plain ? undefined : CARD}>
       <div className="h-12 animate-pulse rounded-full bg-cream motion-reduce:animate-none" />
       <div className="mt-8 h-6 w-2/3 animate-pulse rounded bg-cream motion-reduce:animate-none" />
       <div className="mt-6 h-12 animate-pulse rounded-xl bg-cream motion-reduce:animate-none" />

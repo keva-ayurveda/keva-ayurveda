@@ -50,6 +50,10 @@ export interface ShopCollection {
   description: string | null;
   seoTitle: string | null;
   seoDescription: string | null;
+  /** The collection's image from admin, when one is set. */
+  imageUrl: string | null;
+  /** Featured, New Arrivals, Sale: collections that merchandise rather than group products by kind. */
+  merchandising: boolean;
   /** Active member products, in merchandised order. */
   productHandles: string[];
 }
@@ -80,7 +84,7 @@ export async function getShopData(): Promise<ShopData> {
       db.from("products").select("handle,created_at,published_at,rx_required").eq("status", "active"),
       db
         .from("collections")
-        .select("handle,title,description,seo_title,seo_description,position,collection_products(position,products(handle,status))")
+        .select("handle,title,description,image_path,seo_title,seo_description,position,collection_products(position,products(handle,status))")
         .not("published_at", "is", null)
         .order("position", { ascending: true })
         .order("title", { ascending: true }),
@@ -107,6 +111,8 @@ export async function getShopData(): Promise<ShopData> {
       description: blank(c.description),
       seoTitle: blank(c.seo_title),
       seoDescription: blank(c.seo_description),
+      imageUrl: storeApi.mediaUrl(blank(c.image_path)),
+      merchandising: MERCHANDISING.has(c.handle),
       productHandles: ((c.collection_products ?? []) as any[])
         .filter((cp) => cp.products?.status === "active")
         .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
@@ -173,6 +179,17 @@ export function sortProducts(products: ShopProduct[], sort: SortKey): ShopProduc
 /** Collections worth a filter chip: published and holding at least one active product. */
 export function browsableCollections(data: ShopData): ShopCollection[] {
   return data.collections.filter((c) => c.productHandles.length > 0);
+}
+
+/**
+ * The "Shop by category" cards on /shop: published collections that group products by kind (Hair Care,
+ * Joint Care...). Until any of those are published, the merchandising ones (Featured, New Arrivals, Sale)
+ * stand in so the section isn't empty.
+ */
+export function shopCategories(data: ShopData, limit = 12): ShopCollection[] {
+  const browsable = browsableCollections(data);
+  const kinds = browsable.filter((c) => !c.merchandising);
+  return (kinds.length ? kinds : browsable).slice(0, limit);
 }
 
 export function productsIn(data: ShopData, collection: ShopCollection): ShopProduct[] {
