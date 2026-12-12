@@ -397,3 +397,146 @@ test('the schema rejects an action on the start node', () => {
     /nodes\.main\.action: the start node may not have an action/,
   );
 });
+
+// ---- Typed answers (input nodes) ----
+
+const typedRaw = {
+  ...raw,
+  nodes: {
+    ...raw.nodes,
+    main: {
+      ...raw.nodes.main,
+      prompt: {
+        ...raw.nodes.main.prompt,
+        options: [
+          { id: 'book', title: 'Book a visit', next: 'concern' },
+          { id: 'ask', title: 'Ask a question', next: 'question' },
+          { id: 'human', title: 'Talk to us', next: 'human' },
+        ],
+      },
+    },
+    question: {
+      send: [],
+      answerKey: 'question',
+      input: {
+        body: 'Please type your question below',
+        next: 'asked',
+        maxLength: 20,
+        routes: [{ keywords: ['book', 'appointment'], next: 'concern' }],
+      },
+    },
+    asked: {
+      send: [{ type: 'text', body: 'Thanks for asking! Our team will get back to you.' }],
+      action: { type: 'save', kind: 'enquiry', fields: { topic: 'question' } },
+      end: true,
+    },
+  },
+};
+const typedFlow = load(typedRaw);
+
+test('typed input: asks its question as plain text and keeps the typed answer', () => {
+  let r = step(typedFlow, at('main'), { replyId: 'ask' }, NOW);
+  assert.equal(r.session.node, 'question');
+  assert.deepEqual(r.outgoing, [
+    { type: 'text', text: { preview_url: false, body: 'Please type your question below' } },
+  ]);
+
+  r = step(typedFlow, r.session, { text: '  Do you do physio?  ' }, later(1));
+  assert.equal(r.session.node, 'asked');
+  assert.deepEqual(r.session.answers.question, { id: 'typed', title: 'Do you do physio?' });
+  assert.deepEqual(r.effects, [
+    {
+      type: 'save',
+      kind: 'enquiry',
+      fields: { topic: 'Do you do physio?' },
+      answers: { question: { id: 'typed', title: 'Do you do physio?' } },
+    },
+  ]);
+});
+
+test('typed input: a keyword route goes to its node, on whole words only', () => {
+  const r = step(typedFlow, at('question'), { text: 'I want to BOOK an appointment' }, NOW);
+  assert.equal(r.session.node, 'concern');
+  assert.deepEqual(r.session.answers.question, { id: 'typed', title: 'I want to BOOK an ap' });
+
+  const notAWord = step(typedFlow, at('question'), { text: 'Facebook ads?' }, NOW);
+  assert.equal(notAWord.session.node, 'asked');
+});
+
+test('typed input: long text is cut to maxLength', () => {
+  const r = step(typedFlow, at('question'), { text: 'x'.repeat(50) }, NOW);
+  assert.equal(r.session.answers.question?.title.length, 20);
+});
+
+test('typed input: a tap or a photo gets the fallback and the question again', () => {
+  for (const input of [{ replyId: 'skin' }, {}]) {
+    const r = step(typedFlow, at('question'), input, later(1));
+    assert.equal(r.session.node, 'question');
+    assert.deepEqual(r.outgoing, [
+      { type: 'text', text: { preview_url: false, body: 'Please pick one of the options.' } },
+      { type: 'text', text: { preview_url: false, body: 'Please type your question below' } },
+    ]);
+    assert.deepEqual(r.effects, []);
+  }
+});
+
+test('typed input: reset words still start again', () => {
+  const r = step(typedFlow, at('question'), { text: 'Hi' }, NOW);
+  assert.equal(r.session.node, 'main');
+});
+
+test('typed input: schema rules', () => {
+  const bad = (node: object) =>
+    parseWhatsappBotFlow({ ...typedRaw, nodes: { ...typedRaw.nodes, question: node } });
+  const input = { body: 'Type it', next: 'asked' };
+  assert.match(String((bad({ send: [], input }) as { error?: string }).error), /needs an answerKey/);
+  assert.match(
+    String((bad({ send: [], answerKey: 'q', input: { ...input, next: 'nowhere' } }) as { error?: string }).error),
+    /next node "nowhere"/,
+  );
+  assert.match(
+    String(
+      (bad({ send: [], answerKey: 'q', input: { ...input, routes: [{ keywords: ['x'], next: 'nowhere' }] } }) as {
+        error?: string;
+      }).error,
+    ),
+    /routes\.0\.next/,
+  );
+  assert.match(
+    String((bad({ send: [], answerKey: 'q', input, prompt: raw.nodes.main.prompt }) as { error?: string }).error),
+    /not more/,
+  );
+});
+
+test('a letter picks an option by position ("B", "c)")', () => {
+  let r = step(flow, at('concern'), { text: 'B' }, NOW);
+  assert.deepEqual(r.session.answers.concern, { id: 'skin', title: 'Skin care' });
+  r = step(flow, at('concern'), { text: 'c)' }, NOW);
+  assert.deepEqual(r.session.answers.concern, { id: 'digest', title: 'Digestion' });
+  r = step(flow, at('concern'), { text: 'z' }, NOW);
+  assert.equal(r.session.node, 'concern');
+});
+
+test('text prompt: sends its body as plain text and takes a typed letter, number or title', () => {
+  const textFlow = load({
+    ...raw,
+    nodes: {
+      ...raw.nodes,
+      concern: {
+        ...raw.nodes.concern,
+        prompt: { kind: 'text', body: 'What is the visit about?\nA. Back pain\nB. Skin care', options: raw.nodes.concern.prompt.options },
+      },
+    },
+  });
+  let r = step(textFlow, at('main'), { replyId: 'book' }, NOW);
+  assert.deepEqual(r.outgoing, [
+    { type: 'text', text: { preview_url: false, body: 'What is the visit about?\nA. Back pain\nB. Skin care' } },
+  ]);
+  r = step(textFlow, at('concern'), { text: 'b' }, NOW);
+  assert.deepEqual(r.session.answers.concern, { id: 'skin', title: 'Skin care' });
+  r = step(textFlow, at('concern'), { text: 'Digestion' }, NOW);
+  assert.deepEqual(r.session.answers.concern, { id: 'digest', title: 'Digestion' });
+  r = step(textFlow, at('concern'), { text: 'something else' }, NOW);
+  assert.equal(r.session.node, 'concern');
+  assert.equal(r.outgoing.length, 2);
+});

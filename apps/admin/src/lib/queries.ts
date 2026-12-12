@@ -493,14 +493,18 @@ export function useSaveWhatsAppReminders() {
 const APPOINTMENT_POLL_MS = 30_000;
 
 /**
- * `status` and `kind` are comma-separated lists; empty means all. `q` is a search (the server
+ * `status`, `kind` and `source` are comma-separated lists; empty means all. `q` is a search (the server
  * decides whether it is a phone number or text). Polls while the tab is in front, and the rows
  * already shown stay on screen while a new filter or search loads.
  */
-export function useAppointments(filter: { status?: string; kind?: string; q?: string }, enabled = true) {
+export function useAppointments(
+  filter: { status?: string; kind?: string; source?: string; q?: string },
+  enabled = true,
+) {
   const q = new URLSearchParams();
   if (filter.status) q.set('status', filter.status);
   if (filter.kind) q.set('kind', filter.kind);
+  if (filter.source) q.set('source', filter.source);
   if (filter.q) q.set('q', filter.q);
   const qs = q.toString();
   return useQuery({
