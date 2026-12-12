@@ -6,20 +6,22 @@ import { cn } from "@/lib/cn";
 
 /**
  * Heading row plus a "View all" toggle for the category cards on /shop. From tablet up only the first
- * `initial` cards show (CategoryCards hides the rest until this sets data-expanded), so the products stay
- * close to the top; phones scroll the whole row sideways and need no toggle.
+ * `initial` cards show, on phones the first `mobileInitial` (two rows of two) with a "See more" button
+ * under them; CategoryCards hides the rest until this sets data-expanded.
  */
 export function CategoryReveal({
   title,
   titleId,
   total,
   initial,
+  mobileInitial = 4,
   children,
 }: {
   title: string;
   titleId: string;
   total: number;
   initial: number;
+  mobileInitial?: number;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -50,6 +52,24 @@ export function CategoryReveal({
         )}
       </div>
       <div id={listId}>{children}</div>
+      {total > mobileInitial && (
+        <div className="mt-4 text-center sm:hidden">
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={listId}
+            onClick={() => setOpen((v) => !v)}
+            className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full border border-forest-900/20 bg-white/70 px-5 text-[13px] font-semibold text-forest-900 transition-colors duration-300 active:bg-sage-100"
+          >
+            {open ? "Show fewer" : `See all ${total} categories`}
+            <ChevronDown
+              aria-hidden
+              className={cn("size-4 transition-transform duration-300 motion-reduce:transition-none", open && "rotate-180")}
+              strokeWidth={2}
+            />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

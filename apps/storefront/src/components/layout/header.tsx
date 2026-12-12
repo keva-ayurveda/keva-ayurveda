@@ -248,8 +248,9 @@ export function Header() {
           {STORE_ENABLED && <DesktopItem item={shopNav} />}
         </nav>
         <div className="flex items-center gap-3">
-          {STORE_ENABLED && <AccountButton />}
-          {STORE_ENABLED && <CartButton />}
+          {/* below desktop width these live in the bottom tab bar (components/layout/mobile-tab-bar.tsx) */}
+          {STORE_ENABLED && <AccountButton className="max-lg:hidden" />}
+          {STORE_ENABLED && <CartButton className="max-lg:hidden" />}
           <CtaLink href={ctaHref} external className="hidden min-h-11 px-6 sm:inline-flex">Get an appointment</CtaLink>
           <button
             type="button"
@@ -270,7 +271,7 @@ export function Header() {
         data-lenis-prevent
        
         className={cn(
-          "fixed inset-x-0 bottom-0 top-0 z-40 pt-20 overflow-y-auto bg-ivory px-5 pb-10 transition-all duration-500 xl:hidden",
+          "fixed inset-x-0 bottom-0 top-0 z-40 pt-20 overflow-y-auto bg-ivory px-5 pb-24 transition-all duration-500 xl:hidden",
           open ? "visible translate-y-0 opacity-100" : "invisible -translate-y-3 opacity-0",
         )}
       >

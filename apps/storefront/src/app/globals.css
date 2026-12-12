@@ -62,6 +62,16 @@
       font-size: 93.75%;
     }
   }
+  /* Height of the phone / tablet bottom tab bar (components/layout/mobile-tab-bar.tsx). Bottom sheets
+     (chat, booking, sign-in) sit on its top edge; 0 where the bar is hidden (cart, checkout). */
+  @media (max-width: 1023.98px) {
+    :root {
+      --tabbar-h: calc(3.5rem + env(safe-area-inset-bottom));
+    }
+    :root:has([data-hide-floating-actions]) {
+      --tabbar-h: 0px;
+    }
+  }
   body {
     background: var(--color-ivory);
     color: var(--color-ink);
