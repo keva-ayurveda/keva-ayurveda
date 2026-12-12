@@ -1,50 +1,41 @@
-import { Award, Building2, Package, Stethoscope, Users } from "lucide-react";
+import { HeartHandshake, HeartPulse, Hospital, Leaf, Trophy } from "lucide-react";
 import { Container } from "@/components/ui/container";
 import { CountUp } from "@/components/ui/count-up";
 import { trustStats } from "@/content/home";
 import { BookSheet } from "./book-sheet";
 import { HeroCarousel } from "./hero-carousel";
 
-/** Mobile grid (6 columns): row 1 = patients (index 0) + products (4); row 2 = conditions, awards, branches. Desktop: one row of five. */
-const MOBILE = [
-  "order-1 col-span-3 lg:order-none lg:col-span-1",
-  "order-3 col-span-2 border-t lg:order-none lg:col-span-1 lg:border-t-0 lg:border-l",
-  "order-4 col-span-2 border-t border-l lg:order-none lg:col-span-1 lg:border-t-0 lg:border-l",
-  "order-5 col-span-2 border-t border-l lg:order-none lg:col-span-1 lg:border-t-0 lg:border-l",
-  "order-2 col-span-3 border-l lg:order-none lg:col-span-1 lg:border-l",
-] as const;
-
-const icons = { users: Users, stethoscope: Stethoscope, award: Award, building: Building2, package: Package } as const;
+/** patients = care given, conditions = health, awards = trophy, branches = clinics, products = herbal remedies */
+const icons = { patients: HeartHandshake, conditions: HeartPulse, awards: Trophy, branches: Hospital, products: Leaf } as const;
 
 export function Hero() {
   return (
-    <section aria-label="Welcome" className="relative flex flex-col">
+    <section aria-label="Welcome" className="relative flex flex-col bg-white">
       {/* lg:-mt-16: on desktop the banner starts behind the translucent navbar; on mobile the photo sits fully below it */}
       <div className="relative order-1 lg:-mt-16">
         <HeroCarousel />
       </div>
-      {/* Desktop: the trust stats sit inside the bottom of the banner, so no page background shows beneath the hero. Mobile / tablet: compact action row. On desktop there is no inline form: every appointment CTA opens the booking popup. */}
+      {/* Desktop: the trust stats are centred on the bottom edge of the banner photo (the photo ends 1.5rem above the banner bottom, hence 50% - 1.5rem), so the photo edge divides the bar. Mobile / tablet: compact action row. On desktop there is no inline form: every appointment CTA opens the booking popup. */}
       <Container className="load-rise load-d5 order-2 pt-3 lg:hidden">
         <BookSheet />
       </Container>
-      <Container className="load-rise load-d6 relative z-30 order-3 pb-4 pt-3 lg:absolute lg:inset-x-0 lg:bottom-0 lg:translate-y-1/2 lg:p-0 lg:px-10">
-        {/* phones: Patients served + Products on the first row, the other three below; all centred. Desktop keeps the single row of five. */}
-        <dl className="grid grid-cols-6 overflow-hidden rounded-2xl border border-forest-900/10 bg-sage-100 text-forest-950 shadow-soft sm:rounded-3xl lg:grid-cols-5">
+      <Container className="load-rise load-d6 relative z-30 order-3 pb-4 pt-3 lg:absolute lg:inset-x-0 lg:bottom-0 lg:translate-y-[calc(50%-1.5rem)] lg:p-0 lg:px-10">
+        {/* phones and tablets: the lead figure (patients) large on the left, the other four as a tidy list on the right */}
+        <MobileStats />
+        {/* desktop: one row of five */}
+        <dl className="hidden overflow-hidden rounded-2xl bg-forest-950 text-ivory shadow-[0_24px_48px_-20px_rgb(13_31_23/0.6)] ring-1 ring-white/10 lg:grid lg:grid-cols-[1fr_1fr_1.2fr_0.85fr_0.95fr]">
           {trustStats.map((s, i) => {
             const Icon = icons[s.icon];
             return (
-              <div
-                key={s.label}
-                className={`flex flex-col items-center px-2 py-3 text-center sm:flex-row sm:px-3.5 sm:text-left sm:p-4 lg:gap-3 lg:px-4 border-forest-900/10 ${MOBILE[i]}`}
-              >
-                <span className="hidden size-11 shrink-0 place-items-center rounded-full bg-sage text-forest-950 sm:grid">
-                  <Icon aria-hidden className="size-5" strokeWidth={1.5} />
+              <div key={s.label} className={`flex items-center gap-3 border-white/10 px-4 py-4 xl:px-5 ${i ? "border-l" : ""}`}>
+                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-sage/15 text-sage ring-1 ring-sage/30 xl:size-11">
+                  <Icon aria-hidden className="size-[18px] xl:size-[21px]" strokeWidth={1.6} />
                 </span>
-                <div>
-                  <dd className="font-sans text-xl font-semibold leading-none tracking-tight text-forest-950 tabular-nums sm:text-4xl lg:text-[1.7rem] xl:text-3xl">
+                <div className="flex flex-col-reverse">
+                  <dt className="mt-1.5 text-[10px] font-medium uppercase leading-tight tracking-[0.08em] text-sage-100/75 xl:whitespace-nowrap xl:text-[11px] xl:tracking-[0.1em]">{s.label}</dt>
+                  <dd className="font-sans text-[1.5rem] font-semibold leading-none tracking-tight text-ivory tabular-nums xl:text-[1.8rem]">
                     <CountUp value={s.value} suffix={s.suffix} duration={1400} />
                   </dd>
-                  <dt className="mt-1 text-[10px] font-medium leading-tight text-ink-soft sm:mt-0.5 sm:text-sm">{s.label}</dt>
                 </div>
               </div>
             );
@@ -52,5 +43,41 @@ export function Hero() {
         </dl>
       </Container>
     </section>
+  );
+}
+
+/**
+ * The trust figures below desktop width: one card, the patient count as the hero figure on the left and the
+ * other four as label / number rows on the right. About two thirds the height of a grid of five tiles.
+ */
+function MobileStats() {
+  const [lead, ...rest] = trustStats;
+  const LeadIcon = icons[lead.icon];
+  return (
+    <dl className="relative isolate grid grid-cols-[1fr_1.2fr] overflow-hidden rounded-2xl bg-forest-950 text-ivory shadow-[0_24px_48px_-20px_rgb(13_31_23/0.6)] ring-1 ring-white/10 lg:hidden">
+      <div aria-hidden className="absolute inset-0 -z-10 bg-[radial-gradient(14rem_10rem_at_0%_0%,rgb(147_218_151/0.18),transparent_70%)]" />
+      <div className="flex flex-col justify-center gap-2 px-3.5 py-3 sm:p-6">
+        <span className="flex items-center gap-1.5 text-[11px] text-sage">
+          <LeadIcon aria-hidden className="size-3.5" strokeWidth={1.8} />
+          Trusted since 2011
+        </span>
+        <div className="flex flex-col-reverse">
+          <dt className="mt-1 text-xs font-medium text-sage-100/80">{lead.label}</dt>
+          <dd className="text-2xl font-semibold leading-none tracking-tight tabular-nums sm:text-4xl">
+            <CountUp value={lead.value} suffix={lead.suffix} duration={1400} />
+          </dd>
+        </div>
+      </div>
+      <div className="flex flex-col justify-center divide-y divide-white/10 border-l border-white/10 px-3.5 py-1 sm:px-6 sm:py-2">
+        {rest.map((s) => (
+          <div key={s.label} className="flex items-baseline justify-between gap-2 py-1.5 sm:py-2.5">
+            <dt className="text-[11px] leading-tight text-sage-100/75 sm:text-sm">{s.label}</dt>
+            <dd className="shrink-0 text-sm font-semibold leading-none tabular-nums sm:text-lg">
+              <CountUp value={s.value} suffix={s.suffix} duration={1400} />
+            </dd>
+          </div>
+        ))}
+      </div>
+    </dl>
   );
 }

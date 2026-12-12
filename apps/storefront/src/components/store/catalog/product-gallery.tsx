@@ -49,7 +49,7 @@ export function ProductGallery({ images, title }: { images: Photo[]; title: stri
 
   if (!count) {
     return (
-      <div className="aspect-square overflow-hidden rounded-[2rem] border border-forest-900/10 shadow-soft">
+      <div className="aspect-square overflow-hidden border border-forest-900/10 shadow-soft">
         <MediaPlaceholder title={title} large />
       </div>
     );
@@ -61,7 +61,7 @@ export function ProductGallery({ images, title }: { images: Photo[]; title: stri
         role="region"
         aria-roledescription="carousel"
         aria-label={`Photos of ${title}`}
-        className="group/gallery relative overflow-hidden rounded-[2rem] border border-forest-900/10 bg-gradient-to-br from-cream via-ivory to-sage-100 shadow-soft"
+        className="group/gallery relative overflow-hidden border border-forest-900/10 bg-gradient-to-br from-cream via-ivory to-sage-100 shadow-soft"
       >
         <div
           ref={track}
@@ -76,7 +76,7 @@ export function ProductGallery({ images, title }: { images: Photo[]; title: stri
               go(active - 1);
             }
           }}
-          className="scrollbar-none flex aspect-square snap-x snap-mandatory overflow-x-auto overscroll-x-contain rounded-[2rem] focus-visible:outline-offset-[-4px]"
+          className="scrollbar-none flex aspect-square snap-x snap-mandatory overflow-x-auto overscroll-x-contain focus-visible:outline-offset-[-4px]"
         >
           {images.map((img, i) => (
             <div
@@ -138,7 +138,7 @@ export function ProductGallery({ images, title }: { images: Photo[]; title: stri
                 aria-label={`Show photo ${i + 1} of ${count}`}
                 aria-current={i === active ? "true" : undefined}
                 className={cn(
-                  "relative block size-16 cursor-pointer overflow-hidden rounded-2xl border-2 bg-cream transition-[border-color,opacity] duration-200 sm:size-20",
+                  "relative block size-16 cursor-pointer overflow-hidden border-2 bg-cream transition-[border-color,opacity] duration-200 sm:size-20",
                   i === active ? "border-gold-500" : "border-transparent opacity-70 hover:opacity-100",
                 )}
               >

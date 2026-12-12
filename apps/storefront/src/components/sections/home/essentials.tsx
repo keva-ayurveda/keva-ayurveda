@@ -20,7 +20,7 @@ const ICONS: Record<string, LucideIcon> = {
 };
 
 /**
- * Ayurveda Essentials — the original's six topics on a pinned (parallax) light photo under a pale wash. The cards sit on a circular loop: one holds the spotlight for 5s, then the ring turns and the next takes its place (the last wraps round to the first)
+ * Ayurveda Essentials — the original's six topics on a pinned (parallax) photo under a pale ivory wash. The cards sit on a circular loop: one holds the spotlight for 5s, then the ring turns and the next takes its place (the last wraps round to the first)
  * (loops; pauses on hover/focus; off for reduced motion) and also scroll by swipe, wheel or arrows.
  * The only link in each card is "Read more".
  */
@@ -43,8 +43,13 @@ export function Essentials() {
 
   return (
     <section aria-labelledby="essentials-title" className="relative isolate overflow-clip py-12 sm:py-16 lg:py-24">
-      {/* clean backdrop: white with a soft sage glow in the top-left and bottom-right corners only, so the cards (not a photo) carry the section */}
-      <div aria-hidden className="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_0%_0%,rgb(181_217_138/0.3),transparent_28rem),radial-gradient(circle_at_100%_100%,rgb(147_218_151/0.3),transparent_28rem)] bg-white" />
+      {/* pinned photo (parallax): the page scrolls over it on desktop; plain background on touch / reduced motion */}
+      <div
+        aria-hidden
+        className="absolute inset-0 -z-20 bg-cover bg-center motion-reduce:bg-scroll lg:bg-fixed"
+        style={{ backgroundImage: "url('/images/end-to-end.webp')" }}
+      />
+      <div aria-hidden className="absolute inset-0 -z-10 bg-ivory/80" />
       <Container>
         <Reveal>
           <SectionTitle id="essentials-title">Ayurveda Essentials</SectionTitle>

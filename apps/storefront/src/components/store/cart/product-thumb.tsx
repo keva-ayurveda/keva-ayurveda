@@ -25,12 +25,12 @@ export function ProductThumb({
 }) {
   const src = url ?? storeApi.mediaUrl(path);
   return (
-    <div className={cn("relative aspect-square shrink-0 overflow-hidden rounded-2xl bg-cream", className)}>
+    <div className={cn("relative aspect-square shrink-0 overflow-hidden rounded-2xl bg-[#fbfcf8] ring-1 ring-forest-900/[0.06]", className)}>
       {src ? (
         <Image src={src} alt={alt} fill sizes={sizes} unoptimized className="object-cover" />
       ) : (
-        <div aria-hidden className="grid size-full place-items-center bg-[radial-gradient(circle_at_30%_25%,var(--color-sage-100),var(--color-cream))]">
-          <Leaf className="size-1/3 text-gold-700/70" strokeWidth={1.4} />
+        <div aria-hidden className="grid size-full place-items-center bg-[radial-gradient(70%_60%_at_50%_45%,rgb(203_243_187/0.45),transparent_70%)]">
+          <Leaf className="size-2/5 text-forest-900/25" strokeWidth={1.4} />
         </div>
       )}
     </div>

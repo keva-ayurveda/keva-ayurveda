@@ -1,8 +1,9 @@
 "use client";
 
-import { MessageCircle } from "lucide-react";
+import { CalendarCheck } from "lucide-react";
 import { chatbot } from "@/content/chatbot";
 import { ctaHref } from "@/content/site";
+import { AssistantAvatar } from "./assistant-avatar";
 import { useChat } from "./chat-provider";
 
 const launcherClass =
@@ -21,8 +22,15 @@ export function ChatLauncher() {
         <b className="block text-sm">{chatbot.launcher.title}</b>
         {chatbot.launcher.text}
       </span>
-      <span className="grid size-12 place-items-center rounded-full bg-white/60 text-forest-900">
-        <MessageCircle aria-hidden className="size-6" />
+      {/* the booking assistant (a friendly robot), with a calendar badge: this is where visits get booked */}
+      <span className="relative size-12 shrink-0">
+        <AssistantAvatar className="size-12 ring-2 ring-white" />
+        <span
+          aria-hidden
+          className="absolute -bottom-0.5 -right-0.5 grid size-5 place-items-center rounded-full bg-sage text-forest-950 ring-2 ring-white"
+        >
+          <CalendarCheck className="size-3" strokeWidth={2.2} />
+        </span>
       </span>
     </>
   );
@@ -36,7 +44,7 @@ export function ChatLauncher() {
         data-floating-action
         target="_blank"
         rel="noopener noreferrer"
-        aria-label="Chat with Keva Ayurveda on WhatsApp"
+        aria-label="Book an appointment with Keva Ayurveda on WhatsApp"
         className={launcherClass}
       >
         {body}

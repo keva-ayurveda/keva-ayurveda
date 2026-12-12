@@ -1156,3 +1156,17 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
 .fit-table td.nowrap{white-space:nowrap}
 /* Appointments: the Source filter beside the search */
 .appt-source{width:auto;min-width:150px;flex:none}
+/* Collections list: the "show in store" switch with its word beside it */
+.store-toggle{display:inline-flex;align-items:center;gap:10px;white-space:nowrap}
+.store-toggle .store-on{color:var(--success);font-weight:600}
+/* one-image upload field (components/ImageField.tsx): preview with actions, or a drop zone */
+.image-field{display:grid;gap:10px;max-width:360px}
+.image-field-img{display:block;width:100%;object-fit:cover;border-radius:var(--r-md);border:1px solid var(--line-soft);background:var(--sand)}
+.image-field-drop{
+  width:100%;border-radius:var(--r-md);border:1.5px dashed color-mix(in srgb,var(--ink) 22%,transparent);
+  background:color-mix(in srgb,var(--sand) 60%,var(--surface));cursor:pointer;color:var(--ink-soft);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:12px;font-weight:600;font-size:13px}
+.image-field-drop:hover:not(:disabled){border-color:var(--accent);color:var(--accent);background:var(--accent-wash)}
+.image-field-drop:disabled{cursor:progress;opacity:.8}
+.image-field-sub{font-weight:500;font-size:12px;color:var(--muted)}
+.image-field-actions{display:flex;gap:8px;flex-wrap:wrap}

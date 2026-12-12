@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Copy, LibraryBig, Plus, Search, SearchX, Trash } from 'lucide-react';
-import { useCollections, useDeleteCollection } from '../lib/queries';
+import { useCollections, useDeleteCollection, useSetCollectionPublished } from '../lib/queries';
 import { TableCardSkeleton } from '../components/Skeleton';
 import EmptyState from '../components/EmptyState';
 import { onRowControl } from '../lib/rows';
@@ -19,6 +19,9 @@ export interface AdminCollectionRow {
 export default function Collections() {
   const { data: items = [], isLoading: loading, error, refetch } = useCollections<AdminCollectionRow[]>();
   const deleteCollection = useDeleteCollection();
+  const setPublished = useSetCollectionPublished();
+  // The row whose switch is saving, so a second tap can't race the first.
+  const savingId = setPublished.isPending ? setPublished.variables?.id : undefined;
   const [busyId, setBusyId] = useState('');
   const [q, setQ] = useState('');
   const nav = useNavigate();
@@ -62,6 +65,11 @@ export default function Collections() {
           <button type="button" className="btn btn-sm err-action" onClick={() => void refetch()}>
             Try again
           </button>
+        </div>
+      )}
+      {setPublished.error && (
+        <div className="err" role="alert">
+          The change wasn’t saved. {String(setPublished.error)}
         </div>
       )}
       {deleteCollection.error && (
@@ -144,11 +152,24 @@ export default function Collections() {
                       </td>
                       <td className="num">{c.productCount}</td>
                       <td>
-                        {c.publishedAt ? (
-                          <span className="badge active">Visible</span>
-                        ) : (
-                          <span className="badge archived">Hidden</span>
-                        )}
+                        {/* Saves on tap; the same switch as on the collection's own page. */}
+                        <div className="store-toggle">
+                          <button
+                            type="button"
+                            role="switch"
+                            className="switch"
+                            aria-checked={!!c.publishedAt}
+                            aria-busy={savingId === c.id || undefined}
+                            disabled={savingId === c.id}
+                            aria-label={`Show ${c.title} in the store`}
+                            onClick={() => setPublished.mutate({ id: c.id, published: !c.publishedAt })}
+                          >
+                            <span className="switch-thumb" />
+                          </button>
+                          <span className={c.publishedAt ? 'store-on' : 'muted'} aria-hidden="true">
+                            {c.publishedAt ? 'Live' : 'Hidden'}
+                          </span>
+                        </div>
                       </td>
                       <td>
                         {c.isFeatured ? (

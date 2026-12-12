@@ -20,7 +20,8 @@ export function Reviews() {
 
   return (
     <div>
-      <div role="tablist" aria-label="Review platform" className="flex flex-wrap justify-center gap-3">
+      {/* one row on every width: compact pills below sm; if a very narrow phone still cannot fit them, the row scrolls instead of wrapping */}
+      <div role="tablist" aria-label="Review platform" className="scrollbar-none mx-auto flex w-max max-w-full flex-nowrap gap-1 overflow-x-auto sm:gap-3">
         {reviewPlatforms.map((r, i) => (
           <button
             key={r.platform}
@@ -30,7 +31,7 @@ export function Reviews() {
             aria-controls="rev-panel"
             onClick={() => setActive(i)}
             className={cn(
-              "flex min-h-12 cursor-pointer items-center gap-3 rounded-full border px-6 text-sm font-medium transition-colors duration-300",
+              "flex min-h-10 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border px-2.5 text-[11px] font-medium transition-colors duration-300 sm:min-h-12 sm:gap-3 sm:px-6 sm:text-sm",
               i === active ? "border-sage bg-sage text-forest-950" : "border-forest-900/25 bg-white/50 text-forest-900 hover:border-forest-900",
             )}
           >
@@ -39,13 +40,13 @@ export function Reviews() {
               if (!l) return r.platform;
               return (
                 <>
-                  <Image src={l.src} alt={l.wordmark ? r.platform : ""} width={l.w} height={l.h} unoptimized className="h-5 w-auto" />
+                  <Image src={l.src} alt={l.wordmark ? r.platform : ""} width={l.w} height={l.h} unoptimized className="h-3 w-auto sm:h-5" />
                   {!l.wordmark && r.platform}
                 </>
               );
             })()}
-            <span className="flex items-center gap-1 tabular-nums">
-              <Star aria-hidden className="size-3.5 fill-current" />
+            <span className="flex items-center gap-0.5 tabular-nums sm:gap-1">
+              <Star aria-hidden className="size-3 fill-current sm:size-3.5" />
               {r.rating.toFixed(1)}
             </span>
           </button>
@@ -54,18 +55,18 @@ export function Reviews() {
 
       <ul id="rev-panel" role="tabpanel" aria-labelledby={`rev-tab-${active}`} className="scrollbar-none -mx-4 mt-6 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6 lg:mx-0 lg:mt-8 lg:grid lg:grid-cols-3 lg:gap-6 lg:overflow-visible lg:px-0 lg:pb-0">
         {p.reviews.map((r) => (
-          <li key={r.name} className="flex w-[88%] shrink-0 snap-center flex-col rounded-3xl lg:w-auto border border-forest-900/10 bg-ivory p-5 shadow-soft lg:p-6">
+          <li key={r.name} className="flex w-[85%] shrink-0 snap-center flex-col rounded-2xl border border-forest-900/10 bg-ivory p-4 shadow-soft sm:rounded-3xl sm:p-5 lg:w-auto lg:p-6">
             <div className="flex text-gold-500" role="img" aria-label={`${p.rating} out of ${p.scale} on ${p.platform}`}>
               {Array.from({ length: 5 }).map((_, s) => (
-                <Star key={s} aria-hidden className={cn("size-4", s < Math.round(p.rating) ? "fill-current" : "opacity-30")} />
+                <Star key={s} aria-hidden className={cn("size-3.5 sm:size-4", s < Math.round(p.rating) ? "fill-current" : "opacity-30")} />
               ))}
             </div>
-            <blockquote className="mt-4 flex-1 font-sans text-[15px] font-normal leading-relaxed text-forest-900/90">“{r.text}”</blockquote>
-            <p className="mt-5 flex items-center gap-2 border-t border-forest-900/10 pt-4 font-display text-2xl text-forest-900">
+            <blockquote className="mt-3 flex-1 font-sans text-[13px] font-normal leading-relaxed text-forest-900/90 sm:mt-4 sm:text-[15px]">“{r.text}”</blockquote>
+            <p className="mt-4 flex items-center gap-2 border-t border-forest-900/10 pt-3 font-display text-lg text-forest-900 sm:mt-5 sm:pt-4 sm:text-2xl">
               {r.name}
               {r.verified && (
                 <span className="flex items-center gap-1 font-sans text-xs font-medium text-gold-700">
-                  <BadgeCheck aria-hidden className="size-4" /> Verified
+                  <BadgeCheck aria-hidden className="size-3.5 sm:size-4" /> Verified
                 </span>
               )}
             </p>

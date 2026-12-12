@@ -1,19 +1,19 @@
+import { createElement } from "react";
+import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, Droplets, Gift, Leaf, Pill, ShieldCheck, Sparkles, Truck, BadgeCheck, type LucideIcon } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BadgeCheck, ChevronRight, House, Package, Phone, Truck } from "lucide-react";
 import { Container } from "@/components/ui/container";
-import { Reveal, Stagger, StaggerItem } from "@/components/ui/reveal";
-import { site } from "@/content/site";
-import { StoreFeatured } from "@/components/store/catalog/store-featured";
+import { Reveal } from "@/components/ui/reveal";
+import { iconFor } from "@/components/store/catalog/category-cards";
+import { site, tel } from "@/content/site";
+import { browsableCollections, getShopData } from "@/lib/catalog";
 import { STORE_ENABLED } from "@/lib/store";
+import { cn } from "@/lib/cn";
 
-const categories: { title: string; line: string; icon: LucideIcon }[] = [
-  { title: "Ayurvedic Medicines", line: "Classical formulations, prepared with care", icon: Pill },
-  { title: "Herbal Oils & Taila", line: "For massage, joints and everyday balance", icon: Droplets },
-  { title: "Skin & Hair Care", line: "Gentle, plant-based daily rituals", icon: Sparkles },
-  { title: "Immunity & Wellness", line: "Rasayana essentials for lasting strength", icon: ShieldCheck },
-  { title: "Home Remedies", line: "Kitchen wisdom, ready to use", icon: Leaf },
-  { title: "Wellness Kits", line: "Curated care for every season of life", icon: Gift },
-];
+/** Shown in place of real categories while the shop is switched off (the button then goes to site.store). */
+const OFFLINE_CATEGORIES = ["Ayurvedic Medicines", "Herbal Oils", "Skin Care", "Hair Care", "Immunity Boosters", "Wellness Kits"];
+
+type Tile = { title: string; href: string; external?: boolean };
 
 const promises = [
   { icon: BadgeCheck, text: "Authentic, doctor-curated" },
@@ -21,107 +21,178 @@ const promises = [
 ];
 
 /**
- * "Keva Store": promotes the online store with a few featured categories; every card and the main button go to the store (site.store).
- * Once the shop is switched on (STORE_ENABLED), the button opens /shop and real featured products replace the category cards;
- * with it off, this renders exactly as before.
+ * "Keva Store" on the home page: a deep-forest panel over the spice-tray photo (the same look as the
+ * /shop hero, so the click-through feels continuous). Desktop adds small category tiles and a
+ * delivery route (parcel → house) in the corner; phones get the message and the button only, in a
+ * panel 70% of the screen tall. No product cards here: the shop page is where products live.
  */
-export function StoreTeaser() {
+export async function StoreTeaser() {
+  const data = STORE_ENABLED ? await getShopData() : null;
+  // Real categories first; while fewer than three are published, Featured / New Arrivals / Sale fill in.
+  const live = data ? browsableCollections(data) : [];
+  const ordered = [...live.filter((c) => !c.merchandising), ...live.filter((c) => c.merchandising)];
+  const tiles: Tile[] = STORE_ENABLED
+    ? (live.filter((c) => !c.merchandising).length >= 3 ? ordered.filter((c) => !c.merchandising) : ordered)
+        .slice(0, 6)
+        .map((c) => ({ title: c.title, href: `/collections/${c.handle}` }))
+    : OFFLINE_CATEGORIES.map((t) => ({ title: t, href: site.store, external: true }));
+  const shopHref = STORE_ENABLED ? "/shop" : site.store;
+
   return (
     <section aria-labelledby="store-title" className="relative isolate overflow-clip py-12 sm:py-16 lg:py-24">
       <Container>
         <Reveal slow>
-          {/* gradient hairline border around the whole announcement */}
-          <div className="rounded-[2.25rem] bg-gradient-to-br from-white via-sage/70 to-gold-500/50 p-px shadow-lift">
-            <div className="relative isolate overflow-hidden rounded-[calc(2.25rem-1px)] bg-gradient-to-br from-ivory via-sage-100 to-mint/70 px-5 py-10 sm:px-10 sm:py-14 lg:px-14 lg:py-16">
-              {/* ambient glows + faint leaf ring */}
-              <div aria-hidden className="pointer-events-none absolute -left-24 -top-24 -z-10 size-96 rounded-full bg-white/70 blur-3xl" />
-              <div aria-hidden className="pointer-events-none absolute -bottom-32 right-0 -z-10 size-[30rem] rounded-full bg-[radial-gradient(closest-side,rgb(147_218_151/0.55),transparent)] blur-2xl" />
-              <Leaf aria-hidden className="pointer-events-none absolute -right-10 -top-10 -z-10 size-72 rotate-12 text-forest-900/[0.04]" strokeWidth={0.6} />
+          <div className="relative isolate overflow-hidden rounded-[1.75rem] bg-forest-950 text-ivory shadow-lift lg:grid lg:min-h-[36rem] lg:grid-cols-12 lg:rounded-[2.25rem]">
+            {/* The photo: behind everything on phones (heavily shaded), the right side on desktop. */}
+            <div aria-hidden className="absolute inset-0 -z-10 lg:left-[34%]">
+              <Image
+                src="/images/store/spice-tray.jpg"
+                alt=""
+                fill
+                sizes="(min-width: 1024px) 66vw, 100vw"
+                className="object-cover object-[30%_50%]"
+              />
+              <div className="absolute inset-0 bg-forest-950/75 lg:bg-transparent lg:bg-gradient-to-r lg:from-forest-950 lg:via-forest-950/45 lg:to-forest-950/15" />
+            </div>
 
-              <div className="grid items-center gap-10 lg:grid-cols-[1fr_1.15fr] lg:gap-14">
-                {/* announcement */}
-                <div>
-                  <p className="inline-flex items-center gap-2.5 rounded-full border border-forest-900/10 bg-white/70 py-1.5 pl-3 pr-4 text-[11px] font-semibold uppercase tracking-[0.22em] text-forest-900 backdrop-blur">
-                    <span className="relative grid size-2.5 place-items-center">
-                      <span aria-hidden className="absolute inline-flex size-full animate-ping rounded-full bg-gold-500/60 motion-reduce:animate-none" />
-                      <span aria-hidden className="relative size-2 rounded-full bg-gold-500" />
-                    </span>
-                    Keva Store &middot; Shop online
-                  </p>
+            {/* The message */}
+            <div className="flex min-h-[70svh] flex-col justify-center px-6 py-7 sm:px-10 sm:py-8 lg:col-span-5 lg:min-h-0 lg:py-16 lg:pl-14 lg:pr-6">
+              <p className="flex items-center gap-2.5 text-sm font-medium text-sage">
+                <span className="relative grid size-2.5 place-items-center">
+                  <span aria-hidden className="absolute inline-flex size-full animate-ping rounded-full bg-sage/60 motion-reduce:animate-none" />
+                  <span aria-hidden className="relative size-2 rounded-full bg-sage" />
+                </span>
+                The Keva Store is now online
+              </p>
 
-                  <h2 id="store-title" className="mt-5 text-balance font-display text-4xl font-semibold leading-[1.05] tracking-tight text-forest-900 sm:text-5xl lg:text-[3.4rem]">
-                    Authentic Ayurveda, <span className="bg-gradient-to-r from-gold-700 via-gold-500 to-gold-700 bg-clip-text text-transparent">delivered to your doorstep.</span>
-                  </h2>
-                  <p className="mt-5 max-w-lg text-base leading-relaxed text-ink-soft sm:text-lg">
-                    Shop medicines, oils and wellness essentials chosen by our doctors on the Keva Store, with the same Authentic, Affordable &amp; Accessible promise you know from our clinics.
-                  </p>
+              <h2
+                id="store-title"
+                className="mt-4 text-balance font-display text-[2.1rem] font-medium leading-[1.04] tracking-tight text-ivory sm:text-5xl lg:text-[3.4rem]"
+              >
+                Authentic Ayurveda, delivered to your doorstep.
+              </h2>
+              <p className="mt-4 max-w-md text-[15px] leading-relaxed text-ivory/75 sm:text-lg">
+                <span className="lg:hidden">Medicines, oils and wellness essentials, chosen by our doctors.</span>
+                <span className="max-lg:hidden">
+                  Medicines, oils and wellness essentials chosen by our doctors, with the same Authentic, Affordable &amp;
+                  Accessible promise as our clinics.
+                </span>
+              </p>
 
-                  <ul className="mt-6 flex flex-wrap gap-x-6 gap-y-2.5 text-sm font-medium text-forest-900">
-                    {promises.map((p) => (
-                      <li key={p.text} className="flex items-center gap-2">
-                        <span className="grid size-7 place-items-center rounded-full bg-sage text-forest-950"><p.icon aria-hidden className="size-4" strokeWidth={1.8} /></span>
-                        {p.text}
+              <ul className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-[13px] text-ivory/85 sm:text-sm">
+                {promises.map((p) => (
+                  <li key={p.text} className="flex items-center gap-2">
+                    <p.icon aria-hidden className="size-4 text-sage" strokeWidth={1.8} />
+                    {p.text}
+                  </li>
+                ))}
+              </ul>
+
+              <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 sm:gap-y-3 lg:mt-9">
+                {STORE_ENABLED ? (
+                  <Link
+                    href={shopHref}
+                    className="group inline-flex min-h-13 cursor-pointer items-center gap-2 rounded-full bg-sage px-7 text-sm font-semibold text-forest-950 shadow-[0_14px_30px_-12px_rgb(147_218_151/0.55)] transition-[translate,background-color] duration-300 hover:-translate-y-0.5 hover:bg-sage-100"
+                  >
+                    Shop the store
+                    <ArrowRight aria-hidden className="size-4 transition-transform duration-300 group-hover:translate-x-0.5" />
+                  </Link>
+                ) : (
+                  <a
+                    href={shopHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="group inline-flex min-h-13 cursor-pointer items-center gap-2 rounded-full bg-sage px-7 text-sm font-semibold text-forest-950 shadow-[0_14px_30px_-12px_rgb(147_218_151/0.55)] transition-[translate,background-color] duration-300 hover:-translate-y-0.5 hover:bg-sage-100"
+                  >
+                    Visit our store
+                    <ArrowUpRight aria-hidden className="size-4" />
+                  </a>
+                )}
+                <a
+                  href={tel(site.phone.consult)}
+                  className="inline-flex min-h-11 items-center gap-2 text-xs text-ivory/70 underline-offset-4 hover:text-ivory hover:underline sm:text-sm"
+                >
+                  <Phone aria-hidden className="size-3.5" />
+                  Need help choosing? Call {site.phone.consult}
+                </a>
+              </div>
+            </div>
+
+            {/* Desktop: small category tiles, and the delivery route in the bottom-right corner */}
+            <div className="relative hidden px-10 pb-36 pt-14 lg:col-span-7 lg:flex lg:items-center lg:justify-center xl:px-14">
+              {tiles.length > 0 && (
+                <nav aria-label="Shop by category" className="w-full max-w-lg">
+                  <ul className="grid grid-cols-3 gap-3">
+                    {tiles.map((t) => (
+                      <li key={t.title}>
+                        <CategoryTile tile={t} />
                       </li>
                     ))}
                   </ul>
-
-                  <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3">
-                    {STORE_ENABLED ? (
-                      <Link
-                        href="/shop"
-                        className="group inline-flex min-h-13 cursor-pointer items-center gap-2 rounded-full bg-sage px-7 text-sm font-semibold text-forest-950 shadow-[0_14px_30px_-12px_rgb(60_140_70/0.6)] transition-[translate,background-color] duration-300 hover:-translate-y-0.5 hover:bg-mint"
-                      >
-                        Shop the store
-                        <ArrowRight aria-hidden className="size-4 transition-transform duration-300 group-hover:translate-x-0.5" />
-                      </Link>
-                    ) : (
-                      <a
-                        href={site.store}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="group inline-flex min-h-13 cursor-pointer items-center gap-2 rounded-full bg-sage px-7 text-sm font-semibold text-forest-950 shadow-[0_14px_30px_-12px_rgb(60_140_70/0.6)] transition-[translate,background-color] duration-300 hover:-translate-y-0.5 hover:bg-mint"
-                      >
-                        Visit our store
-                        <ArrowUpRight aria-hidden className="size-4 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-                      </a>
-                    )}
-                    <span className="text-sm text-forest-900/65">Need help choosing? Call {site.phone.consult}</span>
-                  </div>
-                </div>
-
-                {/* category preview, or real featured products once the shop is live */}
-                {STORE_ENABLED ? (
-                  <StoreFeatured />
-                ) : (
-                  <Stagger as="ul" gap={0.08} delay={0.2} className="grid auto-rows-fr grid-cols-2 gap-3 sm:gap-4" aria-label="Featured Keva Store categories">
-                    {categories.map((c) => (
-                      <StaggerItem as="li" key={c.title}>
-                        <a
-                          href={site.store}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="group relative flex h-full cursor-pointer flex-col overflow-hidden rounded-2xl border border-white/80 bg-gradient-to-br from-white/90 via-white/60 to-sage-100/70 p-4 shadow-soft backdrop-blur-sm transition-[translate,box-shadow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 hover:shadow-lift focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest-900 sm:p-5"
-                        >
-                          <span aria-hidden className="absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent via-gold-500/60 to-transparent" />
-                          <span className="grid size-11 place-items-center rounded-xl bg-gradient-to-br from-sage to-mint text-forest-950 shadow-[inset_0_1px_0_rgb(255_255_255/0.6)] transition-transform duration-500 group-hover:scale-110">
-                            <c.icon aria-hidden className="size-5" strokeWidth={1.5} />
-                          </span>
-                          <h3 className="mt-3 font-display text-base font-semibold leading-tight text-forest-900 sm:text-lg">{c.title}</h3>
-                          <p className="mt-1 text-xs leading-snug text-forest-900/65 sm:min-h-[2.2rem] sm:text-[13px]">{c.line}</p>
-                          <span className="mt-auto inline-flex items-center gap-1 pt-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-gold-700">
-                            Shop now
-                            <ArrowRight aria-hidden className="size-3.5 transition-transform duration-300 group-hover:translate-x-1" />
-                          </span>
-                        </a>
-                      </StaggerItem>
-                    ))}
-                  </Stagger>
-                )}
-              </div>
+                </nav>
+              )}
+              <DeliveryRoute className="absolute bottom-8 right-8 xl:bottom-10 xl:right-10" />
             </div>
           </div>
         </Reveal>
       </Container>
     </section>
+  );
+}
+
+function CategoryTile({ tile }: { tile: Tile }) {
+  const cls =
+    "group flex h-full min-h-24 flex-col justify-between gap-3 rounded-2xl bg-sage-100/90 p-3.5 shadow-[0_14px_30px_-18px_rgb(0_0_0/0.6)] ring-1 ring-white/40 backdrop-blur-md transition-[background-color,box-shadow,translate] duration-300 hover:-translate-y-0.5 hover:bg-sage hover:ring-white/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sage motion-reduce:hover:translate-y-0";
+  const body = (
+    <>
+      <span aria-hidden className="grid size-9 place-items-center rounded-full bg-forest-950/10 text-forest-800 transition-colors duration-300 group-hover:bg-forest-950 group-hover:text-sage">
+        {createElement(iconFor(tile.title), { className: "size-[18px]", strokeWidth: 1.7 })}
+      </span>
+      {/* chevron tells shoppers the card opens that category; it nudges right on hover */}
+      <span className="flex items-end justify-between gap-2">
+        <span className="text-sm font-semibold leading-snug text-forest-950">{tile.title}</span>
+        <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full bg-forest-950/10 text-forest-900 transition-[translate,background-color,color] duration-300 group-hover:translate-x-0.5 group-hover:bg-forest-950 group-hover:text-sage motion-reduce:group-hover:translate-x-0">
+          <ChevronRight className="size-3.5" strokeWidth={2.2} />
+        </span>
+      </span>
+    </>
+  );
+  return tile.external ? (
+    <a href={tile.href} target="_blank" rel="noopener noreferrer" className={cls}>
+      {body}
+    </a>
+  ) : (
+    <Link href={tile.href} className={cls}>
+      {body}
+    </Link>
+  );
+}
+
+/**
+ * The delivery picture: a parcel, a dashed road and a house, with a small truck driving the road on a
+ * loop (held still midway when the visitor prefers reduced motion). Decorative apart from its caption.
+ */
+function DeliveryRoute({ className }: { className?: string }) {
+  return (
+    <div className={cn("w-72 rounded-2xl bg-ivory p-4 text-forest-950 shadow-[0_28px_56px_-24px_rgb(0_0_0/0.7)]", className)}>
+      <div aria-hidden className="flex items-center gap-2">
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-sage-100 text-forest-900">
+          <Package className="size-5" strokeWidth={1.7} />
+        </span>
+        <span className="relative h-10 w-36 shrink-0">
+          {/* the road */}
+          <span className="absolute inset-x-0 top-1/2 border-t-2 border-dashed border-forest-900/25" />
+          {/* the truck: a 2rem badge driving a 7rem run, so it stops just short of the house */}
+          <span className="absolute left-0 top-1/2 -mt-4 grid size-8 place-items-center rounded-full bg-forest-900 text-sage shadow-soft motion-safe:animate-deliver motion-reduce:translate-x-14">
+            <Truck className="size-4" strokeWidth={1.8} />
+          </span>
+        </span>
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-forest-900 text-sage">
+          <House className="size-5" strokeWidth={1.7} />
+        </span>
+      </div>
+      <p className="mt-3 text-sm font-semibold">From our pharmacy to your door</p>
+      <p className="mt-0.5 text-xs text-ink-soft">Delivered across India</p>
+    </div>
   );
 }

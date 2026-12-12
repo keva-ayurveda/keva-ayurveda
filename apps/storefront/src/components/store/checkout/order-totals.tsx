@@ -18,6 +18,7 @@ export function OrderTotals({
   method,
   pending,
   shippingPending,
+  compact = false,
   className,
 }: {
   totals: Totals;
@@ -27,11 +28,13 @@ export function OrderTotals({
   pending?: boolean;
   /** Shipping depends on details not entered yet. */
   shippingPending?: boolean;
+  /** Tighter rows, for the cart drawer. */
+  compact?: boolean;
   className?: string;
 }) {
   const inclusive = totals.config.taxInclusive !== false;
   const advance = method === "cod" ? codAdvance(totals) : 0;
-  const row = "flex items-baseline justify-between gap-4 py-1.5";
+  const row = cn("flex items-baseline justify-between gap-4", compact ? "py-1" : "py-1.5");
 
   return (
     <div className={cn("text-sm", className)} aria-busy={pending || undefined}>
@@ -72,9 +75,9 @@ export function OrderTotals({
             <dd className="tabular-nums text-forest-950">{formatInr(totals.taxAmount)}</dd>
           </div>
         )}
-        <div className={cn(row, "mt-2 border-t border-forest-900/10 pt-3")}>
+        <div className={cn(row, "border-t border-forest-900/10", compact ? "mt-1.5 pt-2.5" : "mt-2 pt-3")}>
           <dt className="font-display text-base font-medium text-forest-950">Total</dt>
-          <dd className="font-display text-xl font-semibold tabular-nums text-forest-950">
+          <dd className={cn("font-display font-semibold tabular-nums text-forest-950", compact ? "text-lg" : "text-xl")}>
             {formatInr(totals.totalAmount)}
           </dd>
         </div>
