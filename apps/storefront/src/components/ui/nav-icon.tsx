@@ -31,7 +31,7 @@ const RULES: [RegExp, LucideIcon][] = [
 
 const GROUP_FALLBACK: Record<string, LucideIcon> = {
   specialities: Stethoscope,
-  "ayurveda can treat": HeartPulse,
+  diseases: HeartPulse,
   "ayurveda treatments": Leaf,
   "special treatments": Waves,
 };

@@ -62,8 +62,8 @@ function TreatmentCard({ treatment: t }: { treatment: Treatment }) {
       >
         {/* other spellings of the id that old links use */}
         {t.altIds?.map((alt) => <span key={alt} id={alt} aria-hidden className="block lg:scroll-mt-8" />)}
-        {/* a tall picture; beside it, within its height, the name on top and the short "for ..." line under it */}
-        <header className="flex items-stretch gap-4 sm:gap-6">
+        {/* A tall picture; beside it the name with the short "for ..." line close under it. Same width as the text below, so the duration and price end where the paragraphs end. */}
+        <header className="flex max-w-3xl items-stretch gap-4 sm:gap-6">
           <span className="grid size-20 shrink-0 place-items-center self-start overflow-hidden rounded-2xl bg-white ring-1 ring-forest-900/10 sm:size-28">
             {t.image ? (
               <Image src={t.image} alt="" width={251} height={251} sizes="(min-width: 640px) 112px, 80px" className="size-full object-cover" />
@@ -71,12 +71,12 @@ function TreatmentCard({ treatment: t }: { treatment: Treatment }) {
               <Leaf aria-hidden className="size-8 text-gold-700 sm:size-10" strokeWidth={1.5} />
             )}
           </span>
-          <div className="flex min-w-0 flex-1 flex-col justify-between gap-3">
+          <div className="flex min-w-0 flex-1 flex-col justify-center gap-2">
             <h2 id={`${t.id}-title`} className="text-balance font-display text-2xl font-semibold leading-tight text-forest-900 sm:text-3xl">
               {t.title}
             </h2>
             {(t.tagline || t.duration || t.price) && (
-              <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                 {t.tagline && <p className="text-sm font-medium leading-snug text-gold-700 first-letter:uppercase sm:text-base">{t.tagline}</p>}
                 {(t.duration || t.price) && (
                   <ul className="flex flex-wrap gap-2 text-sm font-medium text-forest-900">

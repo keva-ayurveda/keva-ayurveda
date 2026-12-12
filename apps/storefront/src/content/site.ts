@@ -92,32 +92,35 @@ const specialTreatmentLinks: NavLink[] = anchors("/special-ayurveda-treatments",
   ["Geriatric care package", "geriatric-care-package"],
 ]);
 
+/** How many entries each menu column lists before its "Show more" link to the full page. */
+const MENU_ITEMS = 5;
+
 export const mainNav: NavGroup[] = [
   {
     label: "Ayurveda",
     href: "/ayurveda-treatments",
     groups: [
-      { title: "Specialities", items: specialityLinks },
-      { title: "Ayurveda Can Treat", items: conditionLinks },
-      { title: "Ayurveda Treatments", items: treatmentLinks },
-      { title: "Special Treatments", items: specialTreatmentLinks },
-    ],
-  },
-  {
-    label: "Testimonials",
-    href: "/testimonials",
-    groups: [
       {
-        items: [
-          { label: "Video Testimonials", href: "/video-testimonials" },
-          { label: "Practo and Google Testimonials", href: "/testimonials" },
-        ],
+        title: "Diseases",
+        items: conditionLinks.slice(0, MENU_ITEMS),
+        more: { label: "Show more", href: "/diseases" },
       },
+      {
+        title: "Ayurveda Treatments",
+        items: treatmentLinks.slice(0, MENU_ITEMS),
+        more: { label: "Show more", href: "/rejuvenative-treatments-details" },
+      },
+      {
+        title: "Special Treatments",
+        items: specialTreatmentLinks.slice(0, MENU_ITEMS),
+        more: { label: "Show more", href: "/special-ayurveda-treatments" },
+      },
+      // The page is not built yet; the link is kept so the menu is ready for it.
+      { title: "Integrated Care", items: [{ label: "Integrated Care", href: "/integrated-care" }], stacked: true },
     ],
   },
   { label: "Insurance", href: "/medical-insurance" },
   { label: "Blogs", href: "/blog" },
-  { label: "Case Studies", href: "/case-studies" },
   { label: "Yoga", href: site.yoga, external: true },
   {
     label: "About Us",
