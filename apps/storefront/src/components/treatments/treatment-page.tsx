@@ -202,7 +202,7 @@ export function TreatmentPageView({
                   width={251}
                   height={251}
                   sizes="176px"
-                  className="size-44 rounded-3xl bg-white object-cover ring-1 ring-forest-900/10"
+                  className="hidden size-44 rounded-3xl bg-white object-cover ring-1 ring-forest-900/10 sm:block"
                 />
               )}
             </div>
@@ -229,7 +229,7 @@ export function TreatmentPageView({
         </div>
 
         {others.length > 0 && (
-          <aside aria-labelledby="others-title">
+          <aside aria-labelledby="others-title" className="hidden lg:block">
             <div className="overflow-hidden rounded-md border border-forest-900/15 bg-white/75 lg:sticky lg:top-24 lg:flex lg:max-h-[calc(100dvh-7rem)] lg:flex-col">
               <h2 id="others-title" className="border-b border-forest-900/15 px-5 py-4 text-base font-bold text-forest-900">
                 Other Treatments
@@ -251,7 +251,9 @@ export function TreatmentPageView({
         )}
       </Container>
 
-      <TreatmentCta />
+      <div className="hidden lg:block">
+        <TreatmentCta />
+      </div>
     </>
   );
 }
