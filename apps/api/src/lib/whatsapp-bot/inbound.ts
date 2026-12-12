@@ -5,6 +5,9 @@
  */
 import type { Answer, BotInput, Effect } from './runner';
 
+/** The answer id a typed reply is stored under (its text is the answer's title). */
+export const TYPED_ID = 'typed';
+
 /** The fields of a Cloud API `messages[]` item the bot reads. Everything is optional: never trust shape. */
 export interface InboundMessage {
   id?: string;
@@ -134,6 +137,18 @@ export interface RecentAppointment {
   topic: string | null;
   heardFrom: string | null;
   createdAt: Date;
+  /** The stored answers; only typed ones are compared. */
+  answers?: unknown;
+}
+
+/** The typed answers of a booking as one comparable string ("" when there are none). */
+function typedKey(answers: unknown): string {
+  if (!answers || typeof answers !== 'object') return '';
+  const typed = Object.entries(answers as Record<string, Partial<Answer> | undefined>)
+    .filter(([, a]) => a?.id === TYPED_ID)
+    .map(([k, a]) => [k, a?.title ?? ''])
+    .sort(([a], [b]) => (a! < b! ? -1 : a! > b! ? 1 : 0));
+  return typed.length ? JSON.stringify(typed) : '';
 }
 
 export function isDuplicateSave(
@@ -141,7 +156,10 @@ export function isDuplicateSave(
   recent: readonly RecentAppointment[],
   now: Date,
   windowMs = SAVE_DEDUPE_MS,
+  /** The new booking's answers: two enquiries that differ only in what was typed are both kept. */
+  answers?: Record<string, Answer>,
 ): boolean {
+  const typed = typedKey(answers);
   return recent.some(
     (r) =>
       now.getTime() - r.createdAt.getTime() <= windowMs &&
@@ -149,7 +167,8 @@ export function isDuplicateSave(
       r.preferredDate === draft.preferredDate &&
       r.location === draft.location &&
       r.topic === draft.topic &&
-      r.heardFrom === draft.heardFrom,
+      r.heardFrom === draft.heardFrom &&
+      typedKey(r.answers) === typed,
   );
 }
 

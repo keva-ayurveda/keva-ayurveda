@@ -1,7 +1,8 @@
 # Keva Ayurveda: WhatsApp menu
 
 `flow.json` is Keva's WhatsApp support menu as data, transcribed from 10 screenshots of the current bot
-(Keva Ayurveda Support). The engine validates and runs it (`apps/api/src/lib/whatsapp-bot/flow.ts` and
+(Keva Ayurveda Support) and updated from two screen recordings of it (12 Dec 2026): the first covers Consultation,
+Treatments, Order Medicines Online and General Enquiry, the second Insurance, Franchise Enquiry and General Enquiry. The engine validates and runs it (`apps/api/src/lib/whatsapp-bot/flow.ts` and
 `runner.ts`); nothing in it is engine code. The plan is `docs/plans/whatsapp-cloud-api.md` in the engine,
 Phase 2 (schema) and Phase 8 item 2 (this file).
 
@@ -21,31 +22,56 @@ Replace every placeholder below before loading it for real customers.
 ```
 main: welcome text + list "How can we assist you today? 😊"
 ├─ Consultation → New Consultation | Follow-up → concern (9) → centre (8, incl. Online)
-│     → next 5 days → how did you hear (4) → save appointment + thank-you text
-│     (Skin Care goes through a node that first sends the two skin-care videos)
-├─ Treatments → treatment (10) → centre (7, no Online) → next 5 days → how did you hear
-│     → save appointment + thank-you text
-├─ Order Medicines Online → Within / Outside Bangalore → pharmacy guidance text
-│     + [Back to menu | Talk to us]
-├─ General Enquiry → save enquiry + text + [Back to menu | Talk to us]
-├─ Insurance (Cashless / Reimbursement) → save enquiry + text + [Back to menu | Talk to us]
-└─ Franchise Enquiry → save enquiry + text + [Back to menu | Talk to us]
+│     → next 5 days → how did you hear (4) → save appointment + thank-you text + "See you soon"
+├─ Treatments → treatment area (same 9 as Consultation) → centre (7, no Online) → next 5 days
+│     → how did you hear (4) → save appointment + thank-you text + "See you soon"
+│  (in both: Weight Management first sends its poster and 0:46 video; Skin Care its clip and the NABH video)
+├─ Order Medicines Online → Within / Outside Bangalore → pharmacy guidance text + how did you hear (4)
+│     → save enquiry + thank-you line
+├─ General Enquiry → "Please type your question below" (typed) → thanks + call line, save enquiry
+│     (a question with "book", "appointment" or "consult" in it goes into Consultation instead)
+├─ Insurance → intro + what to check (3) → insurer (7 + Other → typed) → policy number (typed)
+│     → treatment (7) → when (5) → thank-you text, save enquiry
+└─ Franchise Enquiry → intro + state (4) → background (4) → investment (4) → start time (4)
+      → how serious (4) → thank-you text, save enquiry
+Typed answers use the `input` step, which exists only in Keva's copy of the bot (see below).
+Every answer, typed or tapped, is saved on the enquiry and shown in the admin's Appointments page.
 "Talk to us" → cta_url "Chat with us" → wa.me/<number B>
 ```
 
 The main menu keeps the current bot's order, so customers who type a number (1 to 6) still land in the same place.
 
+## Keva-only bot code (decided 12 Dec 2026)
+
+Typed answers (`input` nodes, keyword `routes`, letter replies "A"/"B") and plain-text questions
+(`prompt.kind: "text"`) are a Keva-only change to `apps/api/src/lib/whatsapp-bot/{flow,runner,inbound,process}.ts`,
+`apps/api/scripts/whatsapp-flow.ts` and their tests
+(`apps/api/src/whatsapp-flow.test.ts`, `apps/api/src/whatsapp-bot-process.test.ts`). They are deliberately not in
+the commerce engine. When merging engine updates (`git merge engine/main`), keep Keva's version of these files
+and re-apply any engine fix by hand; a conflict there means the engine changed the bot.
+
 ## Where it differs from the current bot
 
 - **Booking order.** The current bot sends the thank-you text right after the date, then the centre's map link,
-  then "How did you hear about us?". Here the source question comes before the thank-you text, because the booking
-  is saved in one step with all four answers.
+  then "How did you hear about us?", then "Thank you! 🙏 See you soon at Keva Ayurveda 🌿". Here the source question
+  comes before both thank-you messages, because the booking is saved in one step with all four answers: asking it
+  last would lose the booking of anyone who stops answering after picking a date.
+- **Insurance and Franchise use tap-to-choose lists** where the recording has customers type "A"/"B"
+  (decided 12 Dec 2026: fewer typos, one tap). Only the policy number, and the insurer's name after
+  "Other insurer", are typed. The insurer list is the recording's examples; "When" is a list of time ranges
+  instead of free text. Wording is otherwise the recording's; long titles are shortened to 24 characters with the
+  full wording as the row description. In the recording the Insurance thank-you is the caption of the poster. Until
+  `whatsapp/insurance.jpg` is uploaded it is sent as plain text (a missing image makes Meta reject the whole
+  message, caption included). Once uploaded, change `ins_done.send` to
+  `{"type": "image", "link": ".../whatsapp/insurance.jpg", "caption": "<the same text>"}`.
+- **Insurance, options B and C.** The recording only shows A (Cashless); B and C ask the same four questions here.
 - **Centre map link.** The current bot sends a Google Maps link for the chosen centre after booking (seen for HSR:
   "📍 Here's the location of our *HSR Layout* centre: https://goo.gl/maps/f7F9vXgYbH2tfkCc9"). A node's messages
   can't change with an earlier answer, so this needs one date node per centre carrying its link. Not built yet;
   it needs the other six links first (see below).
-- **Medicines.** The current bot asks "How did you hear about us?" after the pharmacy text. An answer that ends with
-  the Back to menu / Talk to us buttons can't also ask a question, so that step is dropped here.
+- **Medicines.** As in the current bot, "How did you hear about us?" follows the pharmacy text. The closing line
+  "Thank you for choosing Keva Ayurveda 🙏🌿" is ours (the recording stops before the bot's own closing), and the
+  answers are saved as an enquiry so staff see who asked.
 - **Shortened titles** (WhatsApp limits: button 20 characters, list row 24):
   "Insurance - Cashless / Reimbursement" → "Insurance" with the rest as its description;
   "Back Pain / Spine & Joint" → "Back Pain/Spine & Joint"; "Follow-up Consultation" → "Follow-up".
@@ -62,20 +88,26 @@ The main menu keeps the current bot's order, so customers who type a number (1 t
    - `whatsapp/skin-care.mp4`: the "Benefits of Ayurvedic Skin Care" clip (it shows a mute icon, so it looks
      like a short video; if it is a still image, send a `.jpg` and change the item's `type` to `image`).
    - `whatsapp/nabh.mp4`: the 1:18 NABH-accreditation video sent after it.
-   - Do the other eight concerns have their own clip, and is the NABH video sent for every concern? Only Skin Care
-     was captured. Each extra clip is one more node like `consult_centre_skin`.
-3. **Treatments menu.** The screenshots don't show the bot's treatment list. The ten rows are taken from Keva's
-   own website treatment names (`apps/storefront/src/content/home.ts`), plus "Other". Send the bot's real list
-   (at most 10 rows; more needs a second list). The prompt "Which treatment would you like to book? 🌿" is ours.
+   - `whatsapp/insurance.jpg`: the "Ayurveda care can be insurance supported / GIC empanelled" poster sent at the
+     end of the Insurance questions.
+   - `whatsapp/weight-management.jpg`: the "Weight Loss" poster, and `whatsapp/weight-management.mp4`: the 0:46
+     doctor video sent after it.
+   - Do the other seven areas have their own media? Only Skin Care and Weight Management were recorded. Each extra
+     set is one more node like `consult_centre_skin` (and `treatment_centre_skin`).
+3. **Treatments menu.** Now taken from the recording: the same nine areas as Consultation. Nothing needed.
 4. **Answers not shown in the screenshots**, written from the bot's own phrases. Please confirm or send the real
    wording:
-   - General Enquiry, Insurance and Franchise Enquiry answer texts;
    - Outside Bangalore medicines text (currently the same as Within Bangalore);
    - the handoff text "Please tap below to chat with our team on WhatsApp 👇" and button "Chat with us";
    - `confirmation.text`, sent when staff confirm a booking:
      "🙏 Your appointment at Keva Ayurveda {location} is confirmed for {when} 🌿".
-5. **Insurance link.** The current thank-you message shows a preview of an "Insurance - Keva Ayurveda" page on
-   kevaayurveda.com, but the URL itself is cut off in the screenshot. Send it if it should stay in the message.
-6. **Google Maps links** for BTM Layout, Indiranagar, Whitefield, Marathahalli, JP Nagar and Hesarghatta
-   (HSR's is above), if the map link after booking should stay.
-7. **Opening hours.** The bot says "10am to 7pm, all days"; the website says 8:00 am to 8:00 pm. Which is right?
+5. **Insurance link.** Now taken from the recording: `https://www.kevaayurveda.com/medical-insurance/`, with
+   "Call +91 8050080033". Nothing needed.
+6. **Google Maps links** for Indiranagar, Whitefield, Marathahalli, JP Nagar and Hesarghatta, if the map link after
+   booking should stay. Known so far: HSR `https://goo.gl/maps/f7F9vXgYbH2tfkCc9`, BTM
+   `https://maps.app.goo.gl/4mMT3K71vkSp9nTn6`.
+7. **Phone numbers.** The General Enquiry reply says "call +91 80500 80058"; the booking reply says
+   "+91 8050080033". Are both right?
+8. **Insurance options B and C.** Do "Insurance Reimbursement" and "General Insurance Enquiry" ask the same
+   questions as Cashless?
+9. **Opening hours.** The bot says "10am to 7pm, all days"; the website says 8:00 am to 8:00 pm. Which is right?

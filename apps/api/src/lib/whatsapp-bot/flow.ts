@@ -28,8 +28,12 @@ const option = z.object({
   next: text,
 });
 
+/**
+ * `buttons` and `list` are WhatsApp's tap-to-choose messages. `text` sends `body` as a plain message (the store
+ * writes the "A. … B. …" lines itself) and the customer types a letter, a number or an option's title.
+ */
 const prompt = z.object({
-  kind: z.enum(['buttons', 'list']),
+  kind: z.enum(['buttons', 'list', 'text']),
   body: text,
   header: z.string().optional(),
   button: z.string().optional(),
@@ -42,6 +46,21 @@ const dynamic = z.object({
   next: text,
   body: z.string().optional(),
   button: z.string().optional(),
+});
+
+/** Ceiling for one typed answer; a store may set a lower `maxLength`. Longer text is cut, not refused. */
+export const MAX_TYPED_ANSWER = 2000;
+
+/**
+ * A node that waits for a typed reply (a question, an insurer's name, a policy number). The text is
+ * kept under the node's answerKey; a `routes` keyword found in it sends the customer to another
+ * node instead of `next` (for example "book" from a free-text question into the booking path).
+ */
+const input = z.object({
+  body: text.max(LIMITS.textBody),
+  next: text,
+  maxLength: z.number().int().min(1).max(MAX_TYPED_ANSWER).optional(),
+  routes: z.array(z.object({ keywords: z.array(text).min(1), next: text })).optional(),
 });
 
 const saveFields = z.object({
@@ -60,6 +79,7 @@ const node = z.object({
   send: z.array(sendItem).default([]),
   prompt: prompt.optional(),
   dynamic: dynamic.optional(),
+  input: input.optional(),
   answerKey: text.optional(),
   footerButtons: z.array(z.enum(['menu', 'human'])).optional(),
   action: action.optional(),
@@ -96,13 +116,15 @@ export const whatsappBotFlowSchema = z
 
     for (const [name, n] of Object.entries(flow.nodes)) {
       const at = (...rest: (string | number)[]) => ['nodes', name, ...rest];
-      if (n.prompt && n.dynamic) issue(at(), 'a node waits on either a prompt or a dynamic list, not both');
-      if ((n.prompt || n.dynamic) && n.footerButtons?.length) {
+      const waits = [n.prompt, n.dynamic, n.input].filter(Boolean).length;
+      if (waits > 1) issue(at(), 'a node waits on one of a prompt, a dynamic list or a typed input, not more');
+      if ((n.prompt || n.dynamic || n.input) && n.footerButtons?.length) {
         issue(at('footerButtons'), 'footer buttons go on answer nodes, not on nodes that ask a question');
       }
 
       if (n.prompt) {
         const { kind, options } = n.prompt;
+        // A text prompt is answered by letter (A to J) or number, so it is held to the list limit too.
         const max = kind === 'buttons' ? LIMITS.maxButtons : LIMITS.maxRows;
         if (options.length > max) issue(at('prompt', 'options'), `a ${kind} prompt allows at most ${max} options`);
         const ids = new Set<string>();
@@ -129,6 +151,16 @@ export const whatsappBotFlowSchema = z
           issue(at('dynamic', 'count'), `count must be between 1 and ${LIMITS.maxRows}`);
         }
         if (!exists(next)) issue(at('dynamic', 'next'), `next node "${next}" does not exist`);
+      }
+
+      if (n.input) {
+        // Without an answerKey the typed text would be thrown away.
+        if (!n.answerKey) issue(at('answerKey'), 'a typed input needs an answerKey to keep the text under');
+        if (n.end) issue(at('end'), 'an end node cannot wait for a typed answer');
+        if (!exists(n.input.next)) issue(at('input', 'next'), `next node "${n.input.next}" does not exist`);
+        n.input.routes?.forEach((r, i) => {
+          if (!exists(r.next)) issue(at('input', 'routes', i, 'next'), `next node "${r.next}" does not exist`);
+        });
       }
 
       if (n.footerButtons?.includes('human') && !flow.handoff) {
