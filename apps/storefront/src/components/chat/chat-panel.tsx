@@ -117,7 +117,7 @@ export function ChatPanel({
         aria-hidden
         onClick={onClose}
         className={cn(
-          "fixed inset-x-0 top-0 bottom-[var(--tabbar-h,0px)] z-50 bg-forest-950/45 transition-opacity duration-500 sm:hidden",
+          "fixed inset-0 z-50 bg-forest-950/45 transition-opacity duration-500 sm:hidden",
           isOpen ? "opacity-100" : "pointer-events-none opacity-0",
         )}
       />
@@ -129,7 +129,7 @@ export function ChatPanel({
         inert={!isOpen}
         tabIndex={-1}
         className={cn(
-          "fixed inset-x-0 bottom-[max(var(--chat-keyboard,0px),var(--tabbar-h,0px))] z-50 flex h-[min(36rem,calc(var(--chat-viewport,100dvh)_-_1.5rem_-_var(--tabbar-h,0px)))] w-full origin-bottom-right flex-col overflow-hidden rounded-t-[1.75rem] border border-white/70 bg-ivory text-forest-900 shadow-[0_30px_70px_-20px_rgb(13_31_23/0.55)] outline-none",
+          "fixed inset-x-0 bottom-[var(--chat-keyboard,0px)] z-50 flex h-[min(36rem,calc(var(--chat-viewport,100dvh)_-_1.5rem))] w-full origin-bottom-right flex-col overflow-hidden rounded-t-[1.75rem] border border-white/70 bg-ivory text-forest-900 shadow-[0_30px_70px_-20px_rgb(13_31_23/0.55)] outline-none",
           "sm:inset-x-auto sm:bottom-[7.75rem] sm:right-6 sm:h-[min(38rem,calc(100dvh_-_9rem))] sm:w-[24rem] sm:rounded-[1.75rem]",
           "transition-[opacity,transform,visibility] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:duration-0",
           isOpen ? "visible translate-y-0 scale-100 opacity-100" : "invisible translate-y-full opacity-100 sm:translate-y-6 sm:scale-95 sm:opacity-0",

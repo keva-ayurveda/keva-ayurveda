@@ -8,7 +8,7 @@ import { engagement } from "@store/analytics";
 import { BookForm } from "@/components/sections/home/book-form";
 import { announcePanelOpen, onOtherPanelOpen } from "@/lib/panel-events";
 
-const BookingContext = createContext<{ open: (placement?: string) => void; close: () => void }>({ open: () => {}, close: () => {} });
+const BookingContext = createContext<{ isOpen: boolean; open: (placement?: string) => void; close: () => void }>({ isOpen: false, open: () => {}, close: () => {} });
 
 /** Where on the page a booking CTA sat, for analytics: a marked area, header, footer or section id. */
 function placementOf(el: Element): string {
@@ -69,7 +69,7 @@ export function BookingProvider({ children }: { children: React.ReactNode }) {
     };
   }, [isOpen, close]);
 
-  const value = useMemo(() => ({ open, close }), [open, close]);
+  const value = useMemo(() => ({ isOpen, open, close }), [isOpen, open, close]);
 
   return (
     <BookingContext.Provider value={value}>
@@ -79,7 +79,7 @@ export function BookingProvider({ children }: { children: React.ReactNode }) {
         aria-hidden
         onClick={close}
         className={cn(
-          "fixed inset-x-0 top-0 bottom-[var(--tabbar-h,0px)] z-50 bg-forest-950/45 transition-opacity duration-500 sm:hidden",
+          "fixed inset-0 z-50 bg-forest-950/45 transition-opacity duration-500 sm:hidden",
           isOpen ? "opacity-100" : "pointer-events-none opacity-0",
         )}
       />
@@ -90,7 +90,7 @@ export function BookingProvider({ children }: { children: React.ReactNode }) {
         aria-hidden={!isOpen}
         inert={!isOpen}
         className={cn(
-          "fixed inset-x-0 bottom-[var(--tabbar-h,0px)] z-50 max-h-[calc(88dvh-var(--tabbar-h,0px))] w-full origin-bottom-right overflow-y-auto overscroll-contain rounded-t-[1.75rem] border border-white/70 bg-ivory pb-[max(0px,calc(env(safe-area-inset-bottom)-var(--tabbar-h,0px)))] text-forest-900 shadow-[0_30px_70px_-20px_rgb(13_31_23/0.55)]",
+          "fixed inset-x-0 bottom-0 z-50 max-h-[88dvh] w-full origin-bottom-right overflow-y-auto overscroll-contain rounded-t-[1.75rem] border border-white/70 bg-ivory pb-[env(safe-area-inset-bottom)] text-forest-900 shadow-[0_30px_70px_-20px_rgb(13_31_23/0.55)]",
           "sm:inset-x-auto sm:bottom-[7.75rem] sm:right-6 sm:max-h-[calc(100dvh-8rem)] sm:w-[24rem] sm:rounded-[1.75rem] sm:pb-0",
           "transition-[opacity,transform,visibility] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:duration-0",
           isOpen ? "visible translate-y-0 scale-100 opacity-100" : "invisible translate-y-full opacity-100 sm:translate-y-6 sm:scale-95 sm:opacity-0",

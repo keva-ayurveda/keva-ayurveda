@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { CalendarCheck, CircleUserRound, Phone, ShoppingCart, UserRound } from "lucide-react";
 import { useAuth, useCart } from "@store/storefront-kit/react";
 import { useChat } from "@/components/chat/chat-provider";
+import { useBooking } from "@/components/layout/booking-popup";
 import { chatbot } from "@/content/chatbot";
 import { ctaHref, site, tel } from "@/content/site";
 import { LOGIN_PATH } from "@/lib/auth";
@@ -15,14 +16,33 @@ import { STORE_ENABLED } from "@/lib/store";
  * Bottom tab bar on phones and tablets: Call, Book (the booking assistant), Cart and Account. It replaces
  * the floating call / chat buttons and the header's cart and profile icons below desktop width. Carries
  * data-floating-action, so pages with their own bottom bar (cart, checkout, sign-in) hide it like before.
- * Without the shop, only Call and Book show.
+ * Without the shop, only Call and Book show. While the booking assistant or the booking form is open, the bar
+ * slides down out of view so that sheet can rise from the bottom edge of the screen.
  */
 
 const TAB =
-  "relative flex min-h-14 flex-1 cursor-pointer flex-col items-center justify-center gap-1 text-[11px] font-medium leading-none text-forest-900/75 transition-colors active:bg-sage-100/70";
-const ON = "text-forest-950";
+  "group/tab relative flex min-h-14 flex-1 cursor-pointer flex-col items-center justify-center gap-1 text-[11px] font-medium leading-none text-forest-900/75 transition-colors outline-none focus-visible:bg-sage-100/50 focus-visible:text-forest-950";
+/** The current tab: bold dark label, plus a sage pill behind its icon (see TabIcon). */
+const ON = "font-semibold text-forest-950";
+
+/** Icon slot of a tab. `on` fills it with the sage pill that marks the current tab; a press flashes it. */
+function TabIcon({ on, children }: { on?: boolean; children: React.ReactNode }) {
+  return (
+    <span
+      className={cn(
+        "relative grid h-7 w-12 place-items-center rounded-full transition-colors duration-200 group-active/tab:bg-sage-100",
+        on && "bg-sage-100 text-forest-950",
+      )}
+    >
+      {children}
+    </span>
+  );
+}
 
 export function MobileTabBar() {
+  const chatOpen = useChat().isOpen;
+  const bookingOpen = useBooking().isOpen;
+  const sheetOpen = chatOpen || bookingOpen;
   return (
     <>
       {/* keeps the end of the page (footer) clear of the fixed bar; hidden with it where the bar is hidden */}
@@ -34,7 +54,13 @@ export function MobileTabBar() {
       <nav
         aria-label="Quick actions"
         data-floating-action
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-forest-900/10 bg-ivory/90 pb-[env(safe-area-inset-bottom)] shadow-[0_-10px_30px_-18px_rgb(13_31_23/0.35)] backdrop-blur-xl lg:hidden"
+        aria-hidden={sheetOpen || undefined}
+        inert={sheetOpen}
+        className={cn(
+          "fixed inset-x-0 bottom-0 z-40 border-t border-forest-900/10 bg-ivory pb-[env(safe-area-inset-bottom)] shadow-[0_-10px_30px_-18px_rgb(13_31_23/0.35)] lg:hidden",
+          "transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:duration-0",
+          sheetOpen && "translate-y-full shadow-none",
+        )}
       >
         <ul className="mx-auto flex max-w-xl">
           <li className="flex flex-1">
@@ -43,9 +69,9 @@ export function MobileTabBar() {
               data-analytics-placement="tab-bar"
               className={TAB}
             >
-              <span className="grid size-6 place-items-center">
+              <TabIcon>
                 <Phone aria-hidden className="size-5" strokeWidth={1.7} />
-              </span>
+              </TabIcon>
               Call
             </a>
           </li>
@@ -73,9 +99,9 @@ function BookTab() {
   const { enabled, isOpen, open, close } = useChat();
   const body = (
     <>
-      <span className="grid size-6 place-items-center">
+      <TabIcon on={enabled && isOpen}>
         <CalendarCheck aria-hidden className="size-5" strokeWidth={1.7} />
-      </span>
+      </TabIcon>
       Book
     </>
   );
@@ -124,17 +150,17 @@ function CartTab() {
       aria-expanded={open}
       className={cn(TAB, open && ON)}
     >
-      <span className="relative grid size-6 place-items-center">
+      <TabIcon on={open}>
         <ShoppingCart aria-hidden className="size-5" strokeWidth={1.7} />
         {count > 0 && (
           <span
             aria-hidden
-            className="absolute -right-2 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-forest-900 px-1 text-[10px] font-semibold tabular-nums leading-none text-ivory ring-2 ring-ivory"
+            className="absolute right-1.5 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-forest-900 px-1 text-[10px] font-semibold tabular-nums leading-none text-ivory ring-2 ring-ivory"
           >
             {count > 99 ? "99+" : count}
           </span>
         )}
-      </span>
+      </TabIcon>
       Cart
     </button>
   );
@@ -152,9 +178,9 @@ function AccountTab() {
       aria-current={here ? "page" : undefined}
       className={cn(TAB, here && ON)}
     >
-      <span className="grid size-6 place-items-center">
+      <TabIcon on={here}>
         <Icon aria-hidden className="size-5" strokeWidth={1.7} />
-      </span>
+      </TabIcon>
       {inAccount ? "Account" : "Sign in"}
     </Link>
   );
