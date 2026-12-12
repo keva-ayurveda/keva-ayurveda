@@ -4,7 +4,17 @@ export type NavGroup = {
   label: string;
   href: string;
   external?: boolean;
-  groups?: { title?: string; items: NavLink[] }[];
+  groups?: NavSection[];
+};
+
+/** One titled list inside a menu panel. */
+export type NavSection = {
+  title?: string;
+  items: NavLink[];
+  /** Closing link under a shortened list ("Show more"), going to the page with the full list. */
+  more?: NavLink;
+  /** Desktop panel: sit under the previous section instead of starting a new column. */
+  stacked?: boolean;
 };
 
 export type Speciality = {
