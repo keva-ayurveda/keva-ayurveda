@@ -1,0 +1,177 @@
+import { createElement } from "react";
+import {
+  Activity,
+  Bandage,
+  Bath,
+  Bone,
+  Brain,
+  BrainCircuit,
+  Brush,
+  CloudFog,
+  CloudLightning,
+  Droplet,
+  Droplets,
+  Dumbbell,
+  Ear,
+  Eye,
+  Feather,
+  Flame,
+  FlaskConical,
+  Flower2,
+  Footprints,
+  Gauge,
+  Glasses,
+  Hand,
+  HandHeart,
+  Heart,
+  HeartPulse,
+  Hourglass,
+  Layers,
+  Leaf,
+  Medal,
+  Monitor,
+  Moon,
+  Move,
+  PersonStanding,
+  Phone,
+  Ruler,
+  Scale,
+  ShieldCheck,
+  ShieldPlus,
+  Smile,
+  Sparkles,
+  Sprout,
+  Star,
+  Sun,
+  User,
+  Weight,
+  Wind,
+  Zap,
+  type LucideIcon,
+} from "lucide-react";
+import { Container } from "@/components/ui/container";
+import { CtaLink } from "@/components/ui/cta-link";
+import { ctaHref, site, tel } from "@/content/site";
+
+/* Pieces of a treatment's own page (/treatment/<id>). Server-rendered. */
+
+/** `**text**` becomes bold; everything else is plain text. */
+export function rich(text: string) {
+  return text.split("**").map((part, i) =>
+    i % 2 === 1 ? (
+      <strong key={i} className="font-semibold text-forest-900">
+        {part}
+      </strong>
+    ) : (
+      part
+    ),
+  );
+}
+
+/*
+ * The picture for a card, chosen from its wording. Rules are tried in order, so the more specific words
+ * come first; within one list no picture is used twice (see `pickIcons`).
+ */
+const ICON_RULES: [RegExp, LucideIcon][] = [
+  [/screen|computer/i, Monitor],
+  [/\bdry|dryness|redness|burning|itch|irritat/i, Droplet],
+  [/vision|clarity of sight/i, Glasses],
+  [/cataract|glaucoma|age-related/i, Hourglass],
+  [/\beye|optic|netra|akshi/i, Eye],
+  [/hearing/i, Ear],
+  [/sleep|insomnia|restful/i, Moon],
+  [/foot|feet|heel|pada /i, Footprints],
+  [/sinus|congestion|nasal|breath|smell|rhinitis/i, Wind],
+  [/blood pressure|hypertension/i, HeartPulse],
+  [/cholesterol|blood sugar|diabetes/i, Gauge],
+  [/circulation/i, Activity],
+  [/metabolism|energy|stamina/i, Zap],
+  [/weight/i, Weight],
+  [/inch|cellulite|\bfat\b/i, Ruler],
+  [/neuro|nerv|paralysis/i, BrainCircuit],
+  [/memory|focus|concentration|mental clarity/i, Brain],
+  [/migraine|headache/i, CloudLightning],
+  [/recurrence|prevent|protect|degeneration/i, ShieldCheck],
+  [/immun/i, ShieldPlus],
+  [/stress|anxiety|tension|restless/i, Feather],
+  [/relax|calm|cool|peace/i, Flower2],
+  [/emotional|mood|depress/i, Smile],
+  [/detox|toxin|cleans/i, Droplets],
+  [/vata|kapha|pitta|dosha|balance/i, Scale],
+  [/glow|complexion/i, Sun],
+  [/skin|tone|texture/i, Sparkles],
+  [/hair|scalp/i, Sprout],
+  [/sports/i, Medal],
+  [/\bheal(s|ing)?\b|recover|injur/i, Bandage],
+  [/strength|strong|muscle/i, Dumbbell],
+  [/bone|spine|spinal/i, Bone],
+  [/posture|alignment|joint|knee/i, PersonStanding],
+  [/flexib|mobility/i, Move],
+  [/swelling|inflammation/i, Flame],
+  [/pain|ache|stiff|sore/i, HandHeart],
+  [/steam|swedam|swedana/i, CloudFog],
+  [/bath|snanam/i, Bath],
+  [/scrub|udvarth|utghar/i, Brush],
+  [/facial|face |mukha/i, Smile],
+  [/pack|lepam|lepa|wrap/i, Layers],
+  [/enema/i, FlaskConical],
+  [/dhara|stream|instillation|retention|soaked/i, Droplet],
+  [/kizhi|potali|potli|bag/i, Leaf],
+  [/head|shiro/i, User],
+  [/massage|abhyang/i, Hand],
+  [/tired|refresh|revive|revital|rejuven/i, Sparkles],
+  [/wellness|overall|health/i, Heart],
+];
+
+/** Used, in this order, when no rule matches or every matching picture is already taken. */
+const SPARE_ICONS: LucideIcon[] = [Leaf, Sprout, Flower2, Sun, Heart, Sparkles, Star, Feather];
+
+/**
+ * One picture per card of a list, no picture twice. A card's title is the sharper clue, so its rules are
+ * tried before those of its text.
+ */
+export function pickIcons(cards: { title: string; text?: string }[]): LucideIcon[] {
+  const used = new Set<LucideIcon>();
+  return cards.map(({ title, text }) => {
+    const matches = [title, text ?? ""].flatMap((words) => ICON_RULES.filter(([rule]) => rule.test(words)).map(([, icon]) => icon));
+    const icon = [...matches, ...SPARE_ICONS].find((candidate) => !used.has(candidate)) ?? Leaf;
+    used.add(icon);
+    return icon;
+  });
+}
+
+/** A card's picture: a line drawing over a small soft-green dot, the one accent colour of the set. */
+export function TreatmentIcon({ icon }: { icon: LucideIcon }) {
+  return (
+    <span aria-hidden className="relative grid size-14 shrink-0 place-items-center">
+      <span className="absolute bottom-1 right-0.5 size-8 rounded-full bg-sage/55" />
+      {createElement(icon, { className: "relative size-11 text-forest-900", strokeWidth: 1.25 })}
+    </span>
+  );
+}
+
+/** The closing call to action. Used at the foot of a treatment's page. */
+export function TreatmentCta({ children }: { children?: React.ReactNode }) {
+  return (
+    <section id="book" aria-labelledby="treatments-cta-title" className="bg-sage/25 py-14 sm:py-20">
+      <Container className="max-w-3xl text-center">
+        <p className="text-xs font-medium uppercase tracking-[0.22em] text-forest-900/70">Talk to a doctor</p>
+        <h2 id="treatments-cta-title" className="mt-4 text-balance font-display text-3xl font-semibold text-forest-900 sm:text-4xl">
+          Not sure which treatment suits you?
+        </h2>
+        <p className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-forest-900/85 sm:text-lg">
+          Our doctors will understand your condition and suggest the right treatment for you.
+        </p>
+        <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+          <CtaLink href={ctaHref} external>
+            Book your consultation
+          </CtaLink>
+          <CtaLink href={tel(site.phone.consult)} variant="outline" arrow={false}>
+            <Phone aria-hidden className="size-4" /> Call {site.phone.consult}
+          </CtaLink>
+        </div>
+        {children}
+      </Container>
+    </section>
+  );
+}

@@ -2,14 +2,13 @@ import type { MetadataRoute } from "next";
 import { getBlogCategories, getBlogSlugs } from "@/lib/blog";
 import { insuranceSeo } from "@/content/insurance";
 import { site } from "@/content/site";
-import { rejuvenativeTreatments } from "@/content/treatments/rejuvenative-treatments";
-import { specialTreatments } from "@/content/treatments/special-treatments";
+import { treatmentHubs, treatmentPath } from "@/content/treatments";
 
 /*
  * /sitemap.xml. Lists the home page, /blog, every category with published posts and every published post (docs/plans/
  * 2026-12-05-blog-migration.md, "SEO details"). Post URLs come from the API's slug list, cached with the
  * rest of the blog; with no API configured the sitemap is just the two fixed entries.
- * The two treatment listing pages and the insurance page are listed too. The clinic's other pages are not listed yet: add them here as the wider site migration settles their URLs.
+ * The two treatment listing pages, every treatment's own page and the insurance page are listed too. The clinic's other pages are not listed yet: add them here as the wider site migration settles their URLs.
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = site.url.replace(/\/+$/, "");
@@ -18,8 +17,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   return [
     { url: `${base}/` },
-    { url: `${base}/rejuvenative-treatments-details`, lastModified: rejuvenativeTreatments.modifiedAt },
-    { url: `${base}/special-ayurveda-treatments`, lastModified: specialTreatments.modifiedAt },
+    { url: `${base}/faqs` },
+    ...treatmentHubs.flatMap((hub) => [
+      { url: `${base}/${hub.slug}`, lastModified: hub.modifiedAt },
+      ...hub.items.map((t) => ({ url: `${base}${treatmentPath(t.id)}`, lastModified: hub.modifiedAt })),
+    ]),
     { url: `${base}${insuranceSeo.path}`, lastModified: insuranceSeo.modifiedAt },
     { url: `${base}/blog`, ...(newest ? { lastModified: newest } : {}) },
     ...categories.map((c) => ({ url: `${base}/category/${c.slug}`, lastModified: c.updatedAt })),

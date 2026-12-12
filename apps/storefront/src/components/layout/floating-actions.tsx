@@ -3,8 +3,7 @@ import { ChatLauncher } from "@/components/chat/chat-launcher";
 import { site, tel } from "@/content/site";
 
 /**
- * Persistent chat button (all sizes) and call button (mobile), as on the original site. The chat button is a
- * WhatsApp link until the store switches the chat widget on (see components/chat/chat-launcher.tsx).
+ * Persistent WhatsApp and chat buttons (all sizes) and call button (mobile). See components/chat/chat-launcher.tsx.
  */
 export function FloatingActions() {
   return (

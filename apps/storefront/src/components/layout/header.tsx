@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowRight, ChevronDown, Menu, Phone, X } from "lucide-react";
+import { ArrowRight, ChevronDown, ChevronRight, Menu, Phone, X } from "lucide-react";
 import { Logo } from "@/components/ui/logo";
 import { NavIcon } from "@/components/ui/nav-icon";
 import { CtaLink } from "@/components/ui/cta-link";
@@ -17,6 +17,8 @@ import { CartDrawer } from "@/components/store/cart/cart-drawer";
 
 /** The online shop's nav entry. Only shown while the shop is switched on (see lib/store). */
 const shopNav: NavGroup = { label: "Shop", href: "/shop" };
+/** The menu in order; with the shop on, "Shop" sits second, right after the first entry. */
+const navItems: NavGroup[] = STORE_ENABLED ? [mainNav[0], shopNav, ...mainNav.slice(1)] : mainNav;
 
 const panelWidth = (n: number) => (n >= 4 ? "w-[66rem]" : n === 3 ? "w-[52rem]" : n === 2 ? "w-[34rem]" : "w-64");
 const panelCols = (n: number) => (n >= 4 ? "grid-cols-4" : n === 3 ? "grid-cols-3" : n === 2 ? "grid-cols-2" : "grid-cols-1");
@@ -72,6 +74,79 @@ function DesktopSection({ section }: { section: NavSection }) {
   );
 }
 
+/**
+ * Sections as rows, with the pointed-at row's links in a second panel beside it. A row with one link is
+ * that link; a row with more is a button, so the section name itself goes nowhere.
+ */
+function FlyoutPanel({ sections }: { sections: NavSection[] }) {
+  const [active, setActive] = useState<number | null>(null);
+  const current = active === null ? null : sections[active];
+  const row = "flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 text-left text-[14.5px] font-medium text-forest-900 transition-colors duration-200 hover:bg-sage-100 focus-visible:bg-sage-100";
+  return (
+    <div className="flex rounded-3xl border border-forest-900/10 bg-ivory p-3 shadow-lift" onMouseLeave={() => setActive(null)}>
+      <ul className="w-60 shrink-0 space-y-0.5 py-2">
+        {sections.map((g, i) => {
+          const label = g.title ?? g.items[0].label;
+          const icon = <NavIcon label={label} group={g.title} className="size-4 shrink-0 text-gold-700" />;
+          return (
+            <li key={label} onMouseEnter={g.items.length > 1 ? undefined : () => setActive(null)}>
+              {g.items.length > 1 ? (
+                <button
+                  type="button"
+                  aria-expanded={active === i}
+                  aria-controls="nav-flyout"
+                  onMouseEnter={() => setActive(i)}
+                  onFocus={() => setActive(i)}
+                  onClick={() => setActive(i)}
+                  className={cn(row, active === i && "bg-sage-100")}
+                >
+                  {icon}
+                  <span className="flex-1">{label}</span>
+                  <ChevronRight aria-hidden className="size-4 text-gold-700" />
+                </button>
+              ) : (
+                <NavAnchor item={g.items[0]} className={row}>
+                  {icon}
+                  <span className="flex-1">{label}</span>
+                </NavAnchor>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {current && (
+        <div id="nav-flyout" className="ml-3 w-[32rem] max-w-[calc(100vw-20rem)] border-l border-forest-900/10 pl-3">
+          <ul
+            data-lenis-prevent
+            className="grid max-h-[min(60dvh,24rem)] grid-cols-2 content-start gap-x-2 gap-y-0.5 overflow-y-auto overscroll-contain py-2 pr-1 [scrollbar-color:var(--color-sage)_transparent] [scrollbar-width:thin]"
+          >
+            {current.items.map((l) => (
+              <li key={l.label}>
+                <NavAnchor
+                  item={l}
+                  className="flex min-h-10 items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-[14px] leading-snug text-ink-soft transition-colors duration-200 hover:bg-sage-100 hover:text-forest-950 focus-visible:bg-sage-100 focus-visible:text-forest-950"
+                >
+                  <NavIcon label={l.label} group={current.title} className="size-4 shrink-0 text-gold-700" />
+                  <span>{l.label}</span>
+                </NavAnchor>
+              </li>
+            ))}
+          </ul>
+          {current.more && (
+            <NavAnchor
+              item={current.more}
+              className="group/more mt-1 inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2.5 text-sm font-semibold text-gold-700 transition-colors duration-200 hover:text-forest-950 focus-visible:text-forest-950"
+            >
+              {current.more.label}
+              <ArrowRight aria-hidden className="size-4 transition-transform duration-200 group-hover/more:translate-x-0.5" />
+            </NavAnchor>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function DesktopItem({ item }: { item: NavGroup }) {
   const columns = toColumns(item.groups ?? []);
   const n = columns.length;
@@ -101,10 +176,13 @@ function DesktopItem({ item }: { item: NavGroup }) {
           className={cn(
             "invisible absolute top-full z-50 max-w-[calc(100vw-2rem)] translate-y-2 pt-3 opacity-0 transition-all duration-300 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100",
             dismissed && "!invisible !opacity-0",
-            panelWidth(n),
+            item.flyout ? "w-max" : panelWidth(n),
             n >= 4 ? "left-1/2 -translate-x-[38%]" : n >= 2 ? "left-0" : "right-0",
           )}
         >
+          {item.flyout ? (
+            <FlyoutPanel sections={item.groups ?? []} />
+          ) : (
           <div className="rounded-3xl border border-forest-900/10 bg-ivory p-3 shadow-lift">
             <div data-lenis-prevent className={cn("grid max-h-[70dvh] gap-x-8 gap-y-8 overflow-y-auto overscroll-contain rounded-2xl px-5 pb-6 pt-5 [scrollbar-color:var(--color-sage)_transparent] [scrollbar-width:thin]", panelCols(n))}>
               {columns.map((col, ci) => (
@@ -116,6 +194,7 @@ function DesktopItem({ item }: { item: NavGroup }) {
               ))}
             </div>
           </div>
+          )}
         </div>
       )}
     </div>
@@ -239,15 +318,13 @@ export function Header() {
           aria-label="Primary"
           className={cn("hidden items-center gap-0.5 xl:flex", STORE_ENABLED && "[&>div>a]:px-2 [&>div>a]:whitespace-nowrap")}
         >
-          {mainNav.map((item) => (
+          {navItems.map((item) => (
             <DesktopItem key={item.label} item={item} />
           ))}
-          {STORE_ENABLED && <DesktopItem item={shopNav} />}
         </nav>
         <div className="flex items-center gap-3">
           {STORE_ENABLED && <AccountButton />}
           {STORE_ENABLED && <CartButton />}
-          <CtaLink href={ctaHref} external className="hidden min-h-11 px-6 sm:inline-flex">Get an appointment</CtaLink>
           <button
             type="button"
             aria-label={open ? "Close menu" : "Open menu"}
@@ -272,10 +349,9 @@ export function Header() {
         )}
       >
         <ul className="divide-y divide-forest-900/10">
-          {mainNav.map((item) => (
+          {navItems.map((item) => (
             <MobileItem key={item.label} item={item} onNavigate={() => setOpen(false)} />
           ))}
-          {STORE_ENABLED && <MobileItem item={shopNav} onNavigate={() => setOpen(false)} />}
         </ul>
         <CtaLink href={ctaHref} external className="mt-8 w-full">Get an appointment</CtaLink>
       </div>

@@ -4,7 +4,7 @@ import { Container } from "@/components/ui/container";
 import { Reveal } from "@/components/ui/reveal";
 import { SectionTitle } from "@/components/ui/section-title";
 import { cn } from "@/lib/cn";
-import { whyChoose } from "@/content/home";
+import { whyChoose, whyTagline } from "@/content/home";
 import { ctaHref } from "@/content/site";
 import { WhyChooseMobile } from "./why-choose-mobile";
 
@@ -15,7 +15,7 @@ const GLOWS = [
 ] as const;
 
 /**
- * "Why Choose Keva Ayurveda" — six alternating rows: big heading, short text, button, and a rounded photo
+ * "What Makes Keva Ayurveda Different" — the tagline, then five alternating rows: big heading, short text, button, and a rounded photo
  * over a soft glow. Layout after the "Even" reference; content from kevaayurveda.com.
  */
 export function WhyChoose() {
@@ -23,7 +23,8 @@ export function WhyChoose() {
     <section aria-labelledby="why-title" className="relative isolate overflow-clip py-12 lg:py-16">
       <Container>
         <Reveal slow repeat>
-          <SectionTitle id="why-title">Why Choose Keva Ayurveda</SectionTitle>
+          <SectionTitle id="why-title">What Makes Keva Ayurveda Different</SectionTitle>
+          <p className="mt-3 text-balance text-center font-display text-lg text-gold-700 sm:text-xl lg:mt-4 lg:text-2xl">{whyTagline}</p>
         </Reveal>
 
         <div className="mt-4">

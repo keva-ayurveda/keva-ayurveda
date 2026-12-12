@@ -5,6 +5,8 @@ export type NavGroup = {
   href: string;
   external?: boolean;
   groups?: NavSection[];
+  /** Desktop panel: list the sections as rows, each opening its links in a second panel beside it. */
+  flyout?: boolean;
 };
 
 /** One titled list inside a menu panel. */
@@ -22,6 +24,8 @@ export type Speciality = {
   blurb: string;
   href: string;
   icon: string; // key into components/ui/icon map
+  /** card photo (also the banner of the speciality's own page) */
+  image: string;
 };
 
 export type Review = { name: string; text: string; verified?: boolean };
