@@ -195,6 +195,8 @@ export interface SaveCollectionInput {
   seoTitle: string;
   seoDescription: string;
   isFeatured: boolean;
+  /** Shown in the store (sets or clears its publish date). */
+  published: boolean;
   productIds: string[];
 }
 

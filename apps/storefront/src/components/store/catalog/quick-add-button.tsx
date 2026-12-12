@@ -119,10 +119,10 @@ export function QuickAddButton({
     soldOut
       ? "border border-dashed border-forest-900/25 bg-transparent text-ink-soft"
       : status === "added"
-        ? "bg-gold-700 text-white"
+        ? "bg-forest-900 text-ivory"
         : status === "error" && !open
           ? "bg-white text-red-700 ring-1 ring-red-700/40"
-          : "bg-forest-900 text-ivory shadow-soft hover:bg-gold-700 data-[popup-open]:bg-gold-700",
+          : "bg-white text-forest-900 ring-1 ring-forest-900/15 hover:bg-forest-900 hover:text-ivory hover:ring-forest-900 data-[popup-open]:bg-forest-900 data-[popup-open]:text-ivory data-[popup-open]:ring-forest-900",
   );
 
   const icon =
@@ -133,7 +133,7 @@ export function QuickAddButton({
     ) : status === "error" && !open ? (
       <CircleAlert aria-hidden className="size-5" strokeWidth={1.8} />
     ) : (
-      <ShoppingCartPlus aria-hidden className="size-[22px]" strokeWidth={2} />
+      <ShoppingCartPlus aria-hidden className="size-5" strokeWidth={1.8} />
     );
 
   return (

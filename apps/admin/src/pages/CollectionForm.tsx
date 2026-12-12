@@ -19,6 +19,7 @@ interface CollectionDetail {
   seoTitle: string | null;
   seoDescription: string | null;
   isFeatured: boolean;
+  publishedAt: string | null;
   products: { id: string; title: string; handle: string; status: string }[];
 }
 
@@ -84,6 +85,8 @@ export default function CollectionForm() {
   const [seoTitle, setSeoTitle] = useState('');
   const [seoDescription, setSeoDescription] = useState('');
   const [isFeatured, setIsFeatured] = useState(false);
+  // New collections go live unless switched off; existing ones load their current state.
+  const [published, setPublished] = useState(true);
   const [productIds, setProductIds] = useState<string[]>([]);
   const [err, setErr] = useState('');
 
@@ -124,6 +127,7 @@ export default function CollectionForm() {
       setSeoTitle('');
       setSeoDescription('');
       setIsFeatured(false);
+      setPublished(true);
       setProductIds([]);
       setErr('');
       return;
@@ -136,6 +140,7 @@ export default function CollectionForm() {
     setSeoTitle(collection.seoTitle || '');
     setSeoDescription(collection.seoDescription || '');
     setIsFeatured(collection.isFeatured);
+    setPublished(collection.publishedAt != null);
     setProductIds(collection.products.map((p) => p.id));
     setErr('');
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -164,6 +169,8 @@ export default function CollectionForm() {
   const remove = (pid: string) => setProductIds((xs) => xs.filter((x) => x !== pid));
 
   const newHandle = slug(title);
+  // Members that will actually show: the store lists active products only.
+  const activeCount = selected.filter((p) => p.status === 'active').length;
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -181,6 +188,7 @@ export default function CollectionForm() {
         seoTitle,
         seoDescription,
         isFeatured,
+        published,
         productIds,
       });
       nav('/collections');
@@ -254,6 +262,34 @@ export default function CollectionForm() {
       )}
 
       <form id="collection-form" onSubmit={save}>
+        <div className="card" style={{ padding: 24, marginBottom: 16 }}>
+          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16 }}>
+            <div>
+              <h3 id="collection-published-label" style={{ margin: 0 }}>
+                Show in store
+              </h3>
+              <p id="collection-published-help" className="muted" style={{ margin: '4px 0 0', fontSize: 13 }}>
+                {!published
+                  ? 'Hidden. Shoppers can’t see this collection or open its page.'
+                  : productIds.length > 0 && activeCount === 0
+                    ? 'On, but none of its products are active yet, so shoppers won’t see it until one is.'
+                    : 'Shoppers can see this collection and its page. Only active products are listed.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              className="switch"
+              aria-checked={published}
+              aria-labelledby="collection-published-label"
+              aria-describedby="collection-published-help"
+              onClick={() => setPublished((v) => !v)}
+            >
+              <span className="switch-thumb" />
+            </button>
+          </div>
+        </div>
+
         <div className="card" style={{ padding: 24, marginBottom: 16 }}>
           <div className="field">
             <label>Title</label>

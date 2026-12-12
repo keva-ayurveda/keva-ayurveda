@@ -1004,6 +1004,8 @@ export async function adminRoutes(app: FastifyInstance) {
         seoTitle: seoOverride(70),
         seoDescription: seoOverride(200),
         isFeatured: z.boolean().optional(),
+        /** Shown in the store. New collections are, unless this says otherwise. */
+        published: z.boolean().optional(),
         productIds: z.array(z.string().uuid()).optional(),
       })
       .safeParse(req.body);
@@ -1020,7 +1022,7 @@ export async function adminRoutes(app: FastifyInstance) {
           seoTitle: body.data.seoTitle ?? null,
           seoDescription: body.data.seoDescription ?? null,
           isFeatured: body.data.isFeatured ?? false,
-          publishedAt: new Date(),
+          publishedAt: body.data.published === false ? null : new Date(),
         })
         .returning({ id: schema.collections.id, title: schema.collections.title, handle: schema.collections.handle });
       if (row && body.data.productIds) await replaceCollectionProducts(row.id, body.data.productIds);
@@ -1046,11 +1048,19 @@ export async function adminRoutes(app: FastifyInstance) {
         seoTitle: seoOverride(70),
         seoDescription: seoOverride(200),
         isFeatured: z.boolean().optional(),
+        /** Show in or hide from the store. Turning it back on keeps the first publish date. */
+        published: z.boolean().optional(),
         productIds: z.array(z.string().uuid()).optional(),
       })
       .safeParse(req.body);
     if (!body.success) return reply.code(400).send({ error: 'invalid' });
-    const { productIds, ...fields } = body.data;
+    const { productIds, published, ...rest } = body.data;
+    const fields = {
+      ...rest,
+      ...(published === undefined
+        ? {}
+        : { publishedAt: published ? sql`coalesce(${schema.collections.publishedAt}, now())` : null }),
+    };
     if (Object.keys(fields).length) {
       await db.update(schema.collections).set(fields).where(eq(schema.collections.id, req.params.id));
     }

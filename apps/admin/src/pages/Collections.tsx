@@ -12,6 +12,7 @@ export interface AdminCollectionRow {
   handle: string;
   description: string | null;
   isFeatured: boolean;
+  publishedAt: string | null;
   productCount: number;
 }
 
@@ -69,7 +70,7 @@ export default function Collections() {
         </div>
       )}
       {loading ? (
-        <TableCardSkeleton headers={['Title', 'Products', 'Featured', '']} rows={6} />
+        <TableCardSkeleton headers={['Title', 'Products', 'Store', 'Featured', '']} rows={6} />
       ) : items.length === 0 ? (
         !error && (
           <EmptyState
@@ -121,6 +122,7 @@ export default function Collections() {
                   <tr>
                     <th>Title</th>
                     <th className="num">Products</th>
+                    <th>Store</th>
                     <th>Featured</th>
                     <th aria-label="Actions" />
                   </tr>
@@ -141,6 +143,13 @@ export default function Collections() {
                         <div className="muted">{c.handle}</div>
                       </td>
                       <td className="num">{c.productCount}</td>
+                      <td>
+                        {c.publishedAt ? (
+                          <span className="badge active">Visible</span>
+                        ) : (
+                          <span className="badge archived">Hidden</span>
+                        )}
+                      </td>
                       <td>
                         {c.isFeatured ? (
                           <span className="badge active">Featured</span>
