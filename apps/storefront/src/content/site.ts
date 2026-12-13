@@ -17,6 +17,8 @@ export const site = {
   social: { facebook: "", instagram: "", twitter: "", youtube: "https://www.youtube.com/channel/UCBdIflvPYc4fmk7wXO6X6rA" },
   youtubeVideos: "https://www.youtube.com/@kevaayurveda6054/videos",
   yoga: "https://aurevayoga.com/kevaayurveda",
+  /** Where yoga lives on this site once the `yoga_courses` flag is on; until then the nav uses `yoga` above. */
+  yogaPath: "/yoga",
   /** Keva online store. PLACEHOLDER address: replace with the real store URL. */
   store: "https://store.kevaayurveda.com",
   /** Blog. `author` and `siteDescription` go into each post's structured data, as on the WordPress site. */
@@ -92,6 +94,8 @@ const specialTreatmentLinks: NavLink[] = treatmentPages([
   ["Geriatric care package", "geriatric-care-package"],
 ]);
 
+const YOGA_LABEL = "Yoga";
+
 export const mainNav: NavGroup[] = [
   {
     label: "Ayurveda",
@@ -111,7 +115,7 @@ export const mainNav: NavGroup[] = [
     ],
   },
   { label: "Insurance", href: "/medical-insurance" },
-  { label: "Yoga", href: site.yoga, external: true },
+  { label: YOGA_LABEL, href: site.yoga, external: true },
   { label: "About Us", href: "/about-us" },
   { label: "Our Panel", href: "/doctors" },
   { label: "Blog", href: "/blog" },
@@ -157,3 +161,9 @@ export const clinics: Clinic[] = [
   { name: "Mysore", area: "Karnataka" },
   { name: "Online Consultation", area: "Anywhere in India" },
 ];
+
+/** The main nav; with the yoga module on, the Yoga item is an internal link instead of the old external one. */
+export function navFor(yogaEnabled: boolean): NavGroup[] {
+  if (!yogaEnabled) return mainNav;
+  return mainNav.map((item) => (item.label === YOGA_LABEL ? { label: item.label, href: site.yogaPath } : item));
+}

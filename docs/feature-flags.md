@@ -19,6 +19,8 @@ The list lives in `packages/core/src/feature-flags.ts` (`FEATURE_FLAGS`). Each f
 | `email_login` | "Sign in with email" on the storefront (needs custom SMTP in Supabase, see `auth-otp.md`) |
 | `whatsapp_bot` | Replies to incoming WhatsApp messages with the store menu, and bookings from it |
 | `appointments` | The storefront booking form and the admin Appointments page |
+| `yoga_courses` | The yoga catalogue and 21-day challenge on the storefront, enrolling and lessons for signed-in customers, and the admin Yoga section (see `YOGA.md`) |
+| `yoga_payments` | Razorpay payments for paid yoga courses; off means no new payment can start, but a payment already taken still activates its course |
 
 ## Switch a flag on or off
 

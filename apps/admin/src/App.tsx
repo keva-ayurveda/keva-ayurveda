@@ -23,6 +23,7 @@ import Settings from './pages/Settings';
 import Content from './pages/Content';
 import PageForm from './pages/PageForm';
 import { blogRoutes } from './pages/blog/routes';
+import { yogaRoutes } from './pages/yoga/routes'; // yoga (client module, see YOGA.md)
 import Notifications from './pages/Notifications';
 import Dashboard from './pages/Dashboard';
 import Inventory from './pages/Inventory';
@@ -278,6 +279,8 @@ export default function App() {
               }
             />
             {blogRoutes((page) => <Protected>{page}</Protected>)}
+            {/* yoga (client module, see YOGA.md) */}
+            {yogaRoutes((page) => <Protected>{page}</Protected>)}
             <Route
               path="/notifications"
               element={

@@ -41,6 +41,19 @@ export const FEATURE_FLAGS = {
       'Take appointment requests through the storefront booking form and list them in Appointments. Off: the form is refused. Bookings from the WhatsApp menu follow "WhatsApp menu and bookings" instead.',
     defaultEnabled: false,
   },
+  // yoga (client module, see YOGA.md): yoga_courses and yoga_payments
+  yoga_courses: {
+    label: 'Yoga courses',
+    description:
+      'Show the yoga course catalogue and the 21-day challenge on the storefront, and let signed-in customers enrol and watch lessons. Off: the yoga routes are refused.',
+    defaultEnabled: false,
+  },
+  yoga_payments: {
+    label: 'Yoga payments',
+    description:
+      'Take Razorpay payments for paid yoga courses. Off: paid courses cannot be bought, whatever the course settings say.',
+    defaultEnabled: false,
+  },
 } as const satisfies Record<string, { label: string; description: string; defaultEnabled: boolean }>;
 
 export type FeatureFlagKey = keyof typeof FEATURE_FLAGS;

@@ -85,6 +85,13 @@
       "when": 1796503993762,
       "tag": "0011_blog",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796756140627,
+      "tag": "0012_yoga",
+      "breakpoints": true
     }
   ]
 }

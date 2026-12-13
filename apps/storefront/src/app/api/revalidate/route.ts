@@ -8,7 +8,7 @@ import { revalidateTag } from "next/cache";
  * leaked secret cannot be used to evict arbitrary cache entries. `{ expire: 0 }` drops the cached copy
  * at once: a post an editor just published or corrected must not keep serving the old version.
  */
-const ALLOWED = /^(catalog|blog|blog:[a-z0-9-]{1,200})$/;
+const ALLOWED = /^(catalog|blog|blog:[a-z0-9-]{1,200}|yoga|yoga:[a-z0-9-]{1,200})$/; // yoga (client module, see YOGA.md)
 
 function secretMatches(given: string | null): boolean {
   const expected = process.env.REVALIDATE_SECRET;

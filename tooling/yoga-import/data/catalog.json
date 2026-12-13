@@ -1,0 +1,3494 @@
+{
+  "categories": [
+    {
+      "slug": "spine-joint",
+      "name": "Spine & Joint Care",
+      "position": 0
+    },
+    {
+      "slug": "womens-health",
+      "name": "Women's Health",
+      "position": 1
+    },
+    {
+      "slug": "weight",
+      "name": "Weight Management",
+      "position": 2
+    },
+    {
+      "slug": "stress-mind",
+      "name": "Stress, Mind & Breath",
+      "position": 3
+    },
+    {
+      "slug": "detox-gut",
+      "name": "Detox & Gut Health",
+      "position": 4
+    },
+    {
+      "slug": "neurological",
+      "name": "Neurological Health",
+      "position": 5
+    },
+    {
+      "slug": "athletic",
+      "name": "Gym & Athletic Yoga",
+      "position": 6
+    },
+    {
+      "slug": "post-surgery",
+      "name": "Post-Surgery Rehab",
+      "position": 7
+    },
+    {
+      "slug": "elderly",
+      "name": "Elderly Yoga",
+      "position": 8
+    }
+  ],
+  "courses": [
+    {
+      "slug": "meru-dhanda",
+      "title": "Meru Dhanda",
+      "subtitle": "Spine & Back Therapy",
+      "description": "A comprehensive 60-day program for spinal health, back pain, and posture correction.",
+      "lengthDays": 60,
+      "categorySlug": "spine-joint",
+      "status": "live",
+      "pregnancy": false,
+      "lessons": [
+        {
+          "dayNumber": 1,
+          "videoRef": "7368873"
+        },
+        {
+          "dayNumber": 2,
+          "videoRef": "7332738"
+        },
+        {
+          "dayNumber": 3,
+          "videoRef": "7378501"
+        },
+        {
+          "dayNumber": 4,
+          "videoRef": "7378538"
+        },
+        {
+          "dayNumber": 5,
+          "videoRef": "7371365"
+        },
+        {
+          "dayNumber": 6,
+          "videoRef": "7381914"
+        },
+        {
+          "dayNumber": 7,
+          "videoRef": "7386801"
+        },
+        {
+          "dayNumber": 8,
+          "videoRef": "7386836"
+        },
+        {
+          "dayNumber": 9,
+          "videoRef": "7391144"
+        },
+        {
+          "dayNumber": 10,
+          "videoRef": "7391176"
+        },
+        {
+          "dayNumber": 11,
+          "videoRef": "7394863"
+        },
+        {
+          "dayNumber": 12,
+          "videoRef": "7394894"
+        },
+        {
+          "dayNumber": 13,
+          "videoRef": "7436901"
+        },
+        {
+          "dayNumber": 14,
+          "videoRef": "7436922"
+        },
+        {
+          "dayNumber": 15,
+          "videoRef": "7440170"
+        },
+        {
+          "dayNumber": 16,
+          "videoRef": "7440187"
+        },
+        {
+          "dayNumber": 17,
+          "videoRef": "7454926"
+        },
+        {
+          "dayNumber": 18,
+          "videoRef": "7454926"
+        },
+        {
+          "dayNumber": 19,
+          "videoRef": "7458386"
+        },
+        {
+          "dayNumber": 20,
+          "videoRef": "7458405"
+        },
+        {
+          "dayNumber": 21,
+          "videoRef": "7505041"
+        },
+        {
+          "dayNumber": 22,
+          "videoRef": "7506140"
+        },
+        {
+          "dayNumber": 23,
+          "videoRef": "7506212"
+        },
+        {
+          "dayNumber": 24,
+          "videoRef": "7506220"
+        },
+        {
+          "dayNumber": 25,
+          "videoRef": "7506248"
+        },
+        {
+          "dayNumber": 26,
+          "videoRef": "7506252"
+        },
+        {
+          "dayNumber": 27,
+          "videoRef": "7506273"
+        },
+        {
+          "dayNumber": 28,
+          "videoRef": "7506286"
+        },
+        {
+          "dayNumber": 29,
+          "videoRef": "7506294"
+        },
+        {
+          "dayNumber": 30,
+          "videoRef": "7506309"
+        },
+        {
+          "dayNumber": 31,
+          "videoRef": "8131162"
+        },
+        {
+          "dayNumber": 32,
+          "videoRef": "8131183"
+        },
+        {
+          "dayNumber": 33,
+          "videoRef": "8131193"
+        },
+        {
+          "dayNumber": 34,
+          "videoRef": "8131202"
+        },
+        {
+          "dayNumber": 35,
+          "videoRef": "8131206"
+        },
+        {
+          "dayNumber": 36,
+          "videoRef": "8131215"
+        },
+        {
+          "dayNumber": 37,
+          "videoRef": "8131228"
+        },
+        {
+          "dayNumber": 38,
+          "videoRef": "8131235"
+        },
+        {
+          "dayNumber": 39,
+          "videoRef": "8131245"
+        },
+        {
+          "dayNumber": 40,
+          "videoRef": "8131255"
+        },
+        {
+          "dayNumber": 41,
+          "videoRef": "8134248"
+        },
+        {
+          "dayNumber": 42,
+          "videoRef": "8134252"
+        },
+        {
+          "dayNumber": 43,
+          "videoRef": "8134255"
+        },
+        {
+          "dayNumber": 44,
+          "videoRef": "8134258"
+        },
+        {
+          "dayNumber": 45,
+          "videoRef": "8134264"
+        },
+        {
+          "dayNumber": 46,
+          "videoRef": "8136693"
+        },
+        {
+          "dayNumber": 47,
+          "videoRef": "8137145"
+        },
+        {
+          "dayNumber": 48,
+          "videoRef": "8137167"
+        },
+        {
+          "dayNumber": 49,
+          "videoRef": "8137175"
+        },
+        {
+          "dayNumber": 50,
+          "videoRef": "8137182"
+        },
+        {
+          "dayNumber": 51,
+          "videoRef": "8137282"
+        },
+        {
+          "dayNumber": 52,
+          "videoRef": "8137294"
+        },
+        {
+          "dayNumber": 53,
+          "videoRef": "8137317"
+        },
+        {
+          "dayNumber": 54,
+          "videoRef": "8137331"
+        },
+        {
+          "dayNumber": 55,
+          "videoRef": "8137352"
+        },
+        {
+          "dayNumber": 56,
+          "videoRef": "8137370"
+        },
+        {
+          "dayNumber": 57,
+          "videoRef": "8137391"
+        },
+        {
+          "dayNumber": 58,
+          "videoRef": "8137414"
+        },
+        {
+          "dayNumber": 59,
+          "videoRef": "8137440"
+        },
+        {
+          "dayNumber": 60,
+          "videoRef": "8137463"
+        }
+      ]
+    },
+    {
+      "slug": "yathaparu",
+      "title": "Yathaparu",
+      "subtitle": "Knee & Joint Therapy",
+      "description": "30-day therapeutic yoga program for knee pain, joint mobility and arthritis management.",
+      "lengthDays": 30,
+      "categorySlug": "spine-joint",
+      "status": "live",
+      "pregnancy": false,
+      "lessons": [
+        {
+          "dayNumber": 1,
+          "videoRef": "9144339"
+        },
+        {
+          "dayNumber": 2,
+          "videoRef": "9144365"
+        },
+        {
+          "dayNumber": 3,
+          "videoRef": "9144511"
+        },
+        {
+          "dayNumber": 4,
+          "videoRef": "9144521"
+        },
+        {
+          "dayNumber": 5,
+          "videoRef": "9144528"
+        },
+        {
+          "dayNumber": 6,
+          "videoRef": "10937621"
+        },
+        {
+          "dayNumber": 7,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 8,
+          "videoRef": "10937630"
+        },
+        {
+          "dayNumber": 9,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 10,
+          "videoRef": "9395732"
+        },
+        {
+          "dayNumber": 11,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 12,
+          "videoRef": "9395740"
+        },
+        {
+          "dayNumber": 13,
+          "videoRef": "9395749"
+        },
+        {
+          "dayNumber": 14,
+          "videoRef": "9395770"
+        },
+        {
+          "dayNumber": 15,
+          "videoRef": "9395779"
+        },
+        {
+          "dayNumber": 16,
+          "videoRef": "9395780"
+        },
+        {
+          "dayNumber": 17,
+          "videoRef": "9395799"
+        },
+        {
+          "dayNumber": 18,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 19,
+          "videoRef": "9395808"
+        },
+        {
+          "dayNumber": 20,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 21,
+          "videoRef": "9395825"
+        },
+        {
+          "dayNumber": 22,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 23,
+          "videoRef": "9397510"
+        },
+        {
+          "dayNumber": 24,
+          "videoRef": "9397521"
+        },
+        {
+          "dayNumber": 25,
+          "videoRef": "9397529"
+        },
+        {
+          "dayNumber": 26,
+          "videoRef": "9397535"
+        },
+        {
+          "dayNumber": 27,
+          "videoRef": "9397545"
+        },
+        {
+          "dayNumber": 28,
+          "videoRef": "9397557"
+        },
+        {
+          "dayNumber": 29,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 30,
+          "videoRef": "9397627"
+        }
+      ]
+    },
+    {
+      "slug": "arthritis-care",
+      "title": "Arthritis Management",
+      "subtitle": "",
+      "description": "Clinically designed yoga therapy for arthritis management — launching soon.",
+      "lengthDays": null,
+      "categorySlug": "spine-joint",
+      "status": "coming_soon",
+      "pregnancy": false,
+      "lessons": []
+    },
+    {
+      "slug": "moola-bandha",
+      "title": "Moola Bandha",
+      "subtitle": "Pelvic Floor & Core Therapy",
+      "description": "60-day pelvic floor strengthening and core stability program.",
+      "lengthDays": 60,
+      "categorySlug": "womens-health",
+      "status": "live",
+      "pregnancy": false,
+      "lessons": [
+        {
+          "dayNumber": 1,
+          "videoRef": "7380605"
+        },
+        {
+          "dayNumber": 2,
+          "videoRef": "7380605"
+        },
+        {
+          "dayNumber": 3,
+          "videoRef": "7381855"
+        },
+        {
+          "dayNumber": 4,
+          "videoRef": "7381893"
+        },
+        {
+          "dayNumber": 5,
+          "videoRef": "7386870"
+        },
+        {
+          "dayNumber": 6,
+          "videoRef": "7386891"
+        },
+        {
+          "dayNumber": 7,
+          "videoRef": "7391103"
+        },
+        {
+          "dayNumber": 8,
+          "videoRef": "7391115"
+        },
+        {
+          "dayNumber": 9,
+          "videoRef": "7394975"
+        },
+        {
+          "dayNumber": 10,
+          "videoRef": "7394976"
+        },
+        {
+          "dayNumber": 11,
+          "videoRef": "7423746"
+        },
+        {
+          "dayNumber": 12,
+          "videoRef": "7423869"
+        },
+        {
+          "dayNumber": 13,
+          "videoRef": "7423870"
+        },
+        {
+          "dayNumber": 14,
+          "videoRef": "7431987"
+        },
+        {
+          "dayNumber": 15,
+          "videoRef": "7458422"
+        },
+        {
+          "dayNumber": 16,
+          "videoRef": "7458447"
+        },
+        {
+          "dayNumber": 17,
+          "videoRef": "7506350"
+        },
+        {
+          "dayNumber": 18,
+          "videoRef": "7506350"
+        },
+        {
+          "dayNumber": 19,
+          "videoRef": "7506367"
+        },
+        {
+          "dayNumber": 20,
+          "videoRef": "7506395"
+        },
+        {
+          "dayNumber": 21,
+          "videoRef": "7506408"
+        },
+        {
+          "dayNumber": 22,
+          "videoRef": "7506420"
+        },
+        {
+          "dayNumber": 23,
+          "videoRef": "7506441"
+        },
+        {
+          "dayNumber": 24,
+          "videoRef": "7506457"
+        },
+        {
+          "dayNumber": 25,
+          "videoRef": "7506411"
+        },
+        {
+          "dayNumber": 26,
+          "videoRef": "7506422"
+        },
+        {
+          "dayNumber": 27,
+          "videoRef": "7506443"
+        },
+        {
+          "dayNumber": 28,
+          "videoRef": "7506461"
+        },
+        {
+          "dayNumber": 29,
+          "videoRef": "7506472"
+        },
+        {
+          "dayNumber": 30,
+          "videoRef": "7506468"
+        },
+        {
+          "dayNumber": 31,
+          "videoRef": "8141221"
+        },
+        {
+          "dayNumber": 32,
+          "videoRef": "8141235"
+        },
+        {
+          "dayNumber": 33,
+          "videoRef": "8141239"
+        },
+        {
+          "dayNumber": 34,
+          "videoRef": "8141252"
+        },
+        {
+          "dayNumber": 35,
+          "videoRef": "8142447"
+        },
+        {
+          "dayNumber": 36,
+          "videoRef": "8142454"
+        },
+        {
+          "dayNumber": 37,
+          "videoRef": "8142467"
+        },
+        {
+          "dayNumber": 38,
+          "videoRef": "8142499"
+        },
+        {
+          "dayNumber": 39,
+          "videoRef": "8142553"
+        },
+        {
+          "dayNumber": 40,
+          "videoRef": "8142577"
+        },
+        {
+          "dayNumber": 41,
+          "videoRef": "8174735"
+        },
+        {
+          "dayNumber": 42,
+          "videoRef": "8174765"
+        },
+        {
+          "dayNumber": 43,
+          "videoRef": "8174781"
+        },
+        {
+          "dayNumber": 44,
+          "videoRef": "8174798"
+        },
+        {
+          "dayNumber": 45,
+          "videoRef": "8174816"
+        },
+        {
+          "dayNumber": 46,
+          "videoRef": "8174831"
+        },
+        {
+          "dayNumber": 47,
+          "videoRef": "8174838"
+        },
+        {
+          "dayNumber": 48,
+          "videoRef": "8174856"
+        },
+        {
+          "dayNumber": 49,
+          "videoRef": "8174868"
+        },
+        {
+          "dayNumber": 50,
+          "videoRef": "8174885"
+        },
+        {
+          "dayNumber": 51,
+          "videoRef": "8174911"
+        },
+        {
+          "dayNumber": 52,
+          "videoRef": "8174934"
+        },
+        {
+          "dayNumber": 53,
+          "videoRef": "8174934"
+        },
+        {
+          "dayNumber": 54,
+          "videoRef": "8174949"
+        },
+        {
+          "dayNumber": 55,
+          "videoRef": "8174969"
+        },
+        {
+          "dayNumber": 56,
+          "videoRef": "8179111"
+        },
+        {
+          "dayNumber": 57,
+          "videoRef": "8179127"
+        },
+        {
+          "dayNumber": 58,
+          "videoRef": "8179136"
+        },
+        {
+          "dayNumber": 59,
+          "videoRef": "8179156"
+        },
+        {
+          "dayNumber": 60,
+          "videoRef": "8179168"
+        }
+      ]
+    },
+    {
+      "slug": "trimester-2",
+      "title": "Prenatal — Second Trimester",
+      "subtitle": "14–26 Weeks Pregnancy Yoga",
+      "description": "Trimester-specific yoga therapy for second trimester pregnancy support.",
+      "lengthDays": 65,
+      "categorySlug": "womens-health",
+      "status": "live",
+      "pregnancy": true,
+      "lessons": [
+        {
+          "dayNumber": 1,
+          "videoRef": "9287380"
+        },
+        {
+          "dayNumber": 2,
+          "videoRef": "11148715"
+        },
+        {
+          "dayNumber": 3,
+          "videoRef": "11148716"
+        },
+        {
+          "dayNumber": 4,
+          "videoRef": "11148719"
+        },
+        {
+          "dayNumber": 5,
+          "videoRef": "11148731"
+        },
+        {
+          "dayNumber": 6,
+          "videoRef": "11148735"
+        },
+        {
+          "dayNumber": 7,
+          "videoRef": "11148736"
+        },
+        {
+          "dayNumber": 8,
+          "videoRef": "11148744"
+        },
+        {
+          "dayNumber": 9,
+          "videoRef": "11148749"
+        },
+        {
+          "dayNumber": 10,
+          "videoRef": "11148751"
+        },
+        {
+          "dayNumber": 11,
+          "videoRef": "11148757"
+        },
+        {
+          "dayNumber": 12,
+          "videoRef": "11148769"
+        },
+        {
+          "dayNumber": 13,
+          "videoRef": "11148777"
+        },
+        {
+          "dayNumber": 14,
+          "videoRef": "11148781"
+        },
+        {
+          "dayNumber": 15,
+          "videoRef": "11148785"
+        },
+        {
+          "dayNumber": 16,
+          "videoRef": "11148791"
+        },
+        {
+          "dayNumber": 17,
+          "videoRef": "11148797"
+        },
+        {
+          "dayNumber": 18,
+          "videoRef": "9371438"
+        },
+        {
+          "dayNumber": 19,
+          "videoRef": "9371464"
+        },
+        {
+          "dayNumber": 20,
+          "videoRef": "9371489"
+        },
+        {
+          "dayNumber": 21,
+          "videoRef": "9372841"
+        },
+        {
+          "dayNumber": 22,
+          "videoRef": "9372876"
+        },
+        {
+          "dayNumber": 23,
+          "videoRef": "9372882"
+        },
+        {
+          "dayNumber": 24,
+          "videoRef": "9372891"
+        },
+        {
+          "dayNumber": 25,
+          "videoRef": "9372904"
+        },
+        {
+          "dayNumber": 26,
+          "videoRef": "9372929"
+        },
+        {
+          "dayNumber": 27,
+          "videoRef": "9375572"
+        },
+        {
+          "dayNumber": 28,
+          "videoRef": "9375612"
+        },
+        {
+          "dayNumber": 29,
+          "videoRef": "9375626"
+        },
+        {
+          "dayNumber": 30,
+          "videoRef": "9375637"
+        },
+        {
+          "dayNumber": 31,
+          "videoRef": "11148630"
+        },
+        {
+          "dayNumber": 32,
+          "videoRef": "11148655"
+        },
+        {
+          "dayNumber": 33,
+          "videoRef": "11148664"
+        },
+        {
+          "dayNumber": 34,
+          "videoRef": "11148669"
+        },
+        {
+          "dayNumber": 35,
+          "videoRef": "11148671"
+        },
+        {
+          "dayNumber": 36,
+          "videoRef": "11148673"
+        },
+        {
+          "dayNumber": 37,
+          "videoRef": "11148676"
+        },
+        {
+          "dayNumber": 38,
+          "videoRef": "11148680"
+        },
+        {
+          "dayNumber": 39,
+          "videoRef": "11148681"
+        },
+        {
+          "dayNumber": 40,
+          "videoRef": "11148709"
+        },
+        {
+          "dayNumber": 41,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 42,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 43,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 44,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 45,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 46,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 47,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 48,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 49,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 50,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 51,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 52,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 53,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 54,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 55,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 56,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 57,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 58,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 59,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 60,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 61,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 62,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 63,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 64,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 65,
+          "videoRef": null
+        }
+      ]
+    },
+    {
+      "slug": "trimester-3",
+      "title": "Prenatal — Third Trimester",
+      "subtitle": "27–40 Weeks Pregnancy Yoga",
+      "description": "Trimester-specific yoga for third trimester — labour preparation and birth readiness.",
+      "lengthDays": 70,
+      "categorySlug": "womens-health",
+      "status": "live",
+      "pregnancy": true,
+      "lessons": [
+        {
+          "dayNumber": 1,
+          "videoRef": "9292719"
+        },
+        {
+          "dayNumber": 2,
+          "videoRef": "9292724"
+        },
+        {
+          "dayNumber": 3,
+          "videoRef": "9292729"
+        },
+        {
+          "dayNumber": 4,
+          "videoRef": "9292731"
+        },
+        {
+          "dayNumber": 5,
+          "videoRef": "9304155"
+        },
+        {
+          "dayNumber": 6,
+          "videoRef": "9304155"
+        },
+        {
+          "dayNumber": 7,
+          "videoRef": "9304172"
+        },
+        {
+          "dayNumber": 8,
+          "videoRef": "9304172"
+        },
+        {
+          "dayNumber": 9,
+          "videoRef": "9304190"
+        },
+        {
+          "dayNumber": 10,
+          "videoRef": "9304190"
+        },
+        {
+          "dayNumber": 11,
+          "videoRef": "9367482"
+        },
+        {
+          "dayNumber": 12,
+          "videoRef": "9367482"
+        },
+        {
+          "dayNumber": 13,
+          "videoRef": "9367493"
+        },
+        {
+          "dayNumber": 14,
+          "videoRef": "9367493"
+        },
+        {
+          "dayNumber": 15,
+          "videoRef": "9376096"
+        },
+        {
+          "dayNumber": 16,
+          "videoRef": "9376096"
+        },
+        {
+          "dayNumber": 17,
+          "videoRef": "9376112"
+        },
+        {
+          "dayNumber": 18,
+          "videoRef": "9376129"
+        },
+        {
+          "dayNumber": 19,
+          "videoRef": "9396251"
+        },
+        {
+          "dayNumber": 20,
+          "videoRef": "9396251"
+        },
+        {
+          "dayNumber": 21,
+          "videoRef": "9396251"
+        },
+        {
+          "dayNumber": 22,
+          "videoRef": "9396251"
+        },
+        {
+          "dayNumber": 23,
+          "videoRef": "9396257"
+        },
+        {
+          "dayNumber": 24,
+          "videoRef": "9396265"
+        },
+        {
+          "dayNumber": 25,
+          "videoRef": "9396273"
+        },
+        {
+          "dayNumber": 26,
+          "videoRef": "9396279"
+        },
+        {
+          "dayNumber": 27,
+          "videoRef": "9396285"
+        },
+        {
+          "dayNumber": 28,
+          "videoRef": "9396287"
+        },
+        {
+          "dayNumber": 29,
+          "videoRef": "9396292"
+        },
+        {
+          "dayNumber": 30,
+          "videoRef": "9396304"
+        },
+        {
+          "dayNumber": 31,
+          "videoRef": "11072372"
+        },
+        {
+          "dayNumber": 32,
+          "videoRef": "11077105"
+        },
+        {
+          "dayNumber": 33,
+          "videoRef": "11079093"
+        },
+        {
+          "dayNumber": 34,
+          "videoRef": "11083081"
+        },
+        {
+          "dayNumber": 35,
+          "videoRef": "11083092"
+        },
+        {
+          "dayNumber": 36,
+          "videoRef": "11083099"
+        },
+        {
+          "dayNumber": 37,
+          "videoRef": "11083109"
+        },
+        {
+          "dayNumber": 38,
+          "videoRef": "11083123"
+        },
+        {
+          "dayNumber": 39,
+          "videoRef": "11092783"
+        },
+        {
+          "dayNumber": 40,
+          "videoRef": "11092792"
+        },
+        {
+          "dayNumber": 41,
+          "videoRef": "11092800"
+        },
+        {
+          "dayNumber": 42,
+          "videoRef": "11092801"
+        },
+        {
+          "dayNumber": 43,
+          "videoRef": "11092812"
+        },
+        {
+          "dayNumber": 44,
+          "videoRef": "11092819"
+        },
+        {
+          "dayNumber": 45,
+          "videoRef": "11092830"
+        },
+        {
+          "dayNumber": 46,
+          "videoRef": "11105130"
+        },
+        {
+          "dayNumber": 47,
+          "videoRef": "11105140"
+        },
+        {
+          "dayNumber": 48,
+          "videoRef": "11105143"
+        },
+        {
+          "dayNumber": 49,
+          "videoRef": "11105151"
+        },
+        {
+          "dayNumber": 50,
+          "videoRef": "11105158"
+        },
+        {
+          "dayNumber": 51,
+          "videoRef": "11105158"
+        },
+        {
+          "dayNumber": 52,
+          "videoRef": "11105167"
+        },
+        {
+          "dayNumber": 53,
+          "videoRef": "11105173"
+        },
+        {
+          "dayNumber": 54,
+          "videoRef": "11105178"
+        },
+        {
+          "dayNumber": 55,
+          "videoRef": "11105185"
+        },
+        {
+          "dayNumber": 56,
+          "videoRef": "11147756"
+        },
+        {
+          "dayNumber": 57,
+          "videoRef": "11147769"
+        },
+        {
+          "dayNumber": 58,
+          "videoRef": "11147774"
+        },
+        {
+          "dayNumber": 59,
+          "videoRef": "11147783"
+        },
+        {
+          "dayNumber": 60,
+          "videoRef": "11147795"
+        },
+        {
+          "dayNumber": 61,
+          "videoRef": "11147802"
+        },
+        {
+          "dayNumber": 62,
+          "videoRef": "11147809"
+        },
+        {
+          "dayNumber": 63,
+          "videoRef": "11147813"
+        },
+        {
+          "dayNumber": 64,
+          "videoRef": "11147816"
+        },
+        {
+          "dayNumber": 65,
+          "videoRef": "11147823"
+        },
+        {
+          "dayNumber": 66,
+          "videoRef": "11147823"
+        },
+        {
+          "dayNumber": 67,
+          "videoRef": "11147831"
+        },
+        {
+          "dayNumber": 68,
+          "videoRef": "11147834"
+        },
+        {
+          "dayNumber": 69,
+          "videoRef": "11147847"
+        },
+        {
+          "dayNumber": 70,
+          "videoRef": "11147847"
+        }
+      ]
+    },
+    {
+      "slug": "post-natal",
+      "title": "Post Natal Recovery",
+      "subtitle": "Postpartum Recovery Yoga",
+      "description": "A daily postpartum recovery programme personalised to your delivery type and your baby's age. Video lessons, daily messages, activities, and meditations — for every stage of your fourth trimester and beyond.",
+      "lengthDays": 180,
+      "categorySlug": "womens-health",
+      "status": "coming_soon",
+      "pregnancy": false,
+      "lessons": []
+    },
+    {
+      "slug": "incontinence",
+      "title": "Bladder Control",
+      "subtitle": "Pelvic Floor Therapy",
+      "description": "Yoga therapy for urinary incontinence and pelvic floor dysfunction.",
+      "lengthDays": 14,
+      "categorySlug": "womens-health",
+      "status": "coming_soon",
+      "pregnancy": false,
+      "lessons": []
+    },
+    {
+      "slug": "pcos-yoga",
+      "title": "PCOS Management",
+      "subtitle": "",
+      "description": "Clinically designed yoga therapy for PCOS management — launching soon.",
+      "lengthDays": null,
+      "categorySlug": "womens-health",
+      "status": "coming_soon",
+      "pregnancy": false,
+      "lessons": []
+    },
+    {
+      "slug": "pmos-yoga",
+      "title": "PMOS Management",
+      "subtitle": "",
+      "description": "Clinically designed yoga therapy for PMOS management — launching soon.",
+      "lengthDays": null,
+      "categorySlug": "womens-health",
+      "status": "coming_soon",
+      "pregnancy": false,
+      "lessons": []
+    },
+    {
+      "slug": "menstrual-health",
+      "title": "Menstrual Health",
+      "subtitle": "",
+      "description": "Clinically designed yoga therapy for menstrual health — launching soon.",
+      "lengthDays": null,
+      "categorySlug": "womens-health",
+      "status": "coming_soon",
+      "pregnancy": false,
+      "lessons": []
+    },
+    {
+      "slug": "infertility-yoga",
+      "title": "Fertility Support",
+      "subtitle": "Yoga Therapy for Fertility",
+      "description": "60-day clinically designed yoga therapy programme supporting fertility — pelvic floor strength, hormonal balance, and nervous-system restoration.",
+      "lengthDays": 60,
+      "categorySlug": "womens-health",
+      "status": "live",
+      "pregnancy": false,
+      "lessons": [
+        {
+          "dayNumber": 1,
+          "videoRef": "7380605"
+        },
+        {
+          "dayNumber": 2,
+          "videoRef": "7380605"
+        },
+        {
+          "dayNumber": 3,
+          "videoRef": "7381855"
+        },
+        {
+          "dayNumber": 4,
+          "videoRef": "7381893"
+        },
+        {
+          "dayNumber": 5,
+          "videoRef": "7386870"
+        },
+        {
+          "dayNumber": 6,
+          "videoRef": "7386891"
+        },
+        {
+          "dayNumber": 7,
+          "videoRef": "7391103"
+        },
+        {
+          "dayNumber": 8,
+          "videoRef": "7391115"
+        },
+        {
+          "dayNumber": 9,
+          "videoRef": "7394975"
+        },
+        {
+          "dayNumber": 10,
+          "videoRef": "7394976"
+        },
+        {
+          "dayNumber": 11,
+          "videoRef": "7423746"
+        },
+        {
+          "dayNumber": 12,
+          "videoRef": "7423869"
+        },
+        {
+          "dayNumber": 13,
+          "videoRef": "7423870"
+        },
+        {
+          "dayNumber": 14,
+          "videoRef": "7431987"
+        },
+        {
+          "dayNumber": 15,
+          "videoRef": "7458422"
+        },
+        {
+          "dayNumber": 16,
+          "videoRef": "7458447"
+        },
+        {
+          "dayNumber": 17,
+          "videoRef": "7506350"
+        },
+        {
+          "dayNumber": 18,
+          "videoRef": "7506350"
+        },
+        {
+          "dayNumber": 19,
+          "videoRef": "7506367"
+        },
+        {
+          "dayNumber": 20,
+          "videoRef": "7506395"
+        },
+        {
+          "dayNumber": 21,
+          "videoRef": "7506408"
+        },
+        {
+          "dayNumber": 22,
+          "videoRef": "7506420"
+        },
+        {
+          "dayNumber": 23,
+          "videoRef": "7506441"
+        },
+        {
+          "dayNumber": 24,
+          "videoRef": "7506457"
+        },
+        {
+          "dayNumber": 25,
+          "videoRef": "7506411"
+        },
+        {
+          "dayNumber": 26,
+          "videoRef": "7506422"
+        },
+        {
+          "dayNumber": 27,
+          "videoRef": "7506443"
+        },
+        {
+          "dayNumber": 28,
+          "videoRef": "7506461"
+        },
+        {
+          "dayNumber": 29,
+          "videoRef": "7506472"
+        },
+        {
+          "dayNumber": 30,
+          "videoRef": "7506468"
+        },
+        {
+          "dayNumber": 31,
+          "videoRef": "8141221"
+        },
+        {
+          "dayNumber": 32,
+          "videoRef": "8141235"
+        },
+        {
+          "dayNumber": 33,
+          "videoRef": "8141239"
+        },
+        {
+          "dayNumber": 34,
+          "videoRef": "8141252"
+        },
+        {
+          "dayNumber": 35,
+          "videoRef": "8142447"
+        },
+        {
+          "dayNumber": 36,
+          "videoRef": "8142454"
+        },
+        {
+          "dayNumber": 37,
+          "videoRef": "8142467"
+        },
+        {
+          "dayNumber": 38,
+          "videoRef": "8142499"
+        },
+        {
+          "dayNumber": 39,
+          "videoRef": "8142553"
+        },
+        {
+          "dayNumber": 40,
+          "videoRef": "8142577"
+        },
+        {
+          "dayNumber": 41,
+          "videoRef": "8174735"
+        },
+        {
+          "dayNumber": 42,
+          "videoRef": "8174765"
+        },
+        {
+          "dayNumber": 43,
+          "videoRef": "8174781"
+        },
+        {
+          "dayNumber": 44,
+          "videoRef": "8174798"
+        },
+        {
+          "dayNumber": 45,
+          "videoRef": "8174816"
+        },
+        {
+          "dayNumber": 46,
+          "videoRef": "8174831"
+        },
+        {
+          "dayNumber": 47,
+          "videoRef": "8174838"
+        },
+        {
+          "dayNumber": 48,
+          "videoRef": "8174856"
+        },
+        {
+          "dayNumber": 49,
+          "videoRef": "8174868"
+        },
+        {
+          "dayNumber": 50,
+          "videoRef": "8174885"
+        },
+        {
+          "dayNumber": 51,
+          "videoRef": "8174911"
+        },
+        {
+          "dayNumber": 52,
+          "videoRef": "8174934"
+        },
+        {
+          "dayNumber": 53,
+          "videoRef": "8174934"
+        },
+        {
+          "dayNumber": 54,
+          "videoRef": "8174949"
+        },
+        {
+          "dayNumber": 55,
+          "videoRef": "8174969"
+        },
+        {
+          "dayNumber": 56,
+          "videoRef": "8179111"
+        },
+        {
+          "dayNumber": 57,
+          "videoRef": "8179127"
+        },
+        {
+          "dayNumber": 58,
+          "videoRef": "8179136"
+        },
+        {
+          "dayNumber": 59,
+          "videoRef": "8179156"
+        },
+        {
+          "dayNumber": 60,
+          "videoRef": "8179168"
+        }
+      ]
+    },
+    {
+      "slug": "trimester-1",
+      "title": "Pregnancy First Trimester",
+      "subtitle": "",
+      "description": "Clinically designed yoga therapy for first trimester pregnancy — launching soon.",
+      "lengthDays": null,
+      "categorySlug": "womens-health",
+      "status": "coming_soon",
+      "pregnancy": true,
+      "lessons": []
+    },
+    {
+      "slug": "pregnancy-back-pain",
+      "title": "Pregnancy Back Pain Relief",
+      "subtitle": "",
+      "description": "Clinically designed yoga therapy for pregnancy back pain relief — launching soon.",
+      "lengthDays": null,
+      "categorySlug": "womens-health",
+      "status": "coming_soon",
+      "pregnancy": true,
+      "lessons": []
+    },
+    {
+      "slug": "pregnancy-pelvic-pain",
+      "title": "Pelvic Pain in Pregnancy",
+      "subtitle": "Pregnancy Pelvic Girdle Pain Relief",
+      "description": "A 60-day yoga therapy programme for pelvic pain in pregnancy. Gentle, symmetric practice that builds slowly, with weekly restorative days and a birth-preparation fortnight at the end. About 45 minutes a day.",
+      "lengthDays": 60,
+      "categorySlug": "womens-health",
+      "status": "live",
+      "pregnancy": true,
+      "lessons": [
+        {
+          "dayNumber": 1,
+          "videoRef": "12512478"
+        },
+        {
+          "dayNumber": 2,
+          "videoRef": "12512482"
+        },
+        {
+          "dayNumber": 3,
+          "videoRef": "12512483"
+        },
+        {
+          "dayNumber": 4,
+          "videoRef": "12512484"
+        },
+        {
+          "dayNumber": 5,
+          "videoRef": "12512485"
+        },
+        {
+          "dayNumber": 6,
+          "videoRef": "12512487"
+        },
+        {
+          "dayNumber": 7,
+          "videoRef": "12512488"
+        },
+        {
+          "dayNumber": 8,
+          "videoRef": "12512489"
+        },
+        {
+          "dayNumber": 9,
+          "videoRef": "12512490"
+        },
+        {
+          "dayNumber": 10,
+          "videoRef": "12512492"
+        },
+        {
+          "dayNumber": 11,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 12,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 13,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 14,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 15,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 16,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 17,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 18,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 19,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 20,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 21,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 22,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 23,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 24,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 25,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 26,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 27,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 28,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 29,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 30,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 31,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 32,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 33,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 34,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 35,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 36,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 37,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 38,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 39,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 40,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 41,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 42,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 43,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 44,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 45,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 46,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 47,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 48,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 49,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 50,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 51,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 52,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 53,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 54,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 55,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 56,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 57,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 58,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 59,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 60,
+          "videoRef": null
+        }
+      ]
+    },
+    {
+      "slug": "pregnancy-gdm",
+      "title": "Gestational Diabetes Support",
+      "subtitle": "",
+      "description": "Clinically designed yoga therapy for gestational diabetes — launching soon.",
+      "lengthDays": null,
+      "categorySlug": "womens-health",
+      "status": "coming_soon",
+      "pregnancy": true,
+      "lessons": []
+    },
+    {
+      "slug": "pregnancy-placenta-previa",
+      "title": "Low-Lying Placenta Care",
+      "subtitle": "",
+      "description": "Clinically designed yoga therapy for low-lying placenta — launching soon.",
+      "lengthDays": null,
+      "categorySlug": "womens-health",
+      "status": "coming_soon",
+      "pregnancy": true,
+      "lessons": []
+    },
+    {
+      "slug": "pregnancy-preeclampsia",
+      "title": "Pre-Eclampsia Support",
+      "subtitle": "",
+      "description": "Clinically designed yoga therapy for pre-eclampsia support — launching soon.",
+      "lengthDays": null,
+      "categorySlug": "womens-health",
+      "status": "coming_soon",
+      "pregnancy": true,
+      "lessons": []
+    },
+    {
+      "slug": "pregnancy-breech",
+      "title": "Breech Baby Positioning",
+      "subtitle": "",
+      "description": "Clinically designed yoga therapy for breech baby positioning — launching soon.",
+      "lengthDays": null,
+      "categorySlug": "womens-health",
+      "status": "coming_soon",
+      "pregnancy": true,
+      "lessons": []
+    },
+    {
+      "slug": "menopause-yoga",
+      "title": "Menopause Support",
+      "subtitle": "",
+      "description": "Clinically designed yoga therapy for menopause support — launching soon.",
+      "lengthDays": null,
+      "categorySlug": "womens-health",
+      "status": "coming_soon",
+      "pregnancy": false,
+      "lessons": []
+    },
+    {
+      "slug": "agnyaashayam",
+      "title": "Agnyaashayam",
+      "subtitle": "Pancreas & Metabolic Health",
+      "description": "50-day therapeutic yoga program for metabolic health and pancreatic support.",
+      "lengthDays": 50,
+      "categorySlug": "weight",
+      "status": "live",
+      "pregnancy": false,
+      "lessons": [
+        {
+          "dayNumber": 1,
+          "videoRef": "7402536"
+        },
+        {
+          "dayNumber": 2,
+          "videoRef": "7402537"
+        },
+        {
+          "dayNumber": 3,
+          "videoRef": "7413114"
+        },
+        {
+          "dayNumber": 4,
+          "videoRef": "7413134"
+        },
+        {
+          "dayNumber": 5,
+          "videoRef": "7420283"
+        },
+        {
+          "dayNumber": 6,
+          "videoRef": "7421041"
+        },
+        {
+          "dayNumber": 7,
+          "videoRef": "7432005"
+        },
+        {
+          "dayNumber": 8,
+          "videoRef": "7432073"
+        },
+        {
+          "dayNumber": 9,
+          "videoRef": "7440220"
+        },
+        {
+          "dayNumber": 10,
+          "videoRef": "7440250"
+        },
+        {
+          "dayNumber": 11,
+          "videoRef": "7458258"
+        },
+        {
+          "dayNumber": 12,
+          "videoRef": "7458374"
+        },
+        {
+          "dayNumber": 13,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 14,
+          "videoRef": "7518776"
+        },
+        {
+          "dayNumber": 15,
+          "videoRef": "7518812"
+        },
+        {
+          "dayNumber": 16,
+          "videoRef": "7518878"
+        },
+        {
+          "dayNumber": 17,
+          "videoRef": "7518944"
+        },
+        {
+          "dayNumber": 18,
+          "videoRef": "7601641"
+        },
+        {
+          "dayNumber": 19,
+          "videoRef": "7772532"
+        },
+        {
+          "dayNumber": 20,
+          "videoRef": "7772568"
+        },
+        {
+          "dayNumber": 21,
+          "videoRef": "8252594"
+        },
+        {
+          "dayNumber": 22,
+          "videoRef": "8252602"
+        },
+        {
+          "dayNumber": 23,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 24,
+          "videoRef": "8252621"
+        },
+        {
+          "dayNumber": 25,
+          "videoRef": "8252631"
+        },
+        {
+          "dayNumber": 26,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 27,
+          "videoRef": "8065638"
+        },
+        {
+          "dayNumber": 28,
+          "videoRef": "8065650"
+        },
+        {
+          "dayNumber": 29,
+          "videoRef": "8065671"
+        },
+        {
+          "dayNumber": 30,
+          "videoRef": "8065683"
+        },
+        {
+          "dayNumber": 31,
+          "videoRef": "8065533"
+        },
+        {
+          "dayNumber": 32,
+          "videoRef": "8065692"
+        },
+        {
+          "dayNumber": 33,
+          "videoRef": "8065701"
+        },
+        {
+          "dayNumber": 34,
+          "videoRef": "8065713"
+        },
+        {
+          "dayNumber": 35,
+          "videoRef": "8065717"
+        },
+        {
+          "dayNumber": 36,
+          "videoRef": "8065729"
+        },
+        {
+          "dayNumber": 37,
+          "videoRef": "8065738"
+        },
+        {
+          "dayNumber": 38,
+          "videoRef": "8065749"
+        },
+        {
+          "dayNumber": 39,
+          "videoRef": "8065757"
+        },
+        {
+          "dayNumber": 40,
+          "videoRef": "8065769"
+        },
+        {
+          "dayNumber": 41,
+          "videoRef": "8074684"
+        },
+        {
+          "dayNumber": 42,
+          "videoRef": "8074702"
+        },
+        {
+          "dayNumber": 43,
+          "videoRef": "8301761"
+        },
+        {
+          "dayNumber": 44,
+          "videoRef": "8301768"
+        },
+        {
+          "dayNumber": 45,
+          "videoRef": "8301778"
+        },
+        {
+          "dayNumber": 46,
+          "videoRef": "8301790"
+        },
+        {
+          "dayNumber": 47,
+          "videoRef": "8301796"
+        },
+        {
+          "dayNumber": 48,
+          "videoRef": "8301802"
+        },
+        {
+          "dayNumber": 49,
+          "videoRef": "8301808"
+        },
+        {
+          "dayNumber": 50,
+          "videoRef": "8074823"
+        }
+      ]
+    },
+    {
+      "slug": "svasthya",
+      "title": "Svasthya",
+      "subtitle": "General Health & Wellness",
+      "description": "50-day comprehensive wellness program for overall health, vitality and balance.",
+      "lengthDays": 50,
+      "categorySlug": "weight",
+      "status": "live",
+      "pregnancy": false,
+      "lessons": [
+        {
+          "dayNumber": 1,
+          "videoRef": "7402412"
+        },
+        {
+          "dayNumber": 2,
+          "videoRef": "7402454"
+        },
+        {
+          "dayNumber": 3,
+          "videoRef": "7402476"
+        },
+        {
+          "dayNumber": 4,
+          "videoRef": "7402484"
+        },
+        {
+          "dayNumber": 5,
+          "videoRef": "7423124"
+        },
+        {
+          "dayNumber": 6,
+          "videoRef": "7423125"
+        },
+        {
+          "dayNumber": 7,
+          "videoRef": "7423126"
+        },
+        {
+          "dayNumber": 8,
+          "videoRef": "7423391"
+        },
+        {
+          "dayNumber": 9,
+          "videoRef": "7432101"
+        },
+        {
+          "dayNumber": 10,
+          "videoRef": "7432121"
+        },
+        {
+          "dayNumber": 11,
+          "videoRef": "7447475"
+        },
+        {
+          "dayNumber": 12,
+          "videoRef": "7447544"
+        },
+        {
+          "dayNumber": 13,
+          "videoRef": "7453669"
+        },
+        {
+          "dayNumber": 14,
+          "videoRef": "7453684"
+        },
+        {
+          "dayNumber": 15,
+          "videoRef": "7453711"
+        },
+        {
+          "dayNumber": 16,
+          "videoRef": "7468568"
+        },
+        {
+          "dayNumber": 17,
+          "videoRef": "7468866"
+        },
+        {
+          "dayNumber": 18,
+          "videoRef": "7469182"
+        },
+        {
+          "dayNumber": 19,
+          "videoRef": "7469234"
+        },
+        {
+          "dayNumber": 20,
+          "videoRef": "7469404"
+        },
+        {
+          "dayNumber": 21,
+          "videoRef": "7471582"
+        },
+        {
+          "dayNumber": 22,
+          "videoRef": "7471652"
+        },
+        {
+          "dayNumber": 23,
+          "videoRef": "7477174"
+        },
+        {
+          "dayNumber": 24,
+          "videoRef": "7477251"
+        },
+        {
+          "dayNumber": 25,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 26,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 27,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 28,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 29,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 30,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 31,
+          "videoRef": "7601706"
+        },
+        {
+          "dayNumber": 32,
+          "videoRef": "7601718"
+        },
+        {
+          "dayNumber": 33,
+          "videoRef": "7601726"
+        },
+        {
+          "dayNumber": 34,
+          "videoRef": "7956520"
+        },
+        {
+          "dayNumber": 35,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 36,
+          "videoRef": "7965426"
+        },
+        {
+          "dayNumber": 37,
+          "videoRef": "7972072"
+        },
+        {
+          "dayNumber": 38,
+          "videoRef": "7972090"
+        },
+        {
+          "dayNumber": 39,
+          "videoRef": "7972112"
+        },
+        {
+          "dayNumber": 40,
+          "videoRef": "7972120"
+        },
+        {
+          "dayNumber": 41,
+          "videoRef": "7972130"
+        },
+        {
+          "dayNumber": 42,
+          "videoRef": "8026416"
+        },
+        {
+          "dayNumber": 43,
+          "videoRef": "8065293"
+        },
+        {
+          "dayNumber": 44,
+          "videoRef": "8065419"
+        },
+        {
+          "dayNumber": 45,
+          "videoRef": "8065435"
+        },
+        {
+          "dayNumber": 46,
+          "videoRef": "8065456"
+        },
+        {
+          "dayNumber": 47,
+          "videoRef": "8065467"
+        },
+        {
+          "dayNumber": 48,
+          "videoRef": "8065482"
+        },
+        {
+          "dayNumber": 49,
+          "videoRef": "8065491"
+        },
+        {
+          "dayNumber": 50,
+          "videoRef": "8065506"
+        }
+      ]
+    },
+    {
+      "slug": "insomnia",
+      "title": "Yoga for Deep Sleep",
+      "subtitle": "Sleep & Nervous System Reset",
+      "description": "Therapeutic yoga for insomnia: calm the nervous system and support deeper, more restful sleep.",
+      "lengthDays": 30,
+      "categorySlug": "stress-mind",
+      "status": "live",
+      "pregnancy": false,
+      "lessons": [
+        {
+          "dayNumber": 1,
+          "videoRef": "12276049"
+        },
+        {
+          "dayNumber": 2,
+          "videoRef": "12276051"
+        },
+        {
+          "dayNumber": 3,
+          "videoRef": "12276052"
+        },
+        {
+          "dayNumber": 4,
+          "videoRef": "12276056"
+        },
+        {
+          "dayNumber": 5,
+          "videoRef": "12276059"
+        },
+        {
+          "dayNumber": 6,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 7,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 8,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 9,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 10,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 11,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 12,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 13,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 14,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 15,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 16,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 17,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 18,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 19,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 20,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 21,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 22,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 23,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 24,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 25,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 26,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 27,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 28,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 29,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 30,
+          "videoRef": null
+        }
+      ]
+    },
+    {
+      "slug": "pranayama-short",
+      "title": "Pranayama Essentials",
+      "subtitle": "Breathing Techniques",
+      "description": "Core pranayama techniques for daily practice.",
+      "lengthDays": 7,
+      "categorySlug": "stress-mind",
+      "status": "coming_soon",
+      "pregnancy": false,
+      "lessons": []
+    },
+    {
+      "slug": "destress-yoga",
+      "title": "De-Stress Yoga",
+      "subtitle": "",
+      "description": "Clinically designed yoga therapy for stress relief — launching soon.",
+      "lengthDays": null,
+      "categorySlug": "stress-mind",
+      "status": "coming_soon",
+      "pregnancy": false,
+      "lessons": []
+    },
+    {
+      "slug": "htn-yoga",
+      "title": "Hypertension Management",
+      "subtitle": "",
+      "description": "Clinically designed yoga therapy for hypertension management — launching soon.",
+      "lengthDays": null,
+      "categorySlug": "stress-mind",
+      "status": "coming_soon",
+      "pregnancy": false,
+      "lessons": []
+    },
+    {
+      "slug": "detox-yoga",
+      "title": "Detox Yoga",
+      "subtitle": "Cleanse & Rejuvenate",
+      "description": "Therapeutic yoga program for detoxification and internal cleansing.",
+      "lengthDays": 21,
+      "categorySlug": "detox-gut",
+      "status": "live",
+      "pregnancy": false,
+      "lessons": [
+        {
+          "dayNumber": 1,
+          "videoRef": "12275998"
+        },
+        {
+          "dayNumber": 2,
+          "videoRef": "12276000"
+        },
+        {
+          "dayNumber": 3,
+          "videoRef": "12276004"
+        },
+        {
+          "dayNumber": 4,
+          "videoRef": "12276007"
+        },
+        {
+          "dayNumber": 5,
+          "videoRef": "12276009"
+        },
+        {
+          "dayNumber": 6,
+          "videoRef": "12276011"
+        },
+        {
+          "dayNumber": 7,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 8,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 9,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 10,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 11,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 12,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 13,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 14,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 15,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 16,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 17,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 18,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 19,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 20,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 21,
+          "videoRef": null
+        }
+      ]
+    },
+    {
+      "slug": "ibs-yoga",
+      "title": "IBS Management",
+      "subtitle": "",
+      "description": "Clinically designed yoga therapy for IBS management — launching soon.",
+      "lengthDays": null,
+      "categorySlug": "detox-gut",
+      "status": "coming_soon",
+      "pregnancy": false,
+      "lessons": []
+    },
+    {
+      "slug": "digestive-health",
+      "title": "Digestive Health",
+      "subtitle": "",
+      "description": "Clinically designed yoga therapy for digestive health — launching soon.",
+      "lengthDays": null,
+      "categorySlug": "detox-gut",
+      "status": "coming_soon",
+      "pregnancy": false,
+      "lessons": []
+    },
+    {
+      "slug": "diabetes-yoga",
+      "title": "Diabetes Support",
+      "subtitle": "",
+      "description": "Clinically designed yoga therapy for diabetes support — launching soon.",
+      "lengthDays": null,
+      "categorySlug": "detox-gut",
+      "status": "coming_soon",
+      "pregnancy": false,
+      "lessons": []
+    },
+    {
+      "slug": "cholesterol-yoga",
+      "title": "Cholesterol & Fatty Liver",
+      "subtitle": "",
+      "description": "Clinically designed yoga therapy for cholesterol and fatty liver — launching soon.",
+      "lengthDays": null,
+      "categorySlug": "detox-gut",
+      "status": "coming_soon",
+      "pregnancy": false,
+      "lessons": []
+    },
+    {
+      "slug": "fibromyalgia",
+      "title": "Fibromyalgia Support",
+      "subtitle": "Pain Management Yoga",
+      "description": "Specialised yoga therapy for fibromyalgia and chronic widespread pain.",
+      "lengthDays": 21,
+      "categorySlug": "neurological",
+      "status": "coming_soon",
+      "pregnancy": false,
+      "lessons": []
+    },
+    {
+      "slug": "parkinsons-yoga",
+      "title": "Parkinson's Management",
+      "subtitle": "",
+      "description": "Clinically designed yoga therapy for Parkinson's management — launching soon.",
+      "lengthDays": null,
+      "categorySlug": "neurological",
+      "status": "coming_soon",
+      "pregnancy": false,
+      "lessons": []
+    },
+    {
+      "slug": "paralysis-yoga",
+      "title": "Paralysis Rehabilitation",
+      "subtitle": "",
+      "description": "Clinically designed yoga therapy for paralysis rehabilitation — launching soon.",
+      "lengthDays": null,
+      "categorySlug": "neurological",
+      "status": "coming_soon",
+      "pregnancy": false,
+      "lessons": []
+    },
+    {
+      "slug": "sciatica-yoga",
+      "title": "Sciatica Relief",
+      "subtitle": "",
+      "description": "Clinically designed yoga therapy for sciatica relief — launching soon.",
+      "lengthDays": null,
+      "categorySlug": "neurological",
+      "status": "coming_soon",
+      "pregnancy": false,
+      "lessons": []
+    },
+    {
+      "slug": "yoddha-gym",
+      "title": "Yoga for Weight Training",
+      "subtitle": "",
+      "description": "Clinically designed yoga for weight training athletes — launching soon.",
+      "lengthDays": null,
+      "categorySlug": "athletic",
+      "status": "coming_soon",
+      "pregnancy": false,
+      "lessons": []
+    },
+    {
+      "slug": "yoddha-cricket",
+      "title": "Yoga for Cricketers",
+      "subtitle": "",
+      "description": "Clinically designed yoga for cricketers — launching soon.",
+      "lengthDays": null,
+      "categorySlug": "athletic",
+      "status": "coming_soon",
+      "pregnancy": false,
+      "lessons": []
+    },
+    {
+      "slug": "yoddha-running",
+      "title": "Yoga for Runners",
+      "subtitle": "",
+      "description": "Clinically designed yoga for runners — launching soon.",
+      "lengthDays": null,
+      "categorySlug": "athletic",
+      "status": "coming_soon",
+      "pregnancy": false,
+      "lessons": []
+    },
+    {
+      "slug": "yoddha-badminton",
+      "title": "Yoga for Badminton Players",
+      "subtitle": "",
+      "description": "Clinically designed yoga for badminton players — launching soon.",
+      "lengthDays": null,
+      "categorySlug": "athletic",
+      "status": "coming_soon",
+      "pregnancy": false,
+      "lessons": []
+    },
+    {
+      "slug": "post-hysterectomy",
+      "title": "Post Hysterectomy Recovery",
+      "subtitle": "",
+      "description": "Clinically designed yoga therapy for post hysterectomy recovery — launching soon.",
+      "lengthDays": null,
+      "categorySlug": "post-surgery",
+      "status": "coming_soon",
+      "pregnancy": false,
+      "lessons": []
+    },
+    {
+      "slug": "post-mastectomy",
+      "title": "Post Mastectomy Recovery",
+      "subtitle": "",
+      "description": "Clinically designed yoga therapy for post mastectomy recovery — launching soon.",
+      "lengthDays": null,
+      "categorySlug": "post-surgery",
+      "status": "coming_soon",
+      "pregnancy": false,
+      "lessons": []
+    },
+    {
+      "slug": "post-knee-replacement",
+      "title": "Total Knee Replacement Recovery",
+      "subtitle": "",
+      "description": "Clinically designed yoga therapy for total knee replacement recovery — launching soon.",
+      "lengthDays": null,
+      "categorySlug": "post-surgery",
+      "status": "coming_soon",
+      "pregnancy": false,
+      "lessons": []
+    },
+    {
+      "slug": "post-hip-replacement",
+      "title": "Total Hip Replacement Recovery",
+      "subtitle": "",
+      "description": "Clinically designed yoga therapy for total hip replacement recovery — launching soon.",
+      "lengthDays": null,
+      "categorySlug": "post-surgery",
+      "status": "coming_soon",
+      "pregnancy": false,
+      "lessons": []
+    },
+    {
+      "slug": "post-acl-repair",
+      "title": "ACL Repair Recovery",
+      "subtitle": "",
+      "description": "Clinically designed yoga therapy for ACL repair recovery — launching soon.",
+      "lengthDays": null,
+      "categorySlug": "post-surgery",
+      "status": "coming_soon",
+      "pregnancy": false,
+      "lessons": []
+    },
+    {
+      "slug": "post-hernia",
+      "title": "Hernia Recovery",
+      "subtitle": "",
+      "description": "Clinically designed yoga therapy for hernia recovery — launching soon.",
+      "lengthDays": null,
+      "categorySlug": "post-surgery",
+      "status": "coming_soon",
+      "pregnancy": false,
+      "lessons": []
+    },
+    {
+      "slug": "post-bmt",
+      "title": "Post Bone Marrow Transplant Recovery",
+      "subtitle": "",
+      "description": "Clinically designed yoga therapy for post bone marrow transplant recovery — launching soon.",
+      "lengthDays": null,
+      "categorySlug": "post-surgery",
+      "status": "coming_soon",
+      "pregnancy": false,
+      "lessons": []
+    },
+    {
+      "slug": "post-cholecystectomy",
+      "title": "Post Cholecystectomy Recovery",
+      "subtitle": "",
+      "description": "Clinically designed yoga therapy for post cholecystectomy recovery — launching soon.",
+      "lengthDays": null,
+      "categorySlug": "post-surgery",
+      "status": "coming_soon",
+      "pregnancy": false,
+      "lessons": []
+    },
+    {
+      "slug": "post-whipples",
+      "title": "Post Whipple's Procedure Recovery",
+      "subtitle": "",
+      "description": "Clinically designed yoga therapy for post Whipple's procedure recovery — launching soon.",
+      "lengthDays": null,
+      "categorySlug": "post-surgery",
+      "status": "coming_soon",
+      "pregnancy": false,
+      "lessons": []
+    },
+    {
+      "slug": "seniors-yoga",
+      "title": "Yoga for Seniors",
+      "subtitle": "",
+      "description": "Clinically designed yoga therapy for seniors — launching soon.",
+      "lengthDays": null,
+      "categorySlug": "elderly",
+      "status": "coming_soon",
+      "pregnancy": false,
+      "lessons": []
+    },
+    {
+      "slug": "chair-yoga",
+      "title": "Chair Yoga",
+      "subtitle": "",
+      "description": "Clinically designed chair yoga for limited mobility — launching soon.",
+      "lengthDays": null,
+      "categorySlug": "elderly",
+      "status": "coming_soon",
+      "pregnancy": false,
+      "lessons": []
+    },
+    {
+      "slug": "yoga-asthma",
+      "title": "Yoga for Asthma",
+      "subtitle": "Breathing & Lung Therapy",
+      "description": "A 90-day yoga therapy programme for asthma: slow, controlled breathing, chest and shoulder opening, and steady building of lung capacity and stamina. About 45 minutes a day.",
+      "lengthDays": 90,
+      "categorySlug": "stress-mind",
+      "status": "live",
+      "pregnancy": false,
+      "lessons": [
+        {
+          "dayNumber": 1,
+          "videoRef": "12512592"
+        },
+        {
+          "dayNumber": 2,
+          "videoRef": "12512593"
+        },
+        {
+          "dayNumber": 3,
+          "videoRef": "12512595"
+        },
+        {
+          "dayNumber": 4,
+          "videoRef": "12512596"
+        },
+        {
+          "dayNumber": 5,
+          "videoRef": "12512597"
+        },
+        {
+          "dayNumber": 6,
+          "videoRef": "12512599"
+        },
+        {
+          "dayNumber": 7,
+          "videoRef": "12512600"
+        },
+        {
+          "dayNumber": 8,
+          "videoRef": "12512601"
+        },
+        {
+          "dayNumber": 9,
+          "videoRef": "12512602"
+        },
+        {
+          "dayNumber": 10,
+          "videoRef": "12512604"
+        },
+        {
+          "dayNumber": 11,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 12,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 13,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 14,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 15,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 16,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 17,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 18,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 19,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 20,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 21,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 22,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 23,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 24,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 25,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 26,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 27,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 28,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 29,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 30,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 31,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 32,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 33,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 34,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 35,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 36,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 37,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 38,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 39,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 40,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 41,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 42,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 43,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 44,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 45,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 46,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 47,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 48,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 49,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 50,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 51,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 52,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 53,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 54,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 55,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 56,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 57,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 58,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 59,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 60,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 61,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 62,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 63,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 64,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 65,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 66,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 67,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 68,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 69,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 70,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 71,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 72,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 73,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 74,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 75,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 76,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 77,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 78,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 79,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 80,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 81,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 82,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 83,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 84,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 85,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 86,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 87,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 88,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 89,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 90,
+          "videoRef": null
+        }
+      ]
+    },
+    {
+      "slug": "shvaasa",
+      "title": "Shvaasa",
+      "subtitle": "Respiratory & Breathing Therapy",
+      "description": "30-day therapeutic yoga program for respiratory health, lung capacity and breathwork.",
+      "lengthDays": 30,
+      "categorySlug": "neurological",
+      "status": "live",
+      "pregnancy": false,
+      "lessons": [
+        {
+          "dayNumber": 1,
+          "videoRef": "7413903"
+        },
+        {
+          "dayNumber": 2,
+          "videoRef": "7413938"
+        },
+        {
+          "dayNumber": 3,
+          "videoRef": "7413947"
+        },
+        {
+          "dayNumber": 4,
+          "videoRef": "7413971"
+        },
+        {
+          "dayNumber": 5,
+          "videoRef": "7413972"
+        },
+        {
+          "dayNumber": 6,
+          "videoRef": "7420282"
+        },
+        {
+          "dayNumber": 7,
+          "videoRef": "7432122"
+        },
+        {
+          "dayNumber": 8,
+          "videoRef": "7432124"
+        },
+        {
+          "dayNumber": 9,
+          "videoRef": "7436985"
+        },
+        {
+          "dayNumber": 10,
+          "videoRef": "7437017"
+        },
+        {
+          "dayNumber": 11,
+          "videoRef": "7447589"
+        },
+        {
+          "dayNumber": 12,
+          "videoRef": "7453114"
+        },
+        {
+          "dayNumber": 13,
+          "videoRef": "7453133"
+        },
+        {
+          "dayNumber": 14,
+          "videoRef": "7453143"
+        },
+        {
+          "dayNumber": 15,
+          "videoRef": "7453158"
+        },
+        {
+          "dayNumber": 16,
+          "videoRef": "7509349"
+        },
+        {
+          "dayNumber": 17,
+          "videoRef": "7509390"
+        },
+        {
+          "dayNumber": 18,
+          "videoRef": "7509417"
+        },
+        {
+          "dayNumber": 19,
+          "videoRef": "7509443"
+        },
+        {
+          "dayNumber": 20,
+          "videoRef": "7509466"
+        },
+        {
+          "dayNumber": 21,
+          "videoRef": "7509494"
+        },
+        {
+          "dayNumber": 22,
+          "videoRef": "7509515"
+        },
+        {
+          "dayNumber": 23,
+          "videoRef": "7509543"
+        },
+        {
+          "dayNumber": 24,
+          "videoRef": "7510839"
+        },
+        {
+          "dayNumber": 25,
+          "videoRef": "7510854"
+        },
+        {
+          "dayNumber": 26,
+          "videoRef": "7510867"
+        },
+        {
+          "dayNumber": 27,
+          "videoRef": "7510884"
+        },
+        {
+          "dayNumber": 28,
+          "videoRef": "7510904"
+        },
+        {
+          "dayNumber": 29,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 30,
+          "videoRef": "7509574"
+        }
+      ]
+    },
+    {
+      "slug": "general-health",
+      "title": "General Health",
+      "subtitle": "Foundation Yoga Therapy",
+      "description": "Foundation yoga therapy program for overall health maintenance.",
+      "lengthDays": 30,
+      "categorySlug": "detox-gut",
+      "status": "live",
+      "pregnancy": false,
+      "lessons": [
+        {
+          "dayNumber": 1,
+          "videoRef": "11645990"
+        },
+        {
+          "dayNumber": 2,
+          "videoRef": "11646002"
+        },
+        {
+          "dayNumber": 3,
+          "videoRef": "11646011"
+        },
+        {
+          "dayNumber": 4,
+          "videoRef": "11646018"
+        },
+        {
+          "dayNumber": 5,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 6,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 7,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 8,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 9,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 10,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 11,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 12,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 13,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 14,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 15,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 16,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 17,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 18,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 19,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 20,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 21,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 22,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 23,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 24,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 25,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 26,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 27,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 28,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 29,
+          "videoRef": null
+        },
+        {
+          "dayNumber": 30,
+          "videoRef": null
+        }
+      ]
+    },
+    {
+      "slug": "varicose-veins",
+      "title": "Varicose Veins",
+      "subtitle": "Circulation & Vein Health",
+      "description": "Therapeutic yoga for varicose veins and poor circulation.",
+      "lengthDays": 14,
+      "categorySlug": "neurological",
+      "status": "coming_soon",
+      "pregnancy": false,
+      "lessons": []
+    },
+    {
+      "slug": "pain-in-feet",
+      "title": "Foot Pain Relief",
+      "subtitle": "Plantar & Ankle Therapy",
+      "description": "Yoga therapy for plantar fasciitis, ankle pain and foot problems.",
+      "lengthDays": 14,
+      "categorySlug": "spine-joint",
+      "status": "coming_soon",
+      "pregnancy": false,
+      "lessons": []
+    }
+  ]
+}

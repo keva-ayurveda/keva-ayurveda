@@ -5,6 +5,7 @@ import { and, eq, isNull, sql } from 'drizzle-orm';
 import { db, schema } from '@store/db';
 import { razorpay } from '../lib/razorpay';
 import { confirmOrderPaid } from '../lib/orders';
+import { confirmYogaPayment, markYogaPaymentFailed } from '../lib/yoga-payments'; // yoga (client module, see YOGA.md)
 import { whatsappAppSecret } from '../lib/whatsapp';
 import {
   OPT_IN_KEYWORDS,
@@ -176,6 +177,15 @@ export async function webhookRoutes(app: FastifyInstance) {
               // auto-confirm it; leave it for a human rather than retrying forever.
               req.log.error({ orderId: pay.orderId, providerOrderId, event }, 'razorpay payment does not match order');
             }
+          } else {
+            // yoga (client module, see YOGA.md)
+            const yoga = await confirmYogaPayment(providerOrderId, {
+              providerPaymentId: paymentEntity?.id,
+              amount: typeof paymentEntity?.amount === 'number' ? paymentEntity.amount : undefined,
+              currency: paymentEntity?.currency,
+              log: { info: (msg) => req.log.info(msg), error: (e) => req.log.error(e) },
+            });
+            if (yoga === 'mismatch') req.log.error({ providerOrderId, event }, 'razorpay payment does not match yoga payment');
           }
         }
       } else if (event === 'payment.failed') {
@@ -186,6 +196,8 @@ export async function webhookRoutes(app: FastifyInstance) {
             .update(schema.payments)
             .set({ status: 'failed' })
             .where(eq(schema.payments.providerOrderId, providerOrderId));
+          // yoga (client module, see YOGA.md): never let it fail the shop event
+          await markYogaPaymentFailed(providerOrderId).catch((e) => req.log.error(e));
           // Razorpay's own reason for the decline, so a spike can be traced to one cause
           // (bank down, UPI timeout, card declined) without opening the dashboard.
           void capturePaymentFailed(

@@ -10,6 +10,7 @@ import type {
   ArticleSummary,
 } from './types';
 import { createBlogApi } from './blog';
+import { createYogaApi } from './yoga'; // yoga (client module, see YOGA.md)
 
 /**
  * Typed client for the commerce engine API.
@@ -424,6 +425,7 @@ export function createStoreApi(config: StoreApiConfig) {
     pages,
     journal,
     blog: createBlogApi(request),
+    yoga: createYogaApi(request), // yoga (client module, see YOGA.md)
     auth,
   };
 }

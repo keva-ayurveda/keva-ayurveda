@@ -9,6 +9,7 @@ import { ChatProvider } from "@/components/chat/chat-provider";
 import { StoreProviders } from "@/components/store/store-providers";
 import { SiteAnalytics } from "@/components/analytics/site-analytics";
 import { site } from "@/content/site";
+import { getYogaEnabled } from "@/lib/yoga";
 
 const display = Outfit({
   variable: "--font-outfit",
@@ -32,7 +33,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: "#12281e" };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const yogaEnabled = await getYogaEnabled();
   return (
     <html lang="en" className={`${display.variable} ${sans.variable}`}>
       {/* --tabbar-h: height of the phone / tablet bottom tab bar (components/layout/mobile-tab-bar.tsx); bottom
@@ -47,7 +49,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <StoreProviders>
           <BookingProvider>
             <ChatProvider>
-              <Header />
+              <Header yogaEnabled={yogaEnabled} />
               <main id="main">{children}</main>
               <Footer />
               <FloatingActions />

@@ -53,6 +53,19 @@ test('compliance and shortfall routes declare the permission the contract gives 
   assert.equal(permissionOf('PUT', '/v1/admin/whatsapp/reminders'), 'settings.manage');
 });
 
+test('yoga admin routes declare the permission the contract gives them', async () => {
+  const routes = await collectAdminRoutes();
+  const permissionOf = (method: string, url: string) => routes.find((r) => r.method === method && r.url === url)?.permission;
+  assert.equal(permissionOf('GET', '/v1/admin/yoga/courses'), 'yoga.read');
+  assert.equal(permissionOf('GET', '/v1/admin/yoga/categories'), 'yoga.read');
+  assert.equal(permissionOf('PUT', '/v1/admin/yoga/courses/:id/prices'), 'yoga.manage');
+  assert.equal(permissionOf('POST', '/v1/admin/yoga/enrolments/:id/access'), 'yoga.manage');
+  assert.equal(permissionOf('GET', '/v1/admin/yoga/challenge/runs'), 'yoga.read');
+  // Health data: managers only.
+  assert.equal(permissionOf('GET', '/v1/admin/yoga/challenge/runs/:id/checkins'), 'yoga.health');
+  assert.equal(can('manager', 'yoga.health'), true);
+});
+
 test('the admin plugin refuses to register a route without a permission', async () => {
   const app: FastifyInstance = Fastify();
   await assert.rejects(async () => {
@@ -99,6 +112,8 @@ const STAFF_DENIED: Permission[] = [
   'prescription.read',
   'prescription.review',
   'appointment.manage',
+  'yoga.manage',
+  'yoga.health',
 ];
 
 for (const p of STAFF_DENIED) {
@@ -120,6 +135,7 @@ const STAFF_ALLOWED: Permission[] = [
   'content.read',
   'review.read',
   'appointment.read',
+  'yoga.read',
 ];
 
 for (const p of STAFF_ALLOWED) {

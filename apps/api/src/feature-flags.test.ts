@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FEATURE_FLAGS, FEATURE_FLAG_KEYS, resolveFeatureFlags } from '@store/core';
+import { FEATURE_FLAGS, FEATURE_FLAG_KEYS, resolveFeatureFlags, isFeatureFlagKey } from '@store/core';
 
 const defaults = () => Object.fromEntries(FEATURE_FLAG_KEYS.map((k) => [k, FEATURE_FLAGS[k].defaultEnabled]));
 
@@ -28,4 +28,12 @@ test('appointments is declared and off by default (the website booking form is o
   assert.equal(FEATURE_FLAG_KEYS.includes('appointments'), true);
   assert.equal(resolveFeatureFlags([]).appointments, false);
   assert.equal(resolveFeatureFlags([{ key: 'appointments', enabled: true }]).appointments, true);
+});
+
+test('yoga flags are declared and off by default', () => {
+  const flags = resolveFeatureFlags([]);
+  assert.equal(flags.yoga_courses, false);
+  assert.equal(flags.yoga_payments, false);
+  assert.equal(isFeatureFlagKey('yoga_courses'), true);
+  assert.equal(isFeatureFlagKey('yoga_payments'), true);
 });

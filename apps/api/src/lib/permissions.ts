@@ -126,6 +126,12 @@ export const PERMISSIONS = {
    */
   'appointment.read': ALL,
   'appointment.manage': MANAGERS,
+
+  // yoga (client module, see YOGA.md)
+  'yoga.read': ALL,
+  'yoga.manage': MANAGERS,
+  /** Challenge tracker values and quiz answers are health data; every view is audited. */
+  'yoga.health': MANAGERS,
 } as const satisfies Record<string, readonly StaffRole[]>;
 
 export type Permission = keyof typeof PERMISSIONS;

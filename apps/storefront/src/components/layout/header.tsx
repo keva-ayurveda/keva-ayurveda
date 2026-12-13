@@ -8,7 +8,7 @@ import { NavIcon } from "@/components/ui/nav-icon";
 import { CtaLink } from "@/components/ui/cta-link";
 import { Container } from "@/components/ui/container";
 import { cn } from "@/lib/cn";
-import { ctaHref, mainNav, site, tel } from "@/content/site";
+import { ctaHref, navFor, site, tel } from "@/content/site";
 import type { NavGroup, NavLink, NavSection } from "@/types";
 import { STORE_ENABLED } from "@/lib/store";
 import { CartButton } from "@/components/store/cart/cart-button";
@@ -18,7 +18,7 @@ import { CartDrawer } from "@/components/store/cart/cart-drawer";
 /** The online shop's nav entry. Only shown while the shop is switched on (see lib/store). */
 const shopNav: NavGroup = { label: "Shop", href: "/shop" };
 /** The menu in order; with the shop on, "Shop" sits second, right after the first entry. */
-const navItems: NavGroup[] = STORE_ENABLED ? [mainNav[0], shopNav, ...mainNav.slice(1)] : mainNav;
+const withShop = (nav: NavGroup[]): NavGroup[] => (STORE_ENABLED ? [nav[0], shopNav, ...nav.slice(1)] : nav);
 
 const panelWidth = (n: number) => (n >= 4 ? "w-[66rem]" : n === 3 ? "w-[52rem]" : n === 2 ? "w-[34rem]" : "w-64");
 const panelCols = (n: number) => (n >= 4 ? "grid-cols-4" : n === 3 ? "grid-cols-3" : n === 2 ? "grid-cols-2" : "grid-cols-1");
@@ -276,7 +276,9 @@ function MobileItem({ item, onNavigate }: { item: NavGroup; onNavigate: () => vo
   );
 }
 
-export function Header() {
+/** `yogaEnabled` is read on the server (root layout) from the `yoga_courses` flag. */
+export function Header({ yogaEnabled = false }: { yogaEnabled?: boolean }) {
+  const navItems = withShop(navFor(yogaEnabled));
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
 

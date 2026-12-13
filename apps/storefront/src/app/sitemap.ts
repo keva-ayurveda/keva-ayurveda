@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { getBlogCategories, getBlogSlugs } from "@/lib/blog";
 import { insuranceSeo } from "@/content/insurance";
+import { getYogaEnabled, getYogaSlugs } from "@/lib/yoga";
 import { site } from "@/content/site";
 import { treatmentHubs, treatmentPath } from "@/content/treatments";
 
@@ -13,6 +14,7 @@ import { treatmentHubs, treatmentPath } from "@/content/treatments";
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = site.url.replace(/\/+$/, "");
   const [posts, categories] = await Promise.all([getBlogSlugs(), getBlogCategories()]);
+  const yoga = (await getYogaEnabled()) ? await getYogaSlugs() : null;
   const newest = posts.reduce<string | undefined>((max, p) => (!max || p.updatedAt > max ? p.updatedAt : max), undefined);
 
   return [
@@ -26,5 +28,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${base}/blog`, ...(newest ? { lastModified: newest } : {}) },
     ...categories.map((c) => ({ url: `${base}/category/${c.slug}`, lastModified: c.updatedAt })),
     ...posts.map((p) => ({ url: `${base}/blog/${p.slug}`, lastModified: p.updatedAt })),
+    // Yoga pages only while the `yoga_courses` flag is on.
+    ...(yoga
+      ? [
+          { url: `${base}${site.yogaPath}` },
+          { url: `${base}${site.yogaPath}/courses` },
+          { url: `${base}${site.yogaPath}/challenge` },
+          ...yoga.map((c) => ({ url: `${base}${site.yogaPath}/courses/${c.slug}`, lastModified: c.updatedAt })),
+        ]
+      : []),
   ];
 }

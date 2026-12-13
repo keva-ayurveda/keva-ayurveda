@@ -1,0 +1,154 @@
+[
+  {
+    "from": "/",
+    "to": "/yoga"
+  },
+  {
+    "from": "/about",
+    "to": "/yoga"
+  },
+  {
+    "from": "/guide/hospital-bag",
+    "to": "/yoga"
+  },
+  {
+    "from": "/courses",
+    "to": "/yoga/courses"
+  },
+  {
+    "from": "/classes",
+    "to": "/yoga"
+  },
+  {
+    "from": "/pricing",
+    "to": "/yoga"
+  },
+  {
+    "from": "/challenge",
+    "to": "/yoga/challenge"
+  },
+  {
+    "from": "/ai",
+    "to": "/yoga"
+  },
+  {
+    "from": "/wellness-check",
+    "to": "/yoga"
+  },
+  {
+    "from": "/ayurveda",
+    "to": "/yoga"
+  },
+  {
+    "from": "/privacy-policy",
+    "to": "/yoga"
+  },
+  {
+    "from": "/refund-policy",
+    "to": "/yoga"
+  },
+  {
+    "from": "/terms",
+    "to": "/yoga"
+  },
+  {
+    "from": "/prenatal-yoga",
+    "to": "/yoga"
+  },
+  {
+    "from": "/guide/first",
+    "to": "/yoga"
+  },
+  {
+    "from": "/guide/second",
+    "to": "/yoga"
+  },
+  {
+    "from": "/guide/third",
+    "to": "/yoga"
+  },
+  {
+    "from": "/course/meru_dhanda",
+    "to": "/yoga/courses/meru-dhanda"
+  },
+  {
+    "from": "/course/yathaparu",
+    "to": "/yoga/courses/yathaparu"
+  },
+  {
+    "from": "/course/moola_bandha",
+    "to": "/yoga/courses/moola-bandha"
+  },
+  {
+    "from": "/course/trimester_2",
+    "to": "/yoga/courses/trimester-2"
+  },
+  {
+    "from": "/course/trimester_3",
+    "to": "/yoga/courses/trimester-3"
+  },
+  {
+    "from": "/course/post_natal",
+    "to": "/yoga/courses/post-natal"
+  },
+  {
+    "from": "/course/incontinence",
+    "to": "/yoga/courses/incontinence"
+  },
+  {
+    "from": "/course/infertility_yoga",
+    "to": "/yoga/courses/infertility-yoga"
+  },
+  {
+    "from": "/course/pregnancy_pelvic_pain",
+    "to": "/yoga/courses/pregnancy-pelvic-pain"
+  },
+  {
+    "from": "/course/agnyaashayam",
+    "to": "/yoga/courses/agnyaashayam"
+  },
+  {
+    "from": "/course/svasthya",
+    "to": "/yoga/courses/svasthya"
+  },
+  {
+    "from": "/course/insomnia",
+    "to": "/yoga/courses/insomnia"
+  },
+  {
+    "from": "/course/pranayama_short",
+    "to": "/yoga/courses/pranayama-short"
+  },
+  {
+    "from": "/course/detox_yoga",
+    "to": "/yoga/courses/detox-yoga"
+  },
+  {
+    "from": "/course/fibromyalgia",
+    "to": "/yoga/courses/fibromyalgia"
+  },
+  {
+    "from": "/course/yoga_asthma",
+    "to": "/yoga/courses/yoga-asthma"
+  },
+  {
+    "from": "/course/shvaasa",
+    "to": "/yoga/courses/shvaasa"
+  },
+  {
+    "from": "/course/general_health",
+    "to": "/yoga/courses/general-health"
+  },
+  {
+    "from": "/course/varicose_veins",
+    "to": "/yoga/courses/varicose-veins"
+  },
+  {
+    "from": "/course/pain_in_feet",
+    "to": "/yoga/courses/pain-in-feet"
+  },
+  {
+    "from": "/kevaayurveda",
+    "to": "/yoga"
+  }
+]

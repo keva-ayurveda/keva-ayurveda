@@ -31,6 +31,9 @@ const CATALOG_TAG = 'catalog';
 /** Blog writes purge the blog's own tag, not the catalogue (Keva-owned; see BLOG.md). */
 const BLOG_PREFIX = '/v1/admin/blog';
 const BLOG_TAG = 'blog';
+/** yoga (client module, see YOGA.md): course, lesson and price writes purge the `yoga` tag. Enrolments and the challenge purge nothing. */
+const YOGA_PREFIX = '/v1/admin/yoga/courses';
+const YOGA_TAG = 'yoga';
 
 const STOREFRONT_URL = process.env.APP_BASE_URL;
 const SECRET = process.env.REVALIDATE_SECRET;
@@ -54,6 +57,7 @@ const PURGING_PREFIXES = [
   '/v1/admin/settings',
   '/v1/admin/content-blocks',
   BLOG_PREFIX,
+  YOGA_PREFIX, // yoga (client module, see YOGA.md)
 ];
 
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
@@ -118,6 +122,12 @@ export function registerStorefrontCachePurge(app: FastifyInstance): void {
     if (!shouldPurge(req, reply.statusCode)) return;
     // Not awaited into the response path — onResponse has already sent it. Errors are
     // handled inside `purge`, so this cannot reject and take out the hook chain.
-    void purge(app, req.url.startsWith(BLOG_PREFIX) ? BLOG_TAG : CATALOG_TAG);
+    const path = req.url.split('?')[0] ?? '';
+    const tag = path.startsWith(BLOG_PREFIX)
+      ? BLOG_TAG
+      : path.startsWith(YOGA_PREFIX) // yoga (client module, see YOGA.md)
+        ? YOGA_TAG
+        : CATALOG_TAG;
+    void purge(app, tag);
   });
 }

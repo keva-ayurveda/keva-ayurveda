@@ -77,3 +77,15 @@ New primitives come from shadcn (`npx shadcn@latest add <name>`, style `base-nov
 - Text contrast: 4.5:1 or better. Use `ink-soft`, `forest-900` or `gold-700` for text; not `sage` or `gold-500`.
 - Links inside prose are underlined as well as coloured.
 - Tables in prose scroll sideways inside their own box on narrow screens; the page never scrolls sideways.
+
+## Yoga pages (`/yoga`, `/yoga/courses`)
+
+Built from the tokens above; the `ui-ux-pro-max` search for "yoga therapy courses catalogue lesson player healthcare wellness" gave the same
+"Accessible & Ethical" style and checklist, and its palette and fonts were again not used. Patterns added:
+
+- **Text course card** (`components/yoga/course-card.tsx`): the blog card's shape without a cover, one link via `data-card-link`, "Coming soon" as a
+  bordered text badge (never colour alone). Price comes from the API, formatted by `lib/yoga-format.ts`.
+- **Search box** (`components/yoga/course-search.tsx`): visible label, 48px pill input (shadcn `Input`), result count in a polite live region; the text
+  stays in component state, never in the URL or analytics.
+- **FAQ**: shadcn `Accordion` (Base UI), 56px trigger rows. The FAQPage JSON-LD is built from the same array the page prints.
+- shadcn `Badge` carries `"use client"` (it calls a hook), so it can be used from server pages.
