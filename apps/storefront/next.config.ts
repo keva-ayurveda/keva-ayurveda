@@ -21,6 +21,7 @@ const origin = (url?: string) => {
   }
 };
 const API = origin(process.env.NEXT_PUBLIC_API_URL);
+const API_BASE = process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/+$/, "") ?? "";
 const SUPABASE = origin(process.env.NEXT_PUBLIC_SUPABASE_URL);
 const SUPABASE_WS = SUPABASE.replace(/^https:/, "wss:");
 const MEDIA = origin(process.env.NEXT_PUBLIC_MEDIA_URL);
@@ -121,12 +122,14 @@ const nextConfig: NextConfig = {
       { source: "/ingest/static/:path*", destination: `${POSTHOG_ASSETS}/static/:path*` },
       { source: "/ingest/array/:path*", destination: `${POSTHOG_ASSETS}/array/:path*` },
       { source: "/ingest/:path*", destination: `${POSTHOG_INGEST}/:path*` },
+      // dev only: a phone on the Wi-Fi IP or an ngrok tunnel reaches the local API through this server (see src/lib/store.ts)
+      ...(isDev && API_BASE ? [{ source: "/__dev-api/:path*", destination: `${API_BASE}/:path*` }] : []),
     ];
   },
   // Engine packages ship raw TypeScript.
   transpilePackages: ["@store/storefront-kit", "@store/analytics"],
-  // dev only: lets a phone on the same Wi-Fi load the dev server (Next 16 blocks other hosts by default)
-  allowedDevOrigins: ["192.168.1.25"],
+  // dev only: lets a phone load the dev server over the Wi-Fi IP or an ngrok tunnel (Next 16 blocks other hosts by default)
+  allowedDevOrigins: ["192.168.1.2", "192.168.1.25", "*.ngrok-free.app", "*.ngrok-free.dev", "*.ngrok.app"],
   // hide the Next.js dev tools badge (the round N in the corner) during local runs
   devIndicators: false,
   cacheComponents: true,

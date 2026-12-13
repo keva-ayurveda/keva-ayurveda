@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarClock, Inbox, MessageCircleQuestion, Search, SearchX, X, type LucideIcon } from 'lucide-react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { BellDot, CalendarClock, Inbox, Mail, MessageCircleQuestion, Search, SearchX, X, type LucideIcon } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
+import { PhoneIcon, WhatsAppIcon } from '../components/ContactIcons';
 import { APPOINTMENT_FLAGS, useAppointments, useFeatureFlags, useUpdateAppointment } from '../lib/queries';
 import type {
   AdminAppointment,
@@ -23,6 +24,8 @@ import { useDebounced } from './blog/useDebounced';
  */
 
 const FILTERS: { label: string; key: string; status?: string; kind?: string; icon: LucideIcon }[] = [
+  // Nobody has acted on these yet: the admin's inbox, and where the page opens.
+  { label: 'New', key: 'new', status: 'new', icon: BellDot },
   { label: 'Upcoming', key: 'upcoming', status: 'new,confirmed', icon: CalendarClock },
   { label: 'Enquiries', key: 'enquiries', kind: 'enquiry,callback', icon: MessageCircleQuestion },
   { label: 'All', key: 'all', icon: Inbox },
@@ -40,6 +43,7 @@ const SOURCE_LABELS: Record<AdminAppointment['source'], string> = {
   chatbot: 'Website chat',
 };
 const sourceLabel = (source: AdminAppointment['source']) => SOURCE_LABELS[source] ?? 'WhatsApp';
+const SOURCES = Object.keys(SOURCE_LABELS) as AdminAppointment['source'][];
 
 /** The longest search text the API accepts. */
 const SEARCH_MAX = 80;
@@ -88,6 +92,12 @@ const dateTime = (iso: string | null) =>
         timeZone: 'Asia/Kolkata',
       })
     : '—';
+
+/** The IST day and the IST time of an instant, for the list's two-line "When" cell. */
+const dayIst = (iso: string) =>
+  new Date(iso).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
+const timeIst = (iso: string) =>
+  new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
 
 /** ISO → the IST `YYYY-MM-DDTHH:mm` a datetime-local input shows; else the preferred date at 10:00. */
 function toIstInput(iso: string | null, fallbackDate: string | null): string {
@@ -171,110 +181,117 @@ function Detail({ appt, canManage, onClose }: { appt: AdminAppointment; canManag
   const open = appt.status === 'new' || appt.status === 'confirmed';
   const rows = answerRows(appt.answers);
   const sent = notificationsOf(appt.answers);
+  const who = appt.name?.trim() || 'Customer';
+  const digits = appt.phone ? appt.phone.replace(/\D/g, '') : '';
 
   return (
-    <div className="card" style={{ padding: 20 }} aria-label="Appointment details">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', gap: 8 }}>
-        <h3 style={{ marginTop: 0 }}>
-          {appt.name?.trim() || 'Customer'}{' '}
-          <span className={`badge ${statusBadge(appt.status)}`}>{appt.status.replace(/_/g, ' ')}</span>
-        </h3>
-        <button type="button" className="btn btn-ghost" aria-label="Close details" onClick={onClose}>
-          <X size={15} aria-hidden="true" />
+    <aside className="card split-panel" aria-label={`Appointment: ${who}`}>
+      <div className="panel-head">
+        <div className="panel-head-text">
+          <h2 className="panel-title">
+            {who}
+            <span className={`badge ${statusBadge(appt.status)}`}>{appt.status.replace(/_/g, ' ')}</span>
+          </h2>
+          <p className="panel-meta">
+            {KIND_LABELS[appt.kind] ?? appt.kind} · {sourceLabel(appt.source)} · received {dateTime(appt.createdAt)}
+          </p>
+        </div>
+        <button type="button" className="icon-btn" aria-label="Close details" onClick={onClose}>
+          <X size={16} aria-hidden="true" />
         </button>
       </div>
 
-      {err && <div className="err">{err}</div>}
-      {ok && <div className="ok">{ok}</div>}
+      {(err || ok) && (
+        <div className="panel-section" role="status">
+          {err && <div className="err">{err}</div>}
+          {ok && <div className="ok">{ok}</div>}
+        </div>
+      )}
 
-      <p style={{ margin: '0 0 12px' }}>
-        {appt.phone ? (
+      <div className="panel-section panel-actions">
+        {digits ? (
           <>
-            <a href={waLink(appt.phone)} target="_blank" rel="noopener noreferrer">
-              WhatsApp +{appt.phone.replace(/\D/g, '')}
+            <a className="btn btn-sm" href={waLink(digits)} target="_blank" rel="noopener noreferrer">
+              <WhatsAppIcon size={15} />+{digits}
             </a>
-            {' · '}
-            <a href={`tel:+${appt.phone.replace(/\D/g, '')}`}>Call</a>
+            <a className="btn btn-sm" href={`tel:+${digits}`}>
+              <PhoneIcon size={15} />
+              Call
+            </a>
           </>
         ) : (
           <span className="muted">No phone number</span>
         )}
         {appt.email && (
-          <>
-            <br />
-            <a href={`mailto:${appt.email}`}>{appt.email}</a>
-          </>
+          <a className="btn btn-sm" href={`mailto:${appt.email}`} title={appt.email}>
+            <Mail size={14} aria-hidden="true" />
+            Email
+          </a>
         )}
-      </p>
+      </div>
 
-      <table>
-        <tbody>
-          <tr>
-            <td className="muted">Type</td>
-            <td>
-              {KIND_LABELS[appt.kind] ?? appt.kind} · {sourceLabel(appt.source)}
-            </td>
-          </tr>
-          <tr>
-            <td className="muted">Preferred date</td>
-            <td>{dateOnly(appt.preferredDate)}</td>
-          </tr>
+      <div className="panel-section">
+        <dl className="kv">
           {appt.confirmedFor && (
-            <tr>
-              <td className="muted">Confirmed for</td>
-              <td>
+            <>
+              <dt>Confirmed for</dt>
+              <dd>
                 <b>{dateTime(appt.confirmedFor)}</b>
-              </td>
-            </tr>
+              </dd>
+            </>
           )}
-          <tr>
-            <td className="muted">Location</td>
-            <td>{appt.location ?? '—'}</td>
-          </tr>
-          <tr>
-            <td className="muted">Topic</td>
-            <td>{appt.topic ?? '—'}</td>
-          </tr>
+          <dt>Preferred date</dt>
+          <dd>{dateOnly(appt.preferredDate)}</dd>
+          <dt>Location</dt>
+          <dd>{appt.location ?? '—'}</dd>
+          <dt>Topic</dt>
+          <dd>{appt.topic ?? '—'}</dd>
           {appt.heardFrom && (
-            <tr>
-              <td className="muted">Heard about us</td>
-              <td>{appt.heardFrom}</td>
-            </tr>
+            <>
+              <dt>Heard about us</dt>
+              <dd>{appt.heardFrom}</dd>
+            </>
           )}
           {rows.map(([k, v]) => (
-            <tr key={k}>
-              <td className="muted" style={{ textTransform: 'capitalize' }}>
-                {k}
-              </td>
-              <td>{v}</td>
-            </tr>
+            <Fragment key={k}>
+              <dt className="cap">{k}</dt>
+              <dd>{v}</dd>
+            </Fragment>
           ))}
-          <tr>
-            <td className="muted">Received</td>
-            <td>{dateTime(appt.createdAt)}</td>
-          </tr>
-        </tbody>
-      </table>
+          {appt.email && (
+            <>
+              <dt>Email</dt>
+              <dd>
+                <a href={`mailto:${appt.email}`}>{appt.email}</a>
+              </dd>
+            </>
+          )}
+        </dl>
+      </div>
 
       {sent.length > 0 && (
-        <>
-          <h4 style={{ margin: '16px 0 6px' }}>Messages to the customer</h4>
-          <ul className="muted" style={{ margin: 0, paddingLeft: 18, fontSize: 13 }}>
+        <div className="panel-section">
+          <h3 className="panel-label">Messages to the customer</h3>
+          <ul className="msg-log">
             {sent.map((n) => (
               <li key={`${n.key}:${n.at}`}>
-                {n.kind === 'reminder' ? 'Reminder' : 'Confirmation'} · {dateTime(n.at)} ·{' '}
-                <span className={`badge ${n.outcome === 'sending' ? 'queued' : n.outcome}`}>{n.outcome}</span>
-                {n.reason ? ` ${REASONS[n.reason] ?? n.reason}` : ''}
+                <span className="msg-line">
+                  {n.kind === 'reminder' ? 'Reminder' : 'Confirmation'}
+                  <span className="muted">· {dateTime(n.at)}</span>
+                  <span className={`badge ${n.outcome === 'sending' ? 'queued' : n.outcome}`}>{n.outcome}</span>
+                </span>
+                {n.reason && <span className="msg-why">{REASONS[n.reason] ?? n.reason}</span>}
               </li>
             ))}
           </ul>
-        </>
+        </div>
       )}
 
       {canManage ? (
-        <div style={{ marginTop: 16 }}>
+        <>
           {open && (
-            <>
+            <div className="panel-section">
+              <h3 className="panel-label">{appt.status === 'confirmed' ? 'Reschedule' : 'Confirm'}</h3>
               <div className="field">
                 <label htmlFor="appt-when">{appt.status === 'confirmed' ? 'Move to' : 'Confirm for'}</label>
                 <input
@@ -296,7 +313,7 @@ function Detail({ appt, canManage, onClose }: { appt: AdminAppointment; canManag
                   onChange={(e) => setLocation(e.target.value)}
                 />
               </div>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 16 }}>
+              <div className="panel-actions">
                 <button type="button" className="btn btn-primary" disabled={busy} onClick={confirm}>
                   {appt.status === 'confirmed' ? 'Reschedule' : 'Confirm'}
                 </button>
@@ -312,7 +329,7 @@ function Detail({ appt, canManage, onClose }: { appt: AdminAppointment; canManag
                 )}
                 <button
                   type="button"
-                  className="btn btn-danger"
+                  className="btn btn-ghost btn-danger push"
                   disabled={busy}
                   onClick={() => {
                     if (window.confirm('Cancel this appointment? The customer is not messaged.')) {
@@ -323,48 +340,51 @@ function Detail({ appt, canManage, onClose }: { appt: AdminAppointment; canManag
                   Cancel
                 </button>
               </div>
-            </>
+            </div>
           )}
-          <div className="field">
-            <label htmlFor="appt-note">Note</label>
-            <textarea
-              id="appt-note"
-              rows={3}
-              maxLength={2000}
-              value={note}
-              placeholder="Visible to staff only"
-              onChange={(e) => setNote(e.target.value)}
-            />
+          <div className="panel-section">
+            <div className="field">
+              <label htmlFor="appt-note">Staff note</label>
+              <textarea
+                id="appt-note"
+                rows={2}
+                maxLength={2000}
+                value={note}
+                placeholder="Visible to staff only"
+                onChange={(e) => setNote(e.target.value)}
+              />
+            </div>
+            <div className="panel-actions">
+              <button
+                type="button"
+                className="btn btn-sm push"
+                disabled={busy || note === (appt.note ?? '')}
+                onClick={() => run({ note: note.trim() || null }, 'Note saved')}
+              >
+                Save note
+              </button>
+            </div>
           </div>
-          <button
-            type="button"
-            className="btn"
-            disabled={busy || note === (appt.note ?? '')}
-            onClick={() => run({ note: note.trim() || null }, 'Note saved')}
-          >
-            Save note
-          </button>
-        </div>
+        </>
       ) : (
-        <>
-          {appt.note && (
-            <p className="muted" style={{ marginBottom: 0 }}>
-              Staff note: {appt.note}
-            </p>
-          )}
-          <p className="muted" style={{ marginBottom: 0 }}>
+        <div className="panel-section">
+          {appt.note && <p style={{ margin: '0 0 6px' }}>Staff note: {appt.note}</p>}
+          <p className="muted" style={{ margin: 0, fontSize: 'var(--fs-sm)' }}>
             Only an owner or manager can confirm or close appointments.
           </p>
-        </>
+        </div>
       )}
-    </div>
+    </aside>
   );
 }
 
 export default function Appointments() {
   const [params, setParams] = useSearchParams();
   const selectedId = params.get('id');
-  const [filterKey, setFilterKey] = useState(selectedId ? 'all' : 'upcoming');
+  const [filterKey, setFilterKey] = useState(selectedId ? 'all' : 'new');
+  // WhatsApp / Website / Website chat, kept in the URL like the search.
+  const sourceParam = params.get('source') ?? '';
+  const source = (SOURCES as string[]).includes(sourceParam) ? sourceParam : '';
   const filter = FILTERS.find((f) => f.key === filterKey) ?? FILTERS[0]!;
   // Shown while the website form (`appointments`) or the WhatsApp menu (`whatsapp_bot`) is on.
   const { data: flags, error: flagsError } = useFeatureFlags();
@@ -407,7 +427,10 @@ export default function Appointments() {
     isLoading: loading,
     isPlaceholderData,
     error,
-  } = useAppointments({ status: filter.status, kind: filter.kind, q: urlQ }, featureOn === true);
+  } = useAppointments({ status: filter.status, kind: filter.kind, source, q: urlQ }, featureOn === true);
+  // The count on the New tab (the same request as the tab itself when it is open).
+  const { data: newItems } = useAppointments({ status: 'new', source }, featureOn === true);
+  const newCount = newItems?.length ?? 0;
   const { role } = useAuth();
   const canManage = role === 'owner' || role === 'manager';
 
@@ -417,19 +440,21 @@ export default function Appointments() {
   // Opened from the bell on a booking this tab doesn't list (a closed one, an enquiry): show All.
   useEffect(() => {
     // Not while searching: a search that leaves the open row out must not change the tab.
-    if (selectedId && !loading && !isPlaceholderData && !selected && !urlQ && filterKey !== 'all') setFilterKey('all');
-  }, [selectedId, loading, isPlaceholderData, selected, urlQ, filterKey]);
+    if (selectedId && !loading && !isPlaceholderData && !selected && !urlQ && (filterKey !== 'all' || source)) {
+      setFilterKey('all');
+      writeParam('source', null);
+    }
+  }, [selectedId, loading, isPlaceholderData, selected, urlQ, filterKey, source]);
 
   const table = (
     <div className="card">
-      <table aria-busy={isPlaceholderData}>
+      <table className="fit-table" aria-busy={isPlaceholderData}>
         <thead>
           <tr>
-            <th>Preferred date</th>
-            <th>Name</th>
-            <th>Phone</th>
+            <th>When</th>
+            <th className="col-fill">Customer</th>
             <th>Location</th>
-            <th>Topic</th>
+            <th className="col-opt">Topic</th>
             <th>Source</th>
             <th>Status</th>
           </tr>
@@ -438,34 +463,48 @@ export default function Appointments() {
           {items.map((a) => (
             <tr
               key={a.id}
-              style={{
-                cursor: 'pointer',
-                background: a.id === selectedId ? 'color-mix(in srgb, var(--ink) 5%, transparent)' : undefined,
-              }}
+              className={`row-link${a.id === selectedId ? ' is-selected' : ''}`}
+              tabIndex={0}
+              aria-current={a.id === selectedId ? 'true' : undefined}
               onClick={() => select(a.id)}
+              onKeyDown={(e) => {
+                if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                  e.preventDefault();
+                  select(a.id);
+                }
+              }}
             >
               <td>
-                <b>{a.confirmedFor ? dateTime(a.confirmedFor) : dateOnly(a.preferredDate)}</b>
-                {a.kind !== 'appointment' && <div className="muted">{KIND_LABELS[a.kind] ?? a.kind}</div>}
-              </td>
-              <td>{a.name ?? '—'}</td>
-              <td>
-                {a.phone ? (
-                  <a
-                    href={waLink(a.phone)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    +{a.phone.replace(/\D/g, '')}
-                  </a>
+                {a.kind !== 'appointment' && !a.confirmedFor && !a.preferredDate ? (
+                  // An enquiry has no day: say what it is about instead (the menu choice it came from).
+                  <>
+                    <span className="cell-main">{KIND_LABELS[a.kind] ?? a.kind}</span>
+                    <span className="cell-sub">{a.topic ?? '—'}</span>
+                  </>
                 ) : (
-                  '—'
+                  <>
+                    <span className="cell-main">{a.confirmedFor ? dayIst(a.confirmedFor) : dateOnly(a.preferredDate)}</span>
+                    <span className="cell-sub">
+                      {a.kind !== 'appointment'
+                        ? (KIND_LABELS[a.kind] ?? a.kind)
+                        : a.confirmedFor
+                          ? timeIst(a.confirmedFor)
+                          : 'Preferred day'}
+                    </span>
+                  </>
                 )}
               </td>
-              <td>{a.location ?? '—'}</td>
-              <td className="muted">{a.topic ?? '—'}</td>
-              <td className="muted">{sourceLabel(a.source)}</td>
+              <td className="col-fill">
+                <span className="cell-main">{a.name?.trim() || '—'}</span>
+                {/* Plain text: a click anywhere on the row opens the panel, which has the WhatsApp and Call buttons. */}
+                {a.phone && <span className="cell-sub">+{a.phone.replace(/\D/g, '')}</span>}
+              </td>
+              <td className="truncate" title={a.location ?? undefined}>
+                {a.location ?? '—'}
+              </td>
+              <td className="col-opt muted">{a.topic ?? '—'}</td>
+              {/* Always shown (not col-opt), so staff can tell WhatsApp from the website with the panel open. */}
+              <td className="nowrap">{sourceLabel(a.source)}</td>
               <td>
                 <span className={`badge ${statusBadge(a.status)}`}>{a.status.replace(/_/g, ' ')}</span>
               </td>
@@ -485,7 +524,7 @@ export default function Appointments() {
         {flagsError ? (
           <div className="err">{String(flagsError)}</div>
         ) : (
-          <TableCardSkeleton headers={['Preferred date', 'Name', 'Phone', 'Location', 'Status']} rows={6} />
+          <TableCardSkeleton headers={['When', 'Customer', 'Location', 'Source', 'Status']} rows={6} />
         )}
       </>
     );
@@ -537,6 +576,22 @@ export default function Appointments() {
               </button>
             )}
           </div>
+          <label htmlFor="appt-source" className="sr-only">
+            Source
+          </label>
+          <select
+            id="appt-source"
+            className="appt-source"
+            value={source}
+            onChange={(e) => writeParam('source', e.target.value || null)}
+          >
+            <option value="">All sources</option>
+            {SOURCES.map((s) => (
+              <option key={s} value={s}>
+                {SOURCE_LABELS[s]}
+              </option>
+            ))}
+          </select>
           <div className="filters" role="group" aria-label="Filter appointments">
             {FILTERS.map((f) => (
               <button
@@ -548,6 +603,11 @@ export default function Appointments() {
               >
                 <f.icon size={14} aria-hidden="true" />
                 {f.label}
+                {f.key === 'new' && newCount > 0 && (
+                  <span className="filter-count" aria-label={`${newCount} new`}>
+                    {newCount >= 200 ? '200+' : newCount}
+                  </span>
+                )}
               </button>
             ))}
           </div>
@@ -555,7 +615,7 @@ export default function Appointments() {
       </div>
       {error && <div className="err">{String(error)}</div>}
       {loading ? (
-        <TableCardSkeleton headers={['Preferred date', 'Name', 'Phone', 'Location', 'Status']} rows={6} />
+        <TableCardSkeleton headers={['When', 'Customer', 'Location', 'Source', 'Status']} rows={6} />
       ) : items.length === 0 && urlQ ? (
         !error && (
           <EmptyState
@@ -579,9 +639,15 @@ export default function Appointments() {
           </EmptyState>
         )
       ) : items.length === 0 ? (
-        <p className="muted">{filterKey === 'upcoming' ? 'No appointments waiting.' : 'Nothing here.'}</p>
+        <p className="muted">
+          {filterKey === 'new'
+            ? 'No new requests. You’re all caught up.'
+            : filterKey === 'upcoming'
+              ? 'No appointments waiting.'
+              : 'Nothing here.'}
+        </p>
       ) : selected ? (
-        <div className="detail-grid">
+        <div className="split">
           {table}
           {/* Keyed so a different row opens with its own values, not the last one's edits. */}
           <Detail key={selected.id} appt={selected} canManage={canManage} onClose={() => select(null)} />

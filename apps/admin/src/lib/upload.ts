@@ -145,15 +145,18 @@ export function isOwnMediaUrl(raw: string): boolean {
   return bases.some((b) => !!b && href.startsWith(b));
 }
 
+/** Folders inside the bucket, one per kind of picture, so product shots and collection images stay apart. */
+export type MediaFolder = 'products' | 'collections';
+
 /**
  * Upload an image file to the public `product-media` bucket after validating and compressing it,
  * and return its permanent public URL. Requires a staff session (bucket RLS: staff insert).
  */
-export async function uploadProductImage(input: File): Promise<string> {
+export async function uploadProductImage(input: File, folder: MediaFolder = 'products'): Promise<string> {
   if (!supabase) throw new Error('Storage is not configured.');
   const file = await prepareProductImage(input);
   const ext = file.type === 'image/jpeg' ? 'jpg' : 'webp';
-  const path = `products/${crypto.randomUUID()}.${ext}`;
+  const path = `${folder}/${crypto.randomUUID()}.${ext}`;
 
   const { error } = await supabase.storage.from(BUCKET).upload(path, file, {
     cacheControl: '31536000',

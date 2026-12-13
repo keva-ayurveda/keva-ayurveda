@@ -195,6 +195,10 @@ export interface SaveCollectionInput {
   seoTitle: string;
   seoDescription: string;
   isFeatured: boolean;
+  /** Shown in the store (sets or clears its publish date). */
+  published: boolean;
+  /** The collection's picture (a URL in the store's media storage), or null for none. */
+  imagePath: string | null;
   productIds: string[];
 }
 
@@ -208,6 +212,36 @@ export function useSaveCollection(id: string | undefined) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.collections });
       if (id) qc.invalidateQueries({ queryKey: queryKeys.collection(id) });
+    },
+  });
+}
+
+/**
+ * Shows or hides one collection in the store, straight from the list. The row flips at once and
+ * flips back if the save fails.
+ */
+export function useSetCollectionPublished() {
+  const qc = useQueryClient();
+  type Row = { id: string; publishedAt: string | null };
+  return useMutation({
+    mutationFn: ({ id, published }: { id: string; published: boolean }) =>
+      api.patch(`/v1/admin/collections/${id}`, { published }),
+    onMutate: async ({ id, published }) => {
+      await qc.cancelQueries({ queryKey: queryKeys.collections });
+      const before = qc.getQueryData<Row[]>(queryKeys.collections);
+      qc.setQueryData<Row[]>(queryKeys.collections, (cs) =>
+        cs?.map((c) =>
+          c.id === id ? { ...c, publishedAt: published ? (c.publishedAt ?? new Date().toISOString()) : null } : c,
+        ),
+      );
+      return { before };
+    },
+    onError: (_e, _v, ctx) => {
+      if (ctx?.before) qc.setQueryData(queryKeys.collections, ctx.before);
+    },
+    onSettled: (_d, _e, { id }) => {
+      qc.invalidateQueries({ queryKey: queryKeys.collections });
+      qc.invalidateQueries({ queryKey: queryKeys.collection(id) });
     },
   });
 }
@@ -493,14 +527,18 @@ export function useSaveWhatsAppReminders() {
 const APPOINTMENT_POLL_MS = 30_000;
 
 /**
- * `status` and `kind` are comma-separated lists; empty means all. `q` is a search (the server
+ * `status`, `kind` and `source` are comma-separated lists; empty means all. `q` is a search (the server
  * decides whether it is a phone number or text). Polls while the tab is in front, and the rows
  * already shown stay on screen while a new filter or search loads.
  */
-export function useAppointments(filter: { status?: string; kind?: string; q?: string }, enabled = true) {
+export function useAppointments(
+  filter: { status?: string; kind?: string; source?: string; q?: string },
+  enabled = true,
+) {
   const q = new URLSearchParams();
   if (filter.status) q.set('status', filter.status);
   if (filter.kind) q.set('kind', filter.kind);
+  if (filter.source) q.set('source', filter.source);
   if (filter.q) q.set('q', filter.q);
   const qs = q.toString();
   return useQuery({

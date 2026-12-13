@@ -289,3 +289,11 @@ test('handoff: a "human" tap clears the session, so the call-back keeps the answ
   assert.deepEqual(callbackAnswers(before, {}), before);
   assert.deepEqual(callbackAnswers(undefined, undefined), {});
 });
+
+test('isDuplicateSave: enquiries that differ only in typed text are both kept', () => {
+  const enquiry = { kind: 'enquiry' as const, preferredDate: null, location: null, topic: null, heardFrom: null };
+  const asked = (title: string) => ({ question: { id: 'typed', title } });
+  const recent = [{ ...enquiry, createdAt: ago(60_000), answers: asked('Do you do physio?') }];
+  assert.equal(isDuplicateSave(enquiry, recent, NOW, undefined, asked('Do you do physio?')), true);
+  assert.equal(isDuplicateSave(enquiry, recent, NOW, undefined, asked('What are your timings?')), false);
+});

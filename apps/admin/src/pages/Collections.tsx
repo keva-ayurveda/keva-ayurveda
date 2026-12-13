@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Copy, LibraryBig, Plus, Search, SearchX, Trash } from 'lucide-react';
-import { useCollections, useDeleteCollection } from '../lib/queries';
+import { useCollections, useDeleteCollection, useSetCollectionPublished } from '../lib/queries';
 import { TableCardSkeleton } from '../components/Skeleton';
 import EmptyState from '../components/EmptyState';
 import { onRowControl } from '../lib/rows';
@@ -12,12 +12,16 @@ export interface AdminCollectionRow {
   handle: string;
   description: string | null;
   isFeatured: boolean;
+  publishedAt: string | null;
   productCount: number;
 }
 
 export default function Collections() {
   const { data: items = [], isLoading: loading, error, refetch } = useCollections<AdminCollectionRow[]>();
   const deleteCollection = useDeleteCollection();
+  const setPublished = useSetCollectionPublished();
+  // The row whose switch is saving, so a second tap can't race the first.
+  const savingId = setPublished.isPending ? setPublished.variables?.id : undefined;
   const [busyId, setBusyId] = useState('');
   const [q, setQ] = useState('');
   const nav = useNavigate();
@@ -63,13 +67,18 @@ export default function Collections() {
           </button>
         </div>
       )}
+      {setPublished.error && (
+        <div className="err" role="alert">
+          The change wasn’t saved. {String(setPublished.error)}
+        </div>
+      )}
       {deleteCollection.error && (
         <div className="err" role="alert">
           {String(deleteCollection.error)}
         </div>
       )}
       {loading ? (
-        <TableCardSkeleton headers={['Title', 'Products', 'Featured', '']} rows={6} />
+        <TableCardSkeleton headers={['Title', 'Products', 'Store', 'Featured', '']} rows={6} />
       ) : items.length === 0 ? (
         !error && (
           <EmptyState
@@ -121,6 +130,7 @@ export default function Collections() {
                   <tr>
                     <th>Title</th>
                     <th className="num">Products</th>
+                    <th>Store</th>
                     <th>Featured</th>
                     <th aria-label="Actions" />
                   </tr>
@@ -141,6 +151,26 @@ export default function Collections() {
                         <div className="muted">{c.handle}</div>
                       </td>
                       <td className="num">{c.productCount}</td>
+                      <td>
+                        {/* Saves on tap; the same switch as on the collection's own page. */}
+                        <div className="store-toggle">
+                          <button
+                            type="button"
+                            role="switch"
+                            className="switch"
+                            aria-checked={!!c.publishedAt}
+                            aria-busy={savingId === c.id || undefined}
+                            disabled={savingId === c.id}
+                            aria-label={`Show ${c.title} in the store`}
+                            onClick={() => setPublished.mutate({ id: c.id, published: !c.publishedAt })}
+                          >
+                            <span className="switch-thumb" />
+                          </button>
+                          <span className={c.publishedAt ? 'store-on' : 'muted'} aria-hidden="true">
+                            {c.publishedAt ? 'Live' : 'Hidden'}
+                          </span>
+                        </div>
+                      </td>
                       <td>
                         {c.isFeatured ? (
                           <span className="badge active">Featured</span>

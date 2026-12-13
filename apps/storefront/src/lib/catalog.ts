@@ -50,6 +50,10 @@ export interface ShopCollection {
   description: string | null;
   seoTitle: string | null;
   seoDescription: string | null;
+  /** The collection's image from admin, when one is set. */
+  imageUrl: string | null;
+  /** Featured, New Arrivals, Sale: collections that merchandise rather than group products by kind. */
+  merchandising: boolean;
   /** Active member products, in merchandised order. */
   productHandles: string[];
 }
@@ -80,7 +84,7 @@ export async function getShopData(): Promise<ShopData> {
       db.from("products").select("handle,created_at,published_at,rx_required").eq("status", "active"),
       db
         .from("collections")
-        .select("handle,title,description,seo_title,seo_description,position,collection_products(position,products(handle,status))")
+        .select("handle,title,description,image_path,seo_title,seo_description,position,collection_products(position,products(handle,status))")
         .not("published_at", "is", null)
         .order("position", { ascending: true })
         .order("title", { ascending: true }),
@@ -107,6 +111,8 @@ export async function getShopData(): Promise<ShopData> {
       description: blank(c.description),
       seoTitle: blank(c.seo_title),
       seoDescription: blank(c.seo_description),
+      imageUrl: storeApi.mediaUrl(blank(c.image_path)),
+      merchandising: MERCHANDISING.has(c.handle),
       productHandles: ((c.collection_products ?? []) as any[])
         .filter((cp) => cp.products?.status === "active")
         .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
@@ -175,9 +181,47 @@ export function browsableCollections(data: ShopData): ShopCollection[] {
   return data.collections.filter((c) => c.productHandles.length > 0);
 }
 
+/**
+ * The "Shop by category" cards on /shop: published collections that group products by kind (Hair Care,
+ * Joint Care...). Until any of those are published, the merchandising ones (Featured, New Arrivals, Sale)
+ * stand in so the section isn't empty.
+ */
+export function shopCategories(data: ShopData, limit = Infinity): ShopCollection[] {
+  const browsable = browsableCollections(data);
+  const kinds = browsable.filter((c) => !c.merchandising);
+  return (kinds.length ? kinds : browsable).slice(0, limit);
+}
+
 export function productsIn(data: ShopData, collection: ShopCollection): ShopProduct[] {
   const byHandle = new Map(data.products.map((p) => [p.handle, p]));
   return collection.productHandles.map((h) => byHandle.get(h)).filter((p): p is ShopProduct => !!p);
+}
+
+/** Active products in the published collection with this handle; empty when it isn't published or doesn't exist. */
+export function productsInHandle(data: ShopData, handle: string): ShopProduct[] {
+  const collection = data.collections.find((c) => c.handle === handle);
+  return collection ? productsIn(data, collection) : [];
+}
+
+/**
+ * The top row of the /shop landing. The published Featured collection when it has products (`curated`);
+ * otherwise one product from each category in turn, so the row shows the range rather than whatever was
+ * added last.
+ */
+export function shopPicks(data: ShopData, limit = 10): { products: ShopProduct[]; curated: boolean } {
+  const featured = productsInHandle(data, FEATURED_HANDLE);
+  if (featured.length) return { products: featured.slice(0, limit), curated: true };
+
+  const shelves = shopCategories(data).map((c) => productsIn(data, c));
+  const picked = new Map<string, ShopProduct>();
+  for (let round = 0; picked.size < limit && shelves.some((s) => s.length > round); round++) {
+    for (const shelf of shelves) {
+      const p = shelf[round];
+      if (p && !picked.has(p.handle)) picked.set(p.handle, p);
+      if (picked.size >= limit) break;
+    }
+  }
+  return { products: [...picked.values()], curated: false };
 }
 
 export interface CollectionPage {

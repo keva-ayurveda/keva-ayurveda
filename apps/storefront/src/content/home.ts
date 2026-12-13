@@ -6,9 +6,8 @@ import { slugify } from "@/lib/slug";
 /* -------------------------------------------------------------------------- */
 
 /**
- * Hero carousel — the 5 slides, headlines and buttons from kevaayurveda.com.
- * Order per the client's Dec 2026 revamp: the insurance (GIC) slide is last.
- * Each slide has a wide image (1832×859, subject on the right) and a 4:3 phone image (1200×900, subject centred).
+ * Hero carousel — the 5 slides, headlines, buttons and images from kevaayurveda.com.
+ * (Slide order follows the original, except the GIC insurance slide, which is last.)
  */
 export type HeroSlide = {
   kicker: string;
@@ -17,11 +16,7 @@ export type HeroSlide = {
   href: string;
   external?: boolean;
   image: string;
-  /** 4:3 crop shown on phones, above the copy; falls back to `image` */
-  mobileImage?: string;
   alt: string;
-  /** "contain" keeps a non-wide artwork whole instead of cropping it full-bleed */
-  fit?: "contain";
 };
 
 export const heroSlides: HeroSlide[] = [
@@ -30,26 +25,23 @@ export const heroSlides: HeroSlide[] = [
     title: "Ayurveda treatments to Strengthen Your Spine and Joints",
     cta: "Make an appointment",
     href: "appointment",
-    image: "/hero/slide-spine-v2.webp",
-    mobileImage: "/hero/slide-spine-m.webp",
-    alt: "A practitioner examining a man with lower back pain",
+    image: "/hero/hero-spine.webp",
+    alt: "Doctor examining an older man's back in a clinic room",
   },
   {
     kicker: "We offer you the best!",
     title: "Ayurveda Panchakarma to Boost Your Immune System",
     cta: "Make an appointment",
     href: "appointment",
-    image: "/hero/slide-shirodhara-v2.webp",
-    mobileImage: "/hero/slide-shirodhara-m.webp",
-    alt: "Shirodhara oil therapy",
+    image: "/hero/hero-panchakarma.webp",
+    alt: "Therapist pouring warm oil on a resting patient's forehead during Shirodhara",
   },
   {
     kicker: "We offer you the best!",
     title: "Ayurveda Remedies to Strengthen Your Skin's Immune System",
     cta: "Make an appointment",
     href: "appointment",
-    image: "/hero/slide-skin-v2.webp",
-    mobileImage: "/hero/slide-skin-m.webp",
+    image: "/hero/hero-skin.webp",
     alt: "Doctor examining a skin condition on a woman's forearm",
   },
   {
@@ -57,18 +49,16 @@ export const heroSlides: HeroSlide[] = [
     title: "Ayurveda treatments for Infertility",
     cta: "Make an appointment",
     href: "appointment",
-    image: "/hero/slide-fertility-v2.webp",
-    mobileImage: "/hero/slide-fertility-m.webp",
-    alt: "Consulting an Ayurveda doctor about fertility",
+    image: "/hero/hero-fertility.webp",
+    alt: "Couple consulting an Ayurveda doctor about fertility",
   },
   {
     kicker: "GIC Empanelled",
     title: "Keva Ayurveda is proud to be empanelled with the GIC Network.",
     cta: "Avail Insurance!",
     href: "/medical-insurance",
-    image: "/hero/slide-gic-v2.webp",
-    mobileImage: "/hero/slide-gic-m.webp",
-    alt: "General Insurance Council empanelled hospital award",
+    image: "/hero/hero-gic-award.webp",
+    alt: "General Insurance Council award naming Keva Ayurveda an empanelled hospital, on a clinic reception counter",
   },
 ];
 
@@ -80,10 +70,10 @@ export const heroSlides: HeroSlide[] = [
  * NOTE: the site states no count of doctors, so none is shown.
  */
 export const trustStats = [
-  { icon: "users", value: 100000, suffix: "+", label: "Patients served" },
-  { icon: "stethoscope", value: 48, suffix: "+", label: "Conditions treated" },
-  { icon: "building", value: 12, suffix: "+", label: "Branches" },
-  { icon: "smile", value: 97, suffix: "%", label: "Satisfaction score" },
+  { icon: "patients", value: 100000, suffix: "+", label: "Patients served" },
+  { icon: "conditions", value: 48, suffix: "+", label: "Conditions treated" },
+  { icon: "branches", value: 12, suffix: "+", label: "Branches" },
+  { icon: "satisfaction", value: 97, suffix: "%", label: "Satisfaction score" },
 ] as const;
 
 /* -------------------------------------------------------------------------- */

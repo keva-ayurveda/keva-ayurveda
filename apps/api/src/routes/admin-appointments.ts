@@ -1,12 +1,13 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { and, asc, desc, eq, gte, ilike, inArray, lte, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, ilike, inArray, lte, or } from 'drizzle-orm';
 import { db, schema } from '@store/db';
 import { perm } from '../lib/admin-route';
 import { auditInTx } from '../lib/audit';
 import {
   APPOINTMENT_KINDS,
   APPOINTMENT_SEARCH_MAX,
+  APPOINTMENT_SOURCES,
   APPOINTMENT_STATUSES,
   parseAppointmentSearch,
   type AppointmentStatus,
@@ -18,8 +19,8 @@ import { notifyAppointmentConfirmed, type ConfirmNotifyResult } from '../lib/app
  * website form. Registered inside adminRoutes. API-only data (no RLS policy): `topic` and
  * `answers` can describe a health concern.
  *
- * GET   /v1/admin/appointments?status=&kind=&from=&to=&q=   appointment.read
- *       status and kind take comma-separated lists; from/to (YYYY-MM-DD) filter the preferred date.
+ * GET   /v1/admin/appointments?status=&kind=&source=&from=&to=&q=   appointment.read
+ *       Newest first. status, kind and source take comma-separated lists; from/to (YYYY-MM-DD) filter the preferred date.
  *       q is one search box: digits search the phone, anything else name, email, location and topic.
  * PATCH /v1/admin/appointments/:id                        appointment.manage — audited
  *       { status?, confirmedFor?, location?, note?, assignedTo? }. Confirming (or moving a
@@ -32,6 +33,7 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const listQuery = z.object({
   status: z.string().max(200).optional(),
   kind: z.string().max(200).optional(),
+  source: z.string().max(200).optional(),
   from: z.string().regex(ISO_DATE).optional(),
   to: z.string().regex(ISO_DATE).optional(),
   q: z.string().trim().max(APPOINTMENT_SEARCH_MAX).optional(),
@@ -82,6 +84,7 @@ export async function appointmentAdminRoutes(app: FastifyInstance) {
       const a = schema.appointments;
       const statuses = listOf(q.data.status, APPOINTMENT_STATUSES);
       const kinds = listOf(q.data.kind, APPOINTMENT_KINDS);
+      const sources = listOf(q.data.source, APPOINTMENT_SOURCES);
       const search = parseAppointmentSearch(q.data.q);
       const filters = [
         search?.kind === 'phone' ? ilike(a.phone, search.pattern) : undefined,
@@ -95,6 +98,7 @@ export async function appointmentAdminRoutes(app: FastifyInstance) {
           : undefined,
         statuses.length ? inArray(a.status, statuses) : undefined,
         kinds.length ? inArray(a.kind, kinds) : undefined,
+        sources.length ? inArray(a.source, sources) : undefined,
         q.data.from ? gte(a.preferredDate, q.data.from) : undefined,
         q.data.to ? lte(a.preferredDate, q.data.to) : undefined,
       ].filter((f) => f !== undefined);
@@ -102,7 +106,8 @@ export async function appointmentAdminRoutes(app: FastifyInstance) {
         .select()
         .from(a)
         .where(filters.length ? and(...filters) : undefined)
-        .orderBy(sql`${a.preferredDate} asc nulls last`, desc(a.createdAt), asc(a.id))
+        // Newest request first (Keva: staff work the inbox top-down), so the 200 cap drops the oldest.
+        .orderBy(desc(a.createdAt), asc(a.id))
         .limit(200);
     },
   );

@@ -1,15 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { BadgeCheck, Leaf, Truck } from "lucide-react";
+import Image from "next/image";
+import { ArrowRight, BadgeCheck, MessageCircle, Phone, ReceiptIndianRupee, Stethoscope, Truck } from "lucide-react";
 import { Container } from "@/components/ui/container";
-import { FilterChips, type Chip } from "@/components/store/catalog/filter-chips";
-import { EmptyState, ProductGrid, ProductGridSkeleton } from "@/components/store/catalog/product-grid";
-import { SortSelect } from "@/components/store/catalog/sort-select";
-import { browsableCollections, getShopData, productsIn, sortProducts } from "@/lib/catalog";
-import { PRICES_INCLUDE_TAX, parseSort, type SortKey } from "@/lib/catalog-view";
+import { cn } from "@/lib/cn";
+import { ProductShelf } from "@/components/store/catalog/product-shelf";
+import { CategoryCards } from "@/components/store/catalog/category-cards";
+import { CategoryReveal } from "@/components/store/catalog/category-reveal";
+import { getShopData, productsInHandle, shopCategories, shopPicks } from "@/lib/catalog";
+import { PRICES_INCLUDE_TAX } from "@/lib/catalog-view";
 import { STORE_ENABLED } from "@/lib/store";
+import { ctaHref, site, tel } from "@/content/site";
+import { SHELVES_BEFORE_HELP, shopShelves } from "@/content/shop";
 
 const DESCRIPTION =
   "Shop doctor-curated Ayurvedic medicines, herbal oils, skin and hair care and wellness essentials from Keva Ayurveda, delivered across India.";
@@ -24,150 +27,226 @@ export const metadata: Metadata = STORE_ENABLED
     }
   : {};
 
-const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+/** Category cards shown before "View all": two rows of four on desktop, so the products stay near the top. */
+const CATEGORIES_SHOWN = 8;
 
-function shopHref(collection: string | null, sort: SortKey) {
-  const q = new URLSearchParams();
-  if (collection) q.set("collection", collection);
-  if (sort !== "featured") q.set("sort", sort);
-  const s = q.toString();
-  return s ? `/shop?${s}` : "/shop";
+/**
+ * "Shop by category": every category, cached with the catalogue so it is part of the prerendered page.
+ * Hidden when there are none.
+ */
+async function ShopCategories() {
+  const categories = shopCategories(await getShopData());
+  if (!categories.length) return null;
+  return (
+    <section aria-labelledby="categories-title" className="pt-12 sm:pt-16">
+      <Container>
+        <CategoryReveal title="Shop by category" titleId="categories-title" total={categories.length} initial={CATEGORIES_SHOWN}>
+          <CategoryCards categories={categories} collapseAfter={CATEGORIES_SHOWN} mobileCollapseAfter={4} />
+        </CategoryReveal>
+      </Container>
+    </section>
+  );
 }
 
-/** Everything that depends on the query string; streams in behind the skeleton on a direct visit. */
-async function ShopResults({ searchParams }: Pick<PageProps<"/shop">, "searchParams">) {
-  const sp = await searchParams;
-  const sort = parseSort(first(sp.sort));
-  const wanted = first(sp.collection)?.trim() || null;
-
-  const data = await getShopData();
-  const collections = browsableCollections(data);
-  const active = wanted ? (collections.find((c) => c.handle === wanted) ?? null) : null;
-  // An unknown collection lists nothing (with a way back) rather than silently showing everything.
-  const products = sortProducts(active ? productsIn(data, active) : wanted ? [] : data.products, sort);
-
-  const chips: Chip[] = [
-    { label: "All", href: shopHref(null, sort), active: !wanted, count: data.products.length },
-    ...collections.map((c) => ({
-      label: c.title,
-      href: shopHref(c.handle, sort),
-      active: c.handle === wanted,
-      count: c.productHandles.length,
-    })),
-  ];
-
-  const unknownCollection = !!wanted && !active;
-
+/** "Ask a doctor" band, placed between the shelves. */
+function HelpBand() {
   return (
-    <>
-      <div className="flex flex-col gap-4 border-b border-forest-900/10 pb-5 lg:flex-row lg:items-center lg:justify-between lg:gap-8">
-        {collections.length > 0 && <FilterChips chips={chips} label="Filter by collection" />}
-        <div className="flex items-center justify-between gap-4 lg:shrink-0 lg:justify-end">
-          <p aria-live="polite" className="text-sm text-ink-soft">
-            <span className="font-semibold tabular-nums text-forest-900">{products.length}</span>{" "}
-            {products.length === 1 ? "product" : "products"}
-            {active && <span className="sr-only"> in {active.title}</span>}
+    <section aria-labelledby="shop-help-title">
+      <div className="flex flex-col gap-6 rounded-[1.75rem] bg-sage-100/60 px-6 py-8 sm:px-10 sm:py-10 lg:flex-row lg:items-center lg:justify-between">
+        <div className="max-w-xl">
+          <h2 id="shop-help-title" className="text-2xl font-medium text-forest-950 sm:text-3xl">
+            Not sure which medicine is right for you?
+          </h2>
+          <p className="mt-3 leading-relaxed text-ink-soft">
+            Our doctors can look at your symptoms and suggest what to take, how much and for how long.
           </p>
-          <SortSelect key={sort} value={sort} action="/shop" keep={active ? { collection: active.handle } : {}} />
+        </div>
+        <div className="flex flex-col gap-3 sm:flex-row lg:shrink-0">
+          <a
+            href={ctaHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-forest-900 px-7 text-sm font-semibold text-ivory transition-colors duration-300 hover:bg-forest-800"
+          >
+            <MessageCircle aria-hidden className="size-4" strokeWidth={1.8} />
+            Chat with a doctor
+          </a>
+          <a
+            href={tel(site.phone.consult)}
+            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-forest-900/20 px-6 text-sm font-semibold text-forest-900 transition-colors duration-300 hover:border-forest-900/40 hover:bg-white"
+          >
+            <Phone aria-hidden className="size-4" strokeWidth={1.8} />
+            Call {site.phone.consult}
+          </a>
         </div>
       </div>
-
-      {active?.description && <p className="mt-6 max-w-3xl text-base leading-relaxed text-ink-soft">{active.description}</p>}
-
-      <div className="mt-8">
-        <ProductGrid
-          products={products}
-          label={active ? `Products in ${active.title}` : "All products"}
-          empty={
-            unknownCollection ? (
-              <EmptyState
-                title="We couldn't find that collection"
-                action={
-                  <Link href="/shop" className="inline-flex min-h-11 items-center rounded-full bg-sage px-6 text-sm font-semibold text-forest-950 hover:bg-mint">
-                    Show all products
-                  </Link>
-                }
-              >
-                It may have been renamed or retired. Everything we stock is still in the full catalogue.
-              </EmptyState>
-            ) : active ? (
-              <EmptyState
-                title={`${active.title} is being restocked`}
-                action={
-                  <Link href="/shop" className="inline-flex min-h-11 items-center rounded-full bg-sage px-6 text-sm font-semibold text-forest-950 hover:bg-mint">
-                    Browse all products
-                  </Link>
-                }
-              >
-                Nothing is on this shelf right now. Please look through the rest of the store or check back soon.
-              </EmptyState>
-            ) : undefined
-          }
-        />
-      </div>
-    </>
+    </section>
   );
 }
 
-function ResultsFallback() {
+/**
+ * Below the categories: the picks row, the category shelves (content/shop.ts) with the doctor band between
+ * them, and a closing link to the full catalogue. Cached with the catalogue, so it is part of the static page.
+ */
+async function ShopShelves() {
+  const data = await getShopData();
+  const picks = shopPicks(data);
+  const shelves = shopShelves
+    .map((s) => ({ ...s, products: productsInHandle(data, s.handle) }))
+    .filter((s) => s.products.length >= 2);
+  const before = shelves.slice(0, SHELVES_BEFORE_HELP);
+  const after = shelves.slice(SHELVES_BEFORE_HELP);
+  const total = data.products.length;
+
+  const shelf = (s: (typeof shelves)[number]) => (
+    <ProductShelf
+      key={s.handle}
+      id={`shelf-${s.handle}`}
+      title={s.title}
+      blurb={s.blurb}
+      products={s.products.slice(0, 10)}
+      viewAll={{ href: `/collections/${s.handle}`, label: `View all ${s.products.length}` }}
+    />
+  );
+
   return (
-    <>
-      <div aria-hidden className="flex flex-col gap-4 border-b border-forest-900/10 pb-5 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex gap-2">
-          {[64, 96, 120, 80].map((w) => (
-            <span key={w} className="h-11 animate-pulse rounded-full bg-white/70 motion-reduce:animate-none" style={{ width: w }} />
-          ))}
+    <Container className="flex flex-col gap-16 pb-16 pt-14 sm:gap-20 sm:pb-24 sm:pt-20">
+      {/* picks: the panel only from laptop width, where the row is a grid; phones scroll it edge to edge like the other shelves */}
+      {picks.products.length > 0 && (
+        <div className="lg:rounded-[1.75rem] lg:bg-white/70 lg:px-10 lg:py-10 lg:ring-1 lg:ring-forest-900/[0.06]">
+          <ProductShelf
+            id="picks-title"
+            title={picks.curated ? "Doctor's picks" : "Something from every shelf"}
+            blurb={
+              picks.curated
+                ? "Medicines and essentials picked by our doctors."
+                : "One product from each category, to show you the range."
+            }
+            eyebrow={
+              picks.curated ? (
+                <p className="mb-2 flex items-center gap-2 text-sm font-medium text-gold-700">
+                  <Stethoscope aria-hidden className="size-4" strokeWidth={1.8} />
+                  Chosen by Keva’s doctors
+                </p>
+              ) : undefined
+            }
+            products={picks.products}
+            viewAll={{ href: "/shop/all", label: "Shop all products" }}
+          />
         </div>
-        <span className="h-11 w-48 animate-pulse rounded-full bg-white/70 motion-reduce:animate-none" />
-      </div>
-      <ProductGridSkeleton className="mt-8" />
-    </>
+      )}
+
+      {before.map(shelf)}
+      <HelpBand />
+      {after.map(shelf)}
+
+      {total > 0 && (
+        <section
+          aria-labelledby="browse-all-title"
+          className="relative isolate flex flex-col gap-6 overflow-hidden rounded-[1.75rem] bg-forest-950 px-6 py-10 text-ivory sm:px-10 sm:py-12 lg:flex-row lg:items-center lg:justify-between"
+        >
+          <div aria-hidden className="absolute inset-0 -z-10 bg-[radial-gradient(36rem_20rem_at_100%_0%,rgb(147_218_151/0.16),transparent_70%)]" />
+          <div className="max-w-xl">
+            <h2 id="browse-all-title" className="text-2xl font-medium sm:text-3xl">
+              Looking for something specific?
+            </h2>
+            <p className="mt-3 leading-relaxed text-ivory/75">
+              See every product in one place, filter by category and sort by price.
+            </p>
+          </div>
+          <Link
+            href="/shop/all"
+            className="group inline-flex min-h-12 shrink-0 cursor-pointer items-center justify-center gap-2 self-start rounded-full bg-sage px-7 text-sm font-semibold text-forest-950 transition-colors duration-300 hover:bg-sage-100 lg:self-auto"
+          >
+            View all products
+            <ArrowRight aria-hidden className="size-4 transition-transform duration-300 group-hover:translate-x-1" />
+          </Link>
+        </section>
+      )}
+    </Container>
   );
 }
 
-export default function ShopPage({ searchParams }: PageProps<"/shop">) {
+export default function ShopPage() {
   if (!STORE_ENABLED) notFound();
 
   return (
     <>
-      <section aria-labelledby="shop-title" className="relative isolate overflow-clip pb-8 pt-10 sm:pb-10 sm:pt-14 lg:pt-16">
-        <div aria-hidden className="bg-mesh absolute inset-0 -z-10" />
-        <Leaf aria-hidden className="pointer-events-none absolute -right-16 -top-10 -z-10 size-80 rotate-12 text-forest-900/[0.04]" strokeWidth={0.6} />
+      <section aria-labelledby="shop-title" className="pt-4 sm:pt-6 lg:pt-8">
         <Container>
-          <p className="inline-flex items-center gap-2 rounded-full border border-forest-900/10 bg-white/70 py-1.5 pl-3 pr-4 text-[11px] font-semibold uppercase tracking-[0.22em] text-forest-900 backdrop-blur">
-            <span aria-hidden className="size-2 rounded-full bg-gold-500" />
-            Keva Store
-          </p>
-          <h1 id="shop-title" className="mt-5 max-w-3xl text-balance text-4xl font-semibold text-forest-900 sm:text-5xl lg:text-6xl">
-            Authentic Ayurveda, chosen by our doctors
-          </h1>
-          <p className="mt-4 max-w-2xl text-base leading-relaxed text-ink-soft sm:text-lg">
-            Classical medicines, herbal oils and everyday wellness essentials from the Keva pharmacy, with the same
-            Authentic, Affordable &amp; Accessible promise as our clinics.
-          </p>
-          <ul className="mt-6 flex flex-wrap gap-x-6 gap-y-2.5 text-sm font-medium text-forest-900">
-            <li className="flex items-center gap-2">
-              <span className="grid size-7 place-items-center rounded-full bg-sage text-forest-950">
-                <BadgeCheck aria-hidden className="size-4" strokeWidth={1.8} />
-              </span>
-              Authentic, doctor-curated
-            </li>
-            <li className="flex items-center gap-2">
-              <span className="grid size-7 place-items-center rounded-full bg-sage text-forest-950">
-                <Truck aria-hidden className="size-4" strokeWidth={1.8} />
-              </span>
-              Delivered across India
-            </li>
-            <li className="flex items-center gap-2 text-ink-soft">{PRICES_INCLUDE_TAX ? "All prices include GST" : "GST is added at checkout"}</li>
-          </ul>
+          <div className="relative isolate grid overflow-hidden rounded-[1.75rem] bg-forest-950 text-ivory lg:min-h-[30rem] lg:grid-cols-12 lg:rounded-[2.25rem]">
+            {/* The photo: on top on phones; on desktop it fills the right ~60% behind the copy, so the fade into the
+                panel runs long and eased (many stops) instead of ending in a visible edge mid-hero. */}
+            <div className="load-zoom relative aspect-[16/10] sm:aspect-[2/1] lg:absolute lg:inset-y-0 lg:right-0 lg:-z-10 lg:aspect-auto lg:w-[62%]">
+              <Image
+                src="/images/store/spice-tray.jpg"
+                alt="Whole spices in carved wooden bowls: cardamom, cloves, star anise, cumin and cinnamon"
+                fill
+                priority
+                sizes="(min-width: 1280px) 40rem, (min-width: 1024px) 50vw, 100vw"
+                className="object-cover object-[30%_55%]"
+              />
+              <div
+                aria-hidden
+                className={cn(
+                  "absolute inset-0",
+                  "bg-[linear-gradient(to_top,rgb(13_31_23)_0%,rgb(13_31_23/0.9)_12%,rgb(13_31_23/0.62)_26%,rgb(13_31_23/0.32)_42%,rgb(13_31_23/0.12)_58%,rgb(13_31_23/0.03)_72%,transparent_85%)]",
+                  "lg:bg-[linear-gradient(to_right,rgb(13_31_23)_0%,rgb(13_31_23/0.97)_10%,rgb(13_31_23/0.9)_20%,rgb(13_31_23/0.79)_30%,rgb(13_31_23/0.64)_40%,rgb(13_31_23/0.48)_50%,rgb(13_31_23/0.33)_60%,rgb(13_31_23/0.2)_70%,rgb(13_31_23/0.1)_80%,rgb(13_31_23/0.03)_90%,transparent_100%)]",
+                )}
+              />
+            </div>
+
+            <div className="relative flex flex-col justify-center px-6 pb-8 pt-2 sm:px-10 sm:pb-12 lg:col-span-6 lg:py-16 lg:pl-14 lg:pr-4 xl:pl-16">
+              <p className="load-rise text-sm font-medium text-sage">The Keva pharmacy</p>
+              <h1
+                id="shop-title"
+                className="load-rise load-d1 mt-3 max-w-xl text-balance text-[2.5rem] font-medium leading-[1.02] text-ivory sm:text-5xl lg:text-[3.6rem]"
+              >
+                Authentic Ayurveda, chosen by our doctors
+              </h1>
+              <p className="load-rise load-d2 mt-5 max-w-md text-base leading-relaxed text-ivory/80 sm:text-lg">
+                Classical medicines, herbal oils and everyday wellness essentials, with the same Authentic, Affordable
+                &amp; Accessible promise as our clinics.
+              </p>
+              <div className="load-rise load-d3 mt-8 flex flex-wrap items-center gap-3">
+                <Link
+                  href="/shop/all"
+                  className="inline-flex min-h-12 items-center justify-center rounded-full bg-sage px-7 text-sm font-semibold text-forest-950 transition-colors duration-300 hover:bg-sage-100"
+                >
+                  Shop all products
+                </Link>
+                <a
+                  href={ctaHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-ivory/25 px-6 text-sm font-semibold text-ivory transition-colors duration-300 hover:border-ivory/60 hover:bg-ivory/5"
+                >
+                  <MessageCircle aria-hidden className="size-4" strokeWidth={1.8} />
+                  Ask a doctor first
+                </a>
+              </div>
+              <ul className="load-rise load-d4 mt-10 flex max-w-xl flex-wrap gap-x-7 gap-y-3 border-t border-ivory/10 pt-6 text-sm text-ivory/80">
+                <li className="flex items-center gap-2.5">
+                  <BadgeCheck aria-hidden className="size-4.5 shrink-0 text-sage" strokeWidth={1.8} />
+                  Doctor-curated
+                </li>
+                <li className="flex items-center gap-2.5">
+                  <Truck aria-hidden className="size-4.5 shrink-0 text-sage" strokeWidth={1.8} />
+                  Delivered across India
+                </li>
+                <li className="flex items-center gap-2.5">
+                  <ReceiptIndianRupee aria-hidden className="size-4.5 shrink-0 text-sage" strokeWidth={1.8} />
+                  {PRICES_INCLUDE_TAX ? "Prices include GST" : "GST added at checkout"}
+                </li>
+              </ul>
+            </div>
+          </div>
         </Container>
       </section>
 
-      <Container className="pb-16 sm:pb-24">
-        <Suspense fallback={<ResultsFallback />}>
-          <ShopResults searchParams={searchParams} />
-        </Suspense>
-      </Container>
+      <ShopCategories />
+
+      <ShopShelves />
     </>
   );
 }

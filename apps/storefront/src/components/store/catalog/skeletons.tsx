@@ -10,7 +10,7 @@ export function ProductPageSkeleton() {
       <Container>
         <div aria-hidden className={`h-4 w-56 ${bar}`} />
         <div aria-hidden className="mt-6 grid gap-8 lg:mt-10 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-14 xl:gap-20">
-          <div className="aspect-square animate-pulse rounded-[2rem] bg-gradient-to-br from-cream to-sage-100/70 motion-reduce:animate-none" />
+          <div className="aspect-square animate-pulse bg-gradient-to-br from-cream to-sage-100/70 motion-reduce:animate-none" />
           <div className="flex flex-col gap-5">
             <div className={`h-3 w-24 ${bar}`} />
             <div className={`h-10 w-4/5 ${bar}`} />

@@ -1,6 +1,6 @@
 "use client";
 
-import { getImageProps } from "next/image";
+import Image from "next/image";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { cn } from "@/lib/cn";
@@ -27,7 +27,7 @@ export function HeroCarousel() {
       role="region"
       aria-roledescription="carousel"
       aria-label="Featured care"
-      className="relative h-[calc(75vw+13.5rem)] overflow-hidden bg-ivory sm:h-[calc(100vw*859/1832)] lg:h-[80dvh] lg:min-h-[32rem]"
+      className="relative h-[calc(100vw*859/1832)] overflow-hidden bg-white lg:bg-[radial-gradient(circle_at_0%_calc(100%-1.5rem),rgb(181_217_138/0.3),transparent_28rem),linear-gradient(to_bottom,var(--color-ivory)_4rem,#fff_4rem)] lg:[--hero-h:min(100vw*859/1832,100dvh-8rem)] lg:h-[calc(var(--hero-h)*0.88+5.5rem)]"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocusCapture={() => setPaused(true)}
@@ -36,10 +36,6 @@ export function HeroCarousel() {
       {heroSlides.map((s, idx) => {
         const active = idx === i;
         const external = s.href === "appointment";
-        // art direction: phones get the 4:3 crop, sm+ the wide banner; only the matching file is downloaded
-        const common = { alt: s.alt, fill: true, sizes: "100vw", priority: idx === 0 };
-        const wide = getImageProps({ ...common, src: s.image }).props;
-        const phone = s.mobileImage ? getImageProps({ ...common, src: s.mobileImage }).props : null;
         return (
           <div
             key={s.title}
@@ -49,52 +45,59 @@ export function HeroCarousel() {
             aria-hidden={!active}
             className={cn("absolute inset-0 transition-opacity duration-1000 ease-in-out", active ? "opacity-100" : "pointer-events-none opacity-0")}
           >
-            {/* phones: the 4:3 photo on top with the copy underneath; sm–lg: the wide photo at its natural ratio with the copy over its left half; lg+ goes full-bleed */}
-            <div className="load-zoom absolute inset-x-0 top-0 aspect-[4/3] sm:aspect-[1832/859] lg:inset-0 lg:aspect-auto">
-              <picture>
-                {phone ? <source media="(max-width: 639.98px)" srcSet={phone.srcSet} sizes={phone.sizes} /> : null}
-                <img
-                  {...wide}
-                  alt={s.alt}
-                  className={s.fit === "contain" ? "object-contain object-right [mask-image:linear-gradient(to_right,transparent,#000_35%)] lg:pb-0" : "object-cover object-center sm:object-[85%_50%] lg:object-[right_6%]"}
-                />
-              </picture>
+            {/* blurred copy of the same photo (same URL, so no extra download) behind the copy. It is a plain CSS filter, not a
+                backdrop-filter, so the translucent navbar above it has nothing live to re-blur and does not flicker. */}
+            <div aria-hidden className="absolute inset-x-0 top-0 aspect-[1832/859] overflow-hidden lg:bottom-6 lg:top-16 lg:aspect-auto">
+              <Image src={s.image} alt="" fill priority={idx === 0} sizes="100vw" className="scale-110 object-cover blur-2xl" />
             </div>
 
-            {/* palette-toned scrim so the headline stays legible; one continuous layer, so there is no visible seam where the sharp photo begins */}
-            <div aria-hidden className="absolute inset-y-0 left-0 hidden w-1/2 sm:block bg-gradient-to-r from-ivory/95 via-ivory/70 via-45% to-ivory/0 lg:inset-0 lg:w-auto lg:via-ivory/45 lg:via-30% lg:to-60%" />
+            {/* the sharp photo always keeps its natural 1832:859 ratio, so it is never cropped. On lg+ it starts below the 4rem
+                navbar and its height is capped so the banner plus the stats bar fit the first screen (8rem = top bar + navbar +
+                the 1.5rem strip under the photo, which the stats bar overlaps); when capped it sits on the right. On lg+ the bottom 12% of the photo (floor / table edge) is trimmed to keep the banner
+                shorter; the top is never cut, and the GIC trophy base ends at ~87% so it stays in view. Its left side fades into the blurred copy, so the
+                headline sits on blurred photo, and the subjects on the right stay sharp. */}
+            <div className="load-zoom absolute inset-x-0 top-0 aspect-[1832/859] [mask-image:linear-gradient(to_right,transparent_8%,#000_48%)] lg:left-auto lg:right-0 lg:top-16 lg:aspect-auto lg:h-[calc(var(--hero-h)*0.88)] lg:w-[calc(var(--hero-h)*1832/859)] lg:[mask-image:linear-gradient(to_right,transparent_10%,#000_40%)]">
+              <Image
+                src={s.image}
+                alt={s.alt}
+                fill
+                priority={idx === 0}
+                sizes="100vw"
+                className="object-cover lg:object-top"
+              />
+            </div>
 
-            <div className={cn("relative mx-auto flex h-full w-full max-w-7xl flex-col justify-start px-4 pb-0 pt-[calc(75vw+0.75rem)] transition-opacity sm:justify-center sm:pb-10 sm:pt-0 lg:pt-16 sm:px-6 lg:px-10 lg:pb-24", active ? "opacity-100 delay-500 duration-500" : "opacity-0 duration-300")}>
-              <p className="load-rise load-d2 mb-2 inline-flex w-fit items-center gap-1.5 rounded-full border border-forest-900/15 bg-white/60 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] sm:mb-4 sm:gap-2 sm:px-3.5 sm:py-1.5 sm:text-[11px] sm:tracking-[0.2em] text-forest-900 backdrop-blur-md">
+            <div className={cn("relative mx-auto flex h-full w-full max-w-7xl flex-col justify-center px-4 pb-5 pt-0 transition-opacity sm:pb-10 lg:justify-center lg:pt-16 sm:px-6 lg:px-10 lg:pb-24", active ? "opacity-100 delay-500 duration-500" : "opacity-0 duration-300")}>
+              <p className="load-rise load-d2 mb-1.5 inline-flex w-fit items-center gap-1.5 rounded-full border border-forest-900/15 bg-white/60 px-2 py-0.5 text-[7px] font-semibold uppercase tracking-[0.14em] sm:mb-4 sm:gap-2 sm:px-3.5 sm:py-1.5 sm:text-[11px] sm:tracking-[0.2em] text-forest-900 backdrop-blur-md">
                 <span aria-hidden className="size-1.5 rounded-full bg-gold-500" />
                 {s.kicker}
               </p>
               {/* one <h1> per page: only the visible slide is the heading */}
               {active ? (
-                <h1 className="load-rise load-d3 text-balance font-display text-xl font-semibold leading-[1.15] tracking-tight text-forest-950 sm:max-w-[46%] sm:text-3xl lg:max-w-[24rem] lg:text-[2.7rem]">{s.title}</h1>
+                <h1 className="load-rise load-d3 max-w-[46%] text-balance font-display text-[0.8rem] font-semibold leading-[1.15] tracking-tight text-forest-950 sm:max-w-[46%] sm:text-3xl lg:max-w-[24rem] lg:text-[2.7rem]">{s.title}</h1>
               ) : (
-                <p className="text-balance font-display text-xl font-semibold leading-[1.15] tracking-tight text-forest-950 sm:max-w-[46%] sm:text-3xl lg:max-w-[24rem] lg:text-[2.7rem]">{s.title}</p>
+                <p className="max-w-[46%] text-balance font-display text-[0.8rem] font-semibold leading-[1.15] tracking-tight text-forest-950 sm:max-w-[46%] sm:text-3xl lg:max-w-[24rem] lg:text-[2.7rem]">{s.title}</p>
               )}
-              <div className="load-rise load-d4 mt-3 sm:mt-5">
+              <div className="load-rise load-d4 mt-2 sm:mt-5">
                 {external ? (
                   <a
                     href={ctaHref}
                     target="_blank"
                     rel="noopener noreferrer"
                     tabIndex={active ? 0 : -1}
-                    className="group inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full bg-sage px-5 text-xs tracking-[0.1em] sm:min-h-12 sm:gap-2 sm:px-7 sm:text-sm font-semibold uppercase sm:tracking-[0.12em] text-forest-950 shadow-[0_14px_34px_-10px_rgb(147_218_151/0.75)] transition-[translate,background-color,box-shadow] duration-300 hover:-translate-y-0.5 hover:bg-mint"
+                    className="group inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-full bg-sage px-2.5 text-[7.5px] tracking-[0.06em] sm:min-h-12 sm:gap-2 sm:px-7 sm:text-sm font-semibold uppercase sm:tracking-[0.12em] text-forest-950 shadow-[0_14px_34px_-10px_rgb(147_218_151/0.75)] transition-[translate,background-color,box-shadow] duration-300 hover:-translate-y-0.5 hover:bg-mint"
                   >
                     {s.cta}
-                    <ArrowUpRight aria-hidden className="size-3.5 transition-transform sm:size-4 duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                    <ArrowUpRight aria-hidden className="size-2.5 transition-transform sm:size-4 duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
                   </a>
                 ) : (
                   <a
                     href={s.href}
                     tabIndex={active ? 0 : -1}
-                    className="group inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full bg-sage px-5 text-xs tracking-[0.1em] sm:min-h-12 sm:gap-2 sm:px-7 sm:text-sm font-semibold uppercase sm:tracking-[0.12em] text-forest-950 shadow-[0_14px_34px_-10px_rgb(147_218_151/0.75)] transition-[translate,background-color,box-shadow] duration-300 hover:-translate-y-0.5 hover:bg-mint"
+                    className="group inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-full bg-sage px-2.5 text-[7.5px] tracking-[0.06em] sm:min-h-12 sm:gap-2 sm:px-7 sm:text-sm font-semibold uppercase sm:tracking-[0.12em] text-forest-950 shadow-[0_14px_34px_-10px_rgb(147_218_151/0.75)] transition-[translate,background-color,box-shadow] duration-300 hover:-translate-y-0.5 hover:bg-mint"
                   >
                     {s.cta}
-                    <ArrowUpRight aria-hidden className="size-3.5 transition-transform sm:size-4 duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                    <ArrowUpRight aria-hidden className="size-2.5 transition-transform sm:size-4 duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
                   </a>
                 )}
               </div>
@@ -104,7 +107,7 @@ export function HeroCarousel() {
       })}
 
       {/* Controls */}
-      <div className="load-rise load-d5 absolute inset-x-0 bottom-0 z-10 lg:bottom-24">
+      <div className="load-rise load-d5 absolute inset-x-0 bottom-0 z-10 lg:bottom-[6.75rem]">
         <div className="mx-auto flex w-full max-w-7xl items-center gap-5 px-4 sm:px-6 lg:px-10">
           <div className="flex items-center gap-2" role="tablist" aria-label="Choose slide">
             {heroSlides.map((s, idx) => (

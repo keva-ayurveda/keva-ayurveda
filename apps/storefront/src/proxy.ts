@@ -23,6 +23,13 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(url, hit.status);
   }
 
+  // /shop is now the curated landing; filtered or sorted links (old bookmarks, ads) belong to the full list.
+  if (pathname === "/shop" && (searchParams.has("collection") || searchParams.has("sort"))) {
+    const url = new URL(request.url);
+    url.pathname = "/shop/all";
+    return NextResponse.redirect(url, 308);
+  }
+
   if (isBadBlogPage(pathname, searchParams.get("page"))) {
     const url = new URL(request.url);
     url.searchParams.delete("page");

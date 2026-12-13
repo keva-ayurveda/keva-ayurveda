@@ -4,8 +4,8 @@ import { cn } from "@/lib/cn";
 import { ProductCard, type CardProduct } from "./product-card";
 import { TrackListView } from "@/components/analytics/track-views";
 
-/** Two columns on phones, three on tablets, four on desktops. */
-const GRID = "grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 xl:grid-cols-4 xl:gap-6";
+/** Two columns on phones, three on tablets, four on laptops, five on wide screens. */
+const GRID = "grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 sm:gap-x-4 sm:gap-y-8 lg:grid-cols-4 xl:grid-cols-5 xl:gap-x-5 xl:gap-y-10";
 
 export function ProductGrid({
   products,
@@ -48,7 +48,7 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="mx-auto flex max-w-lg flex-col items-center rounded-[2rem] border border-dashed border-forest-900/20 bg-white/50 px-6 py-14 text-center">
+    <div className="mx-auto flex max-w-lg flex-col items-center rounded-3xl bg-white/60 px-6 py-14 ring-1 ring-forest-900/[0.06] text-center">
       <span className="grid size-14 place-items-center rounded-full bg-sage-100 text-forest-900">
         <Sprout aria-hidden className="size-6" strokeWidth={1.5} />
       </span>
@@ -64,11 +64,11 @@ export function ProductGridSkeleton({ count = 8, className }: { count?: number; 
   return (
     <div role="status" aria-label="Loading products" className={cn(GRID, className)}>
       {Array.from({ length: count }, (_, i) => (
-        <div key={i} aria-hidden className="overflow-hidden rounded-[1.75rem] border border-forest-900/10 bg-white/60">
-          <div className="aspect-square animate-pulse bg-gradient-to-br from-cream to-sage-100/70 motion-reduce:animate-none" />
-          <div className="space-y-3 p-4 sm:p-5">
+        <div key={i} aria-hidden>
+          <div className="aspect-square animate-pulse bg-white/70 ring-1 ring-forest-900/[0.05] motion-reduce:animate-none" />
+          <div className="space-y-2 pt-3">
             <div className="h-4 w-4/5 animate-pulse rounded-full bg-forest-900/10 motion-reduce:animate-none" />
-            <div className="h-4 w-2/5 animate-pulse rounded-full bg-forest-900/10 motion-reduce:animate-none" />
+            <div className="h-4 w-1/3 animate-pulse rounded-full bg-forest-900/10 motion-reduce:animate-none" />
           </div>
         </div>
       ))}

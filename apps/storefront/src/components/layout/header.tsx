@@ -183,8 +183,8 @@ function DesktopItem({ item }: { item: NavGroup }) {
           {item.flyout ? (
             <FlyoutPanel sections={item.groups ?? []} />
           ) : (
-          <div className="rounded-3xl border border-forest-900/10 bg-ivory p-3 shadow-lift">
-            <div data-lenis-prevent className={cn("grid max-h-[70dvh] gap-x-8 gap-y-8 overflow-y-auto overscroll-contain rounded-2xl px-5 pb-6 pt-5 [scrollbar-color:var(--color-sage)_transparent] [scrollbar-width:thin]", panelCols(n))}>
+          <div className="rounded-3xl border border-forest-900/10 bg-ivory p-1.5 shadow-lift">
+            <div data-lenis-prevent className={cn("grid max-h-[70dvh] gap-x-8 gap-y-8 overflow-y-auto overscroll-contain rounded-2xl p-2 [scrollbar-color:var(--color-sage)_transparent] [scrollbar-width:thin]", panelCols(n))}>
               {columns.map((col, ci) => (
                 <div key={col[0].title ?? ci} className="space-y-8">
                   {col.map((g, gi) => (
@@ -281,7 +281,9 @@ export function Header() {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 24);
+    // Hysteresis: the header is 8px shorter once scrolled, which moves the page by 8px. With a single threshold that
+    // shift pushed scrollY back across it and the header flickered between sizes, so shrink past 48px and grow below 8px.
+    const onScroll = () => setScrolled((was) => (was ? window.scrollY > 8 : window.scrollY > 48));
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
@@ -297,15 +299,16 @@ export function Header() {
   return (
     <>
     <header className={cn("load-drop sticky top-0 z-50 transition-all duration-500", scrolled ? "bg-ivory/80 shadow-soft backdrop-blur-xl" : "bg-ivory/70 backdrop-blur-lg")}>
-      <div className="hidden border-b border-forest-900/10 bg-sage-100 text-xs text-forest-900 lg:block">
+      {/* same dark forest green as the hero trust-stats bar */}
+      <div className="hidden border-b border-white/10 bg-forest-950 text-xs text-white lg:block">
         <Container className="flex h-8 items-center justify-between">
           <p>We are open on {site.hours}</p>
           <div className="flex items-center gap-6">
-            <a href={tel(site.phone.consult)} className="flex items-center gap-1.5 hover:text-gold-700">
+            <a href={tel(site.phone.consult)} className="flex items-center gap-1.5 transition-colors hover:text-sage">
               <Phone aria-hidden className="size-3" /> Have a question? {site.phone.consult}
             </a>
-            <a href={tel(site.phone.treatment)} className="hover:text-gold-700">{site.phone.treatment}</a>
-            <a href={`mailto:${site.email}`} className="hover:text-gold-700">{site.email}</a>
+            <a href={tel(site.phone.treatment)} className="transition-colors hover:text-sage">{site.phone.treatment}</a>
+            <a href={`mailto:${site.email}`} className="transition-colors hover:text-sage">{site.email}</a>
           </div>
         </Container>
       </div>
@@ -323,8 +326,9 @@ export function Header() {
           ))}
         </nav>
         <div className="flex items-center gap-3">
-          {STORE_ENABLED && <AccountButton />}
-          {STORE_ENABLED && <CartButton />}
+          {/* below desktop width these live in the bottom tab bar (components/layout/mobile-tab-bar.tsx) */}
+          {STORE_ENABLED && <AccountButton className="max-lg:hidden" />}
+          {STORE_ENABLED && <CartButton className="max-lg:hidden" />}
           <button
             type="button"
             aria-label={open ? "Close menu" : "Open menu"}
@@ -344,7 +348,7 @@ export function Header() {
         data-lenis-prevent
        
         className={cn(
-          "fixed inset-x-0 bottom-0 top-0 z-40 pt-20 overflow-y-auto bg-ivory px-5 pb-10 transition-all duration-500 xl:hidden",
+          "fixed inset-x-0 bottom-0 top-0 z-40 pt-20 overflow-y-auto bg-ivory px-5 pb-24 transition-all duration-500 xl:hidden",
           open ? "visible translate-y-0 opacity-100" : "invisible -translate-y-3 opacity-0",
         )}
       >

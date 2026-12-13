@@ -3,7 +3,7 @@
 import { Minus, Plus } from "lucide-react";
 import { cn } from "@/lib/cn";
 
-/** − qty + with 44px targets. The number is announced politely as it changes. */
+/** − qty + (44px targets by default; 32px in the compact cart drawer). The number is announced politely as it changes. */
 export function QuantityStepper({
   value,
   min = 1,
@@ -20,11 +20,11 @@ export function QuantityStepper({
   label: string;
   onChange: (next: number) => void;
   disabled?: boolean;
-  size?: "sm" | "md";
+  size?: "xs" | "sm" | "md";
 }) {
   const btn =
     "grid cursor-pointer place-items-center rounded-full text-forest-900 transition-colors hover:bg-sage-100 active:bg-sage disabled:cursor-not-allowed disabled:text-forest-900/35 disabled:hover:bg-transparent";
-  const dim = size === "sm" ? "size-10" : "size-11";
+  const dim = size === "xs" ? "size-8" : size === "sm" ? "size-10" : "size-11";
   return (
     <div
       role="group"
@@ -38,9 +38,9 @@ export function QuantityStepper({
         disabled={disabled || value <= min}
         onClick={() => onChange(value - 1)}
       >
-        <Minus aria-hidden className="size-4" />
+        <Minus aria-hidden className={size === "xs" ? "size-3.5" : "size-4"} />
       </button>
-      <output aria-live="polite" className="min-w-7 text-center text-sm font-semibold tabular-nums text-forest-950">
+      <output aria-live="polite" className="min-w-6 text-center text-sm font-semibold tabular-nums text-forest-950">
         {value}
       </output>
       <button
@@ -50,7 +50,7 @@ export function QuantityStepper({
         disabled={disabled || value >= max}
         onClick={() => onChange(value + 1)}
       >
-        <Plus aria-hidden className="size-4" />
+        <Plus aria-hidden className={size === "xs" ? "size-3.5" : "size-4"} />
       </button>
     </div>
   );
