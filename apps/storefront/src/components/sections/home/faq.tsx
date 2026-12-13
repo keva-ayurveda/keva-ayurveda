@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Container } from "@/components/ui/container";
+import { DeferredBackdrop } from "@/components/ui/deferred-backdrop";
 import { Reveal } from "@/components/ui/reveal";
 import { SectionTitle } from "@/components/ui/section-title";
 import { FaqList } from "@/components/faq/faq-list";
@@ -14,7 +15,7 @@ export function Faq() {
   return (
     <section aria-labelledby="faq-title" className="relative isolate overflow-clip py-12 sm:py-16 lg:py-24">
       {/* same treatment as the category and essentials sections: pinned (parallax) light photo under a pale wash */}
-      <div aria-hidden className="absolute inset-0 -z-20 bg-cover bg-center motion-reduce:bg-scroll lg:bg-fixed" style={{ backgroundImage: "url('/images/support.webp')" }} />
+      <DeferredBackdrop src="/images/wash/support.webp" className="absolute inset-0 -z-20 bg-cover bg-center motion-reduce:bg-scroll lg:bg-fixed" />
       <div aria-hidden className="absolute inset-0 -z-10 bg-ivory/85" />
       <Container>
         <Reveal>

@@ -8,15 +8,16 @@ import { engagement } from "@store/analytics";
 import { safeNextPath, signInWithGoogle, useAuth, useEmailOtp, usePhoneOtp } from "@store/storefront-kit/react";
 import { storeApi } from "@/lib/store";
 import { CALLBACK_PATH, fetchAuthProviders, loadSupabase, type AuthProviders } from "@/lib/auth";
+import type { SignInOptions } from "@/lib/sign-in-options";
 import { site } from "@/content/site";
 import { cn } from "@/lib/cn";
 
 type Channels = { whatsapp: boolean; sms: boolean };
 
 const input =
-  "h-12 w-full rounded-xl border border-forest-900/20 bg-white/80 px-4 text-base text-forest-950 placeholder:text-ink-soft/60 focus:border-gold-500 focus:outline-none focus-visible:ring-3 focus-visible:ring-gold-500/30 aria-invalid:border-destructive";
+  "h-11 w-full rounded-xl border border-forest-900/20 bg-white/80 px-4 text-base text-forest-950 lg:text-sm placeholder:text-ink-soft/60 focus:border-gold-500 focus:outline-none focus-visible:ring-3 focus-visible:ring-gold-500/30 aria-invalid:border-destructive";
 const primaryButton =
-  "inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-forest-900 px-6 font-semibold text-ivory transition-colors hover:bg-forest-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-500 disabled:cursor-not-allowed disabled:opacity-60";
+  "inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-forest-900 px-6 text-sm font-semibold text-ivory transition-colors hover:bg-forest-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-500 disabled:cursor-not-allowed disabled:opacity-60";
 /**
  * Compact: tighter spacing below the desktop breakpoint, for the phone bottom sheet. The per-method
  * heading stays for screen readers but is hidden on screen, since the page heading and the button
@@ -42,23 +43,36 @@ async function trackSignedIn(method: "phone_otp" | "email_otp") {
  * and the API can deliver a code (WhatsApp first, else SMS), and an email code when the store has the
  * `email_login` feature flag on (Settings → Features) and Supabase's Email provider is on.
  */
-export function SignIn({ plain = false, compact = false }: { plain?: boolean; compact?: boolean } = {}) {
+export type SignInProps = {
+  plain?: boolean;
+  compact?: boolean;
+  /** Where Google sign-in returns to. Defaults to the page's `?next=`, else the account. */
+  next?: string;
+  /** Called once signed in instead of navigating to `next` (the sign-in dialog closes itself here). */
+  onDone?: () => void;
+  /** The options already read on the server (getSignInOptions): the form shows at once instead of asking for them first. */
+  initial?: SignInOptions;
+};
+
+export function SignIn({ plain = false, compact = false, next: nextOverride, onDone, initial }: SignInProps = {}) {
   use(browser("Sign-in reads the session and the sign-in options in the browser."));
 
   const router = useRouter();
   const search = useSearchParams();
-  const next = safeNextPath(search.get("next"), "/account");
+  const next = nextOverride ?? safeNextPath(search.get("next"), "/account");
   const callbackError = search.get("error") === "callback";
   const { ready, signedIn } = useAuth();
 
-  const [providers, setProviders] = useState<AuthProviders | null>(null);
-  const [channels, setChannels] = useState<Channels>({ whatsapp: false, sms: false });
-  const [emailLogin, setEmailLogin] = useState(false);
+  const [providers, setProviders] = useState<AuthProviders | null>(initial?.providers ?? null);
+  const [channels, setChannels] = useState<Channels>(initial?.channels ?? { whatsapp: false, sms: false });
+  const [emailLogin, setEmailLogin] = useState(initial?.emailLogin ?? false);
   const [mode, setMode] = useState<"phone" | "email">("phone");
   const [googleError, setGoogleError] = useState("");
   const [googleBusy, setGoogleBusy] = useState(false);
 
+  // Without server-read options (the dialog, or the API was down when the page was built), ask from the browser.
   useEffect(() => {
+    if (initial) return;
     let alive = true;
     void Promise.all([
       fetchAuthProviders(),
@@ -74,20 +88,23 @@ export function SignIn({ plain = false, compact = false }: { plain?: boolean; co
     return () => {
       alive = false;
     };
-  }, []);
+  }, [initial]);
 
   // Already signed in (or just finished): go where they were heading.
   useEffect(() => {
-    if (ready && signedIn) router.replace(next);
-  }, [ready, signedIn, next, router]);
+    if (!ready || !signedIn) return;
+    if (onDone) onDone();
+    else router.replace(next);
+  }, [ready, signedIn, next, router, onDone]);
 
   const done = useCallback(
     (method: "phone_otp" | "email_otp") => {
       void trackSignedIn(method).catch(() => {});
-      router.replace(next);
+      if (onDone) onDone();
+      else router.replace(next);
       router.refresh();
     },
-    [next, router],
+    [next, router, onDone],
   );
 
   const startGoogle = useCallback(async () => {
@@ -119,14 +136,14 @@ export function SignIn({ plain = false, compact = false }: { plain?: boolean; co
             type="button"
             disabled={googleBusy}
             onClick={() => void startGoogle()}
-            className="inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-3 rounded-full border border-forest-900/20 bg-white px-6 font-semibold text-forest-950 transition-colors hover:bg-sage-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-500 disabled:cursor-wait disabled:opacity-70"
+            className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-3 rounded-full border border-forest-900/20 bg-white px-6 text-sm font-semibold text-forest-950 transition-colors hover:bg-sage-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-500 disabled:cursor-wait disabled:opacity-70"
           >
             {googleBusy ? <Loader2 aria-hidden className="size-5 animate-spin motion-reduce:animate-none" /> : <GoogleMark />}
             Continue with Google
           </button>
           {googleError && <Alert>{googleError}</Alert>}
           {active && (
-            <div className={cn("my-6 flex items-center gap-4 text-xs uppercase tracking-[0.2em] text-ink-soft", compact && "max-lg:my-3.5")}>
+            <div className={cn("my-5 flex items-center gap-4 text-[11px] uppercase tracking-[0.2em] text-ink-soft", compact && "max-lg:my-3.5")}>
               <span aria-hidden className="h-px flex-1 bg-forest-900/10" />
               or
               <span aria-hidden className="h-px flex-1 bg-forest-900/10" />
@@ -149,7 +166,7 @@ export function SignIn({ plain = false, compact = false }: { plain?: boolean; co
 
       <p
         className={cn(
-          "mt-6 border-t border-forest-900/10 pt-5 text-center text-sm text-ink-soft",
+          "mt-5 border-t border-forest-900/10 pt-4 text-center text-xs text-ink-soft",
           compact && "max-lg:mt-4 max-lg:pt-3 max-lg:text-xs",
         )}
       >
@@ -227,15 +244,15 @@ function PhoneForm({
         if (otp.phoneValid && !otp.busy) void otp.sendCode();
       }}
     >
-      <h2 className={cn("font-display text-2xl text-forest-950", compact && "max-lg:sr-only")}>Sign in with your mobile</h2>
-      <p className={cn("mt-1.5 text-sm leading-relaxed text-ink-soft", compact && "max-lg:hidden")}>
+      <h2 className={cn("font-display text-lg text-forest-950", compact && "max-lg:sr-only")}>Sign in with your mobile</h2>
+      <p className={cn("mt-1 text-[13px] leading-relaxed text-ink-soft", compact && "max-lg:hidden")}>
         {channels.whatsapp ? "We’ll send a code to your WhatsApp." : "We’ll send a code by SMS."}
       </p>
-      <label htmlFor="signin-phone" className={cn("mb-1.5 mt-5 block text-sm font-medium text-forest-950", compact && "max-lg:mt-0")}>
+      <label htmlFor="signin-phone" className={cn("mb-1.5 mt-4 block text-[13px] font-medium text-forest-950", compact && "max-lg:mt-0")}>
         Mobile number
       </label>
       <div className="flex gap-2">
-        <span className="grid h-12 shrink-0 place-items-center rounded-xl border border-forest-900/20 bg-cream/60 px-3.5 font-medium text-forest-950">
+        <span className="grid h-11 shrink-0 place-items-center rounded-xl border border-forest-900/20 bg-cream/60 px-3.5 text-sm font-medium text-forest-950">
           +91
         </span>
         <input
@@ -259,7 +276,7 @@ function PhoneForm({
         </p>
       )}
       {otp.error && <Alert>{otp.error}</Alert>}
-      <button type="submit" disabled={otp.busy} className={cn(primaryButton, "mt-5", compact && "max-lg:mt-3")}>
+      <button type="submit" disabled={otp.busy} className={cn(primaryButton, "mt-4", compact && "max-lg:mt-3")}>
         {otp.busy ? <Loader2 aria-hidden className="size-5 animate-spin motion-reduce:animate-none" /> : <MessageCircle aria-hidden className="size-5" />}
         {channels.whatsapp ? "Send code on WhatsApp" : "Send code by SMS"}
       </button>
@@ -307,9 +324,9 @@ function EmailForm({ onSignedIn, onUsePhone }: { onSignedIn: () => void; onUsePh
         if (otp.emailValid && !otp.busy) void otp.sendCode();
       }}
     >
-      <h2 className={cn("font-display text-2xl text-forest-950", compact && "max-lg:sr-only")}>Sign in with email</h2>
-      <p className={cn("mt-1.5 text-sm leading-relaxed text-ink-soft", compact && "max-lg:hidden")}>We’ll email you a one-time code. No password needed.</p>
-      <label htmlFor="signin-email" className={cn("mb-1.5 mt-5 block text-sm font-medium text-forest-950", compact && "max-lg:mt-0")}>
+      <h2 className={cn("font-display text-lg text-forest-950", compact && "max-lg:sr-only")}>Sign in with email</h2>
+      <p className={cn("mt-1 text-[13px] leading-relaxed text-ink-soft", compact && "max-lg:hidden")}>We’ll email you a one-time code. No password needed.</p>
+      <label htmlFor="signin-email" className={cn("mb-1.5 mt-4 block text-[13px] font-medium text-forest-950", compact && "max-lg:mt-0")}>
         Email
       </label>
       <input
@@ -332,7 +349,7 @@ function EmailForm({ onSignedIn, onUsePhone }: { onSignedIn: () => void; onUsePh
         </p>
       )}
       {otp.error && <Alert>{otp.error}</Alert>}
-      <button type="submit" disabled={otp.busy} className={cn(primaryButton, "mt-5", compact && "max-lg:mt-3")}>
+      <button type="submit" disabled={otp.busy} className={cn(primaryButton, "mt-4", compact && "max-lg:mt-3")}>
         {otp.busy ? <Loader2 aria-hidden className="size-5 animate-spin motion-reduce:animate-none" /> : <Mail aria-hidden className="size-5" />}
         Email me a code
       </button>
@@ -382,9 +399,9 @@ function CodeStep({
         <ArrowLeft aria-hidden className="size-4" />
         {changeLabel}
       </button>
-      <h2 className="font-display text-2xl text-forest-950">{heading}</h2>
-      <p className="mt-1.5 text-sm leading-relaxed text-ink-soft">{sentTo}</p>
-      <label htmlFor="signin-code" className={cn("mb-1.5 mt-5 block text-sm font-medium text-forest-950", compact && "max-lg:mt-3")}>
+      <h2 className="font-display text-lg text-forest-950">{heading}</h2>
+      <p className="mt-1 text-[13px] leading-relaxed text-ink-soft">{sentTo}</p>
+      <label htmlFor="signin-code" className={cn("mb-1.5 mt-4 block text-[13px] font-medium text-forest-950", compact && "max-lg:mt-3")}>
         Verification code
       </label>
       <div className="relative">
@@ -400,7 +417,7 @@ function CodeStep({
           disabled={otp.busy}
           aria-invalid={!!otp.error || undefined}
           aria-describedby={otp.error ? "signin-code-error" : undefined}
-          className={cn(input, "h-14 text-center font-display text-2xl tracking-[0.6em] tabular-nums")}
+          className={cn(input, "h-12 text-center font-display text-xl tracking-[0.6em] tabular-nums lg:text-xl")}
           autoFocus
         />
         {otp.busy && (
@@ -447,10 +464,10 @@ function Alert({ children, id }: { children: ReactNode; id?: string }) {
 export function SignInSkeleton({ plain = false }: { plain?: boolean } = {}) {
   return (
     <div aria-busy="true" aria-label="Loading sign-in options" className={plain ? undefined : CARD}>
-      <div className="h-12 animate-pulse rounded-full bg-cream motion-reduce:animate-none" />
+      <div className="h-11 animate-pulse rounded-full bg-cream motion-reduce:animate-none" />
       <div className="mt-8 h-6 w-2/3 animate-pulse rounded bg-cream motion-reduce:animate-none" />
-      <div className="mt-6 h-12 animate-pulse rounded-xl bg-cream motion-reduce:animate-none" />
-      <div className="mt-5 h-12 animate-pulse rounded-full bg-cream motion-reduce:animate-none" />
+      <div className="mt-6 h-11 animate-pulse rounded-xl bg-cream motion-reduce:animate-none" />
+      <div className="mt-5 h-11 animate-pulse rounded-full bg-cream motion-reduce:animate-none" />
     </div>
   );
 }

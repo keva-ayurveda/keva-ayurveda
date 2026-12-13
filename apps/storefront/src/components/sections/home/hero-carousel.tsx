@@ -14,13 +14,33 @@ export function HeroCarousel() {
   const [paused, setPaused] = useState(false);
   const n = heroSlides.length;
 
-  const go = useCallback((to: number) => setI((to + n) % n), [n]);
+  // Only the slide on show and the one after it have their photo mounted, so the first screen's download is not
+  // shared with four more photos. A slide keeps its photo once mounted, so going back never reloads.
+  const [withPhoto, setWithPhoto] = useState<number[]>([0]);
+  const go = useCallback(
+    (to: number) => {
+      const idx = ((to % n) + n) % n;
+      setI(idx);
+      setWithPhoto((m) => {
+        const add = [idx, (idx + 1) % n].filter((x) => !m.includes(x));
+        return add.length ? [...m, ...add] : m;
+      });
+    },
+    [n],
+  );
 
+  // the second slide's photo loads a moment after the first screen has painted, ready for the first turn
+  useEffect(() => {
+    const t = setTimeout(() => setWithPhoto((m) => (m.includes(1 % n) ? m : [...m, 1 % n])), 1500);
+    return () => clearTimeout(t);
+  }, [n]);
+
+  // auto-advance: one timer per slide, so choosing a slide by hand restarts the wait
   useEffect(() => {
     if (paused || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const t = setInterval(() => setI((v) => (v + 1) % n), INTERVAL);
-    return () => clearInterval(t);
-  }, [paused, n]);
+    const t = setTimeout(() => go(i + 1), INTERVAL);
+    return () => clearTimeout(t);
+  }, [i, paused, go]);
 
   return (
     <div
@@ -36,6 +56,7 @@ export function HeroCarousel() {
       {heroSlides.map((s, idx) => {
         const active = idx === i;
         const external = s.href === "appointment";
+        const photo = withPhoto.includes(idx);
         return (
           <div
             key={s.title}
@@ -48,7 +69,7 @@ export function HeroCarousel() {
             {/* blurred copy of the same photo (same URL, so no extra download) behind the copy. It is a plain CSS filter, not a
                 backdrop-filter, so the translucent navbar above it has nothing live to re-blur and does not flicker. */}
             <div aria-hidden className="absolute inset-x-0 top-0 aspect-[1832/859] overflow-hidden lg:bottom-6 lg:top-16 lg:aspect-auto">
-              <Image src={s.image} alt="" fill priority={idx === 0} sizes="100vw" className="scale-110 object-cover blur-2xl" />
+              {photo && <Image src={s.image} alt="" fill loading={idx === 0 ? "eager" : "lazy"} sizes="100vw" className="scale-110 object-cover blur-2xl" />}
             </div>
 
             {/* the sharp photo always keeps its natural 1832:859 ratio, so it is never cropped. On lg+ it starts below the 4rem
@@ -56,29 +77,32 @@ export function HeroCarousel() {
                 the 1.5rem strip under the photo, which the stats bar overlaps); when capped it sits on the right. On lg+ the bottom 12% of the photo (floor / table edge) is trimmed to keep the banner
                 shorter; the top is never cut, and the GIC trophy base ends at ~87% so it stays in view. Its left side fades into the blurred copy, so the
                 headline sits on blurred photo, and the subjects on the right stay sharp. */}
-            <div className="load-zoom absolute inset-x-0 top-0 aspect-[1832/859] [mask-image:linear-gradient(to_right,transparent_8%,#000_48%)] lg:left-auto lg:right-0 lg:top-16 lg:aspect-auto lg:h-[calc(var(--hero-h)*0.88)] lg:w-[calc(var(--hero-h)*1832/859)] lg:[mask-image:linear-gradient(to_right,transparent_10%,#000_40%)]">
-              <Image
-                src={s.image}
-                alt={s.alt}
-                fill
-                priority={idx === 0}
-                sizes="100vw"
-                className="object-cover lg:object-top"
-              />
+            <div className="load-settle absolute inset-x-0 top-0 aspect-[1832/859] [mask-image:linear-gradient(to_right,transparent_8%,#000_48%)] lg:left-auto lg:right-0 lg:top-16 lg:aspect-auto lg:h-[calc(var(--hero-h)*0.88)] lg:w-[calc(var(--hero-h)*1832/859)] lg:[mask-image:linear-gradient(to_right,transparent_10%,#000_40%)]">
+              {photo && (
+                <Image
+                  src={s.image}
+                  alt={s.alt}
+                  fill
+                  priority={idx === 0}
+                  fetchPriority={idx === 0 ? "high" : "auto"}
+                  sizes="100vw"
+                  className="object-cover lg:object-top"
+                />
+              )}
             </div>
 
             <div className={cn("relative mx-auto flex h-full w-full max-w-7xl flex-col justify-center px-4 pb-5 pt-0 transition-opacity sm:pb-10 lg:justify-center lg:pt-16 sm:px-6 lg:px-10 lg:pb-24", active ? "opacity-100 delay-500 duration-500" : "opacity-0 duration-300")}>
-              <p className="load-rise load-d2 mb-1.5 inline-flex w-fit items-center gap-1.5 rounded-full border border-forest-900/15 bg-white/60 px-2 py-0.5 text-[7px] font-semibold uppercase tracking-[0.14em] sm:mb-4 sm:gap-2 sm:px-3.5 sm:py-1.5 sm:text-[11px] sm:tracking-[0.2em] text-forest-900 backdrop-blur-md">
+              <p className="load-lift mb-1.5 inline-flex w-fit items-center gap-1.5 rounded-full border border-forest-900/15 bg-white/60 px-2 py-0.5 text-[7px] font-semibold uppercase tracking-[0.14em] sm:mb-4 sm:gap-2 sm:px-3.5 sm:py-1.5 sm:text-[11px] sm:tracking-[0.2em] text-forest-900 backdrop-blur-md">
                 <span aria-hidden className="size-1.5 rounded-full bg-gold-500" />
                 {s.kicker}
               </p>
               {/* one <h1> per page: only the visible slide is the heading */}
               {active ? (
-                <h1 className="load-rise load-d3 max-w-[46%] text-balance font-display text-[0.8rem] font-semibold leading-[1.15] tracking-tight text-forest-950 sm:max-w-[46%] sm:text-3xl lg:max-w-[24rem] lg:text-[2.7rem]">{s.title}</h1>
+                <h1 className="load-lift load-d1 max-w-[46%] text-balance font-display text-[0.8rem] font-semibold leading-[1.15] tracking-tight text-forest-950 sm:max-w-[46%] sm:text-3xl lg:max-w-[24rem] lg:text-[2.7rem]">{s.title}</h1>
               ) : (
                 <p className="max-w-[46%] text-balance font-display text-[0.8rem] font-semibold leading-[1.15] tracking-tight text-forest-950 sm:max-w-[46%] sm:text-3xl lg:max-w-[24rem] lg:text-[2.7rem]">{s.title}</p>
               )}
-              <div className="load-rise load-d4 mt-2 sm:mt-5">
+              <div className="load-rise load-d2 mt-2 sm:mt-5">
                 {external ? (
                   <a
                     href={ctaHref}

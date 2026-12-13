@@ -22,7 +22,7 @@ export function ChatLauncher() {
         <b className="block text-sm">{chatbot.launcher.title}</b>
         {chatbot.launcher.text}
       </span>
-      {/* the booking assistant (a friendly robot), with a calendar badge: this is where visits get booked */}
+      {/* the booking assistant (a friendly woman with a headset), with a calendar badge: this is where visits get booked */}
       <span className="relative size-12 shrink-0">
         <AssistantAvatar className="size-12 ring-2 ring-white" />
         <span

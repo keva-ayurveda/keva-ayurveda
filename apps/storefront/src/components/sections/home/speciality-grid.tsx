@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight, ChevronDown } from "lucide-react";
@@ -13,10 +14,21 @@ const FIRST = 6;
 
 /**
  * The speciality cards. On phones only the first six cards show, with a "Show more" button that reveals the
- * rest. From `sm` up everything is always shown.
+ * rest and then turns into "Show less". From `sm` up everything is always shown.
  */
 export function SpecialityGrid() {
   const [all, setAll] = useState(false);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+
+  // Collapsing removes six cards above the button; keep the button where it was on screen so the page
+  // doesn't jump the reader far past the section.
+  const toggle = () => {
+    const before = toggleRef.current?.getBoundingClientRect().top ?? 0;
+    flushSync(() => setAll((v) => !v));
+    if (!all) return;
+    const after = toggleRef.current?.getBoundingClientRect().top ?? 0;
+    window.scrollBy({ top: after - before, behavior: "instant" });
+  };
   return (
     <>
       <Stagger as="ul" gap={0.05} className="mt-6 grid grid-cols-2 gap-3 sm:mt-12 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
@@ -24,7 +36,7 @@ export function SpecialityGrid() {
           <StaggerItem as="li" key={s.href} y={20} className={cn(i >= FIRST && !all && "max-sm:hidden")}>
             <Link
               href={s.href}
-              className="group relative isolate block aspect-[4/3] cursor-pointer overflow-hidden rounded-2xl bg-forest-900 shadow-soft transition-[translate,box-shadow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 hover:shadow-lift focus-visible:-translate-y-1 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest-900 lg:aspect-[16/9]"
+              className="group relative isolate block aspect-[4/3] cursor-pointer overflow-hidden rounded-md bg-forest-900 shadow-soft transition-[translate,box-shadow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 hover:shadow-lift focus-visible:-translate-y-1 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest-900 lg:aspect-[16/9]"
             >
               {/* the photos keep their subject in the upper half, so the picture is anchored to the top and the title sits over the empty tabletop */}
               <Image
@@ -46,20 +58,19 @@ export function SpecialityGrid() {
         ))}
       </Stagger>
 
-      {/* phones only: reveals the remaining cards */}
-      {!all && (
-        <div className="mt-4 text-center sm:hidden">
-          <button
-            type="button"
-            onClick={() => setAll(true)}
-            aria-expanded={false}
-            className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-forest-900/25 bg-white/60 px-6 text-sm font-medium text-forest-900 transition-colors hover:bg-sage"
-          >
-            Show more
-            <ChevronDown aria-hidden className="size-4" />
-          </button>
-        </div>
-      )}
+      {/* phones only: reveals the remaining cards, then hides them again */}
+      <div className="mt-4 text-center sm:hidden">
+        <button
+          ref={toggleRef}
+          type="button"
+          onClick={toggle}
+          aria-expanded={all}
+          className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-forest-900/25 bg-white/60 px-6 text-sm font-medium text-forest-900 transition-colors hover:bg-sage"
+        >
+          {all ? "Show less" : "Show more"}
+          <ChevronDown aria-hidden className={cn("size-4 transition-transform duration-300 motion-reduce:transition-none", all && "rotate-180")} />
+        </button>
+      </div>
     </>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { DeferredBackdrop } from "@/components/ui/deferred-backdrop";
 import { useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "motion/react";
 import { Baby, ChefHat, ChevronLeft, ChevronRight, HandHeart, Home, Pill, Stethoscope, type LucideIcon } from "lucide-react";
@@ -43,12 +44,9 @@ export function Essentials() {
 
   return (
     <section aria-labelledby="essentials-title" className="relative isolate overflow-clip py-12 sm:py-16 lg:py-24">
-      {/* pinned photo (parallax): the page scrolls over it on desktop; plain background on touch / reduced motion */}
-      <div
-        aria-hidden
-        className="absolute inset-0 -z-20 bg-cover bg-center motion-reduce:bg-scroll lg:bg-fixed"
-        style={{ backgroundImage: "url('/images/end-to-end.webp')" }}
-      />
+      {/* pinned photo (parallax): the page scrolls over it on desktop; plain background on touch / reduced motion.
+          A light "wash" copy, requested only when the section nears the screen, so it never competes with the hero. */}
+      <DeferredBackdrop src="/images/wash/end-to-end.webp" className="absolute inset-0 -z-20 bg-cover bg-center motion-reduce:bg-scroll lg:bg-fixed" />
       <div aria-hidden className="absolute inset-0 -z-10 bg-ivory/80" />
       <Container>
         <Reveal>
