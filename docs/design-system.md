@@ -65,6 +65,8 @@ shadcn tokens (`--primary`, `--muted`, `--ring`…) are mapped onto this palette
 | Treatment listing page (jump list + one card per anchor) | `treatments/treatment-hub.tsx`, content in `content/treatments/` |
 | Treatment page, `/treatment/<id>` (photo banner with a dark panel over its lower edge, section bar, description, icon-card grids, side list of the other treatments) | `treatments/treatment-page.tsx`, shared pieces in `treatments/treatment-parts.tsx`; banner photo from `public/treatments/hero/<id>.webp` when present |
 | Information page moved from WordPress (banner, open sections, logo tiles, enquiry form) | `insurance/insurance-page.tsx`, content in `content/insurance.ts`, head tags via `lib/page-seo.ts` |
+| Disease page, `/diseases/<slug>` (banner with the booking form, numbers, then sections with a centred title and rule). Each list takes one of four layouts by its heading: symptoms and "why choose" as line-icon rows (3 across), therapies and medicines as icon + name + line (2 across), home remedies and lifestyle tips as centred icon cards, plain lists as two-column bullets; tables stay tables; related diseases as link cards | `diseases/disease-landing.tsx` (`layoutOf`), icons from `pickIcons` in `treatments/treatment-parts.tsx`, table from `ui/table.tsx` |
+| Disease list pages (`/diseases`, `/additional-specialities`): banner, intro, a card per disease with an anchor id | `diseases/disease-index.tsx` |
 | Blog card, body, closing band | `blog/post-card.tsx`, `blog/post-body.tsx`, `blog/consult-cta.tsx` |
 
 New primitives come from shadcn (`npx shadcn@latest add <name>`, style `base-nova`), then take the tokens above.

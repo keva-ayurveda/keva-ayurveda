@@ -1,37 +1,39 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { CampaignLanding } from "@/components/campaign/campaign-landing";
-import { campaigns, getCampaign } from "@/content/campaigns";
+import { DiseaseLanding } from "@/components/diseases/disease-landing";
+import { diseasePath } from "@/content/disease-links";
+import { diseases, getDisease } from "@/content/diseases";
+import { site } from "@/content/site";
 
 export function generateStaticParams() {
-  return campaigns.map((c) => ({ slug: c.slug }));
+  return diseases.map((c) => ({ slug: c.slug }));
 }
 
-/** Ad landing pages stay out of search results. */
+/** Indexable, with the page's own address as its canonical URL. */
 export async function generateMetadata({ params }: PageProps<"/diseases/[slug]">): Promise<Metadata> {
   const { slug } = await params;
-  const c = getCampaign(slug);
+  const c = getDisease(slug);
   if (!c) return {};
   return {
     title: c.condition,
     description: c.intro.slice(0, 160),
-    robots: { index: false, follow: false },
+    alternates: { canonical: `${site.url.replace(/\/+$/, "")}${diseasePath(c.slug)}` },
   };
 }
 
 /** The slug is read inside Suspense so the page shell can render at once (Next's instant-navigation rule). */
-async function CampaignContent({ params }: { params: Promise<{ slug: string }> }) {
+async function DiseaseContent({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const c = getCampaign(slug);
+  const c = getDisease(slug);
   if (!c) notFound();
-  return <CampaignLanding campaign={c} />;
+  return <DiseaseLanding disease={c} />;
 }
 
-export default function ConditionCampaignPage({ params }: PageProps<"/diseases/[slug]">) {
+export default function DiseasePageRoute({ params }: PageProps<"/diseases/[slug]">) {
   return (
     <Suspense fallback={null}>
-      <CampaignContent params={params} />
+      <DiseaseContent params={params} />
     </Suspense>
   );
 }

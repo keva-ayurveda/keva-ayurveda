@@ -128,12 +128,14 @@ const SPARE_ICONS: LucideIcon[] = [Leaf, Sprout, Flower2, Sun, Heart, Sparkles, 
 
 /**
  * One picture per card of a list, no picture twice. A card's title is the sharper clue, so its rules are
- * tried before those of its text.
+ * tried before those of its text. `extraRules` are a page type's own rules, tried before the shared ones.
  */
-export function pickIcons(cards: { title: string; text?: string }[]): LucideIcon[] {
+export function pickIcons(cards: { title: string; text?: string }[], extraRules: [RegExp, LucideIcon][] = []): LucideIcon[] {
   const used = new Set<LucideIcon>();
+  // A page's own rules (extraRules) come first: they name its subject more exactly than the shared ones.
+  const rules = [...extraRules, ...ICON_RULES];
   return cards.map(({ title, text }) => {
-    const matches = [title, text ?? ""].flatMap((words) => ICON_RULES.filter(([rule]) => rule.test(words)).map(([, icon]) => icon));
+    const matches = [title, text ?? ""].flatMap((words) => rules.filter(([rule]) => rule.test(words)).map(([, icon]) => icon));
     const icon = [...matches, ...SPARE_ICONS].find((candidate) => !used.has(candidate)) ?? Leaf;
     used.add(icon);
     return icon;
