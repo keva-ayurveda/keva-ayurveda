@@ -25,7 +25,7 @@ import { site } from "@/content/site";
  */
 
 export const BLOG_ENABLED = !!process.env.NEXT_PUBLIC_API_URL?.trim();
-export const BLOG_PER_PAGE = 12;
+export const BLOG_PER_PAGE = 9;
 
 /** Client reuse 5 min, background refresh after 10 min, dropped after a day without visits. */
 const BLOG_CACHE_LIFE = { stale: 300, revalidate: 600, expire: 86400 } as const;

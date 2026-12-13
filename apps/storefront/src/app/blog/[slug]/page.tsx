@@ -1,15 +1,18 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Clock } from "lucide-react";
 import { sanitizeArticleHtml } from "@store/storefront-kit";
 import { ConsultCta } from "@/components/blog/consult-cta";
 import { PostBody } from "@/components/blog/post-body";
 import { PostCard } from "@/components/blog/post-card";
+import { PostToc } from "@/components/blog/post-toc";
 import { Breadcrumbs } from "@/components/store/catalog/breadcrumbs";
 import { JsonLd } from "@/components/store/catalog/product-notes";
 import { Container } from "@/components/ui/container";
 import { blogParams, blogSeoSite, canOptimiseImage, formatBlogDate, getBlogPost } from "@/lib/blog";
+import { buildPostToc } from "@/lib/blog-toc";
 import { blogPostJsonLd, blogPostMetadata, readingMinutes, serializeJsonLd } from "@/lib/blog-seo";
 
 /*
@@ -40,61 +43,74 @@ export default async function BlogPostPage({ params }: PageProps<"/blog/[slug]">
   const { post, related } = detail;
   const date = formatBlogDate(post.publishedAt);
   const minutes = readingMinutes(post);
-  const body = sanitizeArticleHtml(post.body);
+  const { html: body, toc } = buildPostToc(sanitizeArticleHtml(post.body));
 
   return (
     <>
       <JsonLd data={serializeJsonLd(blogPostJsonLd(detail, blogSeoSite))} />
 
       <article>
-        <Container className="max-w-3xl pt-8 sm:pt-12">
+        {/* Banner: date, title and category on the left, the cover on the right (stacked on phones). */}
+        <div className="border-b border-forest-900/10 bg-sage-100/40">
+          <Container className="grid items-center gap-8 py-8 sm:py-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-12 lg:py-12">
+            <header>
+              <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[15px] text-ink-soft">
+                {date && <time dateTime={post.publishedAt}>{date}</time>}
+                <span className="inline-flex items-center gap-1.5">
+                  <Clock aria-hidden className="size-4 text-gold-700" strokeWidth={1.75} />
+                  {minutes} min read
+                </span>
+              </p>
+              <h1 className="mt-3 text-balance font-display text-3xl font-semibold leading-[1.15] text-forest-900 sm:text-4xl lg:text-[2.5rem]">
+                {post.title}
+              </h1>
+              {/* WordPress's catch-all category is not a label worth showing */}
+              {post.primaryCategory && post.primaryCategory.slug !== "uncategorized" && (
+                <Link
+                  href={`/category/${post.primaryCategory.slug}`}
+                  className="mt-5 inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-forest-900/40 bg-white/60 px-3.5 text-sm font-medium text-forest-900 transition-colors duration-200 hover:border-gold-700 hover:text-gold-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-500"
+                >
+                  {post.primaryCategory.name}
+                </Link>
+              )}
+            </header>
+
+            {post.coverImage && (
+              // A fixed 16:9 box reserves the space; the cover fills it edge to edge.
+              <div className="relative aspect-[16/9] overflow-hidden rounded-2xl bg-white/60 shadow-soft">
+                <Image
+                  src={post.coverImage}
+                  alt={post.coverAlt ?? ""}
+                  fill
+                  preload
+                  fetchPriority="high"
+                  sizes="(min-width: 1280px) 720px, (min-width: 1024px) 58vw, 100vw"
+                  unoptimized={!canOptimiseImage(post.coverImage)}
+                  className="object-cover"
+                />
+              </div>
+            )}
+          </Container>
+        </div>
+
+        <Container className="max-w-5xl pt-6 sm:pt-8">
           <Breadcrumbs
             // 44px tap targets for the two links, without changing the shared component
-            className="[&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center"
+            className="w-fit max-w-full rounded-xl border border-forest-900/15 bg-white/50 px-4 py-0.5 max-sm:pb-2.5 [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center [&_ol]:gap-y-0"
             items={[
               { name: "Home", href: "/" },
               { name: "Blog", href: "/blog" },
               { name: post.title, href: `/blog/${post.slug}` },
             ]}
           />
-          {/* No category label: WordPress shows none (Keva decision, 6 Dec; revisit in the blog redesign). */}
-          <header className="mt-6 sm:mt-8">
-            <h1 className="text-balance font-display text-3xl font-semibold leading-[1.12] text-forest-900 sm:text-4xl lg:text-5xl">
-              {post.title}
-            </h1>
-            <p className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[15px] text-ink-soft">
-              {date && (
-                <span>
-                  Published <time dateTime={post.publishedAt}>{date}</time>
-                </span>
-              )}
-              <span className="inline-flex items-center gap-1.5">
-                <Clock aria-hidden className="size-4" strokeWidth={1.75} />
-                {minutes} min read
-              </span>
-            </p>
-          </header>
+          {toc.length > 0 && (
+            <div className="mt-5">
+              <PostToc entries={toc} />
+            </div>
+          )}
         </Container>
 
-        {post.coverImage && (
-          <Container className="mt-8 max-w-4xl sm:mt-10">
-            {/* A fixed 16:9 box reserves the space; `contain` shows the whole cover (many carry text). */}
-            <div className="relative aspect-[16/9] overflow-hidden rounded-3xl bg-sage-100 shadow-soft">
-              <Image
-                src={post.coverImage}
-                alt={post.coverAlt ?? ""}
-                fill
-                preload
-                fetchPriority="high"
-                sizes="(min-width: 1024px) 816px, (min-width: 896px) 848px, 100vw"
-                unoptimized={!canOptimiseImage(post.coverImage)}
-                className="object-contain"
-              />
-            </div>
-          </Container>
-        )}
-
-        <Container className="max-w-3xl pb-16 pt-8 sm:pb-24 sm:pt-12">
+        <Container className="max-w-5xl pb-16 pt-6 sm:pb-24 sm:pt-8">
           <PostBody html={body} />
         </Container>
       </article>
