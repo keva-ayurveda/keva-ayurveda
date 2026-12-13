@@ -1,5 +1,5 @@
 import type { Clinic, NavGroup, NavLink } from "@/types";
-import { conditionCategories } from "@/content/home";
+import { diseaseLinks, diseasePath } from "@/content/disease-links";
 
 export const site = {
   name: "Keva Ayurveda",
@@ -47,11 +47,8 @@ export const specialityLinks: NavLink[] = [
   { label: "Piles Treatment", href: "/piles-ayurveda-treatment" },
 ];
 
-/** Same groups as the homepage "Ayurveda Can Treat" section. */
-const conditionLinks: NavLink[] = conditionCategories.map((c) => ({
-  label: c.label,
-  href: `/conditions/category/${c.id}`,
-}));
+/** Every disease that has its own page, A to Z (content/disease-links). */
+const conditionLinks: NavLink[] = diseaseLinks.map((d) => ({ label: d.label, href: diseasePath(d.slug) }));
 
 /** label -> the treatment's own page, /treatment/<id> (ids as in src/content/treatments). */
 const treatmentPages = (links: [label: string, id: string][]): NavLink[] =>
@@ -142,7 +139,7 @@ export const footerNav: { title: string; links: NavLink[] }[] = [
     title: "Specialities",
     links: [
       { label: "Specialities", href: "/best-ayurveda-hospital-in-india" },
-      { label: "Additional Specialties", href: "/additional-specialties" },
+      { label: "Additional Specialities", href: "/additional-specialities" },
       { label: "Ayurveda Beauty Treatments", href: "/ayurveda-facials-details" },
       { label: "Rejuvenative Treatments", href: "/rejuvenative-treatments-details" },
       { label: "Special Treatments", href: "/special-ayurveda-treatments" },

@@ -1,5 +1,7 @@
 import type { MetadataRoute } from "next";
 import { getBlogCategories, getBlogSlugs } from "@/lib/blog";
+import { diseaseLinks, diseasePath } from "@/content/disease-links";
+import { additionalSeo, diseasesSeo } from "@/content/diseases-index";
 import { insuranceSeo } from "@/content/insurance";
 import { getYogaEnabled, getYogaSlugs } from "@/lib/yoga";
 import { site } from "@/content/site";
@@ -25,6 +27,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       ...hub.items.map((t) => ({ url: `${base}${treatmentPath(t.id)}`, lastModified: hub.modifiedAt })),
     ]),
     { url: `${base}${insuranceSeo.path}`, lastModified: insuranceSeo.modifiedAt },
+    // The two disease lists and every disease's own page.
+    { url: `${base}${diseasesSeo.path}`, lastModified: diseasesSeo.modifiedAt },
+    { url: `${base}${additionalSeo.path}`, lastModified: additionalSeo.modifiedAt },
+    ...diseaseLinks.map((d) => ({ url: `${base}${diseasePath(d.slug)}` })),
     { url: `${base}/blog`, ...(newest ? { lastModified: newest } : {}) },
     ...categories.map((c) => ({ url: `${base}/category/${c.slug}`, lastModified: c.updatedAt })),
     ...posts.map((p) => ({ url: `${base}/blog/${p.slug}`, lastModified: p.updatedAt })),
