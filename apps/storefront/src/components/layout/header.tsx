@@ -14,6 +14,7 @@ import { STORE_ENABLED } from "@/lib/store";
 import { CartButton } from "@/components/store/cart/cart-button";
 import { AccountButton } from "@/components/store/account/account-button";
 import { CartDrawer } from "@/components/store/cart/cart-drawer";
+import { WhatsAppIcon } from "@/components/layout/whatsapp-fab";
 
 /** The online shop's nav entry. Only shown while the shop is switched on (see lib/store). */
 const shopNav: NavGroup = { label: "Shop", href: "/shop" };
@@ -331,6 +332,20 @@ export function Header({ yogaEnabled = false }: { yogaEnabled?: boolean }) {
           {/* below desktop width these live in the bottom tab bar (components/layout/mobile-tab-bar.tsx) */}
           {STORE_ENABLED && <AccountButton className="max-lg:hidden" />}
           {STORE_ENABLED && <CartButton className="max-lg:hidden" />}
+          {/* Phones and tablets: WhatsApp sits here, left of the menu button; desktop has the floating button instead.
+              data-chat keeps the booking popup from catching the click (it opens for every other link to this URL). */}
+          <a
+            href={ctaHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-chat
+            data-analytics-placement="header-whatsapp"
+            aria-label="Chat with Keva Ayurveda on WhatsApp"
+            title="Chat on WhatsApp"
+            className="grid size-11 place-items-center rounded-full bg-[#25d366] text-white shadow-[0_6px_16px_-8px_rgb(13_31_23/0.5)] transition-transform duration-200 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest-950 active:scale-95 lg:hidden"
+          >
+            <WhatsAppIcon className="size-[1.375rem]" />
+          </a>
           <button
             type="button"
             aria-label={open ? "Close menu" : "Open menu"}
