@@ -7,29 +7,13 @@ import { VideoTestimonials } from "@/components/sections/home/video-testimonials
 import { Container } from "@/components/ui/container";
 import { CtaLink } from "@/components/ui/cta-link";
 import { Reveal, Stagger, StaggerItem } from "@/components/ui/reveal";
+import { SPEC_ICON } from "@/components/speciality/speciality-icons";
 import { CountUp } from "@/components/ui/count-up";
 import { doctors, specialities, trustStats } from "@/content/home";
 import { ctaHref, site, tel } from "@/content/site";
 import type { SpecialityPage } from "@/content/specialityPages";
 import { cn } from "@/lib/cn";
 import type { Doctor } from "@/types";
-
-const ic = (I: LucideIcon) => <I aria-hidden className="size-7" strokeWidth={1.5} />;
-/** One icon per speciality for the cards. */
-const SPEC_ICON: Record<string, React.ReactNode> = {
-  "weight-management": ic(Scale),
-  "spine-joint-care": ic(Bone),
-  "panchakarma-treatment": ic(Waves),
-  "skin-care": ic(Sparkles),
-  "insomnia-stress-management": ic(Moon),
-  "cholesterol-management": ic(HeartPulse),
-  "infertility-management": ic(Baby),
-  "hair-care": ic(Droplets),
-  "paralysis-management": ic(Brain),
-  "parkinson-management": ic(PersonStanding),
-  "women-care": ic(Flower2),
-  "piles-ayurveda-treatment": ic(Flame),
-};
 
 /** Which doctors treat each speciality (matched on the doctor's specialties and areas). */
 const DOCTOR_MATCH: Record<string, RegExp> = {
@@ -344,7 +328,8 @@ export function SpecialityPageView({ page: p }: { page: SpecialityPage }) {
       {/* banner: photo with the title on the left and the booking form on the right (desktop); the form sits below on phones */}
       <section className="relative isolate overflow-hidden bg-ivory lg:bg-forest-950">
         <div aria-hidden className="absolute inset-0 -z-20 overflow-hidden">
-          <Image src={p.image} alt="" fill priority sizes="100vw" className="object-cover object-[60%_50%]" />
+          {/* the photos keep their subject in the upper half, so the crop is anchored above the middle */}
+          <Image src={p.image} alt="" fill priority sizes="100vw" className="object-cover object-[60%_28%]" />
         </div>
         <span aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-b from-ivory/20 via-ivory/90 to-ivory lg:hidden" />
         <span aria-hidden className="absolute inset-0 -z-10 hidden bg-gradient-to-r from-forest-950/95 via-forest-950/75 via-50% to-forest-950/30 lg:block" />
@@ -368,9 +353,9 @@ export function SpecialityPageView({ page: p }: { page: SpecialityPage }) {
 
       <section className="relative z-10 bg-sage/25 py-10 sm:py-14 lg:-mt-20 lg:bg-transparent">
         <Container>
-          <dl className="grid grid-cols-2 overflow-hidden rounded-2xl border border-forest-900/10 bg-sage-100 shadow-soft sm:grid-cols-5 sm:rounded-3xl">
+          <dl className="grid grid-cols-2 overflow-hidden rounded-2xl border border-forest-900/10 bg-sage-100 shadow-soft sm:grid-cols-4 sm:rounded-3xl">
             {trustStats.map((s, i) => (
-              <div key={s.label} className={cn("border-forest-900/10 px-3 py-4 text-center sm:px-4 sm:py-6", i % 2 === 1 && "border-l", i >= 2 && "border-t", i === 4 && "col-span-2 sm:col-span-1", i > 0 ? "sm:border-l sm:border-t-0" : "sm:border-l-0")}>
+              <div key={s.label} className={cn("border-forest-900/10 px-3 py-4 text-center sm:px-4 sm:py-6", i % 2 === 1 && "border-l", i >= 2 && "border-t", i > 0 ? "sm:border-l sm:border-t-0" : "sm:border-l-0")}>
                 <dd className="font-sans text-2xl font-semibold leading-none tabular-nums text-forest-950 sm:text-3xl lg:text-[1.7rem] xl:text-3xl">
                   <CountUp value={s.value} suffix={s.suffix} duration={1400} />
                 </dd>

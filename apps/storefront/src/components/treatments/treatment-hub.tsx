@@ -5,6 +5,7 @@ import { JumpLinks } from "@/components/treatments/jump-links";
 import { Container } from "@/components/ui/container";
 import { CtaLink } from "@/components/ui/cta-link";
 import { ctaHref, site, tel } from "@/content/site";
+import { treatmentPath } from "@/content/treatments";
 import type { Treatment, TreatmentGroup, TreatmentHub } from "@/content/treatments/types";
 import { cn } from "@/lib/cn";
 
@@ -34,14 +35,18 @@ function Group({ group }: { group: TreatmentGroup }) {
       ))}
       {group.items && (
         <ul className={cn("space-y-3", group.heading && "mt-4")}>
-          {group.items.map((item) => (
-            <li key={item} className="flex gap-3 text-[15px] leading-relaxed text-forest-900/90 sm:text-base">
-              <span aria-hidden className="mt-1 grid size-5 shrink-0 place-items-center rounded-full bg-sage text-forest-950">
-                <Check className="size-3" strokeWidth={2.5} />
-              </span>
-              <span>{rich(item)}</span>
-            </li>
-          ))}
+          {group.items.map((item) => {
+            // a card with a title and a line (the treatment's own page shows both): here, the name and what it is, or just the line
+            const line = typeof item === "string" ? item : /benefit/i.test(group.heading) ? item.text : `${item.title} – ${item.text}`;
+            return (
+              <li key={line} className="flex gap-3 text-[15px] leading-relaxed text-forest-900/90 sm:text-base">
+                <span aria-hidden className="mt-1 grid size-5 shrink-0 place-items-center rounded-full bg-sage text-forest-950">
+                  <Check className="size-3" strokeWidth={2.5} />
+                </span>
+                <span>{rich(line)}</span>
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>
@@ -121,8 +126,17 @@ function TreatmentCard({ treatment: t }: { treatment: Treatment }) {
           </div>
         )}
 
+        <p className="mt-6">
+          <Link
+            href={treatmentPath(t.id)}
+            className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-gold-700 underline underline-offset-4 transition-colors duration-200 hover:text-forest-900"
+          >
+            More about {t.name} <ArrowRight aria-hidden className="size-4" />
+          </Link>
+        </p>
+
         {t.availableAt && (
-          <footer className="mt-8">
+          <footer className="mt-2">
             <p className="flex items-start gap-2 text-sm leading-relaxed text-ink-soft">
               <MapPin aria-hidden className="mt-0.5 size-4 shrink-0 text-gold-700" strokeWidth={1.75} />
               <span>
@@ -138,7 +152,7 @@ function TreatmentCard({ treatment: t }: { treatment: Treatment }) {
 
 /**
  * A treatment listing page: a photo banner with the title and intro, a jump list, then one card per treatment (each with the
- * anchor id the old site uses), a link to the sister page and the closing call to action.
+ * anchor id the old site uses, and a link to the treatment's own page at /treatment/<id>), a link to the sister page and the closing call to action.
  * Server-rendered, no client JavaScript. All copy comes from `hub`.
  */
 export function TreatmentHubView({ hub, sibling }: { hub: TreatmentHub; sibling?: Pick<TreatmentHub, "slug" | "title"> }) {

@@ -28,10 +28,22 @@ export const rejuvenativeTreatments: TreatmentHub = {
         {
           heading: "Benefits",
           items: [
-            "Relieves dryness, redness & burning sensation",
-            "Reduces computer/screen-related eye strain",
-            "Nourishes & refreshes tired eyes",
-            "Supports overall eye health"
+            {
+              title: "Soothes dry, red eyes",
+              text: "Relieves dryness, redness & burning sensation"
+            },
+            {
+              title: "Less screen strain",
+              text: "Reduces computer/screen-related eye strain"
+            },
+            {
+              title: "Refreshes tired eyes",
+              text: "Nourishes & refreshes tired eyes"
+            },
+            {
+              title: "Overall eye health",
+              text: "Supports overall eye health"
+            }
           ]
         },
         {
@@ -62,12 +74,30 @@ export const rejuvenativeTreatments: TreatmentHub = {
         {
           heading: "Benefits of Abhyangam & Swedana",
           items: [
-            "Improves **blood circulation** and oxygen supply",
-            "Reduces **muscle stiffness & joint pain**",
-            "Enhances **flexibility & mobility**",
-            "Supports **detoxification** by removing Ama (toxins)",
-            "Boosts **strength, stamina & immunity**",
-            "Relieves **stress, anxiety & fatigue**"
+            {
+              title: "Better circulation",
+              text: "Improves **blood circulation** and oxygen supply"
+            },
+            {
+              title: "Eases stiffness & pain",
+              text: "Reduces **muscle stiffness & joint pain**"
+            },
+            {
+              title: "Flexibility & mobility",
+              text: "Enhances **flexibility & mobility**"
+            },
+            {
+              title: "Detoxification",
+              text: "Supports **detoxification** by removing Ama (toxins)"
+            },
+            {
+              title: "Strength & immunity",
+              text: "Boosts **strength, stamina & immunity**"
+            },
+            {
+              title: "Stress relief",
+              text: "Relieves **stress, anxiety & fatigue**"
+            }
           ]
         },
         {
@@ -100,12 +130,30 @@ export const rejuvenativeTreatments: TreatmentHub = {
         {
           heading: "Benefits of Basti Therapy for Spine & Joint Health",
           items: [
-            "Relieves **back pain, neck pain & stiffness**",
-            "Reduces **joint inflammation** and swelling",
-            "Improves **mobility & flexibility**",
-            "Strengthens muscles, ligaments, and bones",
-            "Prevents degeneration of joints & spine",
-            "Detoxifies the body and balances Vata Dosha"
+            {
+              title: "Back & neck pain relief",
+              text: "Relieves **back pain, neck pain & stiffness**"
+            },
+            {
+              title: "Less joint inflammation",
+              text: "Reduces **joint inflammation** and swelling"
+            },
+            {
+              title: "Mobility & flexibility",
+              text: "Improves **mobility & flexibility**"
+            },
+            {
+              title: "Stronger muscles & bones",
+              text: "Strengthens muscles, ligaments, and bones"
+            },
+            {
+              title: "Protects joints & spine",
+              text: "Prevents degeneration of joints & spine"
+            },
+            {
+              title: "Detox & Vata balance",
+              text: "Detoxifies the body and balances Vata Dosha"
+            }
           ]
         },
         {
@@ -141,11 +189,26 @@ export const rejuvenativeTreatments: TreatmentHub = {
         {
           heading: "Benefits of Choorna Swedam",
           items: [
-            "Reduces **swelling, inflammation, and stiffness**",
-            "Improves **blood circulation & detoxification**",
-            "Strengthens **muscles, joints, and ligaments**",
-            "Promotes faster **healing & mobility restoration**",
-            "Balances **Vata and Kapha doshas**"
+            {
+              title: "Less swelling & stiffness",
+              text: "Reduces **swelling, inflammation, and stiffness**"
+            },
+            {
+              title: "Circulation & detox",
+              text: "Improves **blood circulation & detoxification**"
+            },
+            {
+              title: "Stronger joints",
+              text: "Strengthens **muscles, joints, and ligaments**"
+            },
+            {
+              title: "Faster healing",
+              text: "Promotes faster **healing & mobility restoration**"
+            },
+            {
+              title: "Vata & Kapha balance",
+              text: "Balances **Vata and Kapha doshas**"
+            }
           ]
         }
       ],
@@ -175,11 +238,26 @@ export const rejuvenativeTreatments: TreatmentHub = {
         {
           heading: "Benefits of Greeva Basti",
           items: [
-            "Relieves **neck pain, stiffness, and muscle spasms**",
-            "Improves **blood circulation** to the cervical spine",
-            "Reduces **inflammation and swelling**",
-            "Strengthens neck muscles and joints",
-            "Prevents recurrence of pain with regular sessions"
+            {
+              title: "Neck pain relief",
+              text: "Relieves **neck pain, stiffness, and muscle spasms**"
+            },
+            {
+              title: "Better circulation",
+              text: "Improves **blood circulation** to the cervical spine"
+            },
+            {
+              title: "Less inflammation",
+              text: "Reduces **inflammation and swelling**"
+            },
+            {
+              title: "Stronger neck",
+              text: "Strengthens neck muscles and joints"
+            },
+            {
+              title: "Prevents recurrence",
+              text: "Prevents recurrence of pain with regular sessions"
+            }
           ]
         }
       ],
@@ -209,11 +287,26 @@ export const rejuvenativeTreatments: TreatmentHub = {
         {
           heading: "Benefits of Janu Basti",
           items: [
-            "Provides long-lasting **pain relief**",
-            "Improves **joint flexibility and mobility**",
-            "Enhances **blood circulation** around the knee",
-            "Reduces **inflammation and swelling**",
-            "Strengthens knee joint and prevents further degeneration"
+            {
+              title: "Lasting pain relief",
+              text: "Provides long-lasting **pain relief**"
+            },
+            {
+              title: "Flexibility & mobility",
+              text: "Improves **joint flexibility and mobility**"
+            },
+            {
+              title: "Better circulation",
+              text: "Enhances **blood circulation** around the knee"
+            },
+            {
+              title: "Less inflammation",
+              text: "Reduces **inflammation and swelling**"
+            },
+            {
+              title: "Stronger knee joint",
+              text: "Strengthens knee joint and prevents further degeneration"
+            }
           ]
         }
       ],
@@ -246,11 +339,26 @@ export const rejuvenativeTreatments: TreatmentHub = {
         {
           heading: "Benefits of Kati Basti",
           items: [
-            "Provides **long-lasting relief** from back pain",
-            "Reduces **inflammation and stiffness** in the lower back",
-            "Improves **blood circulation** and nourishment to spinal tissues",
-            "Supports **spinal alignment and posture**",
-            "Strengthens back muscles and prevents recurrence"
+            {
+              title: "Lasting back pain relief",
+              text: "Provides **long-lasting relief** from back pain"
+            },
+            {
+              title: "Less stiffness",
+              text: "Reduces **inflammation and stiffness** in the lower back"
+            },
+            {
+              title: "Nourished spinal tissues",
+              text: "Improves **blood circulation** and nourishment to spinal tissues"
+            },
+            {
+              title: "Alignment & posture",
+              text: "Supports **spinal alignment and posture**"
+            },
+            {
+              title: "Stronger back muscles",
+              text: "Strengthens back muscles and prevents recurrence"
+            }
           ]
         }
       ],
@@ -270,11 +378,26 @@ export const rejuvenativeTreatments: TreatmentHub = {
         {
           heading: "Benefits of Ksheeradhara",
           items: [
-            "**Helps regulate blood pressure** naturally",
-            "Reduces **stress, anxiety, and tension headaches**",
-            "Promotes **deep relaxation** and mental clarity",
-            "Hydrates and rejuvenates the skin for a **healthy glow**",
-            "Supports **better sleep and emotional balance**"
+            {
+              title: "Blood pressure support",
+              text: "**Helps regulate blood pressure** naturally"
+            },
+            {
+              title: "Stress & headache relief",
+              text: "Reduces **stress, anxiety, and tension headaches**"
+            },
+            {
+              title: "Deep relaxation",
+              text: "Promotes **deep relaxation** and mental clarity"
+            },
+            {
+              title: "Healthy skin glow",
+              text: "Hydrates and rejuvenates the skin for a **healthy glow**"
+            },
+            {
+              title: "Sleep & emotional balance",
+              text: "Supports **better sleep and emotional balance**"
+            }
           ]
         },
         {
@@ -305,11 +428,26 @@ export const rejuvenativeTreatments: TreatmentHub = {
         {
           heading: "Benefits of Nasyam",
           items: [
-            "Relieves **sinus congestion** and improves breathing",
-            "Reduces **migraine, headaches, and facial pain**",
-            "Clears nasal passages and improves sense of smell",
-            "Prevents recurrence of **allergic rhinitis and sinus infections**",
-            "Enhances **mental clarity** and strengthens the nervous system"
+            {
+              title: "Clears sinus congestion",
+              text: "Relieves **sinus congestion** and improves breathing"
+            },
+            {
+              title: "Migraine & headache relief",
+              text: "Reduces **migraine, headaches, and facial pain**"
+            },
+            {
+              title: "Clear nasal passages",
+              text: "Clears nasal passages and improves sense of smell"
+            },
+            {
+              title: "Fewer recurrences",
+              text: "Prevents recurrence of **allergic rhinitis and sinus infections**"
+            },
+            {
+              title: "Mental clarity",
+              text: "Enhances **mental clarity** and strengthens the nervous system"
+            }
           ]
         },
         {
@@ -339,11 +477,26 @@ export const rejuvenativeTreatments: TreatmentHub = {
         {
           heading: "Benefits of Netra Tarpanam",
           items: [
-            "Relieves **eye strain and fatigue** caused by prolonged screen time",
-            "Improves **vision and clarity**",
-            "Soothes **dry, itchy, and irritated eyes**",
-            "Strengthens **optic nerves** and eye muscles",
-            "Helps prevent **cataract, glaucoma, and age-related eye issues**"
+            {
+              title: "Eases eye strain",
+              text: "Relieves **eye strain and fatigue** caused by prolonged screen time"
+            },
+            {
+              title: "Vision & clarity",
+              text: "Improves **vision and clarity**"
+            },
+            {
+              title: "Soothes dry eyes",
+              text: "Soothes **dry, itchy, and irritated eyes**"
+            },
+            {
+              title: "Stronger optic nerves",
+              text: "Strengthens **optic nerves** and eye muscles"
+            },
+            {
+              title: "Age-related eye care",
+              text: "Helps prevent **cataract, glaucoma, and age-related eye issues**"
+            }
           ]
         },
         {
@@ -374,12 +527,30 @@ export const rejuvenativeTreatments: TreatmentHub = {
         {
           heading: "Benefits of Njavarakizhi / Navaralepam",
           items: [
-            "Promotes **healthy weight gain** in a natural way",
-            "Strengthens **muscles, joints, and bones**",
-            "Improves **blood circulation** and tissue oxygenation",
-            "Prevents **degeneration of muscles and bones**",
-            "Boosts **immunity and energy levels**",
-            "Enhances **skin tone and texture**"
+            {
+              title: "Healthy weight gain",
+              text: "Promotes **healthy weight gain** in a natural way"
+            },
+            {
+              title: "Stronger muscles & bones",
+              text: "Strengthens **muscles, joints, and bones**"
+            },
+            {
+              title: "Better circulation",
+              text: "Improves **blood circulation** and tissue oxygenation"
+            },
+            {
+              title: "Prevents degeneration",
+              text: "Prevents **degeneration of muscles and bones**"
+            },
+            {
+              title: "Immunity & energy",
+              text: "Boosts **immunity and energy levels**"
+            },
+            {
+              title: "Skin tone & texture",
+              text: "Enhances **skin tone and texture**"
+            }
           ]
         },
         {
@@ -409,12 +580,30 @@ export const rejuvenativeTreatments: TreatmentHub = {
         {
           heading: "Benefits of Paadabhyangam",
           items: [
-            "Relieves **foot pain, heel pain, and soreness**",
-            "Improves **blood circulation** and energy flow",
-            "Calms the mind, reducing **stress and anxiety**",
-            "Enhances **sleep quality** and mental clarity",
-            "Improves **eye health and vision** through reflexology",
-            "Revitalizes tired feet after long hours of standing or walking"
+            {
+              title: "Foot & heel pain relief",
+              text: "Relieves **foot pain, heel pain, and soreness**"
+            },
+            {
+              title: "Circulation & energy",
+              text: "Improves **blood circulation** and energy flow"
+            },
+            {
+              title: "Calms the mind",
+              text: "Calms the mind, reducing **stress and anxiety**"
+            },
+            {
+              title: "Better sleep",
+              text: "Enhances **sleep quality** and mental clarity"
+            },
+            {
+              title: "Eye health",
+              text: "Improves **eye health and vision** through reflexology"
+            },
+            {
+              title: "Revives tired feet",
+              text: "Revitalizes tired feet after long hours of standing or walking"
+            }
           ]
         },
         {
@@ -444,12 +633,30 @@ export const rejuvenativeTreatments: TreatmentHub = {
         {
           heading: "Benefits of Patrapotala Swedam",
           items: [
-            "Relieves **joint pain, muscle stiffness, and swelling**",
-            "Reduces inflammation in **arthritis and spondylitis**",
-            "Improves flexibility and mobility of joints",
-            "Boosts blood circulation for faster healing",
-            "Relieves pain from **sports injuries and soft tissue damage**",
-            "Nourishes muscles and strengthens connective tissues"
+            {
+              title: "Joint pain relief",
+              text: "Relieves **joint pain, muscle stiffness, and swelling**"
+            },
+            {
+              title: "Less inflammation",
+              text: "Reduces inflammation in **arthritis and spondylitis**"
+            },
+            {
+              title: "Flexibility & mobility",
+              text: "Improves flexibility and mobility of joints"
+            },
+            {
+              title: "Faster healing",
+              text: "Boosts blood circulation for faster healing"
+            },
+            {
+              title: "Sports injury relief",
+              text: "Relieves pain from **sports injuries and soft tissue damage**"
+            },
+            {
+              title: "Stronger tissues",
+              text: "Nourishes muscles and strengthens connective tissues"
+            }
           ]
         },
         {
@@ -479,11 +686,26 @@ export const rejuvenativeTreatments: TreatmentHub = {
         {
           heading: "Benefits of Pichu Therapy",
           items: [
-            "Relieves **back pain, neck pain, and joint stiffness**",
-            "Reduces inflammation in **osteoarthritis and spondylitis**",
-            "Promotes healing of **injuries and soft tissue damage**",
-            "Nourishes and strengthens muscles and joints",
-            "Improves mobility and flexibility"
+            {
+              title: "Back & neck pain relief",
+              text: "Relieves **back pain, neck pain, and joint stiffness**"
+            },
+            {
+              title: "Less inflammation",
+              text: "Reduces inflammation in **osteoarthritis and spondylitis**"
+            },
+            {
+              title: "Injury healing",
+              text: "Promotes healing of **injuries and soft tissue damage**"
+            },
+            {
+              title: "Stronger muscles & joints",
+              text: "Nourishes and strengthens muscles and joints"
+            },
+            {
+              title: "Mobility & flexibility",
+              text: "Improves mobility and flexibility"
+            }
           ]
         },
         {
@@ -513,12 +735,30 @@ export const rejuvenativeTreatments: TreatmentHub = {
         {
           heading: "Benefits of Pizhichil Therapy",
           items: [
-            "Relieves **joint pain, stiffness, and inflammation**",
-            "Supports recovery in **paralysis and neurological disorders**",
-            "Improves flexibility and mobility in **arthritis & rheumatic diseases**",
-            "Calms the mind, reducing **anxiety, depression & insomnia**",
-            "Detoxifies and rejuvenates the entire body",
-            "Enhances skin health and complexion"
+            {
+              title: "Joint pain relief",
+              text: "Relieves **joint pain, stiffness, and inflammation**"
+            },
+            {
+              title: "Neurological recovery",
+              text: "Supports recovery in **paralysis and neurological disorders**"
+            },
+            {
+              title: "Flexibility & mobility",
+              text: "Improves flexibility and mobility in **arthritis & rheumatic diseases**"
+            },
+            {
+              title: "Calms the mind",
+              text: "Calms the mind, reducing **anxiety, depression & insomnia**"
+            },
+            {
+              title: "Detox & rejuvenation",
+              text: "Detoxifies and rejuvenates the entire body"
+            },
+            {
+              title: "Skin health",
+              text: "Enhances skin health and complexion"
+            }
           ]
         },
         {
@@ -548,13 +788,34 @@ export const rejuvenativeTreatments: TreatmentHub = {
         {
           heading: "Benefits of Shiro Abhyangam",
           items: [
-            "Relieves **stress, anxiety, and depression**",
-            "Enhances **memory, focus, and mental clarity**",
-            "Improves **sleep quality**",
-            "Strengthens hair roots & prevents hair fall",
-            "Improves **vision & hearing**",
-            "Clears **sinus and nasal blockages**",
-            "Promotes overall relaxation and rejuvenation"
+            {
+              title: "Stress relief",
+              text: "Relieves **stress, anxiety, and depression**"
+            },
+            {
+              title: "Memory & focus",
+              text: "Enhances **memory, focus, and mental clarity**"
+            },
+            {
+              title: "Better sleep",
+              text: "Improves **sleep quality**"
+            },
+            {
+              title: "Stronger hair roots",
+              text: "Strengthens hair roots & prevents hair fall"
+            },
+            {
+              title: "Vision & hearing",
+              text: "Improves **vision & hearing**"
+            },
+            {
+              title: "Clears sinus blockage",
+              text: "Clears **sinus and nasal blockages**"
+            },
+            {
+              title: "Relaxation",
+              text: "Promotes overall relaxation and rejuvenation"
+            }
           ]
         },
         {
@@ -585,12 +846,30 @@ export const rejuvenativeTreatments: TreatmentHub = {
         {
           heading: "Benefits of Shirolepam",
           items: [
-            "Promotes **deep, restful sleep**",
-            "Reduces **anxiety, stress, and restlessness**",
-            "Relieves **headaches and migraines**",
-            "Improves **memory, focus, and mental clarity**",
-            "Nourishes the scalp & strengthens hair roots",
-            "Cools and relaxes the mind"
+            {
+              title: "Restful sleep",
+              text: "Promotes **deep, restful sleep**"
+            },
+            {
+              title: "Less anxiety & stress",
+              text: "Reduces **anxiety, stress, and restlessness**"
+            },
+            {
+              title: "Headache relief",
+              text: "Relieves **headaches and migraines**"
+            },
+            {
+              title: "Memory & focus",
+              text: "Improves **memory, focus, and mental clarity**"
+            },
+            {
+              title: "Scalp & hair care",
+              text: "Nourishes the scalp & strengthens hair roots"
+            },
+            {
+              title: "Cools the mind",
+              text: "Cools and relaxes the mind"
+            }
           ]
         },
         {
@@ -620,12 +899,30 @@ export const rejuvenativeTreatments: TreatmentHub = {
         {
           heading: "Benefits of Shirodhara",
           items: [
-            "Reduces **stress, anxiety, and mental fatigue**",
-            "Promotes **deep, restorative sleep**",
-            "Helps manage **hypertension and migraine headaches**",
-            "Supports recovery from **neurological conditions**",
-            "Improves **focus, concentration, and memory**",
-            "Encourages emotional stability and inner peace"
+            {
+              title: "Stress relief",
+              text: "Reduces **stress, anxiety, and mental fatigue**"
+            },
+            {
+              title: "Restorative sleep",
+              text: "Promotes **deep, restorative sleep**"
+            },
+            {
+              title: "Hypertension & migraine",
+              text: "Helps manage **hypertension and migraine headaches**"
+            },
+            {
+              title: "Neurological support",
+              text: "Supports recovery from **neurological conditions**"
+            },
+            {
+              title: "Focus & memory",
+              text: "Improves **focus, concentration, and memory**"
+            },
+            {
+              title: "Emotional stability",
+              text: "Encourages emotional stability and inner peace"
+            }
           ]
         },
         {
@@ -656,12 +953,30 @@ export const rejuvenativeTreatments: TreatmentHub = {
         {
           heading: "Benefits of Takradhara",
           items: [
-            "Supports **blood sugar regulation** in diabetes care",
-            "Promotes **deep relaxation** and mental calmness",
-            "Improves **sleep quality** and relieves insomnia",
-            "Reduces **stress, anxiety, and mental fatigue**",
-            "Prevents and manages **skin diseases** like psoriasis and eczema",
-            "Balances excess body heat (Pitta dosha)"
+            {
+              title: "Blood sugar support",
+              text: "Supports **blood sugar regulation** in diabetes care"
+            },
+            {
+              title: "Deep relaxation",
+              text: "Promotes **deep relaxation** and mental calmness"
+            },
+            {
+              title: "Better sleep",
+              text: "Improves **sleep quality** and relieves insomnia"
+            },
+            {
+              title: "Stress relief",
+              text: "Reduces **stress, anxiety, and mental fatigue**"
+            },
+            {
+              title: "Skin disease care",
+              text: "Prevents and manages **skin diseases** like psoriasis and eczema"
+            },
+            {
+              title: "Pitta balance",
+              text: "Balances excess body heat (Pitta dosha)"
+            }
           ]
         },
         {
@@ -691,11 +1006,26 @@ export const rejuvenativeTreatments: TreatmentHub = {
         {
           heading: "Benefits of Thalapothichil",
           items: [
-            "Relieves **insomnia** and improves sleep quality",
-            "Reduces **stress, anxiety, and depression**",
-            "Helps manage **hypertension and psychosomatic disorders**",
-            "Nourishes the scalp and strengthens hair roots",
-            "Calms the nervous system and promotes mental clarity"
+            {
+              title: "Better sleep",
+              text: "Relieves **insomnia** and improves sleep quality"
+            },
+            {
+              title: "Stress relief",
+              text: "Reduces **stress, anxiety, and depression**"
+            },
+            {
+              title: "Hypertension support",
+              text: "Helps manage **hypertension and psychosomatic disorders**"
+            },
+            {
+              title: "Scalp & hair care",
+              text: "Nourishes the scalp and strengthens hair roots"
+            },
+            {
+              title: "Calm nervous system",
+              text: "Calms the nervous system and promotes mental clarity"
+            }
           ]
         },
         {
@@ -726,13 +1056,34 @@ export const rejuvenativeTreatments: TreatmentHub = {
         {
           heading: "Benefits of Udwartana",
           items: [
-            "Helps in **weight loss and inch loss**",
-            "Reduces **cellulite and excess body fat**",
-            "Lowers **blood cholesterol** naturally",
-            "Improves skin tone and texture",
-            "Boosts metabolism and circulation",
-            "Enhances joint flexibility and muscle tone",
-            "Detoxifies and refreshes the body"
+            {
+              title: "Weight & inch loss",
+              text: "Helps in **weight loss and inch loss**"
+            },
+            {
+              title: "Less cellulite",
+              text: "Reduces **cellulite and excess body fat**"
+            },
+            {
+              title: "Lower cholesterol",
+              text: "Lowers **blood cholesterol** naturally"
+            },
+            {
+              title: "Skin tone & texture",
+              text: "Improves skin tone and texture"
+            },
+            {
+              title: "Metabolism & circulation",
+              text: "Boosts metabolism and circulation"
+            },
+            {
+              title: "Flexibility & muscle tone",
+              text: "Enhances joint flexibility and muscle tone"
+            },
+            {
+              title: "Detox & refresh",
+              text: "Detoxifies and refreshes the body"
+            }
           ]
         },
         {

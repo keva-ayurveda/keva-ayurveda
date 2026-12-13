@@ -31,12 +31,30 @@ export const specialTreatments: TreatmentHub = {
         {
           heading: "Features of Treatment",
           items: [
-            "Abhyangam (Full body massage)",
-            "Udvarthanam (Scrubbing)",
-            "Swedam (Herbal steam bath)",
-            "Lepam (Herbal body pack)",
-            "Mukha lepanam(Ayurvedic facial)",
-            "Snanam(Rose milk bath)"
+            {
+              title: "Abhyangam",
+              text: "Full body massage"
+            },
+            {
+              title: "Udvarthanam",
+              text: "Scrubbing"
+            },
+            {
+              title: "Swedam",
+              text: "Herbal steam bath"
+            },
+            {
+              title: "Lepam",
+              text: "Herbal body pack"
+            },
+            {
+              title: "Mukha lepanam",
+              text: "Ayurvedic facial"
+            },
+            {
+              title: "Snanam",
+              text: "Rose milk bath"
+            }
           ]
         }
       ]
@@ -55,9 +73,18 @@ export const specialTreatments: TreatmentHub = {
         {
           heading: "Features of Treatment",
           items: [
-            "Abhyangam (full body massage)",
-            "Shirodhara (Incessant stream of luke warm oil on the forehead)",
-            "Swedam (Herbal steam bath)"
+            {
+              title: "Abhyangam",
+              text: "Full body massage"
+            },
+            {
+              title: "Shirodhara",
+              text: "Incessant stream of luke warm oil on the forehead"
+            },
+            {
+              title: "Swedam",
+              text: "Herbal steam bath"
+            }
           ]
         }
       ]
@@ -76,9 +103,18 @@ export const specialTreatments: TreatmentHub = {
         {
           heading: "Features of Treatment",
           items: [
-            "Abhyangam ( Full Body Massage )",
-            "Choornakizhi ( Potali Massage )",
-            "Swedam ( Herbal Steam Bath )"
+            {
+              title: "Abhyangam",
+              text: "Full Body Massage"
+            },
+            {
+              title: "Choornakizhi",
+              text: "Potali Massage"
+            },
+            {
+              title: "Swedam",
+              text: "Herbal Steam Bath"
+            }
           ]
         }
       ]
@@ -120,13 +156,34 @@ export const specialTreatments: TreatmentHub = {
         {
           heading: "It consists of the following therapies",
           items: [
-            "Abhyangam – Ayurvedic De-stressing Body Massage",
-            "Shiro abhyangam – Relaxing Head Massage",
-            "Pada abhyangam – Foot Reflexology",
-            "Swedam - Herbal steam bath",
-            "Akshi sekam - Herbal eye wash",
-            "Churna kizhi – Hot Bag (Potli) Massage",
-            "Thalapodichil - head pack and wrap"
+            {
+              title: "Abhyangam",
+              text: "Ayurvedic De-stressing Body Massage"
+            },
+            {
+              title: "Shiro abhyangam",
+              text: "Relaxing Head Massage"
+            },
+            {
+              title: "Pada abhyangam",
+              text: "Foot Reflexology"
+            },
+            {
+              title: "Swedam",
+              text: "Herbal steam bath"
+            },
+            {
+              title: "Akshi sekam",
+              text: "Herbal eye wash"
+            },
+            {
+              title: "Churna kizhi",
+              text: "Hot Bag (Potli) Massage"
+            },
+            {
+              title: "Thalapodichil",
+              text: "Head pack and wrap"
+            }
           ]
         }
       ]
@@ -145,13 +202,34 @@ export const specialTreatments: TreatmentHub = {
         {
           heading: "",
           items: [
-            "Shiro abhyangam – Ayurvedic Head Massage",
-            "Abhyangam – Ayurvedic Body Massage",
-            "Pada abhyangam – Ayurvedic Foot Massage",
-            "Swedam - Herbal steam bath",
-            "Vaaluka swedam – Potli Massage with warm sand",
-            "Pichu- Application of warm oil soaked cloth on the affected area of pain",
-            "Basthi- Herbal medicated enema"
+            {
+              title: "Shiro abhyangam",
+              text: "Ayurvedic Head Massage"
+            },
+            {
+              title: "Abhyangam",
+              text: "Ayurvedic Body Massage"
+            },
+            {
+              title: "Pada abhyangam",
+              text: "Ayurvedic Foot Massage"
+            },
+            {
+              title: "Swedam",
+              text: "Herbal steam bath"
+            },
+            {
+              title: "Vaaluka swedam",
+              text: "Potli Massage with warm sand"
+            },
+            {
+              title: "Pichu",
+              text: "Application of warm oil soaked cloth on the affected area of pain"
+            },
+            {
+              title: "Basthi",
+              text: "Herbal medicated enema"
+            }
           ]
         }
       ]
@@ -170,13 +248,34 @@ export const specialTreatments: TreatmentHub = {
         {
           heading: "The treatment plan includes",
           items: [
-            "Abhyangam- Deep tissue Massage",
-            "Shiro abhyangam and Lepam – Relaxing Hair therapy",
-            "Pada abhyangam – Foot Reflexology",
-            "Swedam- Herbal steam bath",
-            "Mukhalepam – Special Navara Facial",
-            "Utgharshanam- Scrub with herbal medicines",
-            "Lepam - Full body pack and Wrap with Chandan and Chocolate."
+            {
+              title: "Abhyangam",
+              text: "Deep tissue Massage"
+            },
+            {
+              title: "Shiro abhyangam and Lepam",
+              text: "Relaxing Hair therapy"
+            },
+            {
+              title: "Pada abhyangam",
+              text: "Foot Reflexology"
+            },
+            {
+              title: "Swedam",
+              text: "Herbal steam bath"
+            },
+            {
+              title: "Mukhalepam",
+              text: "Special Navara Facial"
+            },
+            {
+              title: "Utgharshanam",
+              text: "Scrub with herbal medicines"
+            },
+            {
+              title: "Lepam",
+              text: "Full body pack and Wrap with Chandan and Chocolate"
+            }
           ]
         }
       ],
@@ -196,10 +295,22 @@ export const specialTreatments: TreatmentHub = {
         {
           heading: "It includes",
           items: [
-            "Shiro vasti- Retention of liquid herbal medications over the head",
-            "Abhyangam- Full body De-stressing massage",
-            "Swedam - Herbal steam bath",
-            "Thalapodichil- Head pack and wrap"
+            {
+              title: "Shiro vasti",
+              text: "Retention of liquid herbal medications over the head"
+            },
+            {
+              title: "Abhyangam",
+              text: "Full body De-stressing massage"
+            },
+            {
+              title: "Swedam",
+              text: "Herbal steam bath"
+            },
+            {
+              title: "Thalapodichil",
+              text: "Head pack and wrap"
+            }
           ]
         }
       ],
@@ -222,11 +333,23 @@ export const specialTreatments: TreatmentHub = {
         {
           heading: "The One day post delivery package includes the following treatments",
           items: [
-            "Abhyangam – Ayurvedic Hot Oil massage",
-            "Swedam - Herbal steam bath",
-            "Kashaya dhara -Continuous instillation of herbal decoctions on Full body",
+            {
+              title: "Abhyangam",
+              text: "Ayurvedic Hot Oil massage"
+            },
+            {
+              title: "Swedam",
+              text: "Herbal steam bath"
+            },
+            {
+              title: "Kashaya dhara",
+              text: "Continuous instillation of herbal decoctions on Full body"
+            },
             "Abdominal Lepa and veshtanam or wrap",
-            "Ruksha choorna pinda swedam- Dry potali massage"
+            {
+              title: "Ruksha choorna pinda swedam",
+              text: "Dry potali massage"
+            }
           ]
         }
       ],
@@ -246,10 +369,22 @@ export const specialTreatments: TreatmentHub = {
         {
           heading: "The Package includes",
           items: [
-            "Abhyangam- Special Full body pain relieving massage",
-            "Patra pinda swedam- Potali Massage with medicated ingredients and herbs",
-            "Swedam- herbal steam bath",
-            "Mukhalepam- Herbal Face cleansing"
+            {
+              title: "Abhyangam",
+              text: "Special Full body pain relieving massage"
+            },
+            {
+              title: "Patra pinda swedam",
+              text: "Potali Massage with medicated ingredients and herbs"
+            },
+            {
+              title: "Swedam",
+              text: "Herbal steam bath"
+            },
+            {
+              title: "Mukhalepam",
+              text: "Herbal Face cleansing"
+            }
           ]
         }
       ],

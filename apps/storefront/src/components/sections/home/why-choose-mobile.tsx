@@ -2,13 +2,13 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { Award, BadgeCheck, Headset, IndianRupee, Layers, ShieldCheck } from "lucide-react";
+import { Award, BadgeCheck, HeartHandshake, Layers, Leaf, ShieldCheck } from "lucide-react";
 import { CtaLink } from "@/components/ui/cta-link";
 import { cn } from "@/lib/cn";
 import { whyChoose } from "@/content/home";
 import { ctaHref } from "@/content/site";
 
-const ICONS = [Layers, IndianRupee, ShieldCheck, Headset, BadgeCheck, Award];
+const ICONS = [Leaf, ShieldCheck, Layers, BadgeCheck, HeartHandshake];
 const R = 18; // marker radius (px)
 const XS = [R, R + 8]; // markers wobble a little left / right so the line curves
 

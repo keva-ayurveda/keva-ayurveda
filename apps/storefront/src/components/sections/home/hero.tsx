@@ -1,12 +1,12 @@
-import { HeartHandshake, HeartPulse, Hospital, Leaf, Trophy } from "lucide-react";
+import { HeartHandshake, HeartPulse, Hospital, Smile } from "lucide-react";
 import { Container } from "@/components/ui/container";
 import { CountUp } from "@/components/ui/count-up";
 import { trustStats } from "@/content/home";
 import { BookSheet } from "./book-sheet";
 import { HeroCarousel } from "./hero-carousel";
 
-/** patients = care given, conditions = health, awards = trophy, branches = clinics, products = herbal remedies */
-const icons = { patients: HeartHandshake, conditions: HeartPulse, awards: Trophy, branches: Hospital, products: Leaf } as const;
+/** patients = care given, conditions = health, branches = clinics, satisfaction = happy patients */
+const icons = { patients: HeartHandshake, conditions: HeartPulse, branches: Hospital, satisfaction: Smile } as const;
 
 export function Hero() {
   return (
@@ -20,10 +20,10 @@ export function Hero() {
         <BookSheet />
       </Container>
       <Container className="load-rise load-d6 relative z-30 order-3 pb-4 pt-3 lg:absolute lg:inset-x-0 lg:bottom-0 lg:translate-y-[calc(50%-1.5rem)] lg:p-0 lg:px-10">
-        {/* phones and tablets: the lead figure (patients) large on the left, the other four as a tidy list on the right */}
+        {/* phones and tablets: the lead figure (patients) large on the left, the other three as a tidy list on the right */}
         <MobileStats />
-        {/* desktop: one row of five */}
-        <dl className="hidden overflow-hidden rounded-2xl bg-forest-950 text-ivory shadow-[0_24px_48px_-20px_rgb(13_31_23/0.6)] ring-1 ring-white/10 lg:grid lg:grid-cols-[1fr_1fr_1.2fr_0.85fr_0.95fr]">
+        {/* desktop: one row of four */}
+        <dl className="hidden overflow-hidden rounded-2xl bg-forest-950 text-ivory shadow-[0_24px_48px_-20px_rgb(13_31_23/0.6)] ring-1 ring-white/10 lg:grid lg:grid-cols-4">
           {trustStats.map((s, i) => {
             const Icon = icons[s.icon];
             return (
@@ -48,7 +48,7 @@ export function Hero() {
 
 /**
  * The trust figures below desktop width: one card, the patient count as the hero figure on the left and the
- * other four as label / number rows on the right. About two thirds the height of a grid of five tiles.
+ * other three as label / number rows on the right. About two thirds the height of a grid of four tiles.
  */
 function MobileStats() {
   const [lead, ...rest] = trustStats;

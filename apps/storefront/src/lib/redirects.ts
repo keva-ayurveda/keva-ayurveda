@@ -74,7 +74,11 @@ export function createRedirectResolver(pairs: RedirectEntry[]) {
 }
 
 /** Short or guessed addresses for pages that keep their WordPress URL. Hand-kept; redirects.json is generated. */
-const PAGE_ALIASES: RedirectEntry[] = [{ from: "/insurance", to: "/medical-insurance" }];
+const PAGE_ALIASES: RedirectEntry[] = [
+  { from: "/insurance", to: "/medical-insurance" },
+  // All treatments are listed at /treatment, each on its own page at /treatment/<id>.
+  { from: "/treatments", to: "/treatment" },
+];
 
 /**
  * Where an incoming path should be sent, or null to serve it as it is.

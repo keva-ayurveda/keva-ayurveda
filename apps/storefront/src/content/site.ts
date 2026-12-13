@@ -51,11 +51,11 @@ const conditionLinks: NavLink[] = conditionCategories.map((c) => ({
   href: `/conditions/category/${c.id}`,
 }));
 
-/** label -> anchor id on the listing page (the ids the WordPress pages use; src/content/treatments). */
-const anchors = (base: string, links: [label: string, id: string][]): NavLink[] =>
-  links.map(([label, id]) => ({ label, href: `${base}#${id}` }));
+/** label -> the treatment's own page, /treatment/<id> (ids as in src/content/treatments). */
+const treatmentPages = (links: [label: string, id: string][]): NavLink[] =>
+  links.map(([label, id]) => ({ label, href: `/treatment/${id}` }));
 
-const treatmentLinks: NavLink[] = anchors("/rejuvenative-treatments-details", [
+const treatmentLinks: NavLink[] = treatmentPages([
   ["Akshi Sekam", "akshi-sekam"],
   ["Abhyangam and Swedam", "abhyangam-swedam"],
   ["Basthi (Colon Therapy)", "basthi"],
@@ -79,7 +79,7 @@ const treatmentLinks: NavLink[] = anchors("/rejuvenative-treatments-details", [
   ["Udwartana (for weight loss)", "udwartana"],
 ]);
 
-const specialTreatmentLinks: NavLink[] = anchors("/special-ayurveda-treatments", [
+const specialTreatmentLinks: NavLink[] = treatmentPages([
   ["Tejomayi Therapy", "tejomayi-therapy"],
   ["Ayurvardhini Therapy", "ayurvardhini-therapy"],
   ["Sandhirujahara Therapy", "sandhirujahara-therapy"],
@@ -92,49 +92,29 @@ const specialTreatmentLinks: NavLink[] = anchors("/special-ayurveda-treatments",
   ["Geriatric care package", "geriatric-care-package"],
 ]);
 
-/** How many entries each menu column lists before its "Show more" link to the full page. */
-const MENU_ITEMS = 5;
-
 export const mainNav: NavGroup[] = [
   {
     label: "Ayurveda",
     href: "/ayurveda-treatments",
+    // Each section is a row; pointing at one opens its full list in a second panel.
+    flyout: true,
     groups: [
       {
         title: "Diseases",
-        items: conditionLinks.slice(0, MENU_ITEMS),
-        more: { label: "Show more", href: "/diseases" },
+        items: conditionLinks,
+        more: { label: "View all diseases", href: "/diseases" },
       },
-      {
-        title: "Ayurveda Treatments",
-        items: treatmentLinks.slice(0, MENU_ITEMS),
-        more: { label: "Show more", href: "/rejuvenative-treatments-details" },
-      },
-      {
-        title: "Special Treatments",
-        items: specialTreatmentLinks.slice(0, MENU_ITEMS),
-        more: { label: "Show more", href: "/special-ayurveda-treatments" },
-      },
+      // Every treatment, each on its own page. The list page (/treatment) is not linked from the menu.
+      { title: "Treatments", items: [...treatmentLinks, ...specialTreatmentLinks] },
       // The page is not built yet; the link is kept so the menu is ready for it.
-      { title: "Integrated Care", items: [{ label: "Integrated Care", href: "/integrated-care" }], stacked: true },
+      { title: "Integrated Care", items: [{ label: "Integrated Care", href: "/integrated-care" }] },
     ],
   },
   { label: "Insurance", href: "/medical-insurance" },
-  { label: "Blogs", href: "/blog" },
   { label: "Yoga", href: site.yoga, external: true },
-  {
-    label: "About Us",
-    href: "/about-us",
-    groups: [
-      {
-        items: [
-          { label: "About Keva Ayurveda", href: "/about-us" },
-          { label: "Contact Us", href: "/contact-us" },
-          { label: "FAQs", href: "/faqs" },
-        ],
-      },
-    ],
-  },
+  { label: "About Us", href: "/about-us" },
+  { label: "Our Panel", href: "/doctors" },
+  { label: "Blog", href: "/blog" },
 ];
 
 export const footerNav: { title: string; links: NavLink[] }[] = [
@@ -145,6 +125,8 @@ export const footerNav: { title: string; links: NavLink[] }[] = [
       { label: "Insurance", href: "/medical-insurance" },
       { label: "Franchise", href: "/best-franchisee-in-india" },
       { label: "About Us", href: "/about-us" },
+      { label: "Contact Us", href: "/contact-us" },
+      { label: "FAQs", href: "/faqs" },
       { label: "Testimonials", href: "/testimonials" },
       { label: "Blogs", href: "/blog" },
       { label: "Home Care", href: "/home-care-services" },

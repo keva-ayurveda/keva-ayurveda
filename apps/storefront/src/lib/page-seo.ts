@@ -13,6 +13,8 @@ export interface SeoPage {
   path: string;
   /** Page name, used as the last breadcrumb item. */
   title: string;
+  /** A page that sits between Home and this one in the breadcrumb. */
+  parent?: { name: string; path: string };
   /** The <title> exactly as on the live site. */
   seoTitle: string;
   /** Meta description; leave out when the live page has none. */
@@ -83,14 +85,16 @@ export function pageJsonLd(page: SeoPage, site: BlogSeoSite) {
       ? [{ "@type": "ImageObject", inLanguage: language, "@id": id.image, url: image, contentUrl: image, width: page.ogImage.width, height: page.ogImage.height }]
       : [];
 
-  // Home › page, as on WordPress: the last item carries no link.
+  // Home › (parent ›) page, as on WordPress: the last item carries no link.
+  const trail = [
+    { name: "Home", item: home },
+    ...(page.parent ? [{ name: page.parent.name, item: absolute(site, page.parent.path) }] : []),
+    { name: page.title },
+  ];
   const breadcrumb = {
     "@type": "BreadcrumbList",
     "@id": id.breadcrumb,
-    itemListElement: [
-      { "@type": "ListItem", position: 1, name: "Home", item: home },
-      { "@type": "ListItem", position: 2, name: page.title },
-    ],
+    itemListElement: trail.map((entry, i) => ({ "@type": "ListItem", position: i + 1, ...entry })),
   };
 
   const website = {

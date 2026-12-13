@@ -63,19 +63,17 @@ export const heroSlides: HeroSlide[] = [
 ];
 
 /**
- * Hero trust metrics — every figure is from Keva's own material:
- * - 1,00,000+ patients, 9+ branches, 12+ recognitions, 13 years: the "Excellence in Panchakarma" award graphic
- *   (public/awards/bestpanchakarnma.webp)
+ * Hero trust metrics (client's Dec 2026 revamp: products and awards removed, satisfaction added).
+ * - 1,00,000+ patients: the "Excellence in Panchakarma" award graphic (public/awards/bestpanchakarnma.webp)
  * - 48 conditions: the "Ayurveda Can Treat" list on kevaayurveda.com
- * - 5000+ products: supplied by the client (not stated on the original site)
+ * - 12+ branches and the 97% satisfaction score: supplied by the client (not stated on the original site)
  * NOTE: the site states no count of doctors, so none is shown.
  */
 export const trustStats = [
   { icon: "patients", value: 100000, suffix: "+", label: "Patients served" },
   { icon: "conditions", value: 48, suffix: "+", label: "Conditions treated" },
-  { icon: "awards", value: 12, suffix: "+", label: "Awards & recognitions" },
-  { icon: "branches", value: 9, suffix: "+", label: "Branches" },
-  { icon: "products", value: 5000, suffix: "+", label: "Products" },
+  { icon: "branches", value: 12, suffix: "+", label: "Branches" },
+  { icon: "satisfaction", value: 97, suffix: "%", label: "Satisfaction score" },
 ] as const;
 
 /* -------------------------------------------------------------------------- */
@@ -168,18 +166,18 @@ export const awardSlides: AwardSlide[] = [
 /* -------------------------------------------------------------------------- */
 
 export const specialities: Speciality[] = [
-  { title: "Weight Management", blurb: "Constitution-led, sustainable metabolic care.", href: "/weight-management", icon: "scale" },
-  { title: "Spine & Joint Care", blurb: "Spondylosis, slip disc, sciatica and arthritis.", href: "/spine-joint-care", icon: "bone" },
-  { title: "Panchakarma Treatment", blurb: "Doctor-supervised detox and rejuvenation.", href: "/panchakarma-treatment", icon: "waves" },
-  { title: "Skin Care", blurb: "Psoriasis, acne, allergies and dermatitis.", href: "/skin-care", icon: "sparkles" },
-  { title: "Insomnia & Stress Management", blurb: "Restorative sleep and a calmer nervous system.", href: "/insomnia-stress-management", icon: "moon" },
-  { title: "Cholesterol Management", blurb: "Lipid and blood-pressure care.", href: "/cholesterol-management", icon: "activity" },
-  { title: "Infertility Management", blurb: "Male and female fertility care.", href: "/infertility-management", icon: "heart" },
-  { title: "Hair Care", blurb: "Hairfall, dandruff and early graying.", href: "/hair-care", icon: "leaf" },
-  { title: "Paralysis Management", blurb: "Supervised recovery and rehabilitation.", href: "/paralysis-management", icon: "brain" },
-  { title: "Parkinson Management", blurb: "Supportive Ayurvedic care for Parkinson’s.", href: "/parkinson-management", icon: "zap" },
-  { title: "Women Care", blurb: "PCOD, pre & post natal and complete women’s care.", href: "/women-care", icon: "flower" },
-  { title: "Piles Treatment", blurb: "Piles, fissure and fistula care.", href: "/piles-ayurveda-treatment", icon: "flame" },
+  { title: "Weight Management", blurb: "Constitution-led, sustainable metabolic care.", href: "/weight-management", icon: "scale", image: "/specialities/weight-management.webp" },
+  { title: "Spine & Joint Care", blurb: "Spondylosis, slip disc, sciatica and arthritis.", href: "/spine-joint-care", icon: "bone", image: "/specialities/spine-joint-care.webp" },
+  { title: "Panchakarma Treatment", blurb: "Doctor-supervised detox and rejuvenation.", href: "/panchakarma-treatment", icon: "waves", image: "/specialities/panchakarma-treatment.webp" },
+  { title: "Skin Care", blurb: "Psoriasis, acne, allergies and dermatitis.", href: "/skin-care", icon: "sparkles", image: "/specialities/skin-care.webp" },
+  { title: "Insomnia & Stress Management", blurb: "Restorative sleep and a calmer nervous system.", href: "/insomnia-stress-management", icon: "moon", image: "/specialities/insomnia-stress-management.webp" },
+  { title: "Cholesterol Management", blurb: "Lipid and blood-pressure care.", href: "/cholesterol-management", icon: "activity", image: "/specialities/cholesterol-management.webp" },
+  { title: "Infertility Management", blurb: "Male and female fertility care.", href: "/infertility-management", icon: "heart", image: "/specialities/infertility-management.webp" },
+  { title: "Hair Care", blurb: "Hairfall, dandruff and early graying.", href: "/hair-care", icon: "leaf", image: "/specialities/hair-care.webp" },
+  { title: "Paralysis Management", blurb: "Supervised recovery and rehabilitation.", href: "/paralysis-management", icon: "brain", image: "/specialities/paralysis-management.webp" },
+  { title: "Parkinson Management", blurb: "Supportive Ayurvedic care for Parkinson’s.", href: "/parkinson-management", icon: "zap", image: "/specialities/parkinson-management.webp" },
+  { title: "Women Care", blurb: "PCOD, pre & post natal and complete women’s care.", href: "/women-care", icon: "flower", image: "/specialities/women-care.webp" },
+  { title: "Piles Treatment", blurb: "Piles, fissure and fistula care.", href: "/piles-ayurveda-treatment", icon: "flame", image: "/specialities/piles-ayurveda-treatment.webp" },
 ];
 
 /* -------------------------------------------------------------------------- */
@@ -338,54 +336,64 @@ export type WhyItem = {
 };
 
 /**
- * "Why Choose Keva Ayurveda" — the six points from kevaayurveda.com/about-us.
- * The original gives only the titles; the supporting line under each is taken from facts
- * stated elsewhere on the original site (services, accreditation, GIC ID, hours, 2011).
+ * "What Makes Keva Ayurveda Different" — the five points and tagline supplied by the client (Dec 2026 revamp).
+ * Points 2–5 use the client's own headings; point 1 came without one, so its heading is taken from its first words.
  */
+export const whyTagline = "Wellness that begins before illness";
+
 export const whyChoose: WhyItem[] = [
   {
-    title: "End-To-End Services",
-    text: "From in-clinic and online consultation to OP & IP treatments, Ayurveda pharmacy, medicine delivery across India, homecare for the elderly, corporate wellness, complete women care and yoga.",
-    image: "/images/end-to-end.webp",
-    alt: "Ayurveda therapy room with herbal oils and a treatment table",
+    title: "Authentic Ayurveda Within Everyone’s Reach",
+    text: "Bringing Authentic Ayurveda within everyone’s reach through traditional treatments, personalised care and affordable healthcare solutions.",
+    image: "/images/affordable-v2.webp",
+    alt: "A three-generation family being welcomed at the clinic reception desk",
     cta: { label: "Make an appointment", href: "appointment" },
   },
   {
-    title: "Affordable Price",
-    text: "Authentic, Affordable & Accessible Ayurveda for all, the vision Keva Ayurveda began with in 2011.",
-    image: "/images/affordable.webp",
-    alt: "A family at an Ayurveda clinic reception desk",
+    title: "Quality-Driven Healthcare",
+    text: "NABH-accredited standards, qualified doctors and trained therapists focused on patient safety.",
+    image: "/images/quality-v2.webp",
+    alt: "A doctor and a therapist reviewing a checklist in a treatment room",
     cta: { label: "Make an appointment", href: "appointment" },
   },
   {
-    title: "Highest Quality Standards",
-    text: "India’s first NABH Accredited Ayurveda Company, and the first Ayurveda company to get Panchakarma accreditation.",
-    image: "/images/quality.webp",
-    alt: "A doctor reviewing a checklist in a spotless treatment room",
+    title: "Complete Healthcare Ecosystem",
+    text: "Consultations, OPD & IPD treatments, Panchakarma, Medicines, Yoga and wellness under one roof.",
+    image: "/images/end-to-end-v2.webp",
+    alt: "A clinic lobby with the pharmacy counter, a consultation room and a Panchakarma room",
     cta: { label: "Make an appointment", href: "appointment" },
   },
   {
-    title: "Customer Support",
-    text: "Call +91 8050080058 for consultations or +91 8050056033 for treatments. We are open 8:00 am – 8:00 pm, all days.",
-    image: "/images/support.webp",
-    alt: "A friendly support team member on a call at the clinic desk",
-    cta: { label: "Call now", href: "tel:+918050080058" },
-  },
-  {
-    title: "Insurance Coverage Treatment",
-    text: "Empanelled with the General Insurance Council (GIC) Common Empanelment Network, ID 1005793, and approved by IRDA, so Ayurveda treatments can be covered by insurance.",
-    image: "/images/insurance.webp",
-    alt: "A doctor explaining paperwork to a patient",
+    title: "Care Beyond Treatment",
+    text: "GIC empanelled, Insurance assistance, digital health services, regular follow-ups and continued wellness support.",
+    image: "/images/insurance-v2.webp",
+    alt: "A staff member helping a patient with insurance paperwork",
     cta: { label: "Avail Insurance!", href: "/medical-insurance" },
   },
   {
-    title: "Experience In Healthcare Sector",
-    text: "Operating since 2011, and rated “The Best Ayurveda Clinic in Bangalore” for the 5th time in a row.",
-    image: "/images/experience.webp",
-    alt: "A senior Ayurveda doctor with herbal medicines",
+    title: "Care That Continues Beyond Treatment",
+    text: "Your healing journey doesn’t end when your treatment is complete. We stay connected through regular follow-ups, personalised wellness guidance and continued support to help you maintain your health.",
+    image: "/images/support-v2.webp",
+    alt: "A patient at home on a video call with her Ayurveda doctor",
     cta: { label: "Make an appointment", href: "appointment" },
   },
 ];
+
+/**
+ * "Your Wellbeing & Privacy Come First" — heading and text supplied by the client (Dec 2026 revamp).
+ * `logo` is a path under /public; until the client sends the official artwork each badge shows its name as text.
+ */
+export type Accreditation = { name: string; note: string; logo?: string };
+
+export const accreditation = {
+  title: "Your Wellbeing & Privacy Come First",
+  text: "At Keva Ayurveda, we are committed to providing authentic Ayurvedic care with the highest standards of patient safety, quality, confidentiality and your trust is respected at every step of your healing journey.",
+  badges: [
+    { name: "NABH", note: "Accredited" },
+    { name: "GIC", note: "Empanelled" },
+    { name: "KPME", note: "Registered" },
+  ] as Accreditation[],
+};
 
 /* -------------------------------------------------------------------------- */
 /*  Reviews (verbatim from the original homepage)                             */
@@ -504,7 +512,7 @@ export const faqs: Faq[] = [
     ],
   },
   {
-    q: "What makes Keva different from other clinics?",
+    q: "What makes Keva Ayurveda different from other Ayurveda clinics?",
     a: [
       "Keva Ayurveda stands apart by offering a comprehensive, patient-centric Ayurveda healthcare experience that combines authentic Ayurvedic wisdom with standardized clinical practices and modern healthcare systems. As India’s first NABH Accredited Ayurveda Company, Keva Ayurveda is committed to delivering safe, ethical, and high-quality Ayurvedic care through qualified doctors, evidence-informed treatment protocols, and a strong focus on patient outcomes.",
       "Unlike many standalone Ayurveda clinics, Keva Ayurveda provides a One-Stop Ayurveda Healthcare Solution, offering:",
@@ -527,7 +535,7 @@ export const faqs: Faq[] = [
     a: ["Yes. Keva Ayurveda is India’s first NABH Accredited Ayurveda Company, reflecting its commitment to standardized clinical practices, patient safety, quality systems, and continuous improvement."],
   },
   {
-    q: "What services does Keva Ayurveda offer?",
+    q: "What services are available at Keva Ayurveda?",
     a: [
       "Keva Ayurveda offers:",
       [
@@ -559,7 +567,7 @@ export const faqs: Faq[] = [
     a: ["Yes. Keva Ayurveda offers doctor-supervised Panchakarma therapies that are customized according to the patient’s condition, body constitution (Prakriti), and treatment goals. Panchakarma may be recommended for detoxification, rejuvenation, pain management, and certain chronic conditions after medical evaluation."],
   },
   {
-    q: "Does Keva Ayurveda offer inpatient care?",
+    q: "Does Keva Ayurveda have inpatient treatment facilities?",
     a: ["Yes. Depending on the treatment plan, patients may receive care through outpatient consultations or inpatient Panchakarma programs that provide supervised therapy, dietary management, and daily medical monitoring."],
   },
   {
@@ -567,7 +575,7 @@ export const faqs: Faq[] = [
     a: ["Yes. Consultations are conducted by qualified Ayurveda doctors, and therapies are administered by trained Panchakarma therapists under medical supervision."],
   },
   {
-    q: "Are treatments personalized for every patient?",
+    q: "Are treatments personalised for every patient?",
     a: ["Yes. Every patient undergoes an individual assessment. Treatment plans are customized based on Ayurvedic diagnosis, medical history, symptoms, lifestyle, and treatment objectives rather than following a one-size-fits-all approach."],
   },
   {
@@ -583,12 +591,47 @@ export const faqs: Faq[] = [
     a: ["The duration of treatment varies depending on the medical condition, severity of symptoms, individual response to treatment, and treatment goals. Your Ayurveda doctor will explain the expected duration after evaluating your condition."],
   },
   {
-    q: "Is Ayurveda suitable for long-term health?",
+    q: "Is Ayurveda suitable for long-term health management?",
     a: ["Ayurveda focuses on maintaining balance in the body through personalized diet, lifestyle, herbal medicines, and therapies. Many people use Ayurvedic care for preventive health, wellness, and long-term management of chronic conditions under the guidance of qualified practitioners."],
   },
   {
     q: "Does Keva Ayurveda treat lifestyle disorders?",
     a: ["Yes. Keva Ayurveda provides holistic care for several lifestyle-related conditions, including obesity, stress, diabetes, sleep disturbances, digestive concerns, and metabolic health, using individualized Ayurvedic treatment plans. Check out reviews of patients who have been treated for their lifestyle disorder on our YouTube channel: https://www.youtube.com/@kevaayurveda6054/videos"],
+  },
+  /* The next seven questions are on the live FAQ page. Their answers here are reworded from that page,
+     not copied word for word: replace them with the published text when it is to hand. */
+  {
+    q: "Does Keva Ayurveda provide treatment for international patients?",
+    a: ["Yes. Keva Ayurveda offers online consultations for patients living abroad and welcomes international patients at its centres. Every treatment plan is customised to the individual's needs."],
+  },
+  {
+    q: "Does Keva Ayurveda accept health insurance?",
+    a: ["Some treatments may be eligible for reimbursement or cashless treatment, depending on your policy, your insurer and the centre. Please check your eligibility before starting treatment. Call +91 8050080058 or +91 8050056033 for help."],
+  },
+  {
+    q: "How do I book an appointment at Keva Ayurveda?",
+    a: ["You can book through this website, by calling your nearest centre, or on WhatsApp. For all locations, call +91 8050080058 or +91 8050056033."],
+  },
+  {
+    q: "Does Keva Ayurveda provide preventive healthcare?",
+    a: ["Yes. Preventive care at Keva Ayurveda includes wellness consultations, seasonal detox programmes, lifestyle and diet counselling, and rejuvenation therapies."],
+  },
+  {
+    q: "What is the vision of Keva Ayurveda?",
+    a: ["To make authentic Ayurveda accessible, affordable and global, with high-quality, standardised and personalised care."],
+  },
+  {
+    q: "Where are Keva Ayurveda clinics located?",
+    a: [
+      "Keva Ayurveda has a network of clinics across Karnataka. In Bengaluru:",
+      ["BTM Layout (head office)", "HSR Layout", "Indiranagar", "JP Nagar", "Whitefield", "Marathahalli", "Hesaraghatta"],
+    ],
+  },
+  {
+    q: "How can I contact Keva Ayurveda?",
+    a: [
+      ["Consultations: +91 8050080058", "Panchakarma and treatment appointments: +91 8050056033", "Pharmacy: +91 9071208079"],
+    ],
   },
   {
     q: "What do patients say about Keva Ayurveda?",
