@@ -1,0 +1,51 @@
+{
+  "expo": {
+    "name": "Keva Ayurveda",
+    "slug": "keva-ayurveda",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "keva",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "bundleIdentifier": "com.kevaayurveda.app",
+      "supportsTablet": false,
+      "infoPlist": {
+        "LSApplicationQueriesSchemes": ["tez", "phonepe", "paytmmp", "whatsapp"],
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "com.kevaayurveda.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#ECF4E8",
+        "foregroundImage": "./assets/images/android-icon-foreground.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#ECF4E8",
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 96
+        }
+      ],
+      "expo-secure-store",
+      "expo-font",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Choose a photo of your prescription to attach it to your order.",
+          "cameraPermission": "To photograph your prescription. Photos are uploaded securely and are not saved to your library unless you choose to."
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
+  }
+}
