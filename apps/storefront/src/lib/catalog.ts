@@ -32,6 +32,8 @@ export interface ShopProduct extends CatalogProduct {
   variants: CardVariant[];
   /** Any active variant can be bought. True when stock couldn't be checked (the add call re-checks). */
   inStock: boolean;
+  /** Product tags from admin, e.g. `demo` for the sample products shelf. */
+  tags: string[];
 }
 
 export interface CardVariant {
@@ -81,7 +83,7 @@ export async function getShopData(): Promise<ShopData> {
     const [cards, meta, cols, vars, stock] = await Promise.all([
       // The kit's card mapping (lowest price, MRP, first image) plus ratings and the Sale flag.
       catalog.getFeaturedProducts(500),
-      db.from("products").select("handle,created_at,published_at,rx_required").eq("status", "active"),
+      db.from("products").select("handle,created_at,published_at,rx_required,tags").eq("status", "active"),
       db
         .from("collections")
         .select("handle,title,description,image_path,seo_title,seo_description,position,collection_products(position,products(handle,status))")
@@ -129,6 +131,7 @@ export async function getShopData(): Promise<ShopData> {
         listedAt: m?.published_at ?? m?.created_at ?? null,
         variants,
         inStock: variants.some((v) => v.inStock),
+        tags: Array.isArray(m?.tags) ? (m.tags as unknown[]).filter((t): t is string => typeof t === "string") : [],
       };
     });
 
@@ -201,6 +204,11 @@ export function productsIn(data: ShopData, collection: ShopCollection): ShopProd
 export function productsInHandle(data: ShopData, handle: string): ShopProduct[] {
   const collection = data.collections.find((c) => c.handle === handle);
   return collection ? productsIn(data, collection) : [];
+}
+
+/** Active products carrying this tag, in the shop's merchandised order. */
+export function productsTagged(data: ShopData, tag: string): ShopProduct[] {
+  return data.products.filter((p) => p.tags.includes(tag));
 }
 
 /**

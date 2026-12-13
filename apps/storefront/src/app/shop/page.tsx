@@ -2,17 +2,17 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Image from "next/image";
-import { ArrowRight, BadgeCheck, MessageCircle, Phone, ReceiptIndianRupee, Stethoscope, Truck } from "lucide-react";
+import { ArrowRight, BadgeCheck, FlaskConical, MessageCircle, Phone, ReceiptIndianRupee, Stethoscope, Truck } from "lucide-react";
 import { Container } from "@/components/ui/container";
 import { cn } from "@/lib/cn";
 import { ProductShelf } from "@/components/store/catalog/product-shelf";
 import { CategoryCards } from "@/components/store/catalog/category-cards";
 import { CategoryReveal } from "@/components/store/catalog/category-reveal";
-import { getShopData, productsInHandle, shopCategories, shopPicks } from "@/lib/catalog";
+import { getShopData, productsInHandle, productsTagged, shopCategories, shopPicks } from "@/lib/catalog";
 import { PRICES_INCLUDE_TAX } from "@/lib/catalog-view";
 import { STORE_ENABLED } from "@/lib/store";
 import { ctaHref, site, tel } from "@/content/site";
-import { SHELVES_BEFORE_HELP, shopShelves } from "@/content/shop";
+import { SHELVES_BEFORE_HELP, sampleShelf, shopShelves } from "@/content/shop";
 
 const DESCRIPTION =
   "Shop doctor-curated Ayurvedic medicines, herbal oils, skin and hair care and wellness essentials from Keva Ayurveda, delivered across India.";
@@ -45,6 +45,36 @@ async function ShopCategories() {
         </CategoryReveal>
       </Container>
     </section>
+  );
+}
+
+/**
+ * Sample products for testing orders (content/shop.ts), right under the categories so they are the first
+ * products on the page. The dashed outline marks the row as temporary; it renders nothing once no product
+ * carries the tag. Phones scroll it edge to edge like the other shelves, so the outline starts at laptop width.
+ */
+async function ShopSamples() {
+  const products = productsTagged(await getShopData(), sampleShelf.tag);
+  if (!products.length) return null;
+  return (
+    <div className="pt-14 sm:pt-20">
+      <Container>
+        <div className="lg:rounded-[1.75rem] lg:border lg:border-dashed lg:border-forest-900/25 lg:px-10 lg:py-10">
+          <ProductShelf
+            id="samples-title"
+            title={sampleShelf.title}
+            blurb={sampleShelf.blurb}
+            eyebrow={
+              <p className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-gold-500/15 px-3 py-1 text-sm font-medium text-gold-700">
+                <FlaskConical aria-hidden className="size-4" strokeWidth={1.8} />
+                {sampleShelf.note}
+              </p>
+            }
+            products={products.slice(0, 10)}
+          />
+        </div>
+      </Container>
+    </div>
   );
 }
 
@@ -245,6 +275,8 @@ export default function ShopPage() {
       </section>
 
       <ShopCategories />
+
+      <ShopSamples />
 
       <ShopShelves />
     </>
