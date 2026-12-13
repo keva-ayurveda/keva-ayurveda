@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Suspense } from "react";
 import { usePathname } from "next/navigation";
 import { CalendarCheck, CircleUserRound, Phone, ShoppingCart, UserRound } from "lucide-react";
 import { useAuth, useCart } from "@store/storefront-kit/react";
@@ -84,7 +85,10 @@ export function MobileTabBar() {
                 <CartTab />
               </li>
               <li className="flex flex-1">
-                <AccountTab />
+                {/* the current-page check reads the URL, which a prerendered page only has at runtime */}
+                <Suspense fallback={<AccountTabLink here={false} />}>
+                  <AccountTab />
+                </Suspense>
               </li>
             </>
           )}
@@ -166,11 +170,15 @@ function CartTab() {
   );
 }
 
+/** Reads the URL, so it renders inside <Suspense>; the fallback is the same link without the highlight. */
 function AccountTab() {
+  const here = usePathname().startsWith("/account");
+  return <AccountTabLink here={here} />;
+}
+
+function AccountTabLink({ here }: { here: boolean }) {
   const { ready, signedIn } = useAuth();
-  const pathname = usePathname();
   const inAccount = ready && signedIn;
-  const here = pathname.startsWith("/account");
   const Icon = inAccount ? CircleUserRound : UserRound;
   return (
     <Link
