@@ -8,7 +8,7 @@ import { engagement } from "@store/analytics";
 import { BookForm } from "@/components/sections/home/book-form";
 import { announcePanelOpen, onOtherPanelOpen } from "@/lib/panel-events";
 
-const BookingContext = createContext<{ open: (placement?: string) => void; close: () => void }>({ open: () => {}, close: () => {} });
+const BookingContext = createContext<{ isOpen: boolean; open: (placement?: string) => void; close: () => void }>({ isOpen: false, open: () => {}, close: () => {} });
 
 /** Where on the page a booking CTA sat, for analytics: a marked area, header, footer or section id. */
 function placementOf(el: Element): string {
@@ -69,7 +69,7 @@ export function BookingProvider({ children }: { children: React.ReactNode }) {
     };
   }, [isOpen, close]);
 
-  const value = useMemo(() => ({ open, close }), [open, close]);
+  const value = useMemo(() => ({ isOpen, open, close }), [isOpen, open, close]);
 
   return (
     <BookingContext.Provider value={value}>

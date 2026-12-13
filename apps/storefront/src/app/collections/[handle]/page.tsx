@@ -62,7 +62,7 @@ async function CollectionContent({ params }: Pick<PageProps<"/collections/[handl
     { name: collection.title, href: `/collections/${collection.handle}` },
   ];
   const chips = [
-    { label: "All products", href: "/shop", active: false },
+    { label: "All products", href: "/shop/all", active: false },
     { label: collection.title, href: `/collections/${collection.handle}`, active: true, count: products.length },
     ...others.map((c) => ({ label: c.title, href: `/collections/${c.handle}`, active: false, count: c.productHandles.length })),
   ];
@@ -103,7 +103,7 @@ async function CollectionContent({ params }: Pick<PageProps<"/collections/[handl
               <EmptyState
                 title={`${collection.title} is being restocked`}
                 action={
-                  <Link href="/shop" className="inline-flex min-h-11 items-center rounded-full bg-sage px-6 text-sm font-semibold text-forest-950 hover:bg-mint">
+                  <Link href="/shop/all" className="inline-flex min-h-11 items-center rounded-full bg-sage px-6 text-sm font-semibold text-forest-950 hover:bg-mint">
                     Browse all products
                   </Link>
                 }

@@ -62,6 +62,9 @@ shadcn tokens (`--primary`, `--muted`, `--ring`…) are mapped onto this palette
 | Breadcrumb | `store/catalog/breadcrumbs.tsx` |
 | Empty state | `EmptyState` in `store/catalog/product-grid.tsx` |
 | Pagination | `ui/pagination.tsx` (shadcn), styled in `blog/blog-pagination.tsx` |
+| Treatment listing page (jump list + one card per anchor) | `treatments/treatment-hub.tsx`, content in `content/treatments/` |
+| Treatment page, `/treatment/<id>` (photo banner with a dark panel over its lower edge, section bar, description, icon-card grids, side list of the other treatments) | `treatments/treatment-page.tsx`, shared pieces in `treatments/treatment-parts.tsx`; banner photo from `public/treatments/hero/<id>.webp` when present |
+| Information page moved from WordPress (banner, open sections, logo tiles, enquiry form) | `insurance/insurance-page.tsx`, content in `content/insurance.ts`, head tags via `lib/page-seo.ts` |
 | Blog card, body, closing band | `blog/post-card.tsx`, `blog/post-body.tsx`, `blog/consult-cta.tsx` |
 
 New primitives come from shadcn (`npx shadcn@latest add <name>`, style `base-nova`), then take the tokens above.

@@ -2,14 +2,14 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ChevronDown, Menu, Phone, X } from "lucide-react";
+import { ArrowRight, ChevronDown, ChevronRight, Menu, Phone, X } from "lucide-react";
 import { Logo } from "@/components/ui/logo";
 import { NavIcon } from "@/components/ui/nav-icon";
 import { CtaLink } from "@/components/ui/cta-link";
 import { Container } from "@/components/ui/container";
 import { cn } from "@/lib/cn";
 import { ctaHref, navFor, site, tel } from "@/content/site";
-import type { NavGroup, NavLink } from "@/types";
+import type { NavGroup, NavLink, NavSection } from "@/types";
 import { STORE_ENABLED } from "@/lib/store";
 import { CartButton } from "@/components/store/cart/cart-button";
 import { AccountButton } from "@/components/store/account/account-button";
@@ -17,9 +17,11 @@ import { CartDrawer } from "@/components/store/cart/cart-drawer";
 
 /** The online shop's nav entry. Only shown while the shop is switched on (see lib/store). */
 const shopNav: NavGroup = { label: "Shop", href: "/shop" };
+/** The menu in order; with the shop on, "Shop" sits second, right after the first entry. */
+const withShop = (nav: NavGroup[]): NavGroup[] => (STORE_ENABLED ? [nav[0], shopNav, ...nav.slice(1)] : nav);
 
-const panelWidth = (n: number) => (n >= 4 ? "w-[66rem]" : n >= 2 ? "w-[34rem]" : "w-64");
-const panelCols = (n: number) => (n >= 4 ? "grid-cols-4" : n >= 2 ? "grid-cols-2" : "grid-cols-1");
+const panelWidth = (n: number) => (n >= 4 ? "w-[66rem]" : n === 3 ? "w-[52rem]" : n === 2 ? "w-[34rem]" : "w-64");
+const panelCols = (n: number) => (n >= 4 ? "grid-cols-4" : n === 3 ? "grid-cols-3" : n === 2 ? "grid-cols-2" : "grid-cols-1");
 
 function NavAnchor({ item, className, onClick, children }: { item: NavLink; className?: string; onClick?: () => void; children: React.ReactNode }) {
   return item.external ? (
@@ -29,47 +31,170 @@ function NavAnchor({ item, className, onClick, children }: { item: NavLink; clas
   );
 }
 
-function DesktopItem({ item }: { item: NavGroup }) {
-  const n = item.groups?.length ?? 0;
+/** Sections grouped into panel columns: a `stacked` section joins the column before it. */
+function toColumns(sections: NavSection[]): NavSection[][] {
+  const cols: NavSection[][] = [];
+  for (const g of sections) {
+    if (g.stacked && cols.length > 0) cols[cols.length - 1].push(g);
+    else cols.push([g]);
+  }
+  return cols;
+}
+
+function DesktopSection({ section }: { section: NavSection }) {
   return (
-    <div className="group relative">
+    <div>
+      {section.title && (
+        <p className="mb-3 border-b border-forest-900/15 pb-3 text-[13px] font-bold uppercase tracking-[0.14em] text-forest-900">{section.title}</p>
+      )}
+      <ul className="space-y-0.5">
+        {section.items.map((l) => (
+          <li key={l.label}>
+            <NavAnchor
+              item={l}
+              className="group/link flex items-start gap-2.5 rounded-xl px-2.5 py-2 text-[14.5px] leading-snug text-ink-soft transition-colors duration-200 hover:bg-sage-100 hover:text-forest-950 focus-visible:bg-sage-100 focus-visible:text-forest-950"
+            >
+              <NavIcon label={l.label} group={section.title} className="mt-px size-4 shrink-0 text-gold-700 transition-transform duration-200 group-hover/link:scale-110" />
+              <span>{l.label}</span>
+            </NavAnchor>
+          </li>
+        ))}
+      </ul>
+      {section.more && (
+        <NavAnchor
+          item={section.more}
+          className="group/more mt-2 inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2.5 text-sm font-semibold text-gold-700 transition-colors duration-200 hover:text-forest-950 focus-visible:text-forest-950"
+        >
+          {section.more.label}
+          <span className="sr-only"> {section.title}</span>
+          <ArrowRight aria-hidden className="size-4 transition-transform duration-200 group-hover/more:translate-x-0.5" />
+        </NavAnchor>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Sections as rows, with the pointed-at row's links in a second panel beside it. A row with one link is
+ * that link; a row with more is a button, so the section name itself goes nowhere.
+ */
+function FlyoutPanel({ sections }: { sections: NavSection[] }) {
+  const [active, setActive] = useState<number | null>(null);
+  const current = active === null ? null : sections[active];
+  const row = "flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 text-left text-[14.5px] font-medium text-forest-900 transition-colors duration-200 hover:bg-sage-100 focus-visible:bg-sage-100";
+  return (
+    <div className="flex rounded-3xl border border-forest-900/10 bg-ivory p-3 shadow-lift" onMouseLeave={() => setActive(null)}>
+      <ul className="w-60 shrink-0 space-y-0.5 py-2">
+        {sections.map((g, i) => {
+          const label = g.title ?? g.items[0].label;
+          const icon = <NavIcon label={label} group={g.title} className="size-4 shrink-0 text-gold-700" />;
+          return (
+            <li key={label} onMouseEnter={g.items.length > 1 ? undefined : () => setActive(null)}>
+              {g.items.length > 1 ? (
+                <button
+                  type="button"
+                  aria-expanded={active === i}
+                  aria-controls="nav-flyout"
+                  onMouseEnter={() => setActive(i)}
+                  onFocus={() => setActive(i)}
+                  onClick={() => setActive(i)}
+                  className={cn(row, active === i && "bg-sage-100")}
+                >
+                  {icon}
+                  <span className="flex-1">{label}</span>
+                  <ChevronRight aria-hidden className="size-4 text-gold-700" />
+                </button>
+              ) : (
+                <NavAnchor item={g.items[0]} className={row}>
+                  {icon}
+                  <span className="flex-1">{label}</span>
+                </NavAnchor>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {current && (
+        <div id="nav-flyout" className="ml-3 w-[32rem] max-w-[calc(100vw-20rem)] border-l border-forest-900/10 pl-3">
+          <ul
+            data-lenis-prevent
+            className="grid max-h-[min(60dvh,24rem)] grid-cols-2 content-start gap-x-2 gap-y-0.5 overflow-y-auto overscroll-contain py-2 pr-1 [scrollbar-color:var(--color-sage)_transparent] [scrollbar-width:thin]"
+          >
+            {current.items.map((l) => (
+              <li key={l.label}>
+                <NavAnchor
+                  item={l}
+                  className="flex min-h-10 items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-[14px] leading-snug text-ink-soft transition-colors duration-200 hover:bg-sage-100 hover:text-forest-950 focus-visible:bg-sage-100 focus-visible:text-forest-950"
+                >
+                  <NavIcon label={l.label} group={current.title} className="size-4 shrink-0 text-gold-700" />
+                  <span>{l.label}</span>
+                </NavAnchor>
+              </li>
+            ))}
+          </ul>
+          {current.more && (
+            <NavAnchor
+              item={current.more}
+              className="group/more mt-1 inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2.5 text-sm font-semibold text-gold-700 transition-colors duration-200 hover:text-forest-950 focus-visible:text-forest-950"
+            >
+              {current.more.label}
+              <ArrowRight aria-hidden className="size-4 transition-transform duration-200 group-hover/more:translate-x-0.5" />
+            </NavAnchor>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function DesktopItem({ item }: { item: NavGroup }) {
+  const columns = toColumns(item.groups ?? []);
+  const n = columns.length;
+  // The panel opens on hover / focus alone, so a click on one of its links would leave it open over
+  // the page just reached (the pointer is still inside). A click closes it until the pointer leaves.
+  const [dismissed, setDismissed] = useState(false);
+  return (
+    <div
+      className="group relative"
+      onMouseLeave={() => setDismissed(false)}
+      onFocus={() => setDismissed(false)}
+      onClick={(e) => {
+        if (!(e.target as Element).closest("a")) return;
+        setDismissed(true);
+        (document.activeElement as HTMLElement | null)?.blur();
+      }}
+    >
       <NavAnchor
         item={item}
         className="flex cursor-pointer items-center gap-1 rounded-full px-3.5 py-2 text-sm font-medium text-forest-900 transition-colors hover:text-gold-700"
       >
         {item.label}
-        {n > 0 && <ChevronDown aria-hidden className="size-3.5 transition-transform duration-300 group-hover:rotate-180 group-focus-within:rotate-180" />}
+        {n > 0 && <ChevronDown aria-hidden className={cn("size-3.5 transition-transform duration-300", !dismissed && "group-hover:rotate-180 group-focus-within:rotate-180")} />}
       </NavAnchor>
       {n > 0 && (
         <div
           className={cn(
             "invisible absolute top-full z-50 max-w-[calc(100vw-2rem)] translate-y-2 pt-3 opacity-0 transition-all duration-300 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100",
-            panelWidth(n),
+            dismissed && "!invisible !opacity-0",
+            item.flyout ? "w-max" : panelWidth(n),
             n >= 4 ? "left-1/2 -translate-x-[38%]" : n >= 2 ? "left-0" : "right-0",
           )}
         >
-          <div className="rounded-3xl border border-forest-900/10 bg-ivory p-3 shadow-lift">
-          <div data-lenis-prevent className={cn("grid max-h-[50dvh] gap-x-8 gap-y-8 overflow-y-auto overscroll-contain rounded-2xl px-5 pb-6 pt-5 [scrollbar-color:var(--color-sage)_transparent] [scrollbar-width:thin]", panelCols(n))}>
-            {item.groups!.map((g, gi) => (
-              <div key={g.title ?? gi}>
-                {g.title && <p className="mb-4 text-xs font-medium uppercase tracking-[0.2em] text-gold-700">{g.title}</p>}
-                <ul className="space-y-0.5">
-                  {g.items.map((l) => (
-                    <li key={l.label}>
-                      <NavAnchor
-                        item={l}
-                        className="group/link flex items-start gap-2.5 rounded-xl px-2.5 py-2 text-[14.5px] leading-snug text-ink-soft transition-colors duration-200 hover:bg-sage-100 hover:text-forest-950 focus-visible:bg-sage-100 focus-visible:text-forest-950"
-                      >
-                        <NavIcon label={l.label} group={g.title} className="mt-px size-4 shrink-0 text-gold-700 transition-transform duration-200 group-hover/link:scale-110" />
-                        <span>{l.label}</span>
-                      </NavAnchor>
-                    </li>
+          {item.flyout ? (
+            <FlyoutPanel sections={item.groups ?? []} />
+          ) : (
+          <div className="rounded-3xl border border-forest-900/10 bg-ivory p-1.5 shadow-lift">
+            <div data-lenis-prevent className={cn("grid max-h-[70dvh] gap-x-8 gap-y-8 overflow-y-auto overscroll-contain rounded-2xl p-2 [scrollbar-color:var(--color-sage)_transparent] [scrollbar-width:thin]", panelCols(n))}>
+              {columns.map((col, ci) => (
+                <div key={col[0].title ?? ci} className="space-y-8">
+                  {col.map((g, gi) => (
+                    <DesktopSection key={g.title ?? gi} section={g} />
                   ))}
-                </ul>
-              </div>
-            ))}
+                </div>
+              ))}
+            </div>
           </div>
-          </div>
+          )}
         </div>
       )}
     </div>
@@ -120,11 +245,20 @@ function MobileItem({ item, onNavigate }: { item: NavGroup; onNavigate: () => vo
                         </NavAnchor>
                       </li>
                     ))}
+                    {g.more && (
+                      <li className="col-span-2">
+                        <NavAnchor item={g.more} onClick={onNavigate} className="inline-flex min-h-10 items-center gap-1.5 px-1.5 text-[13px] font-semibold text-gold-700 active:text-forest-950">
+                          {g.more.label}
+                          <span className="sr-only"> {g.title}</span>
+                          <ArrowRight aria-hidden className="size-3.5" />
+                        </NavAnchor>
+                      </li>
+                    )}
                   </ul>
                 );
                 return g.title ? (
                   <details key={g.title} name={`${id}-groups`} className="group/cat rounded-xl bg-sage-100/50 px-3">
-                    <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between text-[11px] font-medium uppercase tracking-[0.16em] text-gold-700 [&::-webkit-details-marker]:hidden">
+                    <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between text-xs font-bold uppercase tracking-[0.14em] text-forest-900 [&::-webkit-details-marker]:hidden">
                       {g.title}
                       <ChevronDown aria-hidden className="size-4 transition-transform duration-300 group-open/cat:rotate-180" />
                     </summary>
@@ -144,12 +278,14 @@ function MobileItem({ item, onNavigate }: { item: NavGroup; onNavigate: () => vo
 
 /** `yogaEnabled` is read on the server (root layout) from the `yoga_courses` flag. */
 export function Header({ yogaEnabled = false }: { yogaEnabled?: boolean }) {
-  const nav = navFor(yogaEnabled);
+  const navItems = withShop(navFor(yogaEnabled));
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 24);
+    // Hysteresis: the header is 8px shorter once scrolled, which moves the page by 8px. With a single threshold that
+    // shift pushed scrollY back across it and the header flickered between sizes, so shrink past 48px and grow below 8px.
+    const onScroll = () => setScrolled((was) => (was ? window.scrollY > 8 : window.scrollY > 48));
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
@@ -165,15 +301,16 @@ export function Header({ yogaEnabled = false }: { yogaEnabled?: boolean }) {
   return (
     <>
     <header className={cn("load-drop sticky top-0 z-50 transition-all duration-500", scrolled ? "bg-ivory/80 shadow-soft backdrop-blur-xl" : "bg-ivory/70 backdrop-blur-lg")}>
-      <div className="hidden border-b border-forest-900/10 bg-sage-100 text-xs text-forest-900 lg:block">
+      {/* same dark forest green as the hero trust-stats bar */}
+      <div className="hidden border-b border-white/10 bg-forest-950 text-xs text-white lg:block">
         <Container className="flex h-8 items-center justify-between">
           <p>We are open on {site.hours}</p>
           <div className="flex items-center gap-6">
-            <a href={tel(site.phone.consult)} className="flex items-center gap-1.5 hover:text-gold-700">
+            <a href={tel(site.phone.consult)} className="flex items-center gap-1.5 transition-colors hover:text-sage">
               <Phone aria-hidden className="size-3" /> Have a question? {site.phone.consult}
             </a>
-            <a href={tel(site.phone.treatment)} className="hover:text-gold-700">{site.phone.treatment}</a>
-            <a href={`mailto:${site.email}`} className="hover:text-gold-700">{site.email}</a>
+            <a href={tel(site.phone.treatment)} className="transition-colors hover:text-sage">{site.phone.treatment}</a>
+            <a href={`mailto:${site.email}`} className="transition-colors hover:text-sage">{site.email}</a>
           </div>
         </Container>
       </div>
@@ -186,15 +323,14 @@ export function Header({ yogaEnabled = false }: { yogaEnabled?: boolean }) {
           aria-label="Primary"
           className={cn("hidden items-center gap-0.5 xl:flex", STORE_ENABLED && "[&>div>a]:px-2 [&>div>a]:whitespace-nowrap")}
         >
-          {nav.map((item) => (
+          {navItems.map((item) => (
             <DesktopItem key={item.label} item={item} />
           ))}
-          {STORE_ENABLED && <DesktopItem item={shopNav} />}
         </nav>
         <div className="flex items-center gap-3">
-          {STORE_ENABLED && <AccountButton />}
-          {STORE_ENABLED && <CartButton />}
-          <CtaLink href={ctaHref} external className="hidden min-h-11 px-6 sm:inline-flex">Get an appointment</CtaLink>
+          {/* below desktop width these live in the bottom tab bar (components/layout/mobile-tab-bar.tsx) */}
+          {STORE_ENABLED && <AccountButton className="max-lg:hidden" />}
+          {STORE_ENABLED && <CartButton className="max-lg:hidden" />}
           <button
             type="button"
             aria-label={open ? "Close menu" : "Open menu"}
@@ -214,15 +350,14 @@ export function Header({ yogaEnabled = false }: { yogaEnabled?: boolean }) {
         data-lenis-prevent
        
         className={cn(
-          "fixed inset-x-0 bottom-0 top-0 z-40 pt-20 overflow-y-auto bg-ivory px-5 pb-10 transition-all duration-500 xl:hidden",
+          "fixed inset-x-0 bottom-0 top-0 z-40 pt-20 overflow-y-auto bg-ivory px-5 pb-24 transition-all duration-500 xl:hidden",
           open ? "visible translate-y-0 opacity-100" : "invisible -translate-y-3 opacity-0",
         )}
       >
         <ul className="divide-y divide-forest-900/10">
-          {nav.map((item) => (
+          {navItems.map((item) => (
             <MobileItem key={item.label} item={item} onNavigate={() => setOpen(false)} />
           ))}
-          {STORE_ENABLED && <MobileItem item={shopNav} onNavigate={() => setOpen(false)} />}
         </ul>
         <CtaLink href={ctaHref} external className="mt-8 w-full">Get an appointment</CtaLink>
       </div>

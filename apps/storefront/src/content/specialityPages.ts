@@ -19,7 +19,7 @@ export const specialityPages: SpecialityPage[] = [
     slug: "weight-management",
     title: "Weight Management",
     subtitle: "Best Ayurveda treatment for Weight Loss In Bangalore, India",
-    image: "/categories/metabolic.webp",
+    image: "/specialities/weight-management.webp",
     videos: ["byJk__ekSm8"],
     sections: [
       {
@@ -44,7 +44,7 @@ export const specialityPages: SpecialityPage[] = [
     slug: "spine-joint-care",
     title: "Spine & Joint Care",
     subtitle: "Best Ayurveda treatment for Back Pain, Neck Pain in Bangalore, India",
-    image: "/categories/spine-joint.webp",
+    image: "/specialities/spine-joint-care.webp",
     videos: ["jcO96xELiww", "c0y1Uev1wz4"],
     sections: [
       {
@@ -70,7 +70,7 @@ export const specialityPages: SpecialityPage[] = [
     slug: "panchakarma-treatment",
     title: "Panchakarma Treatment",
     subtitle: "Best Ayurveda Panchakarma Treatment in bangalore and India",
-    image: "/hero/banner-2.webp",
+    image: "/specialities/panchakarma-treatment.webp",
     videos: ["PCbVs9v3O0Y"],
     sections: [
       {
@@ -95,7 +95,7 @@ export const specialityPages: SpecialityPage[] = [
     slug: "skin-care",
     title: "Skin Care",
     subtitle: "Best Ayurveda Treatment for Psoriasis, Eczema,Acne In Bangalore, India",
-    image: "/categories/skin-hair.webp",
+    image: "/specialities/skin-care.webp",
     videos: ["0jzD988aVTs", "953B320kc38"],
     sections: [
       {
@@ -120,7 +120,7 @@ export const specialityPages: SpecialityPage[] = [
     slug: "insomnia-stress-management",
     title: "Insomnia & Stress Management",
     subtitle: "Best Ayurveda treatment for Insomnia and Stress in Bangalore , India",
-    image: "/categories/neuro.webp",
+    image: "/specialities/insomnia-stress-management.webp",
     videos: ["eict85wm3rk"],
     sections: [
       {
@@ -145,7 +145,7 @@ export const specialityPages: SpecialityPage[] = [
     slug: "cholesterol-management",
     title: "Cholesterol Management",
     subtitle: "Best Ayurveda treatment for Cholesterol in Bangalore, India",
-    image: "/categories/metabolic.webp",
+    image: "/specialities/cholesterol-management.webp",
     videos: ["NVUMb0sp07c", "pSUETnYzX3U"],
     sections: [
       {
@@ -181,7 +181,7 @@ export const specialityPages: SpecialityPage[] = [
     slug: "infertility-management",
     title: "Infertility Management",
     subtitle: "Best Ayurveda treatment for Infertility in Bangalore & Best Ayurveda Infertility Specialist in Bangalore, India",
-    image: "/categories/reproductive.webp",
+    image: "/specialities/infertility-management.webp",
     videos: ["uFBJsv_pvVY"],
     sections: [
       {
@@ -231,7 +231,7 @@ export const specialityPages: SpecialityPage[] = [
     slug: "hair-care",
     title: "Hair Care",
     subtitle: "Best Ayurveda treatment for Hairfall in Bangalore , India",
-    image: "/categories/skin-hair.webp",
+    image: "/specialities/hair-care.webp",
     videos: ["953B320kc38"],
     sections: [
       {
@@ -256,7 +256,7 @@ export const specialityPages: SpecialityPage[] = [
     slug: "paralysis-management",
     title: "Paralysis Management",
     subtitle: "Best Ayurveda treatment for Paralysis in Bangalore, India",
-    image: "/categories/neuro.webp",
+    image: "/specialities/paralysis-management.webp",
     videos: ["ILl1mZaqmO4"],
     sections: [
       {
@@ -276,7 +276,7 @@ export const specialityPages: SpecialityPage[] = [
     slug: "parkinson-management",
     title: "Parkinson Management",
     subtitle: "Best Ayurveda treatment for Parkinson in Bangalore, India",
-    image: "/categories/neuro.webp",
+    image: "/specialities/parkinson-management.webp",
     videos: ["7v1JvqYP2yM"],
     sections: [
       {
@@ -296,7 +296,7 @@ export const specialityPages: SpecialityPage[] = [
     slug: "women-care",
     title: "Women Care",
     subtitle: "Best Ayurveda treatment for Women in Bangalore, India",
-    image: "/categories/reproductive.webp",
+    image: "/specialities/women-care.webp",
     videos: ["byJk__ekSm8"],
     sections: [
       {
@@ -316,7 +316,7 @@ export const specialityPages: SpecialityPage[] = [
     slug: "piles-ayurveda-treatment",
     title: "Piles Treatment",
     subtitle: "Best Ayurveda Treatment for Piles, Fissure and Fistula in Bangalore !",
-    image: "/categories/digestive.webp",
+    image: "/specialities/piles-ayurveda-treatment.webp",
     videos: [],
     sections: [
       {

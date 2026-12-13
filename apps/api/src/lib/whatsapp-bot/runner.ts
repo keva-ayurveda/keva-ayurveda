@@ -14,7 +14,10 @@ import {
   buildVideo,
   type WhatsAppMessageBody,
 } from '../whatsapp-messages';
-import type { FlowNode, WhatsappBotFlow } from './flow';
+import { MAX_TYPED_ANSWER, type FlowNode, type WhatsappBotFlow } from './flow';
+import { TYPED_ID } from './inbound';
+
+export { TYPED_ID };
 
 export interface Answer {
   id: string;
@@ -93,13 +96,15 @@ function choicesOf(node: FlowNode, shownAt: Date): Choice[] | null {
   return null;
 }
 
-/** The interactive message that asks a node's question, or null when it asks none. */
+/** The message that asks a node's question, or null when it asks none. */
 function questionOf(node: FlowNode, now: Date): WhatsAppMessageBody | null {
+  if (node.input) return buildText(node.input.body, { previewUrl: false });
   const choices = choicesOf(node, now);
   if (!choices) return null;
   const rows = choices.map(({ id, title }) => ({ id, title }));
   if (node.prompt) {
     const { kind, body, header, button } = node.prompt;
+    if (kind === 'text') return buildText(body, { previewUrl: false });
     if (kind === 'buttons') {
       return buildButtons({ body, ...(header ? { header: { type: 'text', text: header } } : {}), buttons: rows });
     }
@@ -116,11 +121,26 @@ function questionOf(node: FlowNode, now: Date): WhatsAppMessageBody | null {
   return buildButtons({ body: FOOTER_BODY, buttons: rows });
 }
 
-/** "2", "2.", "2)", "2️⃣" or "🔟" as a 1-based position. */
+/** "2", "2.", "2)", "2️⃣", "🔟", or a letter "B" / "b)" as a 1-based position. */
 function positionOf(text: string): number | null {
   if (text === '\u{1F51F}') return 10;
   const m = /^(\d{1,2})\s*[.)]?$/.exec(text) ?? /^(\d)️?⃣$/.exec(text);
-  return m ? Number(m[1]) : null;
+  if (m) return Number(m[1]);
+  // Menus written as "A. …  B. …" (titles shorter than 2 characters never match by prefix).
+  const letter = /^([a-j])\s*[.)]?$/i.exec(text);
+  return letter ? letter[1]!.toLowerCase().charCodeAt(0) - 96 : null;
+}
+
+/** Lower-case words separated by single spaces, padded, so a phrase matches on word boundaries only. */
+function words(text: string): string {
+  return ` ${text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
+}
+
+/** The node a typed answer goes to: the first route with a keyword in the text, else `next`. */
+function typedNext(input: NonNullable<FlowNode['input']>, text: string): string {
+  const said = words(text);
+  const route = input.routes?.find((r) => r.keywords.some((k) => words(k).trim() && said.includes(words(k))));
+  return route?.next ?? input.next;
 }
 
 /** Reply id, then typed number or keycap, then an exact or unique title prefix (2+ characters). */
@@ -206,6 +226,19 @@ export function step(flow: WhatsappBotFlow, session: BotSession | null, input: B
   if (input.replyId === HUMAN_ID && flow.handoff) {
     handoff(flow, out);
     return done({ node: flow.start, answers: {}, updatedAt: now });
+  }
+
+  // A typed answer: any non-empty text is accepted. A tap or a photo gets the fallback and the question again.
+  if (current.input && current.answerKey) {
+    const typed = input.text?.trim() ?? '';
+    if (!typed) {
+      out.outgoing.push(buildText(flow.fallbackText));
+      out.outgoing.push(questionOf(current, now)!);
+      return done({ ...session, updatedAt: now });
+    }
+    const max = current.input.maxLength ?? MAX_TYPED_ANSWER;
+    const answers = { ...session.answers, [current.answerKey]: { id: TYPED_ID, title: Array.from(typed).slice(0, max).join('') } };
+    return done(enter(flow, typedNext(current.input, typed), answers, now, out));
   }
 
   // A node that asks nothing (an end or a plain answer) starts the menu again on the next message.

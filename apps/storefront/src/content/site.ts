@@ -1,9 +1,6 @@
 import type { Clinic, NavGroup, NavLink } from "@/types";
 import { conditionCategories } from "@/content/home";
 
-const slug = (s: string) =>
-  s.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
-
 export const site = {
   name: "Keva Ayurveda",
   tagline: "Authentic, Affordable, Accessible Ayurveda for All",
@@ -35,8 +32,6 @@ export const tel = (n: string) => `tel:${n.replace(/[^+\d]/g, "")}`;
 /** Same WhatsApp appointment link the original site uses. */
 export const ctaHref = "https://api.whatsapp.com/send?phone=918050080058&text=Hello";
 
-const L = (label: string, base: string): NavLink => ({ label, href: `${base}/${slug(label)}` });
-
 export const specialityLinks: NavLink[] = [
   { label: "Weight Management", href: "/weight-management" },
   { label: "Spine & Joint Care", href: "/spine-joint-care" },
@@ -58,18 +53,46 @@ const conditionLinks: NavLink[] = conditionCategories.map((c) => ({
   href: `/conditions/category/${c.id}`,
 }));
 
-const treatmentLinks: NavLink[] = [
-  "Akshi Sekam", "Abhyangam and Swedam", "Basthi (Colon Therapy)", "Choorna Swedam", "Greeva Basthi (For neck pain)",
-  "Janu Vasthi", "Kati Basti", "Ksheeradhara", "Nasyam", "Netra Tarpanam", "Njavarakizhi / Navaralepam",
-  "Paadabhyagam", "Patrapotala Swedam", "Pichu (for pain relief)", "Pizhichil", "Shiroabhyangam", "Shirolepam", "Shirodhara",
-  "Takradhara", "Thalapothichil", "Udwartana (for weight loss)",
-].map((l) => L(l, "/ayurveda-treatments"));
+/** label -> the treatment's own page, /treatment/<id> (ids as in src/content/treatments). */
+const treatmentPages = (links: [label: string, id: string][]): NavLink[] =>
+  links.map(([label, id]) => ({ label, href: `/treatment/${id}` }));
 
-const specialTreatmentLinks: NavLink[] = [
-  "Tejomayi Therapy", "Ayurvardhini Therapy", "Sandhirujahara Therapy", "Pre & Post Natal Care",
-  "Corporate Wellness Programme", "Traveller's Detoxification Programme", "Nirvana Therapy", "De-stress Package",
-  "One Day Post-Delivery Package", "Geriatric Care Package",
-].map((l) => L(l, "/special-ayurveda-treatments"));
+const treatmentLinks: NavLink[] = treatmentPages([
+  ["Akshi Sekam", "akshi-sekam"],
+  ["Abhyangam and Swedam", "abhyangam-swedam"],
+  ["Basthi (Colon Therapy)", "basthi"],
+  ["Choorna Swedam", "choorna-swedam"],
+  ["Greeva Basthi (For neck pain)", "greeva-basthi"],
+  ["Janu Vasthi", "janu-vasthi"],
+  ["Kati Basti", "kati-basti"],
+  ["Ksheeradhara", "ksheeradhara"],
+  ["Nasyam", "nasyam"],
+  ["Netra Tarpanam", "netra-tarpanam"],
+  ["Njavarakizhi / Navaralepam", "najavarakizhi"],
+  ["Paadabhyagam", "paadabhyagam"],
+  ["Patrapotala Swedam", "patrapotala-swedam"],
+  ["Pichu (for pain relief)", "pichu"],
+  ["Pizhichil", "pizhichil"],
+  ["Shiroabhyangam", "shiroabhyangam"],
+  ["Shirolepam", "shirolepam"],
+  ["Shirodhara", "shirodhara"],
+  ["Takradhara", "takradhara"],
+  ["Thalapothichil", "thalapothichil"],
+  ["Udwartana (for weight loss)", "udwartana"],
+]);
+
+const specialTreatmentLinks: NavLink[] = treatmentPages([
+  ["Tejomayi Therapy", "tejomayi-therapy"],
+  ["Ayurvardhini Therapy", "ayurvardhini-therapy"],
+  ["Sandhirujahara Therapy", "sandhirujahara-therapy"],
+  ["Pre & Post Natal Care", "pre-post-natal-care"],
+  ["Corporate wellness Programme", "corporate-wellness-programme"],
+  ["Traveller’s detoxification Programme", "travellers-detoxification-programme"],
+  ["Nirvana Therapy", "nirvana-therapy"],
+  ["De-stress package", "de-stress-package"],
+  ["One Day Post delivery package", "one-day-post-delivery-package"],
+  ["Geriatric care package", "geriatric-care-package"],
+]);
 
 const YOGA_LABEL = "Yoga";
 
@@ -77,45 +100,25 @@ export const mainNav: NavGroup[] = [
   {
     label: "Ayurveda",
     href: "/ayurveda-treatments",
-    groups: [
-      { title: "Specialities", items: specialityLinks },
-      { title: "Ayurveda Can Treat", items: conditionLinks },
-      { title: "Ayurveda Treatments", items: treatmentLinks },
-      {
-        title: "Special Treatments",
-        items: [...specialTreatmentLinks, { label: "Integrated Care", href: "/integrated-care" }],
-      },
-    ],
-  },
-  {
-    label: "Testimonials",
-    href: "/testimonials",
+    // Each section is a row; pointing at one opens its full list in a second panel.
+    flyout: true,
     groups: [
       {
-        items: [
-          { label: "Video Testimonials", href: "/video-testimonials" },
-          { label: "Practo and Google Testimonials", href: "/testimonials" },
-        ],
+        title: "Diseases",
+        items: conditionLinks,
+        more: { label: "View all diseases", href: "/diseases" },
       },
+      // Every treatment, each on its own page. The list page (/treatment) is not linked from the menu.
+      { title: "Treatments", items: [...treatmentLinks, ...specialTreatmentLinks] },
+      // The page is not built yet; the link is kept so the menu is ready for it.
+      { title: "Integrated Care", items: [{ label: "Integrated Care", href: "/integrated-care" }] },
     ],
   },
   { label: "Insurance", href: "/medical-insurance" },
-  { label: "Blogs", href: "/blog" },
-  { label: "Case Studies", href: "/case-studies" },
   { label: YOGA_LABEL, href: site.yoga, external: true },
-  {
-    label: "About Us",
-    href: "/about-us",
-    groups: [
-      {
-        items: [
-          { label: "About Keva Ayurveda", href: "/about-us" },
-          { label: "Contact Us", href: "/contact-us" },
-          { label: "FAQs", href: "/faqs" },
-        ],
-      },
-    ],
-  },
+  { label: "About Us", href: "/about-us" },
+  { label: "Our Panel", href: "/doctors" },
+  { label: "Blog", href: "/blog" },
 ];
 
 export const footerNav: { title: string; links: NavLink[] }[] = [
@@ -126,6 +129,8 @@ export const footerNav: { title: string; links: NavLink[] }[] = [
       { label: "Insurance", href: "/medical-insurance" },
       { label: "Franchise", href: "/best-franchisee-in-india" },
       { label: "About Us", href: "/about-us" },
+      { label: "Contact Us", href: "/contact-us" },
+      { label: "FAQs", href: "/faqs" },
       { label: "Testimonials", href: "/testimonials" },
       { label: "Blogs", href: "/blog" },
       { label: "Home Care", href: "/home-care-services" },

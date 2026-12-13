@@ -6,6 +6,7 @@ import { ArrowRight, CircleAlert, CircleCheck, LoaderCircle, Minus, Plus, Shoppi
 import { getVariantStock, stockMessage } from "@store/storefront-kit";
 import { useCart } from "@store/storefront-kit/react";
 import { cn } from "@/lib/cn";
+import { API_URL } from "@/lib/store";
 import { MAX_QUANTITY, OPTION_LABELS, TAX_NOTE, formatInr } from "@/lib/catalog-view";
 import { Price } from "./price";
 
@@ -53,7 +54,7 @@ export function BuyBox({
 
   // Freshen stock once on load; a failure keeps what the page shipped with.
   useEffect(() => {
-    const api = process.env.NEXT_PUBLIC_API_URL?.trim();
+    const api = API_URL;
     if (!api) return;
     let live = true;
     void getVariantStock(api).then((fresh) => {

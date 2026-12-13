@@ -1,6 +1,7 @@
 import { Hero } from "@/components/sections/home/hero";
-import { Conditions } from "@/components/sections/home/conditions";
+import { Specialities } from "@/components/sections/home/specialities";
 import { WhyChoose } from "@/components/sections/home/why-choose";
+import { Accreditations } from "@/components/sections/home/accreditations";
 import { Essentials } from "@/components/sections/home/essentials";
 import { StoreTeaser } from "@/components/sections/home/store-teaser";
 import { Testimonials } from "@/components/sections/home/testimonials";
@@ -12,8 +13,9 @@ export default function HomePage() {
   return (
     <>
       <Hero />
-      <Conditions />
+      <Specialities />
       <WhyChoose />
+      <Accreditations />
       <Doctors />
       <Essentials />
       <StoreTeaser />

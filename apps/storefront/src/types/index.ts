@@ -4,7 +4,19 @@ export type NavGroup = {
   label: string;
   href: string;
   external?: boolean;
-  groups?: { title?: string; items: NavLink[] }[];
+  groups?: NavSection[];
+  /** Desktop panel: list the sections as rows, each opening its links in a second panel beside it. */
+  flyout?: boolean;
+};
+
+/** One titled list inside a menu panel. */
+export type NavSection = {
+  title?: string;
+  items: NavLink[];
+  /** Closing link under a shortened list ("Show more"), going to the page with the full list. */
+  more?: NavLink;
+  /** Desktop panel: sit under the previous section instead of starting a new column. */
+  stacked?: boolean;
 };
 
 export type Speciality = {
@@ -12,6 +24,8 @@ export type Speciality = {
   blurb: string;
   href: string;
   icon: string; // key into components/ui/icon map
+  /** card photo (also the banner of the speciality's own page) */
+  image: string;
 };
 
 export type Review = { name: string; text: string; verified?: boolean };

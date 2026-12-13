@@ -76,7 +76,10 @@ function lengthWarnings(f: Flow): string[] {
       if (item.type === 'text') check(`nodes.${name}.send[${i}].body`, item.body, LIMITS.textBody);
       else check(`nodes.${name}.send[${i}].caption`, item.caption, LIMITS.caption);
     });
-    if (n.prompt) {
+    if (n.prompt?.kind === 'text') {
+      // A plain message: the options are written into the body and never shown, so only the body has a limit.
+      check(`nodes.${name}.prompt.body`, n.prompt.body, LIMITS.textBody);
+    } else if (n.prompt) {
       const isList = n.prompt.kind === 'list';
       check(`nodes.${name}.prompt.body`, n.prompt.body, isList ? LIMITS.listBody : LIMITS.interactiveBody);
       check(`nodes.${name}.prompt.header`, n.prompt.header, LIMITS.headerText);
@@ -87,6 +90,7 @@ function lengthWarnings(f: Flow): string[] {
         else if (o.description) out.push(`nodes.${name}.prompt.options[${i}].description: buttons show no description`);
       });
     }
+    if (n.input) check(`nodes.${name}.input.body`, n.input.body, LIMITS.textBody);
     if (n.dynamic) {
       check(`nodes.${name}.dynamic.body`, n.dynamic.body, LIMITS.listBody);
       check(`nodes.${name}.dynamic.button`, n.dynamic.button, LIMITS.listButton);
@@ -102,7 +106,11 @@ function unreachable(f: Flow): string[] {
   const queue = [f.start];
   while (queue.length) {
     const n = f.nodes[queue.shift()!]!;
-    const next = [...(n.prompt?.options.map((o) => o.next) ?? []), ...(n.dynamic ? [n.dynamic.next] : [])];
+    const next = [
+      ...(n.prompt?.options.map((o) => o.next) ?? []),
+      ...(n.dynamic ? [n.dynamic.next] : []),
+      ...(n.input ? [n.input.next, ...(n.input.routes?.map((r) => r.next) ?? [])] : []),
+    ];
     for (const name of next) {
       if (!seen.has(name)) {
         seen.add(name);

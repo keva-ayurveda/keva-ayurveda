@@ -37,7 +37,9 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   const yogaEnabled = await getYogaEnabled();
   return (
     <html lang="en" className={`${display.variable} ${sans.variable}`}>
-      <body className="min-h-dvh">
+      {/* --tabbar-h: height of the phone / tablet bottom tab bar (components/layout/mobile-tab-bar.tsx); bottom
+          sheets (chat, booking, sign-in) sit on its top edge. 0 on desktop and where the bar is hidden (cart, checkout). */}
+      <body className="min-h-dvh max-lg:[--tabbar-h:calc(3.5rem+env(safe-area-inset-bottom))] max-lg:has-[[data-hide-floating-actions]]:[--tabbar-h:0px]">
         <a
           href="#main"
           className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-full focus:bg-forest-900 focus:px-5 focus:py-3 focus:text-ivory"

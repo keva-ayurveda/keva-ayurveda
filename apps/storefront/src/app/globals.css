@@ -33,6 +33,7 @@
 
   --animate-float: float 9s ease-in-out infinite;
   --animate-marquee: marquee 48s linear infinite;
+  --animate-deliver: deliver 5.5s cubic-bezier(0.45, 0, 0.25, 1) infinite;
 
   @keyframes float {
     0%, 100% { transform: translateY(0); }
@@ -41,11 +42,25 @@
   @keyframes marquee {
     to { transform: translateX(-50%); }
   }
+  /* The home store teaser's delivery route: the truck drives from the parcel to the house (a 7rem run). */
+  @keyframes deliver {
+    0% { transform: translateX(0); opacity: 0; }
+    8% { opacity: 1; }
+    80% { transform: translateX(7rem); opacity: 1; }
+    92%, 100% { transform: translateX(7rem); opacity: 0; }
+  }
 }
 
 @layer base {
   html {
     scroll-padding-top: 5rem;
+  }
+  /* Phones: a 15px root instead of 16px, so every rem-based size (type and spacing) is ~6% tighter
+     and sections read compact on small screens. Fixed px sizes are already small and stay as they are. */
+  @media (max-width: 639px) {
+    html {
+      font-size: 93.75%;
+    }
   }
   body {
     background: var(--color-ivory);
@@ -123,7 +138,11 @@
 @keyframes load-rise { from { opacity: 0; transform: translateY(22px); } }
 @keyframes load-drop { from { opacity: 0; transform: translateY(-16px); } }
 @keyframes load-zoom { from { opacity: 0; transform: scale(1.07); } }
-.load-rise, .load-drop, .load-zoom {
+/* Motion without a fade, for the hero's first view: the photo and headline are visible from the first paint
+   (an element at opacity 0 is not a Largest Contentful Paint candidate, so fading them in delays LCP). */
+@keyframes load-settle { from { transform: scale(1.05); } }
+@keyframes load-lift { from { transform: translateY(14px); } }
+.load-rise, .load-drop, .load-zoom, .load-settle, .load-lift {
   animation-duration: 0.95s;
   animation-timing-function: var(--ease-premium);
   animation-fill-mode: backwards;
@@ -132,6 +151,8 @@
 .load-rise { animation-name: load-rise; }
 .load-drop { animation-name: load-drop; }
 .load-zoom { animation-name: load-zoom; animation-duration: 1.7s; }
+.load-settle { animation-name: load-settle; animation-duration: 1.7s; }
+.load-lift { animation-name: load-lift; animation-duration: 0.8s; }
 .load-d1 { --load-delay: 150ms; } .load-d2 { --load-delay: 300ms; } .load-d3 { --load-delay: 450ms; }
 .load-d4 { --load-delay: 600ms; } .load-d5 { --load-delay: 750ms; } .load-d6 { --load-delay: 900ms; }
 
@@ -142,8 +163,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .load-rise, .load-drop, .load-zoom { animation: none; }
-  .animate-float, .animate-marquee { animation: none !important; }
+  .load-rise, .load-drop, .load-zoom, .load-settle, .load-lift { animation: none; }
+  .animate-float, .animate-marquee, .animate-deliver { animation: none !important; }
   * { transition-duration: 0.01ms !important; }
 }
 
@@ -240,4 +261,94 @@
 @keyframes essentials-fill {
   from { transform: scaleX(0); }
   to { transform: scaleX(1); }
+}
+
+/*
+ * Ingredients panel inside a product description (lib/ingredients.ts rewrites the plain
+ * "Ingredients:" bullet list into this markup). Square cells in a two/three-column grid:
+ * common name first, botanical name in italics beneath. Selectors are two classes deep so they
+ * win over the description's generic list styles ([&_ul]:list-disc, [&_li]:marker…).
+ */
+.ingredients {
+  margin-block: 1.75rem;
+  border: 1px solid color-mix(in srgb, var(--color-forest-900) 10%, transparent);
+  background: color-mix(in srgb, white 72%, transparent);
+}
+.ingredients .ingredients-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.9rem 1.1rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-forest-900) 10%, transparent);
+}
+.ingredients .ingredients-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  color: var(--color-forest-900);
+}
+.ingredients .ingredients-count {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-gold-500);
+}
+.ingredients .ingredients-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  /* the 1px gaps show this colour: hairlines between cells without double borders */
+  background: color-mix(in srgb, var(--color-forest-900) 8%, transparent);
+}
+@media (min-width: 640px) {
+  .ingredients .ingredients-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.ingredients .ingredients-list > li {
+  margin: 0;
+  padding: 0.8rem 1.1rem;
+  background: #fbfcf8;
+  list-style: none;
+}
+.ingredients .ingredients-list > li::marker { content: none; }
+.ingredients .ingredient-name {
+  display: block;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--color-forest-900);
+}
+.ingredients .ingredient-detail {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 0.8125rem;
+  font-style: italic;
+  line-height: 1.35;
+  color: var(--color-ink-soft);
+}
+.ingredients .ingredients-list > .ingredients-sub {
+  grid-column: 1 / -1;
+  padding-block: 0.6rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-ink-soft);
+  background: color-mix(in srgb, var(--color-cream) 55%, white);
+}
+
+/* With the 15px phone root, a text-base field would be 15px and iOS Safari zooms the page when it is
+   focused. Text fields stay at 16px on phones (unlayered, so it wins over size utilities). */
+@media (max-width: 639px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
 }

@@ -947,6 +947,15 @@ export async function adminRoutes(app: FastifyInstance) {
   });
 
   // ---------------- Collections ----------------
+  /** A collection's picture: a URL in the store's media storage (checked per route), or null to clear it. */
+  const collectionImage = z
+    .string()
+    .trim()
+    .max(1000)
+    .nullable()
+    .optional()
+    .transform((v) => (v === '' ? null : v));
+
   // List with product counts (list order: position, then title).
   app.get('/v1/admin/collections', perm('catalog.read'), async () => {
     if (!db) return [];
@@ -967,6 +976,7 @@ export async function adminRoutes(app: FastifyInstance) {
       isFeatured: c.isFeatured,
       position: c.position,
       publishedAt: c.publishedAt,
+      imagePath: c.imagePath,
       productCount: countByCol.get(c.id) ?? 0,
     }));
   });
@@ -1006,10 +1016,16 @@ export async function adminRoutes(app: FastifyInstance) {
         seoTitle: seoOverride(70),
         seoDescription: seoOverride(200),
         isFeatured: z.boolean().optional(),
+        /** Shown in the store. New collections are, unless this says otherwise. */
+        published: z.boolean().optional(),
+        imagePath: collectionImage,
         productIds: z.array(z.string().uuid()).optional(),
       })
       .safeParse(req.body);
     if (!body.success) return reply.code(400).send({ error: 'invalid' });
+    // A collection image must come from the store's own media storage (see lib/media-url.ts).
+    const foreignImage = foreignMediaUrls(body.data.imagePath ? [body.data.imagePath] : []);
+    if (foreignImage.length) return reply.code(400).send({ ...FOREIGN_MEDIA_ERROR, urls: foreignImage });
     const handle = slugify(body.data.title);
     if (!handle) return reply.code(400).send({ error: 'invalid title' });
     try {
@@ -1022,7 +1038,8 @@ export async function adminRoutes(app: FastifyInstance) {
           seoTitle: body.data.seoTitle ?? null,
           seoDescription: body.data.seoDescription ?? null,
           isFeatured: body.data.isFeatured ?? false,
-          publishedAt: new Date(),
+          imagePath: body.data.imagePath ?? null,
+          publishedAt: body.data.published === false ? null : new Date(),
         })
         .returning({ id: schema.collections.id, title: schema.collections.title, handle: schema.collections.handle });
       if (row && body.data.productIds) await replaceCollectionProducts(row.id, body.data.productIds);
@@ -1048,11 +1065,30 @@ export async function adminRoutes(app: FastifyInstance) {
         seoTitle: seoOverride(70),
         seoDescription: seoOverride(200),
         isFeatured: z.boolean().optional(),
+        /** Show in or hide from the store. Turning it back on keeps the first publish date. */
+        published: z.boolean().optional(),
+        imagePath: collectionImage,
         productIds: z.array(z.string().uuid()).optional(),
       })
       .safeParse(req.body);
     if (!body.success) return reply.code(400).send({ error: 'invalid' });
-    const { productIds, ...fields } = body.data;
+    if (body.data.imagePath) {
+      // New images must come from the store's media storage; the one already set stays allowed.
+      const [current] = await db
+        .select({ imagePath: schema.collections.imagePath })
+        .from(schema.collections)
+        .where(eq(schema.collections.id, req.params.id))
+        .limit(1);
+      const foreign = foreignMediaUrls([body.data.imagePath], current?.imagePath ? [current.imagePath] : []);
+      if (foreign.length) return reply.code(400).send({ ...FOREIGN_MEDIA_ERROR, urls: foreign });
+    }
+    const { productIds, published, ...rest } = body.data;
+    const fields = {
+      ...rest,
+      ...(published === undefined
+        ? {}
+        : { publishedAt: published ? sql`coalesce(${schema.collections.publishedAt}, now())` : null }),
+    };
     if (Object.keys(fields).length) {
       await db.update(schema.collections).set(fields).where(eq(schema.collections.id, req.params.id));
     }

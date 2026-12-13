@@ -147,7 +147,7 @@ export function CampaignLanding({ campaign: c }: { campaign: CampaignPage }) {
       {/* numbers: one row on desktop */}
       <section className="relative z-10 bg-sage/25 py-10 sm:py-14 lg:-mt-20 lg:bg-transparent">
         <Container>
-          <dl className="grid grid-cols-2 overflow-hidden rounded-2xl border border-forest-900/10 bg-sage-100 shadow-soft sm:grid-cols-5 sm:rounded-3xl">
+          <dl className="grid grid-cols-2 overflow-hidden rounded-2xl border border-forest-900/10 bg-sage-100 shadow-soft sm:grid-cols-4 sm:rounded-3xl">
             {d.stats.map((s, i) => (
               <div
                 key={s.label}
@@ -155,7 +155,7 @@ export function CampaignLanding({ campaign: c }: { campaign: CampaignPage }) {
                   "border-forest-900/10 px-3 py-4 text-center sm:px-4 sm:py-6",
                   i % 2 === 1 && "border-l",
                   i >= 2 && "border-t",
-                  i === 4 && "col-span-2 sm:col-span-1",
+                 
                   i > 0 ? "sm:border-l sm:border-t-0" : "sm:border-l-0",
                 )}
               >

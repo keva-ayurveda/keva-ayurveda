@@ -234,10 +234,11 @@ async function saveAppointment(
       topic: a.topic,
       heardFrom: a.heardFrom,
       createdAt: a.createdAt,
+      answers: a.answers,
     })
     .from(a)
     .where(and(eq(a.waUserId, who.waUserId), gt(a.createdAt, new Date(now.getTime() - SAVE_DEDUPE_MS))));
-  if (isDuplicateSave(draft, recent, now)) {
+  if (isDuplicateSave(draft, recent, now, SAVE_DEDUPE_MS, answers)) {
     log.info({ user: maskId(who.waUserId), kind: draft.kind }, 'whatsapp bot: repeated booking not saved again');
     return;
   }

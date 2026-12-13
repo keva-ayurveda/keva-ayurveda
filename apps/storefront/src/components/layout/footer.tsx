@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { CookieSettingsButton } from "@/components/analytics/site-analytics";
-import { ArrowUpRight, CalendarClock, Mail, MapPin, Phone } from "lucide-react";
+import { ArrowUpRight, Clock, Mail, MapPin, Phone } from "lucide-react";
 import { Container } from "@/components/ui/container";
 import { FacebookIcon, InstagramIcon, XIcon, YoutubeIcon } from "@/components/ui/social-icons";
 import { Logo } from "@/components/ui/logo";
@@ -11,87 +11,77 @@ const socials = [
   { name: "Instagram", href: site.social.instagram, Icon: InstagramIcon },
   { name: "X (Twitter)", href: site.social.twitter, Icon: XIcon },
   { name: "YouTube", href: site.social.youtube, Icon: YoutubeIcon },
-];
+].filter((s) => s.href);
 
-const label = "font-mono text-[11px] font-medium uppercase tracking-[0.25em] text-forest-900/60";
-const link = "text-[15px] lg:text-sm text-forest-900/80 transition-colors hover:text-gold-700";
+/** The footer shows only the opening sentence of the about text; the full story lives on /about-us. */
+const intro = site.about.split(/(?<=\.)\s/)[0];
+
+const heading = "text-sm font-medium text-sage";
+const link = "text-[15px] text-ivory/70 transition-colors duration-200 hover:text-ivory";
 
 export function Footer() {
   return (
-    <footer className="relative isolate overflow-hidden bg-ivory text-forest-900">
-      {/* light green gradient (site palette) with soft glows */}
+    <footer className="relative isolate overflow-hidden bg-forest-950 text-ivory">
+      {/* one soft glow, top right, so the dark panel isn't flat */}
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(42rem_24rem_at_0%_0%,rgb(147_218_151/0.35),transparent_70%),radial-gradient(40rem_24rem_at_100%_100%,rgb(171_231_178/0.7),transparent_70%),linear-gradient(180deg,#ecf4e8_0%,#cbf3bb_55%,#abe7b2_100%)]"
+        className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(48rem_28rem_at_100%_0%,rgb(147_218_151/0.12),transparent_70%)]"
       />
 
-      <Container className="pb-10 pt-16 sm:pt-20 lg:pb-5 lg:pt-8">
-        <div className="lg:flex lg:items-center lg:justify-between lg:gap-8">
-        <h2 className="max-w-5xl text-balance font-display text-3xl font-normal leading-[1.1] tracking-tight sm:text-5xl lg:max-w-none lg:text-[1.7rem] lg:whitespace-nowrap xl:text-[2.1rem] 2xl:text-[2.5rem]">
-          Authentic, Affordable &amp; Accessible Ayurveda <span className="font-bold text-gold-500">for all.</span>
-        </h2>
-        <a
-          href={ctaHref}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="group mt-6 inline-flex min-h-14 lg:mt-0 lg:min-h-12 lg:shrink-0 cursor-pointer items-center gap-2 rounded-full bg-sage px-8 text-base font-medium text-forest-950 shadow-[0_18px_40px_-14px_rgb(60_140_70/0.45)] transition-[translate,background-color] duration-300 hover:-translate-y-0.5 hover:bg-mint"
-        >
-          Make an appointment
-          <ArrowUpRight aria-hidden className="size-4 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-        </a>
-        </div>
-
-        {/* contact strip */}
-        <div className="mt-10 grid gap-x-8 gap-y-6 border-b border-forest-900/10 pb-10 sm:grid-cols-2 lg:mt-6 lg:grid-cols-4 lg:pb-5">
-          <div className="flex gap-3">
-            <Phone aria-hidden className="mt-1 size-6 shrink-0 text-gold-700" strokeWidth={1.4} />
-            <div>
-              <p className="text-sm text-gold-700">Have a question? call us now</p>
-              <p className="mt-1 text-base text-forest-950">
-                <a href={tel(site.phone.consult)} className="hover:text-gold-700">{site.phone.consult}</a><br />
-                <a href={tel(site.phone.treatment)} className="hover:text-gold-700">{site.phone.treatment}</a>
-              </p>
-            </div>
-          </div>
-          <div className="flex gap-3">
-            <Mail aria-hidden className="mt-1 size-6 shrink-0 text-gold-700" strokeWidth={1.4} />
-            <div>
-              <p className="text-sm text-gold-700">Need support? Drop us an email</p>
-              <a href={`mailto:${site.email}`} className="mt-1 block break-all text-base text-forest-950 hover:text-gold-700">{site.email}</a>
-            </div>
-          </div>
-          <div className="flex gap-3">
-            <CalendarClock aria-hidden className="mt-1 size-6 shrink-0 text-gold-700" strokeWidth={1.4} />
-            <div>
-              <p className="text-sm text-gold-700">We are open on</p>
-              <p className="mt-1 text-base text-forest-950">{site.hours}</p>
-            </div>
-          </div>
-          <div>
-            <p className="text-sm text-gold-700">Follow us</p>
-            <ul className="mt-2 flex gap-2">
-              {socials.filter((x) => x.href).map(({ name, href, Icon }) => (
-                <li key={name}>
-                  <a href={href} target="_blank" rel="noopener noreferrer" aria-label={`Keva Ayurveda on ${name}`} className="grid size-10 cursor-pointer place-items-center rounded-full border border-forest-900/20 text-forest-900 transition-colors hover:bg-sage">
-                    <Icon aria-hidden className="size-4" />
-                  </a>
-                </li>
-              ))}
-            </ul>
+      <Container>
+        {/* invitation */}
+        <div className="flex flex-col gap-8 py-16 sm:py-20 lg:flex-row lg:items-end lg:justify-between lg:gap-16 lg:pb-16 lg:pt-24">
+          <h2 className="max-w-2xl text-balance font-display text-3xl font-light leading-[1.15] tracking-tight sm:text-4xl lg:text-5xl">
+            Authentic, affordable and accessible Ayurveda for all.
+          </h2>
+          <div className="flex flex-wrap items-center gap-3 lg:shrink-0">
+            <a
+              href={ctaHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="group inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-full bg-sage px-7 text-[15px] font-medium text-forest-950 transition-colors duration-200 hover:bg-sage-100"
+            >
+              Make an appointment
+              <ArrowUpRight aria-hidden className="size-4 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+            </a>
+            <a
+              href={tel(site.phone.consult)}
+              className="inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-full px-6 text-[15px] text-ivory ring-1 ring-inset ring-ivory/20 transition-colors duration-200 hover:bg-ivory/5 hover:ring-ivory/40"
+            >
+              <Phone aria-hidden className="size-4 text-sage" strokeWidth={1.6} />
+              {site.phone.consult}
+            </a>
           </div>
         </div>
 
-        {/* link columns */}
-        <div className="grid grid-cols-2 gap-x-6 gap-y-10 pt-10 sm:gap-x-10 lg:gap-y-6 lg:pt-5 lg:grid-cols-[2.1fr_1fr_1fr_1.2fr]">
-          {/* phones: About and Head Office span the full width, the link columns sit side by side */}
-          <div className="col-span-2 sm:col-span-1">
-            <p className={label}>About Keva Ayurveda</p>
-            <p className="mt-6 text-[15px] leading-relaxed text-forest-900/80 lg:mt-2.5 lg:text-[13px] lg:leading-[1.5]">{site.about}</p>
+        {/* brand, links and contact */}
+        <div className="grid grid-cols-2 gap-x-8 gap-y-12 border-t border-ivory/10 py-14 sm:grid-cols-12 sm:gap-x-10 lg:py-16">
+          <div className="col-span-2 sm:col-span-12 lg:col-span-4 lg:pr-8">
+            <Logo tone="light" />
+            <p className="mt-6 max-w-sm text-[15px] leading-relaxed text-ivory/70">{intro}</p>
+            {socials.length > 0 && (
+              <ul className="mt-8 flex gap-2.5">
+                {socials.map(({ name, href, Icon }) => (
+                  <li key={name}>
+                    <a
+                      href={href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`${site.name} on ${name}`}
+                      className="grid size-10 cursor-pointer place-items-center rounded-full text-ivory/80 ring-1 ring-inset ring-ivory/15 transition-colors duration-200 hover:bg-ivory hover:text-forest-950"
+                    >
+                      <Icon aria-hidden className="size-4" />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
-          {footerNav.map((col) => (
-            <nav key={col.title} aria-label={col.title}>
-              <p className={label}>{col.title}</p>
-              <ul className="mt-6 space-y-3 lg:mt-2.5 lg:space-y-1">
+
+          {footerNav.map((col, i) => (
+            <nav key={col.title} aria-label={col.title} className={i === 0 ? "sm:col-span-4 lg:col-span-2" : "sm:col-span-4 lg:col-span-3"}>
+              <h3 className={heading}>{col.title}</h3>
+              <ul className="mt-5 space-y-3">
                 {col.links.map((l) => (
                   <li key={l.label}>
                     <Link href={l.href} className={link}>{l.label}</Link>
@@ -100,41 +90,66 @@ export function Footer() {
               </ul>
             </nav>
           ))}
-          <div className="col-span-2 sm:col-span-1">
-            <p className={label}>Head Office</p>
-            <p className="mt-6 flex gap-3 text-[15px] lg:mt-3 leading-relaxed text-forest-900/80">
-              <MapPin aria-hidden className="mt-1 size-4 shrink-0 text-gold-700" />
+
+          <div className="col-span-2 sm:col-span-4 lg:col-span-3">
+            <h3 className={heading}>Get in touch</h3>
+            <ul className="mt-5 space-y-5 text-[15px]">
+              <li className="flex gap-3">
+                <Phone aria-hidden className="mt-0.5 size-4 shrink-0 text-ivory/45" strokeWidth={1.6} />
+                <div className="space-y-1">
+                  <a href={tel(site.phone.consult)} className="block text-ivory transition-colors hover:text-sage">{site.phone.consult}</a>
+                  <a href={tel(site.phone.treatment)} className="block text-ivory transition-colors hover:text-sage">{site.phone.treatment}</a>
+                </div>
+              </li>
+              <li className="flex gap-3">
+                <Mail aria-hidden className="mt-0.5 size-4 shrink-0 text-ivory/45" strokeWidth={1.6} />
+                <a href={`mailto:${site.email}`} className="break-all text-ivory transition-colors hover:text-sage">{site.email}</a>
+              </li>
+              <li className="flex gap-3">
+                <Clock aria-hidden className="mt-0.5 size-4 shrink-0 text-ivory/45" strokeWidth={1.6} />
+                <span className="text-ivory/70">{site.hours}</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        {/* where to find us */}
+        <div className="grid gap-x-10 gap-y-10 border-t border-ivory/10 py-12 sm:grid-cols-12 lg:py-14">
+          <div className="sm:col-span-5 lg:col-span-4 lg:pr-8">
+            <h3 className={heading}>Head office</h3>
+            <p className="mt-4 flex max-w-xs gap-3 text-[15px] leading-relaxed text-ivory/70">
+              <MapPin aria-hidden className="mt-1 size-4 shrink-0 text-ivory/45" strokeWidth={1.6} />
               <span>{site.address}</span>
             </p>
-            <p className={`${label} mt-10 lg:mt-5`}>Download App</p>
-            <p className="mt-4 text-[15px] text-forest-900/80 lg:mt-2">Coming soon…</p>
+          </div>
+          <div className="sm:col-span-7 lg:col-span-8">
+            <h3 className={heading}>Our centres</h3>
+            <ul className="mt-4 grid grid-cols-1 gap-x-8 gap-y-2.5 text-[15px] text-ivory/70 min-[420px]:grid-cols-2 lg:grid-cols-3">
+              {clinics.map((c) => (
+                <li key={c.name}>{c.name}</li>
+              ))}
+            </ul>
           </div>
         </div>
 
-        <div className="mt-10 border-t border-forest-900/10 pt-6 lg:mt-4 lg:flex lg:items-baseline lg:gap-6 lg:pt-3">
-          <p className={label}>Centres</p>
-          <ul className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm lg:mt-0 lg:gap-y-0.5 text-forest-900/70">
-            {clinics.map((c) => (<li key={c.name}>{c.name}</li>))}
-          </ul>
-        </div>
-
-        <div className="mt-8 flex flex-col gap-3 border-t border-forest-900/10 pt-6 lg:mt-3 lg:pt-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-            <Logo />
-            <p className="text-xs text-forest-900/60">
-              Copyright © 2018-25 Keva Ayurveda. All Rights Reserved.{" "}
-              <CookieSettingsButton className="cursor-pointer underline-offset-4 transition-colors hover:text-gold-700 hover:underline" />
-            </p>
-          </div>
-          <div className="flex flex-col gap-1 sm:items-end">
-            <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-forest-900/55">Serving since 2011</p>
-            <p className="text-xs text-forest-900/60">
-              Designed &amp; developed by{" "}
-              <a href="https://thecoderhouse.com/" target="_blank" rel="noopener noreferrer" className="font-medium text-forest-900 underline-offset-4 transition-colors hover:text-gold-700 hover:underline">
-                thecoderhouse.com
-              </a>
-            </p>
-          </div>
+        {/* legal */}
+        <div className="flex flex-col gap-3 border-t border-ivory/10 py-8 text-[13px] text-ivory/55 sm:flex-row sm:items-center sm:justify-between">
+          <p>
+            © 2018–25 {site.name}. All rights reserved. Serving since 2011.
+            <span aria-hidden className="mx-2 text-ivory/25">|</span>
+            <CookieSettingsButton className="cursor-pointer underline-offset-4 transition-colors hover:text-ivory hover:underline" />
+          </p>
+          <p>
+            Designed and developed by{" "}
+            <a
+              href="https://thecoderhouse.com/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-ivory/80 underline-offset-4 transition-colors hover:text-ivory hover:underline"
+            >
+              thecoderhouse.com
+            </a>
+          </p>
         </div>
       </Container>
     </footer>

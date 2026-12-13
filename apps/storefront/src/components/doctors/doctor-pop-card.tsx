@@ -12,10 +12,10 @@ export function DoctorPopCard({ doctor: d }: { doctor: Doctor }) {
     <Link
       href={`/doctors/${d.slug}`}
       aria-label={`${d.name} — view profile`}
-      className="group relative flex h-full cursor-pointer flex-col rounded-3xl border border-forest-900/10 bg-gradient-to-b from-sage-100/50 via-ivory to-ivory px-3 pb-3 pt-[5.4rem] shadow-soft sm:px-4 sm:pb-4 sm:pt-[7.4rem] transition-[translate,box-shadow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1.5 hover:shadow-lift focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest-900"
+      className="group relative flex h-full cursor-pointer flex-col rounded-3xl border border-forest-900/10 bg-gradient-to-b from-sage-100/50 via-ivory to-ivory px-2.5 pb-2.5 pt-[4.6rem] shadow-soft sm:px-4 sm:pb-4 sm:pt-[7.4rem] transition-[translate,box-shadow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1.5 hover:shadow-lift focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest-900"
     >
       {/* the doctor, standing up out of the card */}
-      <span aria-hidden className="pointer-events-none absolute inset-x-0 -top-11 flex h-32 justify-center sm:-top-16 sm:h-44">
+      <span aria-hidden className="pointer-events-none absolute inset-x-0 -top-9 flex h-28 justify-center sm:-top-16 sm:h-44">
         <span className="absolute bottom-0 left-1/2 size-36 -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgb(147_218_151/0.35),transparent)] blur-md" />
         <Image
           src={d.cutout!}
@@ -27,18 +27,18 @@ export function DoctorPopCard({ doctor: d }: { doctor: Doctor }) {
         />
       </span>
 
-      <span className="font-display text-[15px] font-semibold leading-tight text-forest-900 sm:text-lg">{d.name}</span>
-      <span className="mt-0.5 text-[11px] font-medium leading-snug text-gold-700 sm:text-xs">{d.role}</span>
+      <span className="font-display text-[13.5px] font-semibold leading-tight text-forest-900 sm:text-lg">{d.name}</span>
+      <span className="mt-0.5 text-[10.5px] font-medium leading-snug text-gold-700 sm:text-xs">{d.role}</span>
 
-      <span className="mt-2 inline-flex w-fit items-center gap-1 rounded-full bg-sage px-2 py-0.5 text-[10px] sm:mt-3 sm:gap-1.5 sm:px-2.5 sm:text-[11px] font-semibold text-forest-950">
-        <Award aria-hidden className="size-3.5" strokeWidth={1.8} />
+      <span className="mt-1.5 inline-flex w-fit items-center gap-1 rounded-full bg-sage px-2 py-0.5 text-[9.5px] sm:mt-3 sm:gap-1.5 sm:px-2.5 sm:text-[11px] font-semibold text-forest-950">
+        <Award aria-hidden className="size-3 sm:size-3.5" strokeWidth={1.8} />
         {d.experience ?? "—"} experience
       </span>
 
       {d.credentials && (
-        <span className="mt-2 flex items-start gap-1.5 text-[11px] sm:mt-2.5 sm:text-xs leading-snug text-forest-900">
-          <GraduationCap aria-hidden className="mt-px size-4 shrink-0 text-gold-700" strokeWidth={1.6} />
-          <span className="line-clamp-2">{d.credentials}</span>
+        <span className="mt-1.5 flex items-start gap-1 text-[10.5px] leading-snug text-forest-900 sm:mt-2.5 sm:gap-1.5 sm:text-xs">
+          <GraduationCap aria-hidden className="mt-px size-3.5 shrink-0 text-gold-700 sm:size-4" strokeWidth={1.6} />
+          <span className="line-clamp-1 sm:line-clamp-2">{d.credentials}</span>
         </span>
       )}
 
@@ -53,9 +53,9 @@ export function DoctorPopCard({ doctor: d }: { doctor: Doctor }) {
         </span>
       )}
 
-      <span className="mt-auto flex items-center gap-1 pt-3 text-xs font-semibold sm:pt-4 sm:text-[13px] text-forest-900">
+      <span className="mt-auto flex items-center gap-1 pt-2.5 text-[11px] font-semibold text-forest-900 sm:pt-4 sm:text-[13px]">
         View profile
-        <ArrowUpRight aria-hidden className="size-4 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+        <ArrowUpRight aria-hidden className="size-3.5 sm:size-4 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
       </span>
     </Link>
   );

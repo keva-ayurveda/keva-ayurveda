@@ -2,13 +2,13 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { Award, BadgeCheck, Headset, IndianRupee, Layers, ShieldCheck } from "lucide-react";
+import { Award, BadgeCheck, HeartHandshake, Layers, Leaf, ShieldCheck } from "lucide-react";
 import { CtaLink } from "@/components/ui/cta-link";
 import { cn } from "@/lib/cn";
 import { whyChoose } from "@/content/home";
 import { ctaHref } from "@/content/site";
 
-const ICONS = [Layers, IndianRupee, ShieldCheck, Headset, BadgeCheck, Award];
+const ICONS = [Leaf, ShieldCheck, Layers, BadgeCheck, HeartHandshake];
 const R = 18; // marker radius (px)
 const XS = [R, R + 8]; // markers wobble a little left / right so the line curves
 
@@ -69,7 +69,6 @@ export function WhyChooseMobile() {
               alt={i === active ? w.alt : ""}
               fill
               sizes="(min-width:640px) 36rem, 100vw"
-              priority={i === 0}
               className={cn("object-cover transition-opacity duration-[900ms] ease-in-out motion-reduce:duration-0", i === active ? "opacity-100" : "opacity-0")}
             />
           ))}
