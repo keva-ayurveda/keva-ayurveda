@@ -79,12 +79,12 @@ export function nextDays(now: Date, count: number): Answer[] {
 // ---- What a node shows, and what it accepts ----
 
 type Go = { node: string } | 'menu' | 'human';
-interface Choice extends Answer {
+export interface Choice extends Answer {
   go: Go;
 }
 
-/** The answers a node is waiting for, or null when it waits for nothing. */
-function choicesOf(node: FlowNode, shownAt: Date): Choice[] | null {
+/** The answers a node is waiting for, or null when it waits for nothing. Also used by the website chat (./web). */
+export function choicesOf(node: FlowNode, shownAt: Date): Choice[] | null {
   if (node.prompt) return node.prompt.options.map((o) => ({ id: o.id, title: o.title, go: { node: o.next } }));
   if (node.dynamic) {
     const next = node.dynamic.next;

@@ -4,9 +4,9 @@ import { useCallback, useEffect, useRef } from "react";
 import Image from "next/image";
 import { RotateCcw, X } from "lucide-react";
 import { chatbot } from "@/content/chatbot";
-import { isSettled, type ChatAction, type ChatState } from "@/lib/chatbot";
+import { isSettled, type ChatOption, type ChatState, type ContactDetails } from "@/lib/chatbot";
 import { cn } from "@/lib/cn";
-import { BotTyping, ChatBubble, TypingDots } from "./chat-message";
+import { ArrivedBubble, BotTyping, TypingDots } from "./chat-message";
 import { ChatStepControls } from "./chat-step";
 
 const headerButton =
@@ -22,25 +22,30 @@ export function ChatPanel({
   isOpen,
   onClose,
   onRestart,
-  onAct,
+  onSettle,
+  onChoose,
+  onType,
+  onContact,
+  onRetry,
 }: {
   state: ChatState;
   isOpen: boolean;
   onClose: () => void;
   onRestart: () => void;
-  onAct: (action: ChatAction) => void;
+  onSettle: (id: number) => void;
+  onChoose: (option: ChatOption) => void;
+  onType: (text: string) => void;
+  onContact: (contact: ContactDetails, label: string) => void;
+  onRetry: () => void;
 }) {
   const panel = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const ready = isSettled(state);
-  const settle = useCallback(
-    (id: number) => onAct({ type: "settle", id }),
-    [onAct],
-  );
+  const settle = useCallback((id: number) => onSettle(id), [onSettle]);
 
   // Bot messages play one at a time: everything up to the first one still on its way in.
-  const firstPending = state.messages.findIndex((m) => !m.settled);
+  const firstPending = state.messages.findIndex((m) => m.from === "bot" && !m.settled);
   const visible =
     firstPending === -1
       ? state.messages
@@ -99,7 +104,7 @@ export function ChatPanel({
         root.focus({ preventScroll: true });
     }, 80);
     return () => clearTimeout(timer);
-  }, [isOpen, ready, state.step]);
+  }, [isOpen, ready, state.status, state.reply]);
 
   // Phones: sit on top of the on-screen keyboard and never grow taller than what is left above it.
   useEffect(() => {
@@ -214,7 +219,7 @@ export function ChatPanel({
 
         <div
           ref={scroller}
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[radial-gradient(rgb(13_31_23/0.06)_1px,transparent_1px)] bg-[size:16px_16px]"
+          className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[radial-gradient(rgb(13_31_23/0.06)_1px,transparent_1px)] bg-[size:16px_16px]"
         >
           <div
             ref={content}
@@ -227,26 +232,44 @@ export function ChatPanel({
               className="flex flex-col gap-2.5"
             >
               {visible.map((message) =>
-                message.settled ? (
-                  <ChatBubble key={message.id} message={message} />
-                ) : (
+                message.from === "bot" && !message.settled ? (
                   <BotTyping
                     key={message.id}
-                    message={message}
+                    entry={message}
                     onDone={settle}
+                  />
+                ) : (
+                  <ArrivedBubble
+                    key={message.id}
+                    entry={message}
+                    animate
+                    onNavigate={onClose}
                   />
                 ),
               )}
-              {state.step === "submitting" && ready && (
-                <TypingDots label={chatbot.saving} />
+              {(state.status === "sending" || state.status === "idle") &&
+                ready && <TypingDots label={chatbot.waiting} />}
+              {state.status === "failed" && ready && (
+                <ArrivedBubble
+                  entry={{
+                    id: 0,
+                    from: "bot",
+                    settled: true,
+                    type: "text",
+                    text: chatbot.messages.failed,
+                  }}
+                  animate
+                />
               )}
             </div>
             {ready && (
               <ChatStepControls
                 state={state}
-                onAct={onAct}
+                onChoose={onChoose}
+                onType={onType}
+                onContact={onContact}
+                onRetry={onRetry}
                 onClose={onClose}
-                onRestart={onRestart}
               />
             )}
           </div>
