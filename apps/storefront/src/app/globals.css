@@ -138,7 +138,11 @@
 @keyframes load-rise { from { opacity: 0; transform: translateY(22px); } }
 @keyframes load-drop { from { opacity: 0; transform: translateY(-16px); } }
 @keyframes load-zoom { from { opacity: 0; transform: scale(1.07); } }
-.load-rise, .load-drop, .load-zoom {
+/* Motion without a fade, for the hero's first view: the photo and headline are visible from the first paint
+   (an element at opacity 0 is not a Largest Contentful Paint candidate, so fading them in delays LCP). */
+@keyframes load-settle { from { transform: scale(1.05); } }
+@keyframes load-lift { from { transform: translateY(14px); } }
+.load-rise, .load-drop, .load-zoom, .load-settle, .load-lift {
   animation-duration: 0.95s;
   animation-timing-function: var(--ease-premium);
   animation-fill-mode: backwards;
@@ -147,6 +151,8 @@
 .load-rise { animation-name: load-rise; }
 .load-drop { animation-name: load-drop; }
 .load-zoom { animation-name: load-zoom; animation-duration: 1.7s; }
+.load-settle { animation-name: load-settle; animation-duration: 1.7s; }
+.load-lift { animation-name: load-lift; animation-duration: 0.8s; }
 .load-d1 { --load-delay: 150ms; } .load-d2 { --load-delay: 300ms; } .load-d3 { --load-delay: 450ms; }
 .load-d4 { --load-delay: 600ms; } .load-d5 { --load-delay: 750ms; } .load-d6 { --load-delay: 900ms; }
 
@@ -157,7 +163,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .load-rise, .load-drop, .load-zoom { animation: none; }
+  .load-rise, .load-drop, .load-zoom, .load-settle, .load-lift { animation: none; }
   .animate-float, .animate-marquee, .animate-deliver { animation: none !important; }
   * { transition-duration: 0.01ms !important; }
 }

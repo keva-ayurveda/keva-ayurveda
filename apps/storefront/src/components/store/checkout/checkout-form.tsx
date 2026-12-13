@@ -18,7 +18,7 @@ import { ecommerce } from "@store/analytics";
 import type { CheckoutInput, PaymentMethod } from "@store/storefront-kit";
 import { newIdempotencyKey, placeOrder, trackedItem, useAuth, useCart } from "@store/storefront-kit/react";
 import { storeApi } from "@/lib/store";
-import { LOGIN_PATH } from "@/lib/auth";
+import { SignInLink } from "@/components/store/account/sign-in-link";
 import { site, tel } from "@/content/site";
 import { cn } from "@/lib/cn";
 import { Container } from "@/components/ui/container";
@@ -583,9 +583,9 @@ export function CheckoutForm() {
               {authReady && !signedIn && (
                 <p className="-mt-2 mb-4 text-sm leading-relaxed text-ink-soft">
                   Have an account?{" "}
-                  <Link href={`${LOGIN_PATH}?next=/checkout`} className="font-medium text-gold-700 underline-offset-4 hover:underline">
+                  <SignInLink next="/checkout" className="font-medium text-gold-700 underline-offset-4 hover:underline">
                     Sign in
-                  </Link>{" "}
+                  </SignInLink>{" "}
                   to fill in your details and keep this order in your account.
                 </p>
               )}

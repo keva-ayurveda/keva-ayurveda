@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef } from "react";
-import { Leaf, RotateCcw, X } from "lucide-react";
+import Image from "next/image";
+import { RotateCcw, X } from "lucide-react";
 import { chatbot } from "@/content/chatbot";
 import { isSettled, type ChatAction, type ChatState } from "@/lib/chatbot";
 import { cn } from "@/lib/cn";
@@ -9,7 +10,7 @@ import { BotTyping, ChatBubble, TypingDots } from "./chat-message";
 import { ChatStepControls } from "./chat-step";
 
 const headerButton =
-  "grid size-11 cursor-pointer place-items-center rounded-full text-forest-900 transition-colors duration-200 hover:bg-forest-900/10";
+  "grid size-11 cursor-pointer place-items-center rounded-full text-ivory/90 transition-colors duration-200 hover:bg-white/10 hover:text-ivory focus-visible:outline-2 focus-visible:outline-sage";
 
 /**
  * The chat window. Desktop: a panel above the floating chat button, where the booking popup also
@@ -33,11 +34,17 @@ export function ChatPanel({
   const scroller = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const ready = isSettled(state);
-  const settle = useCallback((id: number) => onAct({ type: "settle", id }), [onAct]);
+  const settle = useCallback(
+    (id: number) => onAct({ type: "settle", id }),
+    [onAct],
+  );
 
   // Bot messages play one at a time: everything up to the first one still on its way in.
   const firstPending = state.messages.findIndex((m) => !m.settled);
-  const visible = firstPending === -1 ? state.messages : state.messages.slice(0, firstPending + 1);
+  const visible =
+    firstPending === -1
+      ? state.messages
+      : state.messages.slice(0, firstPending + 1);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -56,13 +63,18 @@ export function ChatPanel({
     if (!box || !inner) return;
     const toNewest = () => {
       const end = box.scrollHeight - box.clientHeight;
-      const question = inner.querySelector<HTMLElement>("[role=log] > :last-child");
+      const question = inner.querySelector<HTMLElement>(
+        "[role=log] > :last-child",
+      );
       const options = inner.querySelector("[data-chat-focus]:not(input)");
       if (!question || !options) {
         box.scrollTop = end;
         return;
       }
-      const top = question.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
+      const top =
+        question.getBoundingClientRect().top -
+        box.getBoundingClientRect().top +
+        box.scrollTop;
       box.scrollTop = Math.min(end, Math.max(0, top - 12));
     };
     toNewest();
@@ -79,9 +91,12 @@ export function ChatPanel({
     const timer = setTimeout(() => {
       const root = panel.current;
       if (!root) return;
-      const target = ready ? root.querySelector<HTMLElement>("[data-chat-focus]") : null;
+      const target = ready
+        ? root.querySelector<HTMLElement>("[data-chat-focus]")
+        : null;
       if (target) target.focus({ preventScroll: true });
-      else if (!root.contains(document.activeElement)) root.focus({ preventScroll: true });
+      else if (!root.contains(document.activeElement))
+        root.focus({ preventScroll: true });
     }, 80);
     return () => clearTimeout(timer);
   }, [isOpen, ready, state.step]);
@@ -94,10 +109,19 @@ export function ChatPanel({
     const sync = () => {
       // A pinch-zoomed page also has a small visual viewport; that is not a keyboard.
       const zoomed = Math.abs(viewport.scale - 1) > 0.01;
-      const keyboard = zoomed ? 0 : Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
+      const keyboard = zoomed
+        ? 0
+        : Math.max(
+            0,
+            window.innerHeight - viewport.height - viewport.offsetTop,
+          );
       root.style.setProperty("--chat-keyboard", `${Math.round(keyboard)}px`);
       if (zoomed) root.style.removeProperty("--chat-viewport");
-      else root.style.setProperty("--chat-viewport", `${Math.round(viewport.height)}px`);
+      else
+        root.style.setProperty(
+          "--chat-viewport",
+          `${Math.round(viewport.height)}px`,
+        );
     };
     sync();
     viewport.addEventListener("resize", sync);
@@ -129,42 +153,102 @@ export function ChatPanel({
         inert={!isOpen}
         tabIndex={-1}
         className={cn(
-          "fixed inset-x-0 bottom-[var(--chat-keyboard,0px)] z-50 flex h-[min(36rem,calc(var(--chat-viewport,100dvh)_-_1.5rem))] w-full origin-bottom-right flex-col overflow-hidden rounded-t-[1.75rem] border border-white/70 bg-ivory text-forest-900 shadow-[0_30px_70px_-20px_rgb(13_31_23/0.55)] outline-none",
+          "fixed inset-x-0 bottom-[var(--chat-keyboard,0px)] z-50 flex h-[min(36rem,calc(var(--chat-viewport,100dvh)_-_1.5rem))] w-full origin-bottom-right flex-col overflow-hidden rounded-t-[1.75rem] bg-[#f5f0e6] text-forest-900 shadow-[0_30px_70px_-20px_rgb(13_31_23/0.55)] outline-none",
           "sm:inset-x-auto sm:bottom-[7.75rem] sm:right-6 sm:h-[min(38rem,calc(100dvh_-_9rem))] sm:w-[24rem] sm:rounded-[1.75rem]",
           "transition-[opacity,transform,visibility] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:duration-0",
-          isOpen ? "visible translate-y-0 scale-100 opacity-100" : "invisible translate-y-full opacity-100 sm:translate-y-6 sm:scale-95 sm:opacity-0",
+          isOpen
+            ? "visible translate-y-0 scale-100 opacity-100"
+            : "invisible translate-y-full opacity-100 sm:translate-y-6 sm:scale-95 sm:opacity-0",
         )}
       >
-        <span aria-hidden className="mx-auto mt-2.5 block h-1 w-10 shrink-0 rounded-full bg-forest-900/20 sm:hidden" />
-        <div className="flex shrink-0 items-center gap-3 border-b border-forest-900/10 py-2 pl-5 pr-3 sm:py-3">
-          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-sage text-forest-950">
-            <Leaf aria-hidden className="size-5" />
-          </span>
-          <div className="min-w-0 flex-1 leading-tight">
-            <p className="font-sans text-base font-semibold">{chatbot.header.title}</p>
-            <p className="truncate text-xs text-ink-soft">{chatbot.header.subtitle}</p>
+        {/* A messaging-app look, deliberately unlike the site around it: a dark header with the Keva mark over a
+            warm parchment conversation area with a faint dot texture. */}
+        <div className="shrink-0 bg-forest-950 text-ivory">
+          <span
+            aria-hidden
+            className="mx-auto mt-2.5 block h-1 w-10 rounded-full bg-white/25 sm:hidden"
+          />
+          <div className="flex items-center gap-3 py-2 pl-4 pr-3 sm:py-3">
+            <span className="relative size-10 shrink-0 overflow-hidden rounded-full ring-2 ring-white/15">
+              <Image
+                src="/brand/keva-mark.png"
+                alt=""
+                width={40}
+                height={40}
+                className="size-10"
+              />
+              {/* online dot */}
+              <span
+                aria-hidden
+                className="absolute bottom-0 right-0 size-2.5 rounded-full bg-sage ring-2 ring-forest-950"
+              />
+            </span>
+            <div className="min-w-0 flex-1 leading-tight">
+              <p className="font-sans text-base font-semibold text-ivory">
+                {chatbot.header.title}
+              </p>
+              <p className="truncate text-xs text-sage-100/75">
+                {chatbot.header.subtitle}
+              </p>
+            </div>
+            <button
+              type="button"
+              aria-label={chatbot.header.restart}
+              title={chatbot.header.restart}
+              onClick={onRestart}
+              className={headerButton}
+            >
+              <RotateCcw aria-hidden className="size-5" />
+            </button>
+            <button
+              type="button"
+              aria-label={chatbot.header.close}
+              title={chatbot.header.close}
+              onClick={onClose}
+              className={headerButton}
+            >
+              <X aria-hidden className="size-5" />
+            </button>
           </div>
-          <button type="button" aria-label={chatbot.header.restart} title={chatbot.header.restart} onClick={onRestart} className={headerButton}>
-            <RotateCcw aria-hidden className="size-5" />
-          </button>
-          <button type="button" aria-label={chatbot.header.close} title={chatbot.header.close} onClick={onClose} className={headerButton}>
-            <X aria-hidden className="size-5" />
-          </button>
         </div>
 
-        <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-          <div ref={content} className="px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4">
-            <div role="log" aria-live="polite" aria-label={chatbot.options.conversation} className="flex flex-col gap-2.5">
+        <div
+          ref={scroller}
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[radial-gradient(rgb(13_31_23/0.06)_1px,transparent_1px)] bg-[size:16px_16px]"
+        >
+          <div
+            ref={content}
+            className="px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4"
+          >
+            <div
+              role="log"
+              aria-live="polite"
+              aria-label={chatbot.options.conversation}
+              className="flex flex-col gap-2.5"
+            >
               {visible.map((message) =>
                 message.settled ? (
                   <ChatBubble key={message.id} message={message} />
                 ) : (
-                  <BotTyping key={message.id} message={message} onDone={settle} />
+                  <BotTyping
+                    key={message.id}
+                    message={message}
+                    onDone={settle}
+                  />
                 ),
               )}
-              {state.step === "submitting" && ready && <TypingDots label={chatbot.saving} />}
+              {state.step === "submitting" && ready && (
+                <TypingDots label={chatbot.saving} />
+              )}
             </div>
-            {ready && <ChatStepControls state={state} onAct={onAct} onClose={onClose} onRestart={onRestart} />}
+            {ready && (
+              <ChatStepControls
+                state={state}
+                onAct={onAct}
+                onClose={onClose}
+                onRestart={onRestart}
+              />
+            )}
           </div>
         </div>
       </div>

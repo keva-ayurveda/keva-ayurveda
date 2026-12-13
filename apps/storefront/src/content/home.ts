@@ -389,8 +389,8 @@ export const accreditation = {
   title: "Your Wellbeing & Privacy Come First",
   text: "At Keva Ayurveda, we are committed to providing authentic Ayurvedic care with the highest standards of patient safety, quality, confidentiality and your trust is respected at every step of your healing journey.",
   badges: [
-    { name: "NABH", note: "Accredited" },
-    { name: "GIC", note: "Empanelled" },
+    { name: "NABH", note: "Accredited", logo: "/accreditations/nabh.webp" },
+    { name: "GIC", note: "Empanelled", logo: "/accreditations/gic.webp" },
     { name: "KPME", note: "Registered" },
   ] as Accreditation[],
 };

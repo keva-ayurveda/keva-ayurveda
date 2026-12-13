@@ -16,10 +16,10 @@ export function Hero() {
         <HeroCarousel />
       </div>
       {/* Desktop: the trust stats are centred on the bottom edge of the banner photo (the photo ends 1.5rem above the banner bottom, hence 50% - 1.5rem), so the photo edge divides the bar. Mobile / tablet: compact action row. On desktop there is no inline form: every appointment CTA opens the booking popup. */}
-      <Container className="load-rise load-d5 order-2 pt-3 lg:hidden">
+      <Container className="load-rise load-d1 order-2 pt-3 lg:hidden">
         <BookSheet />
       </Container>
-      <Container className="load-rise load-d6 relative z-30 order-3 pb-4 pt-3 lg:absolute lg:inset-x-0 lg:bottom-0 lg:translate-y-[calc(50%-1.5rem)] lg:p-0 lg:px-10">
+      <Container className="load-rise load-d2 relative z-30 order-3 pb-4 pt-3 lg:absolute lg:inset-x-0 lg:bottom-0 lg:translate-y-[calc(50%-1.5rem)] lg:p-0 lg:px-10">
         {/* phones and tablets: the lead figure (patients) large on the left, the other three as a tidy list on the right */}
         <MobileStats />
         {/* desktop: one row of four */}
@@ -56,7 +56,7 @@ function MobileStats() {
   return (
     <dl className="relative isolate grid grid-cols-[1fr_1.2fr] overflow-hidden rounded-2xl bg-forest-950 text-ivory shadow-[0_24px_48px_-20px_rgb(13_31_23/0.6)] ring-1 ring-white/10 lg:hidden">
       <div aria-hidden className="absolute inset-0 -z-10 bg-[radial-gradient(14rem_10rem_at_0%_0%,rgb(147_218_151/0.18),transparent_70%)]" />
-      <div className="flex flex-col justify-center gap-2 px-3.5 py-3 sm:p-6">
+      <div className="flex flex-col justify-center gap-2.5 px-5 py-5 sm:p-7">
         <span className="flex items-center gap-1.5 text-[11px] text-sage">
           <LeadIcon aria-hidden className="size-3.5" strokeWidth={1.8} />
           Trusted since 2011
@@ -68,9 +68,9 @@ function MobileStats() {
           </dd>
         </div>
       </div>
-      <div className="flex flex-col justify-center divide-y divide-white/10 border-l border-white/10 px-3.5 py-1 sm:px-6 sm:py-2">
+      <div className="flex flex-col justify-center divide-y divide-white/10 border-l border-white/10 px-5 py-2.5 sm:px-7 sm:py-3">
         {rest.map((s) => (
-          <div key={s.label} className="flex items-baseline justify-between gap-2 py-1.5 sm:py-2.5">
+          <div key={s.label} className="flex items-baseline justify-between gap-3 py-2.5 sm:py-3">
             <dt className="text-[11px] leading-tight text-sage-100/75 sm:text-sm">{s.label}</dt>
             <dd className="shrink-0 text-sm font-semibold leading-none tabular-nums sm:text-lg">
               <CountUp value={s.value} suffix={s.suffix} duration={1400} />

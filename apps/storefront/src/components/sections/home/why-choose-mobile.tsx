@@ -69,7 +69,6 @@ export function WhyChooseMobile() {
               alt={i === active ? w.alt : ""}
               fill
               sizes="(min-width:640px) 36rem, 100vw"
-              priority={i === 0}
               className={cn("object-cover transition-opacity duration-[900ms] ease-in-out motion-reduce:duration-0", i === active ? "opacity-100" : "opacity-0")}
             />
           ))}
