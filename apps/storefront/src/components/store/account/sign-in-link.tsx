@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { ComponentProps, MouseEvent } from "react";
 import { LOGIN_PATH } from "@/lib/auth";
-import { SIGN_IN_DIALOG_QUERY, useSignInDialog } from "./sign-in-dialog";
+import { prefetchSignIn, SIGN_IN_DIALOG_QUERY, useSignInDialog } from "./sign-in-dialog";
 
 type Props = Omit<ComponentProps<typeof Link>, "href"> & {
   /** Where to go after signing in. Defaults to staying on the current page. */
@@ -15,7 +15,7 @@ type Props = Omit<ComponentProps<typeof Link>, "href"> & {
  * on phones and tablets, with a modifier key (new tab / window), without JavaScript, or when already on
  * the sign-in page, it is an ordinary link to /account/login.
  */
-export function SignInLink({ next, onClick, ...props }: Props) {
+export function SignInLink({ next, onClick, onPointerEnter, onFocus, ...props }: Props) {
   const openSignIn = useSignInDialog();
   const href = next ? `${LOGIN_PATH}?next=${encodeURIComponent(next)}` : LOGIN_PATH;
 
@@ -30,5 +30,24 @@ export function SignInLink({ next, onClick, ...props }: Props) {
     openSignIn(next);
   };
 
-  return <Link href={href} onClick={handleClick} {...props} />;
+  // Heading for the dialog: load its form and options now, so it opens ready.
+  const warm = () => {
+    if (openSignIn && window.location.pathname !== LOGIN_PATH && window.matchMedia(SIGN_IN_DIALOG_QUERY).matches) prefetchSignIn();
+  };
+
+  return (
+    <Link
+      href={href}
+      onClick={handleClick}
+      onPointerEnter={(e) => {
+        onPointerEnter?.(e);
+        warm();
+      }}
+      onFocus={(e) => {
+        onFocus?.(e);
+        warm();
+      }}
+      {...props}
+    />
+  );
 }
