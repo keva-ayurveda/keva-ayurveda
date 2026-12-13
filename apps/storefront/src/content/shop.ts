@@ -25,3 +25,15 @@ export const shopShelves: ShopShelf[] = [
 
 /** The shelf placed before the "ask a doctor" band; the rest follow it. */
 export const SHELVES_BEFORE_HELP = 1;
+
+/**
+ * Sample products for testing a full order, shown just under the categories on /shop. Picked by product tag
+ * (set in admin); the section hides itself when no active product carries the tag, so deleting the samples
+ * before launch removes it too.
+ */
+export const sampleShelf = {
+  tag: "demo",
+  title: "Sample products",
+  blurb: "Placeholder products for trying a full order, from cart to payment. They are removed before the shop launches.",
+  note: "For testing only",
+};
