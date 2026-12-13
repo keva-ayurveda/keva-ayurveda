@@ -14,8 +14,8 @@ const headerButton =
 
 /**
  * The chat window. Desktop: a panel above the floating chat button, where the booking popup also
- * opens (the two close each other, see lib/panel-events.ts). Phones: a bottom sheet over a dim
- * backdrop that stays above the on-screen keyboard. It only draws `state`; ChatProvider owns it.
+ * opens (the two close each other, see lib/panel-events.ts). Phones: a full-height bottom sheet over a
+ * dim backdrop (a thin strip of page shows above it) that stays above the on-screen keyboard. It only draws `state`; ChatProvider owns it.
  */
 export function ChatPanel({
   state,
@@ -139,6 +139,21 @@ export function ChatPanel({
     };
   }, [isOpen]);
 
+  // Phones: while the sheet is open the page behind it stays still. A swipe on the backdrop, on the sheet's header or
+  // past the end of the conversation would otherwise scroll the page underneath. Set on <html>, so it doesn't fight the
+  // mobile menu's lock on <body>. Desktop keeps the page scrollable beside the small panel.
+  useEffect(() => {
+    if (!isOpen || !window.matchMedia("(max-width: 639.98px)").matches) return;
+    const html = document.documentElement;
+    const before = { overflow: html.style.overflow, overscroll: html.style.overscrollBehavior };
+    html.style.overflow = "hidden";
+    html.style.overscrollBehavior = "none";
+    return () => {
+      html.style.overflow = before.overflow;
+      html.style.overscrollBehavior = before.overscroll;
+    };
+  }, [isOpen]);
+
   return (
     <>
       {/* phones: dim backdrop behind the bottom sheet */}
@@ -146,7 +161,7 @@ export function ChatPanel({
         aria-hidden
         onClick={onClose}
         className={cn(
-          "fixed inset-0 z-50 bg-forest-950/45 transition-opacity duration-500 sm:hidden",
+          "fixed inset-0 z-50 touch-none bg-forest-950/45 transition-opacity duration-500 sm:hidden",
           isOpen ? "opacity-100" : "pointer-events-none opacity-0",
         )}
       />
@@ -158,7 +173,7 @@ export function ChatPanel({
         inert={!isOpen}
         tabIndex={-1}
         className={cn(
-          "fixed inset-x-0 bottom-[var(--chat-keyboard,0px)] z-50 flex h-[min(36rem,calc(var(--chat-viewport,100dvh)_-_1.5rem))] w-full origin-bottom-right flex-col overflow-hidden rounded-t-[1.75rem] bg-[#f5f0e6] text-forest-900 shadow-[0_30px_70px_-20px_rgb(13_31_23/0.55)] outline-none",
+          "fixed inset-x-0 bottom-[var(--chat-keyboard,0px)] z-50 flex h-[calc(var(--chat-viewport,100dvh)_-_max(0.75rem,env(safe-area-inset-top)))] w-full origin-bottom-right flex-col overflow-hidden rounded-t-[1.75rem] bg-[#f5f0e6] text-forest-900 shadow-[0_30px_70px_-20px_rgb(13_31_23/0.55)] outline-none",
           "sm:inset-x-auto sm:bottom-[7.75rem] sm:right-6 sm:h-[min(38rem,calc(100dvh_-_9rem))] sm:w-[24rem] sm:rounded-[1.75rem]",
           "transition-[opacity,transform,visibility] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:duration-0",
           isOpen
@@ -168,24 +183,27 @@ export function ChatPanel({
       >
         {/* A messaging-app look, deliberately unlike the site around it: a dark header with the Keva mark over a
             warm parchment conversation area with a faint dot texture. */}
-        <div className="shrink-0 bg-forest-950 text-ivory">
+        <div className="shrink-0 touch-none bg-forest-950 text-ivory">
           <span
             aria-hidden
             className="mx-auto mt-2.5 block h-1 w-10 rounded-full bg-white/25 sm:hidden"
           />
           <div className="flex items-center gap-3 py-2 pl-4 pr-3 sm:py-3">
-            <span className="relative size-10 shrink-0 overflow-hidden rounded-full ring-2 ring-white/15">
-              <Image
-                src="/brand/keva-mark.png"
-                alt=""
-                width={40}
-                height={40}
-                className="size-10"
-              />
-              {/* online dot */}
+            <span className="relative size-10 shrink-0">
+              {/* the mark has a margin around its green disc: scale it up inside the round clip so the disc fills it */}
+              <span className="block size-10 overflow-hidden rounded-full ring-1 ring-white/20">
+                <Image
+                  src="/brand/keva-mark.png"
+                  alt=""
+                  width={40}
+                  height={40}
+                  className="size-10 scale-[1.1]"
+                />
+              </span>
+              {/* online dot: outside the clip so it sits whole on the edge of the disc */}
               <span
                 aria-hidden
-                className="absolute bottom-0 right-0 size-2.5 rounded-full bg-sage ring-2 ring-forest-950"
+                className="absolute -bottom-0.5 -right-0.5 size-3 rounded-full bg-sage ring-2 ring-forest-950"
               />
             </span>
             <div className="min-w-0 flex-1 leading-tight">

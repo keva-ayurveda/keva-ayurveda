@@ -1,13 +1,15 @@
 "use client";
 
 import Image from "next/image";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { ctaHref } from "@/content/site";
 import { heroSlides } from "@/content/home";
 
 const INTERVAL = 6000;
+/** A touch swipe turns the slide once it travels this far sideways, and clearly more sideways than up or down. */
+const SWIPE_PX = 40;
 
 export function HeroCarousel() {
   const [i, setI] = useState(0);
@@ -42,12 +44,41 @@ export function HeroCarousel() {
     return () => clearTimeout(t);
   }, [i, paused, go]);
 
+  // Touch swipe: left for the next slide, right for the previous one. touch-pan-y leaves vertical swipes to the page,
+  // so the browser only hands us the sideways ones. A swipe that ends on a button does not also press it.
+  const swipeStart = useRef<{ x: number; y: number } | null>(null);
+  const swiped = useRef(false);
+  const onPointerDown = (e: React.PointerEvent) => {
+    if (e.pointerType === "mouse") return; // desktop uses the dots
+    swipeStart.current = { x: e.clientX, y: e.clientY };
+    swiped.current = false;
+  };
+  const onPointerUp = (e: React.PointerEvent) => {
+    const start = swipeStart.current;
+    swipeStart.current = null;
+    if (!start) return;
+    const dx = e.clientX - start.x;
+    const dy = e.clientY - start.y;
+    if (Math.abs(dx) < SWIPE_PX || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    swiped.current = true;
+    go(i + (dx < 0 ? 1 : -1));
+  };
+
   return (
     <div
       role="region"
       aria-roledescription="carousel"
       aria-label="Featured care"
-      className="relative h-[calc(100vw*859/1832)] overflow-hidden bg-white lg:bg-[radial-gradient(circle_at_0%_calc(100%-1.5rem),rgb(181_217_138/0.3),transparent_28rem),linear-gradient(to_bottom,var(--color-ivory)_4rem,#fff_4rem)] lg:[--hero-h:min(100vw*859/1832,100dvh-8rem)] lg:h-[calc(var(--hero-h)*0.88+5.5rem)]"
+      className="relative h-[calc(100vw*859/1832)] touch-pan-y overflow-hidden bg-white lg:bg-[radial-gradient(circle_at_0%_calc(100%-1.5rem),rgb(181_217_138/0.3),transparent_28rem),linear-gradient(to_bottom,var(--color-ivory)_4rem,#fff_4rem)] lg:[--hero-h:min(100vw*859/1832,100dvh-8rem)] lg:h-[calc(var(--hero-h)*0.88+5.5rem)]"
+      onPointerDown={onPointerDown}
+      onPointerUp={onPointerUp}
+      onPointerCancel={() => (swipeStart.current = null)}
+      onClickCapture={(e) => {
+        if (!swiped.current) return;
+        swiped.current = false;
+        e.preventDefault();
+        e.stopPropagation();
+      }}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocusCapture={() => setPaused(true)}
