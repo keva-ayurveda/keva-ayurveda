@@ -16,26 +16,20 @@ export function HeroCarousel() {
   const [paused, setPaused] = useState(false);
   const n = heroSlides.length;
 
-  // Only the slide on show and the one after it have their photo mounted, so the first screen's download is not
-  // shared with four more photos. A slide keeps its photo once mounted, so going back never reloads.
+  // Every hero photo downloads during the first visit, in two steps so the first screen is not slowed. Slide 1's photo
+  // (the LCP image) comes first, alone, preloaded at high priority. The moment it has loaded (or failed), the other
+  // photos all mount at once at low priority, so each is in the browser cache well before its slide turns. A slide
+  // picked by hand before then mounts its photo straight away. A mounted photo stays mounted, so going back never reloads.
   const [withPhoto, setWithPhoto] = useState<number[]>([0]);
+  const mountAllPhotos = useCallback(() => setWithPhoto((m) => (m.length === n ? m : heroSlides.map((_, k) => k))), [n]);
   const go = useCallback(
     (to: number) => {
       const idx = ((to % n) + n) % n;
       setI(idx);
-      setWithPhoto((m) => {
-        const add = [idx, (idx + 1) % n].filter((x) => !m.includes(x));
-        return add.length ? [...m, ...add] : m;
-      });
+      setWithPhoto((m) => (m.includes(idx) ? m : [...m, idx]));
     },
     [n],
   );
-
-  // the second slide's photo loads a moment after the first screen has painted, ready for the first turn
-  useEffect(() => {
-    const t = setTimeout(() => setWithPhoto((m) => (m.includes(1 % n) ? m : [...m, 1 % n])), 1500);
-    return () => clearTimeout(t);
-  }, [n]);
 
   // auto-advance: one timer per slide, so choosing a slide by hand restarts the wait
   useEffect(() => {
@@ -106,13 +100,19 @@ export function HeroCarousel() {
                 blur, fade or gradient. Below lg the whole photo shows; on lg+ the box is 12:4.5, so the photo keeps its top
                 (object-top) and its bottom 10% (furniture and floor) is trimmed to make the banner shorter. */}
             <div className="load-settle absolute inset-x-0 top-0 aspect-[12/5] lg:top-16 lg:aspect-[12/4.5]">
+              {/* slide 1: <link rel=preload> in <head>, high priority. The others: fetched as soon as they mount
+                  (eager, since they sit hidden under slide 1), at low priority so they never compete with the first
+                  screen. Same srcset and sizes as when shown, so the browser reuses the exact file it already cached. */}
               {photo && (
                 <Image
                   src={s.image}
                   alt={s.alt}
                   fill
-                  priority={idx === 0}
-                  fetchPriority={idx === 0 ? "high" : "auto"}
+                  preload={idx === 0}
+                  loading={idx === 0 ? undefined : "eager"}
+                  fetchPriority={idx === 0 ? "high" : "low"}
+                  onLoad={idx === 0 ? mountAllPhotos : undefined}
+                  onError={idx === 0 ? mountAllPhotos : undefined}
                   sizes="100vw"
                   className="object-cover object-top"
                 />
