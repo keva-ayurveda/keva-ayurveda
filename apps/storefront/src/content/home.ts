@@ -25,7 +25,7 @@ export const heroSlides: HeroSlide[] = [
     title: "Ayurveda treatments to Strengthen Your Spine and Joints",
     cta: "Make an appointment",
     href: "appointment",
-    image: "/hero/hero-spine.webp",
+    image: "/hero/hero-spine-wide.webp",
     alt: "Doctor examining an older man's back in a clinic room",
   },
   {
@@ -33,7 +33,7 @@ export const heroSlides: HeroSlide[] = [
     title: "Ayurveda Panchakarma to Boost Your Immune System",
     cta: "Make an appointment",
     href: "appointment",
-    image: "/hero/hero-panchakarma.webp",
+    image: "/hero/hero-panchakarma-wide.webp",
     alt: "Therapist pouring warm oil on a resting patient's forehead during Shirodhara",
   },
   {
@@ -41,7 +41,7 @@ export const heroSlides: HeroSlide[] = [
     title: "Ayurveda Remedies to Strengthen Your Skin's Immune System",
     cta: "Make an appointment",
     href: "appointment",
-    image: "/hero/hero-skin.webp",
+    image: "/hero/hero-skin-wide.webp",
     alt: "Doctor examining a skin condition on a woman's forearm",
   },
   {
@@ -49,7 +49,7 @@ export const heroSlides: HeroSlide[] = [
     title: "Ayurveda treatments for Infertility",
     cta: "Make an appointment",
     href: "appointment",
-    image: "/hero/hero-fertility.webp",
+    image: "/hero/hero-fertility-wide.webp",
     alt: "Couple consulting an Ayurveda doctor about fertility",
   },
   {
@@ -57,7 +57,7 @@ export const heroSlides: HeroSlide[] = [
     title: "Keva Ayurveda is proud to be empanelled with the GIC Network.",
     cta: "Avail Insurance!",
     href: "/medical-insurance",
-    image: "/hero/hero-gic-award.webp",
+    image: "/hero/hero-gic-award-wide.webp",
     alt: "General Insurance Council award naming Keva Ayurveda an empanelled hospital, on a clinic reception counter",
   },
 ];
