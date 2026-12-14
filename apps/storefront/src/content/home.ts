@@ -166,18 +166,18 @@ export const awardSlides: AwardSlide[] = [
 /* -------------------------------------------------------------------------- */
 
 export const specialities: Speciality[] = [
-  { title: "Weight Management", blurb: "Constitution-led, sustainable metabolic care.", href: "/weight-management", icon: "scale", image: "/specialities/weight-management.webp" },
-  { title: "Spine & Joint Care", blurb: "Spondylosis, slip disc, sciatica and arthritis.", href: "/spine-joint-care", icon: "bone", image: "/specialities/spine-joint-care.webp" },
-  { title: "Panchakarma Treatment", blurb: "Doctor-supervised detox and rejuvenation.", href: "/panchakarma-treatment", icon: "waves", image: "/specialities/panchakarma-treatment.webp" },
-  { title: "Skin Care", blurb: "Psoriasis, acne, allergies and dermatitis.", href: "/skin-care", icon: "sparkles", image: "/specialities/skin-care.webp" },
-  { title: "Insomnia & Stress Management", blurb: "Restorative sleep and a calmer nervous system.", href: "/insomnia-stress-management", icon: "moon", image: "/specialities/insomnia-stress-management.webp" },
-  { title: "Cholesterol Management", blurb: "Lipid and blood-pressure care.", href: "/cholesterol-management", icon: "activity", image: "/specialities/cholesterol-management.webp" },
-  { title: "Infertility Management", blurb: "Male and female fertility care.", href: "/infertility-management", icon: "heart", image: "/specialities/infertility-management.webp" },
-  { title: "Hair Care", blurb: "Hairfall, dandruff and early graying.", href: "/hair-care", icon: "leaf", image: "/specialities/hair-care.webp" },
-  { title: "Paralysis Management", blurb: "Supervised recovery and rehabilitation.", href: "/paralysis-management", icon: "brain", image: "/specialities/paralysis-management.webp" },
-  { title: "Parkinson Management", blurb: "Supportive Ayurvedic care for Parkinson’s.", href: "/parkinson-management", icon: "zap", image: "/specialities/parkinson-management.webp" },
-  { title: "Women Care", blurb: "PCOD, pre & post natal and complete women’s care.", href: "/women-care", icon: "flower", image: "/specialities/women-care.webp" },
-  { title: "Piles Treatment", blurb: "Piles, fissure and fistula care.", href: "/piles-ayurveda-treatment", icon: "flame", image: "/specialities/piles-ayurveda-treatment.webp" },
+  { title: "Weight Management", blurb: "Constitution-led, sustainable metabolic care.", href: "/weight-management", icon: "scale", image: "/specialities/weight-management-v2.webp" },
+  { title: "Spine & Joint Care", blurb: "Spondylosis, slip disc, sciatica and arthritis.", href: "/spine-joint-care", icon: "bone", image: "/specialities/spine-joint-care-v2.webp" },
+  { title: "Panchakarma Treatment", blurb: "Doctor-supervised detox and rejuvenation.", href: "/panchakarma-treatment", icon: "waves", image: "/specialities/panchakarma-treatment-v2.webp" },
+  { title: "Skin Care", blurb: "Psoriasis, acne, allergies and dermatitis.", href: "/skin-care", icon: "sparkles", image: "/specialities/skin-care-v2.webp" },
+  { title: "Insomnia & Stress Management", blurb: "Restorative sleep and a calmer nervous system.", href: "/insomnia-stress-management", icon: "moon", image: "/specialities/insomnia-stress-management-v2.webp" },
+  { title: "Cholesterol Management", blurb: "Lipid and blood-pressure care.", href: "/cholesterol-management", icon: "activity", image: "/specialities/cholesterol-management-v2.webp" },
+  { title: "Infertility Management", blurb: "Male and female fertility care.", href: "/infertility-management", icon: "heart", image: "/specialities/infertility-management-v2.webp" },
+  { title: "Hair Care", blurb: "Hairfall, dandruff and early graying.", href: "/hair-care", icon: "leaf", image: "/specialities/hair-care-v2.webp" },
+  { title: "Paralysis Management", blurb: "Supervised recovery and rehabilitation.", href: "/paralysis-management", icon: "brain", image: "/specialities/paralysis-management-v2.webp" },
+  { title: "Parkinson Management", blurb: "Supportive Ayurvedic care for Parkinson’s.", href: "/parkinson-management", icon: "zap", image: "/specialities/parkinson-management-v2.webp" },
+  { title: "Women Care", blurb: "PCOD, pre & post natal and complete women’s care.", href: "/women-care", icon: "flower", image: "/specialities/women-care-v2.webp" },
+  { title: "Piles Treatment", blurb: "Piles, fissure and fistula care.", href: "/piles-ayurveda-treatment", icon: "flame", image: "/specialities/piles-ayurveda-treatment-v2.webp" },
 ];
 
 /* -------------------------------------------------------------------------- */
