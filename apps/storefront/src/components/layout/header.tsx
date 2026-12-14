@@ -281,12 +281,27 @@ function MobileItem({ item, onNavigate }: { item: NavGroup; onNavigate: () => vo
 export function Header({ yogaEnabled = false }: { yogaEnabled?: boolean }) {
   const navItems = withShop(navFor(yogaEnabled));
   const [scrolled, setScrolled] = useState(false);
+  // Desktop top bar (hours, phones, email): slides away while the page scrolls down, comes back on any scroll up.
+  const [topBarHidden, setTopBarHidden] = useState(false);
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    // Hysteresis: the header is 8px shorter once scrolled, which moves the page by 8px. With a single threshold that
-    // shift pushed scrollY back across it and the header flickered between sizes, so shrink past 48px and grow below 8px.
-    const onScroll = () => setScrolled((was) => (was ? window.scrollY > 8 : window.scrollY > 48));
+    let lastY = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY;
+      // Hysteresis: the header is 8px shorter once scrolled, which moves the page by 8px. With a single threshold that
+      // shift pushed scrollY back across it and the header flickered between sizes, so shrink past 48px and grow below 8px.
+      setScrolled((was) => (was ? y > 8 : y > 48));
+      // The top bar hides by sliding the whole header up by the bar (2rem + its 1px border; a transform, so the page never moves). Direction only
+      // counts after 10px of travel, more than the 8px shift above, so that shift cannot read as a scroll up.
+      if (y < 120) {
+        setTopBarHidden(false);
+        lastY = y;
+      } else if (Math.abs(y - lastY) >= 10) {
+        setTopBarHidden(y > lastY);
+        lastY = y;
+      }
+    };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
@@ -301,9 +316,15 @@ export function Header({ yogaEnabled = false }: { yogaEnabled?: boolean }) {
 
   return (
     <>
-    <header className={cn("load-drop sticky top-0 z-50 transition-all duration-500", scrolled ? "bg-ivory/80 shadow-soft backdrop-blur-xl" : "bg-ivory/70 backdrop-blur-lg")}>
-      {/* same dark forest green as the hero trust-stats bar */}
-      <div className="hidden border-b border-white/10 bg-forest-950 text-xs text-white lg:block">
+    <header
+      className={cn(
+        "load-drop sticky top-0 z-50 transition-all duration-500",
+        scrolled ? "bg-ivory/80 shadow-soft backdrop-blur-xl" : "bg-ivory/70 backdrop-blur-lg",
+        topBarHidden && "lg:translate-y-[calc(-2rem-1px)]",
+      )}
+    >
+      {/* same dark forest green as the hero trust-stats bar. Tabbing into its links brings it back into view. */}
+      <div className="hidden border-b border-white/10 bg-forest-950 text-xs text-white lg:block" onFocusCapture={() => setTopBarHidden(false)}>
         <Container className="flex h-8 items-center justify-between">
           <p>We are open on {site.hours}</p>
           <div className="flex items-center gap-6">
