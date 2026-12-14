@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowUpRight, ChevronDown } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { Stagger, StaggerItem } from "@/components/ui/reveal";
 import { cn } from "@/lib/cn";
 import { specialities } from "@/content/home";
@@ -31,27 +31,31 @@ export function SpecialityGrid() {
   };
   return (
     <>
-      <Stagger as="ul" gap={0.05} className="mt-6 grid grid-cols-2 gap-3 sm:mt-12 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+      <Stagger as="ul" gap={0.05} className="mt-6 grid grid-cols-2 gap-3 sm:mt-12 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 lg:gap-5">
         {specialities.map((s, i) => (
           <StaggerItem as="li" key={s.href} y={20} className={cn(i >= FIRST && !all && "max-sm:hidden")}>
+            {/* the still-life photos all end in an empty cream tabletop, so the name sits on it in dark green, centred under
+                the centred object like a label on the scene. The photo's lower edge melts into a cream strip of the same
+                tone, which carries the name: a long name that wraps grows the strip downward instead of climbing over the
+                object, and cards in a row stay the same height. */}
             <Link
               href={s.href}
-              className="group relative isolate block aspect-[4/3] cursor-pointer overflow-hidden rounded-md bg-forest-900 shadow-soft transition-[translate,box-shadow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 hover:shadow-lift focus-visible:-translate-y-1 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest-900 lg:aspect-[16/9]"
+              className="group flex h-full cursor-pointer flex-col overflow-hidden rounded-md bg-[rgb(244_236_222)] shadow-soft transition-shadow duration-500 hover:shadow-lift focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest-900"
             >
-              {/* the photos keep their subject in the upper half, so the picture is anchored to the top and the title sits over the empty tabletop */}
-              <Image
-                src={s.image}
-                alt=""
-                fill
-                sizes="(min-width:1024px) 25vw, (min-width:640px) 33vw, 50vw"
-                className="-z-20 object-cover object-top transition-transform duration-[900ms] ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
-              />
-              <span aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-t from-forest-950/95 via-forest-950/40 via-35% to-transparent" />
-              <span className="absolute inset-x-0 bottom-0 flex flex-col p-3.5 text-white sm:p-4">
-                <span className="text-balance text-[15px] font-semibold leading-tight text-white [text-shadow:0_1px_6px_rgb(0_0_0/0.5)] sm:text-lg">{s.title}</span>
+              <span className="relative block aspect-[4/3] overflow-hidden bg-forest-950/10 lg:aspect-[3/2]">
+                <Image
+                  src={s.image}
+                  alt=""
+                  fill
+                  sizes="(min-width:1024px) 25vw, (min-width:640px) 33vw, 50vw"
+                  className="object-cover transition-transform duration-[900ms] ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.04] motion-reduce:transition-none"
+                />
+                <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-[rgb(244_236_222)] via-[rgb(244_236_222/0.45)] via-15% to-transparent to-40%" />
               </span>
-              <span aria-hidden className="absolute right-3 top-3 grid size-8 place-items-center rounded-full bg-white/85 text-forest-900 opacity-0 transition-[opacity,translate] duration-500 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100 group-focus-visible:opacity-100">
-                <ArrowUpRight className="size-4" />
+              <span className="relative -mt-5 flex flex-1 justify-center px-2.5 pb-3 text-center sm:-mt-7 sm:px-4 sm:pb-4">
+                <span className="text-balance font-display text-[14px] font-medium leading-snug tracking-[-0.01em] text-forest-950 transition-colors duration-300 group-hover:text-gold-700 sm:text-lg">
+                  {s.title}
+                </span>
               </span>
             </Link>
           </StaggerItem>
