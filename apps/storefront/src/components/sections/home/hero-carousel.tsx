@@ -86,6 +86,7 @@ export function HeroCarousel() {
     >
       {heroSlides.map((s, idx) => {
         const active = idx === i;
+        const external = s.href === "appointment";
         const photo = withPhoto.includes(idx);
         return (
           <div
@@ -120,71 +121,45 @@ export function HeroCarousel() {
                 />
               )}
             </div>
+
+            <div className={cn("relative mx-auto flex h-full w-full max-w-7xl flex-col justify-center px-4 pb-5 pt-0 transition-opacity sm:pb-10 lg:justify-center lg:pt-16 sm:px-6 lg:px-10 lg:pb-24", active ? "opacity-100 delay-500 duration-500" : "opacity-0 duration-300")}>
+              <p className="load-lift mb-1.5 inline-flex w-fit items-center gap-1.5 rounded-full border border-forest-900/15 bg-white/60 px-2 py-0.5 text-[7px] font-semibold uppercase tracking-[0.14em] sm:mb-4 sm:gap-2 sm:px-3.5 sm:py-1.5 sm:text-[11px] sm:tracking-[0.2em] text-forest-900 backdrop-blur-md">
+                <span aria-hidden className="size-1.5 rounded-full bg-gold-500" />
+                {s.kicker}
+              </p>
+              {/* one <h1> per page: only the visible slide is the heading */}
+              {active ? (
+                <h1 className="load-lift load-d1 max-w-[46%] text-balance font-display text-[0.8rem] font-semibold leading-[1.15] tracking-tight text-forest-950 sm:max-w-[46%] sm:text-3xl lg:max-w-[24rem] lg:text-[2.7rem]">{s.title}</h1>
+              ) : (
+                <p className="max-w-[46%] text-balance font-display text-[0.8rem] font-semibold leading-[1.15] tracking-tight text-forest-950 sm:max-w-[46%] sm:text-3xl lg:max-w-[24rem] lg:text-[2.7rem]">{s.title}</p>
+              )}
+              <div className="load-rise load-d2 mt-2 sm:mt-5">
+                {external ? (
+                  <a
+                    href={ctaHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    tabIndex={active ? 0 : -1}
+                    className="group inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-full bg-sage px-2.5 text-[7.5px] tracking-[0.06em] sm:min-h-12 sm:gap-2 sm:px-7 sm:text-sm font-semibold uppercase sm:tracking-[0.12em] text-forest-950 shadow-[0_14px_34px_-10px_rgb(147_218_151/0.75)] transition-[translate,background-color,box-shadow] duration-300 hover:-translate-y-0.5 hover:bg-mint"
+                  >
+                    {s.cta}
+                    <ArrowUpRight aria-hidden className="size-2.5 transition-transform sm:size-4 duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                  </a>
+                ) : (
+                  <a
+                    href={s.href}
+                    tabIndex={active ? 0 : -1}
+                    className="group inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-full bg-sage px-2.5 text-[7.5px] tracking-[0.06em] sm:min-h-12 sm:gap-2 sm:px-7 sm:text-sm font-semibold uppercase sm:tracking-[0.12em] text-forest-950 shadow-[0_14px_34px_-10px_rgb(147_218_151/0.75)] transition-[translate,background-color,box-shadow] duration-300 hover:-translate-y-0.5 hover:bg-mint"
+                  >
+                    {s.cta}
+                    <ArrowUpRight aria-hidden className="size-2.5 transition-transform sm:size-4 duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                  </a>
+                )}
+              </div>
+            </div>
           </div>
         );
       })}
-
-      {/* One frosted panel for every slide: it stays put while the photos change behind it, and only the text inside it
-          changes. All five texts sit in the same grid cell, so the panel is always sized for the longest one and never moves or
-          resizes; the text on show is centred in it and cross-fades. The panel itself never fades: an ancestor at opacity < 1
-          would be a backdrop root and cut its blur off from the photos. It sits on the photo at every size, so the text reads
-          on any part of it whatever the screen's shape. Below lg the panel, not the headline, holds the 46% width limit (a %
-          width inside a fit-content panel would resolve against the panel and squeeze the headline). The negative margin
-          cancels most of the padding: the text moves 4px on phones and tablets and not at all on lg+. */}
-      <div className="pointer-events-none absolute inset-0 z-[5]">
-        <div className="relative mx-auto flex h-full w-full max-w-7xl flex-col justify-center px-4 pb-5 pt-0 sm:pb-10 lg:justify-center lg:pt-16 sm:px-6 lg:px-10 lg:pb-24">
-          <div className="pointer-events-auto -ml-2 grid w-fit max-w-[calc(46%+1.5rem)] rounded-xl border border-white/60 bg-linear-150 from-white/60 to-white/20 p-3 shadow-[inset_0_1px_0_rgb(255_255_255/0.85),0_24px_60px_-28px_rgb(13_31_23/0.45)] backdrop-blur-xl backdrop-saturate-180 sm:-ml-3 sm:max-w-[calc(46%+2rem)] sm:rounded-3xl sm:p-4 lg:-ml-7 lg:max-w-none lg:rounded-[1.75rem] lg:p-7">
-            {heroSlides.map((s, idx) => {
-              const active = idx === i;
-              const external = s.href === "appointment";
-              return (
-                <div
-                  key={s.title}
-                  aria-hidden={!active}
-                  className={cn(
-                    "flex flex-col justify-center [grid-area:1/1] transition-[opacity,visibility]",
-                    active ? "opacity-100 delay-300 duration-500" : "pointer-events-none invisible opacity-0 duration-300",
-                  )}
-                >
-                  <p className="load-lift mb-1.5 inline-flex w-fit items-center gap-1.5 rounded-full border border-forest-900/15 bg-white/60 px-2 py-0.5 text-[7px] font-semibold uppercase tracking-[0.14em] sm:mb-4 sm:gap-2 sm:px-3.5 sm:py-1.5 sm:text-[11px] sm:tracking-[0.2em] text-forest-900">
-                    <span aria-hidden className="size-1.5 rounded-full bg-gold-500" />
-                    {s.kicker}
-                  </p>
-                  {/* one <h1> per page: only the visible slide is the heading */}
-                  {active ? (
-                    <h1 className="load-lift load-d1 max-w-full text-balance font-display text-[0.8rem] font-semibold leading-[1.15] tracking-tight text-forest-950 sm:text-2xl md:text-3xl lg:max-w-[24rem] lg:text-[2.7rem]">{s.title}</h1>
-                  ) : (
-                    <p className="max-w-full text-balance font-display text-[0.8rem] font-semibold leading-[1.15] tracking-tight text-forest-950 sm:text-2xl md:text-3xl lg:max-w-[24rem] lg:text-[2.7rem]">{s.title}</p>
-                  )}
-                  <div className="load-rise load-d2 mt-2 sm:mt-5">
-                    {external ? (
-                      <a
-                        href={ctaHref}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        tabIndex={active ? 0 : -1}
-                        className="group inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-full bg-sage px-2.5 text-[7.5px] tracking-[0.06em] sm:min-h-12 sm:gap-2 sm:px-7 sm:text-sm font-semibold uppercase sm:tracking-[0.12em] text-forest-950 shadow-[0_14px_34px_-10px_rgb(147_218_151/0.75)] transition-[translate,background-color,box-shadow] duration-300 hover:-translate-y-0.5 hover:bg-mint"
-                      >
-                        {s.cta}
-                        <ArrowUpRight aria-hidden className="size-2.5 transition-transform sm:size-4 duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-                      </a>
-                    ) : (
-                      <a
-                        href={s.href}
-                        tabIndex={active ? 0 : -1}
-                        className="group inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-full bg-sage px-2.5 text-[7.5px] tracking-[0.06em] sm:min-h-12 sm:gap-2 sm:px-7 sm:text-sm font-semibold uppercase sm:tracking-[0.12em] text-forest-950 shadow-[0_14px_34px_-10px_rgb(147_218_151/0.75)] transition-[translate,background-color,box-shadow] duration-300 hover:-translate-y-0.5 hover:bg-mint"
-                      >
-                        {s.cta}
-                        <ArrowUpRight aria-hidden className="size-2.5 transition-transform sm:size-4 duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-                      </a>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </div>
 
       {/* Controls */}
       <div className="load-rise load-d5 absolute inset-x-0 bottom-0 z-10 lg:bottom-[6.75rem]">
