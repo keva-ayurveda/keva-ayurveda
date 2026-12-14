@@ -1,5 +1,6 @@
-import type { Doctor, Faq, PlatformReviews, Speciality } from "@/types";
+import type { Doctor, FeatureBannerContent, Faq, PlatformReviews, Speciality } from "@/types";
 import { slugify } from "@/lib/slug";
+import { ctaHref } from "@/content/site";
 
 /* -------------------------------------------------------------------------- */
 /*  Hero                                                                      */
@@ -873,3 +874,19 @@ export const panelDoctors: Doctor[] = PANEL_ORDER.map((n) => doctors.find((d) =>
 export const founderDoctor = panelDoctors.find((d) => d.name === "Dr. Krishna Kumar")!;
 /** everyone else on the panel, as cards under the founder section */
 export const teamDoctors = panelDoctors.filter((d) => d !== founderDoctor);
+
+/**
+ * "Talk to an Ayurveda doctor" banner on the home page, right below the specialities. The illustration (a fictional senior doctor, not anyone on the panel)
+ * was made at 1536x1024 on a vertical gradient; `background` is that gradient sampled down its left edge every 10%.
+ */
+export const doctorsBanner: FeatureBannerContent = {
+  title: "Talk to an Ayurveda doctor.",
+  subtitle: "Consult Keva’s panel of experienced doctors at any of our 12+ branches.",
+  cta: { label: "Book a consultation", href: ctaHref, external: true },
+  image: { src: "/banners/doctors-panel.webp", width: 1536, height: 1024 },
+  background: {
+    top: "#2A5F4A",
+    gradient:
+      "linear-gradient(to bottom, #2A5F4A 0%, #235946 10%, #1F5342 20%, #1B4E3E 30%, #19493A 40%, #144437 50%, #114034 60%, #113D32 70%, #0F3A30 80%, #0C372F 90%, #0A352D 100%)",
+  },
+};

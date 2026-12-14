@@ -1,12 +1,15 @@
 import { Reveal } from "@/components/ui/reveal";
 import { Container } from "@/components/ui/container";
 import { SectionTitle } from "@/components/ui/section-title";
+import { FeatureBanner } from "@/components/ui/feature-banner";
+import { doctorsBanner } from "@/content/home";
 import { SpecialityGrid } from "./speciality-grid";
 
 /**
  * "Our Ayurveda Specialities" — the 12 specialities as link cards (4 × 3 on desktop), weight management first.
  * They are shown here instead of in the navbar. Phones show six cards at first (see SpecialityGrid). Plain white backdrop,
- * no parallax photo, so it runs straight on from the hero.
+ * no parallax photo, so it runs straight on from the hero. The "Talk to an Ayurveda doctor" banner closes the section: a
+ * visitor who has just found their condition is offered a consultation next, on the same white backdrop.
  */
 export function Specialities() {
   return (
@@ -18,6 +21,9 @@ export function Specialities() {
       <Container>
         <Reveal><SectionTitle id="specialities-title">Our Ayurveda Specialities</SectionTitle></Reveal>
         <SpecialityGrid />
+        <Reveal slow className="mt-8 sm:mt-12 lg:mt-16">
+          <FeatureBanner {...doctorsBanner} headingLevel="h3" />
+        </Reveal>
       </Container>
     </section>
   );
