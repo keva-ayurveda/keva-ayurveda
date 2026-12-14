@@ -115,7 +115,13 @@ const nextConfig: NextConfig = {
   // (/ingest) is trailing-slash sensitive, so a redirect there would break ingestion.
   skipTrailingSlashRedirect: true,
   async headers() {
-    return [{ source: "/(.*)", headers: securityHeaders }];
+    return [
+      { source: "/(.*)", headers: securityHeaders },
+      // Hero and page-banner photos: browsers keep them for a week. next/image reads this header from the source file
+      // and gives the optimised copy (/_next/image) the same max-age, since it is longer than minimumCacheTTL (4 h).
+      // Files here are cached by name, so a replacement photo needs a new file name to show before the week is up.
+      { source: "/hero/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=604800" }] },
+    ];
   },
   async rewrites() {
     return [
