@@ -1,65 +1,197 @@
 /*
- * The chat widget's logic, with no React and no wording in it: the step machine, the date window
- * (Asia/Kolkata), the checks on what the visitor types, and the timing of the "typing" effect.
+ * The website chat's logic, with no React and no wording in it. The conversation itself comes from the
+ * API (POST /v1/chat), which runs the same menu as Keva's WhatsApp bot: this file keeps what has been said,
+ * what the visitor can answer next, the checks on the details they type, and the timing of the "typing" dots.
  * The words come from src/content/chatbot.ts; the components in src/components/chat draw the result.
  * Tested in chatbot.test.ts.
  */
 
-import type { AppointmentRequest } from "@store/storefront-kit";
+/* ------------------------------------------------------- what the API sends */
 
-/* ------------------------------------------------------------------ dates */
+export type ServerMessage =
+  | { type: "text"; text: string }
+  | { type: "image" | "video"; url: string; caption?: string }
+  /** `url` is null while the menu has no WhatsApp number yet: the site's own WhatsApp link is used. */
+  | { type: "link"; text: string; label: string; url: string | null };
 
-/** India has one time zone and no daylight saving: UTC+5:30 all year. */
-const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
-const DAY_MS = 24 * 60 * 60 * 1000;
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
-
-/** The first and last day a visit can be asked for, counted from today. The API applies the same limits. */
-export const MIN_DAYS_AHEAD = 7;
-export const MAX_DAYS_AHEAD = 60;
-
-const ymd = (utc: Date) => utc.toISOString().slice(0, 10);
-
-/** Today's date in India, as `YYYY-MM-DD`, whatever the visitor's own time zone is. */
-export function istToday(now: Date): string {
-  return ymd(new Date(now.getTime() + IST_OFFSET_MS));
+export interface ChatOption {
+  id: string;
+  title: string;
+  description?: string;
 }
 
-/** A real calendar date in `YYYY-MM-DD` form, as UTC midnight; null for anything else. */
-function parseYmd(value: string): Date | null {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
-  const date = new Date(`${value}T00:00:00Z`);
-  return Number.isNaN(date.getTime()) || ymd(date) !== value ? null : date;
+export type ChatReply =
+  | { kind: "options"; options: ChatOption[] }
+  | { kind: "text"; maxLength: number }
+  /** A booking is waiting for the visitor's name and mobile number. */
+  | { kind: "contact" }
+  /** Nothing is asked: the site offers "back to menu". */
+  | { kind: "none" };
+
+export interface ChatTurn {
+  state: string;
+  messages: ServerMessage[];
+  reply: ChatReply;
 }
 
-export function addDays(value: string, days: number): string {
-  const date = parseYmd(value);
-  if (!date) return value;
-  return ymd(new Date(date.getTime() + days * DAY_MS));
+export interface ContactDetails {
+  name: string;
+  phone: string;
+  email?: string;
 }
 
-/** `2026-12-09` → `Wed 9 Dec`. Returns the input unchanged when it is not a date. */
-export function dateLabel(value: string): string {
-  const date = parseYmd(value);
-  if (!date) return value;
-  return `${WEEKDAYS[date.getUTCDay()]} ${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}`;
+/** One request to POST /v1/chat. Without `state` the menu starts from the top. */
+export interface ChatRequest {
+  state?: string;
+  input?: { text?: string; replyId?: string };
+  contact?: ContactDetails;
 }
 
-/** `min` and `max` for the date picker: 7 to 60 days after today in India, both included. */
-export function dateBounds(now: Date): { min: string; max: string } {
-  const today = istToday(now);
-  return { min: addDays(today, MIN_DAYS_AHEAD), max: addDays(today, MAX_DAYS_AHEAD) };
+/** The reply id that goes back to the menu (the runner's own footer button). */
+export const MENU_ID = "__menu";
+
+/* ------------------------------------------------------------- the state */
+
+export type ChatEntry =
+  | { id: number; from: "user"; text: string }
+  | ({ id: number; from: "bot"; settled: boolean } & ServerMessage);
+
+export interface ChatState {
+  /** `idle`: nothing asked yet. `sending`: waiting for the API. `failed`: the last request did not go through. */
+  status: "idle" | "sending" | "ready" | "failed";
+  /** The API's signed conversation token, sent back with every answer. */
+  token: string | null;
+  reply: ChatReply | null;
+  messages: ChatEntry[];
+  /** The request to send again after a failure. */
+  pending: ChatRequest | null;
+  /** The id of the option the visitor last tapped (for shortcuts such as "Shop online"). */
+  lastChoice: string | null;
+  /** Contact fields the API refused, asked for again. */
+  refused: string[];
+  /** True right after the visitor's details were accepted: the thank-you actions show. */
+  saved: boolean;
 }
 
-export type DateError = "required" | "out_of_range";
+export type ChatAction =
+  /** A request went out. `label` is the visitor's bubble (none when the chat starts). */
+  | { type: "send"; request: ChatRequest; label?: string; choice?: string }
+  /** `contactPrompt`: the site's own line, added before the details form when the menu asks for them. */
+  | { type: "received"; turn: ChatTurn; contactPrompt?: string }
+  /** `fields`: contact fields the API refused, when that was the reason. */
+  | { type: "failed"; fields?: string[] | null }
+  | { type: "retry" }
+  /** A bot message finished its typing effect. */
+  | { type: "settle"; id: number }
+  | { type: "restart" };
 
-export function validateDate(value: string, now: Date): DateError | null {
-  if (!value) return "required";
-  if (!parseYmd(value)) return "out_of_range";
-  const { min, max } = dateBounds(now);
-  // Same-format ISO dates compare correctly as text.
-  return value < min || value > max ? "out_of_range" : null;
+export function initialChatState(): ChatState {
+  return { status: "idle", token: null, reply: null, messages: [], pending: null, lastChoice: null, refused: [], saved: false };
+}
+
+function nextId(messages: ChatEntry[]): number {
+  return (messages[messages.length - 1]?.id ?? 0) + 1;
+}
+
+export function chatReducer(state: ChatState, action: ChatAction): ChatState {
+  switch (action.type) {
+    case "send": {
+      // A second tap while an answer is on its way must not send twice.
+      if (state.status === "sending") return state;
+      const messages = action.label
+        ? [...state.messages, { id: nextId(state.messages), from: "user" as const, text: action.label }]
+        : state.messages;
+      return {
+        ...state,
+        status: "sending",
+        messages,
+        pending: action.request,
+        lastChoice: action.choice ?? null,
+        reply: null,
+        refused: [],
+        saved: false,
+      };
+    }
+
+    case "received": {
+      if (state.status !== "sending") return state;
+      const messages = [...state.messages];
+      for (const m of action.turn.messages) messages.push({ ...m, id: nextId(messages), from: "bot", settled: false });
+      if (action.turn.reply.kind === "contact" && action.contactPrompt) {
+        messages.push({ type: "text", text: action.contactPrompt, id: nextId(messages), from: "bot", settled: false });
+      }
+      return {
+        ...state,
+        status: "ready",
+        token: action.turn.state,
+        reply: action.turn.reply,
+        messages,
+        saved: !!state.pending?.contact,
+        pending: null,
+      };
+    }
+
+    case "failed": {
+      if (state.status !== "sending") return state;
+      // Details the API refused: ask for them again, with the reason under the field.
+      if (action.fields?.length && state.pending?.contact) {
+        return { ...state, status: "ready", reply: { kind: "contact" }, refused: action.fields, pending: null };
+      }
+      return { ...state, status: "failed" };
+    }
+
+    case "retry":
+      return state.status === "failed" && state.pending ? { ...state, status: "sending" } : state;
+
+    case "settle": {
+      if (!state.messages.some((m) => m.id === action.id && m.from === "bot" && !m.settled)) return state;
+      return {
+        ...state,
+        messages: state.messages.map((m) => (m.id === action.id && m.from === "bot" ? { ...m, settled: true } : m)),
+      };
+    }
+
+    case "restart":
+      return initialChatState();
+  }
+}
+
+/** True once every bot message has been shown in full, so the reply controls can appear. */
+export function isSettled(state: ChatState): boolean {
+  return state.messages.every((m) => m.from === "user" || m.settled);
+}
+
+/* ------------------------------------------------------------- the request */
+
+/** An error from POST /v1/chat: `status` 0 for a network failure; `fields` for refused details. */
+export class ChatRequestError extends Error {
+  constructor(
+    readonly status: number,
+    readonly fields: string[] | null = null,
+  ) {
+    super(`chat request failed (${status})`);
+  }
+}
+
+/** Send one answer. `website` is the honeypot, always empty from a person. */
+export async function postChat(apiUrl: string, request: ChatRequest, signal?: AbortSignal): Promise<ChatTurn> {
+  let res: Response;
+  try {
+    res = await fetch(`${apiUrl.replace(/\/$/, "")}/v1/chat`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ...request, website: "" }),
+      signal,
+    });
+  } catch {
+    throw new ChatRequestError(0);
+  }
+  const body = (await res.json().catch(() => null)) as (Partial<ChatTurn> & { fields?: unknown }) | null;
+  if (!res.ok || !body || typeof body.state !== "string" || !body.reply) {
+    const fields = Array.isArray(body?.fields) ? body.fields.filter((f): f is string => typeof f === "string") : null;
+    throw new ChatRequestError(res.status, res.status === 400 && fields?.length ? fields : null);
+  }
+  return { state: body.state, messages: Array.isArray(body.messages) ? body.messages : [], reply: body.reply };
 }
 
 /* ------------------------------------------------------------- validation */
@@ -67,8 +199,6 @@ export function validateDate(value: string, now: Date): DateError | null {
 export const NAME_MIN = 2;
 export const NAME_MAX = 60;
 export const EMAIL_MAX = 254;
-/** The API keeps at most this much of a request's `location`. */
-export const LOCATION_MAX = 120;
 
 export type NameError = "required" | "too_short" | "too_long" | "invalid_chars";
 
@@ -98,12 +228,12 @@ export function validatePhone(raw: string): PhoneError | null {
   return normalisePhone(raw) ? null : "invalid";
 }
 
-export type EmailError = "required" | "invalid" | "too_long";
+export type EmailError = "invalid" | "too_long";
 
-/** For an email the visitor chose to give. Skipping is a separate choice, not an empty value. */
+/** The email is optional: empty is fine. */
 export function validateEmail(raw: string): EmailError | null {
   const email = raw.trim();
-  if (!email) return "required";
+  if (!email) return null;
   if (email.length > EMAIL_MAX) return "too_long";
   return /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>.]{2,}$/.test(email) && !email.includes("..") ? null : "invalid";
 }
@@ -115,208 +245,50 @@ export function typingDelayMs(text: string): number {
   return Math.round(Math.min(900, Math.max(400, 300 + text.length * 6)));
 }
 
-/** Gap between words as a message is revealed; the whole message takes at most about 1.1 s. */
-export function wordRevealMs(wordCount: number): number {
-  return Math.min(55, Math.floor(1100 / Math.max(1, wordCount)));
-}
+/* --------------------------------------------------- WhatsApp text formatting */
 
-export function splitWords(text: string): string[] {
-  return text.split(/\s+/).filter(Boolean);
-}
+export type TextPart =
+  | { kind: "text"; text: string }
+  | { kind: "bold" | "italic" | "strike"; text: string }
+  | { kind: "link"; text: string; href: string };
 
-/* ------------------------------------------------------------ step machine */
+const URL_RE = /https?:\/\/[^\s<>()]+[^\s<>().,!?;:'"]/g;
+const STYLE_RE = /(\*[^*\n]+\*|_[^_\n]+_|~[^~\n]+~)/g;
+const STYLE_KIND = { "*": "bold", _: "italic", "~": "strike" } as const;
 
-/** The steps that collect one answer each, in the order they are asked. */
-export const ANSWER_STEPS = ["enquiry", "branch", "date", "name", "phone", "email"] as const;
-export type AnswerStep = (typeof ANSWER_STEPS)[number];
-
-/**
- * `shop`: the visitor chose "Order Medicine Online" and is sent to the store; nothing is saved.
- * `submitting`: every answer is in and the request is being saved.
- */
-export type ChatStep = AnswerStep | "shop" | "submitting" | "done" | "failed";
-
-/** The enquiry choice that leaves the chat for the store. */
-export const SHOP_CHOICE = "shop";
-
-/** Answers so far, by step. `email` is an empty string when the visitor skipped it. */
-export type ChatAnswers = Partial<Record<AnswerStep, string>>;
-
-export interface ChatMessage {
-  id: number;
-  from: "bot" | "user";
-  text: string;
-  /** False while a bot message is still waiting for, or playing, its typing effect. */
-  settled: boolean;
-}
-
-export interface ChatState {
-  step: ChatStep;
-  answers: ChatAnswers;
-  messages: ChatMessage[];
-  /** Answers the server refused; each is asked for again at its own step. */
-  fieldErrors: Partial<Record<AnswerStep, true>>;
-}
-
-/** The bot's lines; `content/chatbot.ts` → `chatbot.messages` has this shape. */
-export interface ChatScript {
-  greeting: string;
-  shop: string;
-  prompts: Record<Exclude<AnswerStep, "enquiry">, string>;
-  recheck: Record<AnswerStep, string>;
-  done: string;
-  failed: string;
-}
-
-export type ChatAction =
-  /** The visitor answered the current step. `label` is what their bubble shows. */
-  | { type: "answer"; step: AnswerStep; value: string; label: string }
-  /** A bot message finished its typing effect. */
-  | { type: "settle"; id: number }
-  | { type: "saved" }
-  /** `fields`: the names of the request fields the API refused, when it sent any. */
-  | { type: "save_failed"; fields?: readonly string[] | null }
-  | { type: "retry" }
-  | { type: "restart" };
-
-/** Request field name → the step that collects it. */
-const FIELD_STEP: Record<string, AnswerStep> = {
-  topic: "enquiry",
-  location: "branch",
-  preferredDate: "date",
-  name: "name",
-  phone: "phone",
-  email: "email",
-};
-
-const fill = (text: string, state: Pick<ChatState, "answers">) =>
-  text.replaceAll("{name}", (state.answers.name ?? "").trim());
-
-function say(messages: ChatMessage[], from: ChatMessage["from"], text: string): ChatMessage[] {
-  const id = (messages[messages.length - 1]?.id ?? 0) + 1;
-  return [...messages, { id, from, text, settled: from === "user" }];
-}
-
-export function initialChatState(script: ChatScript): ChatState {
-  return {
-    step: "enquiry",
-    answers: {},
-    messages: say([], "bot", script.greeting),
-    fieldErrors: {},
-  };
-}
-
-/** The first step that still needs an answer (none yet, or the server refused it); else `submitting`. */
-export function nextStep(state: Pick<ChatState, "answers" | "fieldErrors">): ChatStep {
-  for (const step of ANSWER_STEPS) {
-    if (state.answers[step] === undefined || state.fieldErrors[step]) return step;
+function styled(text: string, out: TextPart[]) {
+  let at = 0;
+  for (const m of text.matchAll(STYLE_RE)) {
+    const start = m.index ?? 0;
+    if (start > at) out.push({ kind: "text", text: text.slice(at, start) });
+    const token = m[0];
+    out.push({ kind: STYLE_KIND[token[0] as keyof typeof STYLE_KIND], text: token.slice(1, -1) });
+    at = start + token.length;
   }
-  return "submitting";
+  if (at < text.length) out.push({ kind: "text", text: text.slice(at) });
 }
 
-/** True once every message has been shown in full, so the current step's controls can appear. */
-export function isSettled(state: ChatState): boolean {
-  return state.messages.every((m) => m.settled);
-}
-
-export function chatReducer(script: ChatScript, state: ChatState, action: ChatAction): ChatState {
-  switch (action.type) {
-    case "answer": {
-      // A second click on an option that is already on its way out must not answer the next step.
-      if (action.step !== state.step) return state;
-      const messages = say(state.messages, "user", action.label);
-
-      if (action.step === "enquiry" && action.value === SHOP_CHOICE) {
-        return { ...state, step: "shop", answers: {}, fieldErrors: {}, messages: say(messages, "bot", script.shop) };
-      }
-
-      const answers = { ...state.answers, [action.step]: action.value };
-      const fieldErrors = { ...state.fieldErrors };
-      delete fieldErrors[action.step];
-      const step = nextStep({ answers, fieldErrors });
-      const next: ChatState = { ...state, step, answers, fieldErrors, messages };
-      if (step === "submitting") return next;
-      // Still inside the answer steps, so `step` is one of them and never "enquiry" (just answered or earlier).
-      const prompt = fieldErrors[step as AnswerStep]
-        ? script.recheck[step as AnswerStep]
-        : script.prompts[step as Exclude<AnswerStep, "enquiry">];
-      return { ...next, messages: say(messages, "bot", fill(prompt ?? script.recheck[step as AnswerStep], next)) };
+/**
+ * WhatsApp's own markup (*bold*, _italic_, ~strike~) and bare links, as parts to draw. Links to the
+ * store's own site (`siteHosts`) become paths, so they stay on whichever address the visitor is using.
+ */
+export function formatWhatsappText(text: string, siteHosts: readonly string[] = []): TextPart[] {
+  const out: TextPart[] = [];
+  let at = 0;
+  for (const m of text.matchAll(URL_RE)) {
+    const start = m.index ?? 0;
+    if (start > at) styled(text.slice(at, start), out);
+    const raw = m[0];
+    let href = raw;
+    try {
+      const url = new URL(raw);
+      if (siteHosts.includes(url.hostname)) href = `${url.pathname}${url.search}${url.hash}` || "/";
+    } catch {
+      // not a URL after all: keep it as written
     }
-
-    case "settle": {
-      if (!state.messages.some((m) => m.id === action.id && !m.settled)) return state;
-      return { ...state, messages: state.messages.map((m) => (m.id === action.id ? { ...m, settled: true } : m)) };
-    }
-
-    case "saved": {
-      if (state.step !== "submitting") return state;
-      const next: ChatState = { ...state, step: "done", fieldErrors: {} };
-      return { ...next, messages: say(state.messages, "bot", fill(script.done, next)) };
-    }
-
-    case "save_failed": {
-      if (state.step !== "submitting") return state;
-      const fieldErrors: ChatState["fieldErrors"] = {};
-      for (const field of action.fields ?? []) {
-        const step = FIELD_STEP[field];
-        if (step) fieldErrors[step] = true;
-      }
-      const step = nextStep({ answers: state.answers, fieldErrors });
-      if (step === "submitting") {
-        // Nothing the visitor can correct (network, server, switched off): keep the answers, offer retry.
-        return { ...state, step: "failed", fieldErrors: {}, messages: say(state.messages, "bot", script.failed) };
-      }
-      return {
-        ...state,
-        step,
-        fieldErrors,
-        messages: say(state.messages, "bot", script.recheck[step as AnswerStep]),
-      };
-    }
-
-    case "retry":
-      return state.step === "failed" ? { ...state, step: "submitting" } : state;
-
-    case "restart":
-      return initialChatState(script);
+    out.push({ kind: "link", text: raw, href });
+    at = start + raw.length;
   }
-}
-
-/* ------------------------------------------------------------- the request */
-
-/** The enquiry choices that are saved, and what kind of request each one is. */
-const REQUEST_KIND: Record<string, NonNullable<AppointmentRequest["kind"]>> = {
-  consultation: "appointment",
-  treatment: "appointment",
-  general_enquiry: "enquiry",
-};
-
-/**
- * The finished answers as a `POST /v1/appointments` body. The endpoint refuses unknown keys, so
- * this is everything that is sent (the kit adds the empty honeypot). `topic` is the visitor's
- * enquiry choice in words, e.g. "General Enquiry".
- */
-export function appointmentRequest(answers: ChatAnswers, topic: string): AppointmentRequest {
-  const email = answers.email?.trim();
-  return {
-    source: "chatbot",
-    kind: REQUEST_KIND[answers.enquiry ?? ""] ?? "appointment",
-    topic,
-    location: answers.branch ?? "",
-    preferredDate: answers.date ?? "",
-    name: (answers.name ?? "").trim(),
-    phone: answers.phone ?? "",
-    ...(email ? { email } : {}),
-  };
-}
-
-/**
- * The field names a refused request carries (`400 { fields: string[] }`), or null when the failure
- * was anything else (network, 404 while bookings are off, 429, 5xx).
- */
-export function refusedFields(err: unknown): string[] | null {
-  const e = err as { status?: unknown; body?: { fields?: unknown } } | null;
-  if (!e || e.status !== 400 || !Array.isArray(e.body?.fields)) return null;
-  const fields = e.body.fields.filter((f): f is string => typeof f === "string");
-  return fields.length ? fields : null;
+  if (at < text.length) styled(text.slice(at), out);
+  return out;
 }

@@ -10,7 +10,7 @@ export function PostCard({
   post,
   headingLevel: Heading = "h2",
   // One image width per layout: phone 1 column, tablet 2, laptop 3, desktop 3 at the page's full width.
-  sizes = "(min-width: 1280px) 384px, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw",
+  sizes = "(min-width: 1152px) 336px, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw",
   eager = false,
   className,
 }: {
@@ -25,7 +25,7 @@ export function PostCard({
   return (
     <article
       className={cn(
-        "group relative flex h-full flex-col overflow-hidden rounded-[1.75rem] border border-forest-900/10 bg-white/75 shadow-soft transition-[translate,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
+        "group relative flex h-full flex-col overflow-hidden rounded-2xl border border-forest-900/10 bg-white/75 shadow-soft transition-[translate,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
         "hover:-translate-y-1 hover:border-sage/60 hover:shadow-lift motion-reduce:hover:translate-y-0",
         "has-[[data-card-link]:focus-visible]:outline-2 has-[[data-card-link]:focus-visible]:outline-offset-4 has-[[data-card-link]:focus-visible]:outline-gold-500",
         className,
@@ -50,8 +50,8 @@ export function PostCard({
         )}
       </div>
 
-      <div className="flex flex-1 flex-col gap-3 p-5 sm:p-6">
-        <Heading className="line-clamp-3 font-display text-xl font-semibold leading-snug tracking-tight text-forest-900">
+      <div className="flex flex-1 flex-col gap-2 p-4">
+        <Heading className="line-clamp-2 font-display text-[17px] font-semibold leading-snug tracking-tight text-forest-900">
           <Link
             href={`/blog/${post.slug}`}
             data-card-link
@@ -61,12 +61,12 @@ export function PostCard({
           </Link>
         </Heading>
         {post.excerpt && (
-          <p className="line-clamp-3 text-[15px] leading-relaxed text-ink-soft">
+          <p className="line-clamp-2 text-sm leading-relaxed text-ink-soft">
             {/* Imported excerpts end in WordPress's " […]"; show a plain ellipsis on cards. */}
             {post.excerpt.replace(/\s*\[(?:…|\.\.\.)\]$/, '…')}
           </p>
         )}
-        <p className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-2 text-sm text-ink-soft">
+        <p className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[13px] text-ink-soft">
           {date && <time dateTime={post.publishedAt}>{date}</time>}
           {post.readingMinutes ? (
             <span className="inline-flex items-center gap-1.5">
@@ -83,9 +83,9 @@ export function PostCard({
 /** Same footprint as a card, for the loading state. */
 export function PostCardSkeleton() {
   return (
-    <div aria-hidden className="overflow-hidden rounded-[1.75rem] border border-forest-900/10 bg-white/60">
+    <div aria-hidden className="overflow-hidden rounded-2xl border border-forest-900/10 bg-white/60">
       <div className="aspect-[16/9] animate-pulse bg-sage-100 motion-reduce:animate-none" />
-      <div className="space-y-3 p-5 sm:p-6">
+      <div className="space-y-2.5 p-4">
         <div className="h-3 w-24 rounded-full bg-forest-900/10" />
         <div className="h-5 w-11/12 rounded-full bg-forest-900/10" />
         <div className="h-5 w-2/3 rounded-full bg-forest-900/10" />
@@ -96,4 +96,5 @@ export function PostCardSkeleton() {
   );
 }
 
-export const POST_GRID = "grid gap-5 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3";
+/** Three cards a row on a laptop, in a column narrower than the page so each card stays small. */
+export const POST_GRID = "mx-auto grid max-w-6xl gap-5 sm:grid-cols-2 lg:grid-cols-3";

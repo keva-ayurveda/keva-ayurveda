@@ -2,31 +2,29 @@
 
 import { useId, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowUp, ChevronDown, CirclePlay, MessageCircle, Phone, RotateCcw, ShieldCheck, Users, type LucideIcon } from "lucide-react";
+import { ArrowUp, ChevronRight, CirclePlay, MessageCircle, Phone, RotateCcw, ShieldCheck, ShoppingBag, Users, type LucideIcon } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { chatBranches, chatbot, chatEnquiryOptions, type ChatAction as DoneAction } from "@/content/chatbot";
+import { chatbot, type ChatDoneAction } from "@/content/chatbot";
 import { ctaHref, site, tel } from "@/content/site";
 import {
-  dateBounds,
-  dateLabel,
+  MENU_ID,
   normalisePhone,
-  validateDate,
   validateEmail,
   validateName,
   validatePhone,
-  type AnswerStep,
-  type ChatAction,
+  type ChatOption,
   type ChatState,
+  type ContactDetails,
 } from "@/lib/chatbot";
 import { cn } from "@/lib/cn";
 
 /*
- * The controls under the conversation for the step the visitor is on: option buttons, a dropdown,
- * the date picker, one text field, or the buttons that end the chat. Shown only once the bot's message has finished.
- * The first control carries `data-chat-focus`; the panel moves focus there.
+ * The controls under the conversation for what the menu is waiting for: its options, a typed answer, the
+ * visitor's details before a booking is saved, or the buttons that end the chat. Shown only once the bot's
+ * messages have finished. The first control carries `data-chat-focus`; the panel moves focus there.
  */
 
-const { options, errors, fields } = chatbot;
+const { options: labels, errors, fields } = chatbot;
 
 // Every target is at least 44px high; the ring is the design system's focus colour at full strength.
 // Built on the Button primitive's default variant: its "outline" variant carries `dark:` colours, which
@@ -35,6 +33,11 @@ const focusRing = "focus-visible:border-ring focus-visible:ring-3 focus-visible:
 const chip = cn(
   "h-auto min-h-11 cursor-pointer rounded-full border border-forest-900/30 bg-white px-4 py-2 text-sm font-medium whitespace-normal text-forest-900",
   "transition-colors duration-200 hover:border-forest-900/50 hover:bg-sage-100 hover:text-forest-950",
+  focusRing,
+);
+const row = cn(
+  "flex h-auto min-h-12 w-full cursor-pointer items-center justify-between gap-3 rounded-none border-0 bg-white px-4 py-2.5 text-left text-sm font-medium whitespace-normal text-forest-900",
+  "transition-colors duration-200 hover:bg-sage-100 hover:text-forest-950 focus-visible:relative focus-visible:z-10",
   focusRing,
 );
 const primary = cn(
@@ -48,245 +51,152 @@ const textInput = cn(
   "h-12 w-full min-w-0 rounded-full border border-forest-900/50 bg-white px-4 text-base text-forest-950 outline-none placeholder:text-ink-soft/80",
   "transition-colors duration-200 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring aria-invalid:border-destructive",
 );
-// The browser's own <select>, not a custom listbox: on phones it opens the system picker, which
-// the bottom sheet cannot clip, and the keyboard and screen-reader behaviour comes for free.
-const selectInput = cn(textInput, "cursor-pointer appearance-none truncate pr-11");
 const fieldLabel = "mb-1.5 block text-sm font-medium text-forest-900";
+
+/** Up to this many short options sit side by side as chips; anything else is a list of rows, like WhatsApp's. */
+const CHIP_MAX = 3;
+const CHIP_TITLE_MAX = 22;
 
 interface StepProps {
   state: ChatState;
-  onAct: (action: ChatAction) => void;
+  onChoose: (option: ChatOption) => void;
+  onType: (text: string) => void;
+  onContact: (contact: ContactDetails, label: string) => void;
+  onRetry: () => void;
   onClose: () => void;
-  onRestart: () => void;
 }
 
-export function ChatStepControls({ state, onAct, onClose, onRestart }: StepProps) {
-  const answer = (step: AnswerStep, value: string, label: string) => onAct({ type: "answer", step, value, label });
-  const serverError = (step: AnswerStep) => (state.fieldErrors[step] ? chatbot.refused[step] : undefined);
+export function ChatStepControls({ state, onChoose, onType, onContact, onRetry, onClose }: StepProps) {
+  const backToMenu = (
+    <Button
+      data-chat-focus=""
+      onClick={() => onChoose({ id: MENU_ID, title: labels.backToMenu })}
+      className={cn(chip, "gap-2")}
+    >
+      <RotateCcw aria-hidden className="size-4" />
+      {labels.backToMenu}
+    </Button>
+  );
 
-  switch (state.step) {
-    case "enquiry":
+  if (state.status === "failed") {
+    return (
+      <OptionGroup label={labels.actionsGroup}>
+        <Button data-chat-focus="" onClick={onRetry} className={cn(primary, "gap-2")}>
+          <RotateCcw aria-hidden className="size-4" />
+          {chatbot.failedActions.retry}
+        </Button>
+        <a href={tel(site.phone.consult)} className={actionLink(chip)}>
+          <Phone aria-hidden className="size-4" />
+          {chatbot.failedActions.call}
+        </a>
+        {/* data-chat: the booking popup takes over every other link to this address */}
+        <a href={ctaHref} data-chat target="_blank" rel="noopener noreferrer" className={actionLink(chip)}>
+          <MessageCircle aria-hidden className="size-4" />
+          {chatbot.failedActions.whatsapp}
+        </a>
+      </OptionGroup>
+    );
+  }
+
+  const reply = state.reply;
+  if (state.status !== "ready" || !reply) return null;
+
+  switch (reply.kind) {
+    case "options": {
+      const shortcut = chatbot.shortcuts.find((s) => s.afterChoice === state.lastChoice);
       return (
-        <OptionGroup label={options.enquiryGroup} error={serverError("enquiry")}>
-          {chatEnquiryOptions.map((option, i) => (
-            <Button
-              key={option.value}
-              data-chat-focus={i === 0 ? "" : undefined}
-              onClick={() => answer("enquiry", option.value, option.label)}
-              className={chip}
-            >
-              {option.label}
-            </Button>
-          ))}
-        </OptionGroup>
+        <>
+          <Options options={reply.options} onChoose={onChoose} />
+          {shortcut && (
+            <Link href={shortcut.href} onClick={onClose} className={actionLink(cn(chip, "mt-2"))}>
+              <ShoppingBag aria-hidden className="size-4" />
+              {shortcut.label}
+            </Link>
+          )}
+        </>
       );
+    }
 
-    case "branch":
-      return (
-        <BranchStep
-          defaultValue={state.answers.branch}
-          error={serverError("branch")}
-          onPick={(branch) => answer("branch", branch, branch)}
-        />
+    case "text":
+      return <TypedAnswer maxLength={reply.maxLength} onSend={onType} />;
+
+    case "contact":
+      return <ContactForm refused={state.refused} onSend={onContact} />;
+
+    case "none":
+      return state.saved ? (
+        <>
+          <DoneActions onClose={onClose} />
+          <div className="mt-2 flex">{backToMenu}</div>
+        </>
+      ) : (
+        <OptionGroup label={labels.actionsGroup}>{backToMenu}</OptionGroup>
       );
-
-    case "date":
-      return (
-        <DateStep
-          defaultValue={state.answers.date}
-          error={serverError("date")}
-          onPick={(date, label) => answer("date", date, label)}
-        />
-      );
-
-    case "name":
-      return (
-        <TextStep
-          key="name"
-          field={fields.name}
-          autoComplete="name"
-          autoCapitalize="words"
-          defaultValue={state.answers.name}
-          serverError={serverError("name")}
-          check={(raw) => {
-            const code = validateName(raw);
-            return code ? { error: errors.name[code] } : { value: raw.trim(), label: raw.trim() };
-          }}
-          onDone={(value, label) => answer("name", value, label)}
-        />
-      );
-
-    case "phone":
-      return (
-        <TextStep
-          key="phone"
-          field={fields.phone}
-          type="tel"
-          inputMode="numeric"
-          autoComplete="tel"
-          note={chatbot.consent}
-          defaultValue={state.answers.phone}
-          serverError={serverError("phone")}
-          check={(raw) => {
-            const code = validatePhone(raw);
-            const digits = normalisePhone(raw);
-            if (code || !digits) return { error: errors.phone[code ?? "invalid"] };
-            return { value: digits, label: `${digits.slice(0, 5)} ${digits.slice(5)}` };
-          }}
-          onDone={(value, label) => answer("phone", value, label)}
-        />
-      );
-
-    case "email":
-      return (
-        <TextStep
-          key="email"
-          field={fields.email}
-          type="email"
-          inputMode="email"
-          autoComplete="email"
-          defaultValue={state.answers.email}
-          serverError={serverError("email")}
-          check={(raw) => {
-            const code = validateEmail(raw);
-            return code ? { error: errors.email[code] } : { value: raw.trim(), label: raw.trim() };
-          }}
-          onDone={(value, label) => answer("email", value, label)}
-          skip={{ label: options.skipEmail, onSkip: () => answer("email", "", options.skippedEmail) }}
-        />
-      );
-
-    case "shop":
-      return (
-        <OptionGroup label={options.actionsGroup}>
-          <Button data-chat-focus="" onClick={onRestart} className={cn(chip, "gap-2")}>
-            <RotateCcw aria-hidden className="size-4" />
-            {options.startAgain}
-          </Button>
-        </OptionGroup>
-      );
-
-    case "done":
-      return <DoneActions onClose={onClose} />;
-
-    case "failed":
-      return (
-        <OptionGroup label={options.actionsGroup}>
-          <Button data-chat-focus="" onClick={() => onAct({ type: "retry" })} className={cn(primary, "gap-2")}>
-            <RotateCcw aria-hidden className="size-4" />
-            {chatbot.failedActions.retry}
-          </Button>
-          <a href={tel(site.phone.consult)} className={actionLink(chip)}>
-            <Phone aria-hidden className="size-4" />
-            {chatbot.failedActions.call}
-          </a>
-          {/* data-chat: the booking popup takes over every other link to this address */}
-          <a href={ctaHref} data-chat target="_blank" rel="noopener noreferrer" className={actionLink(chip)}>
-            <MessageCircle aria-hidden className="size-4" />
-            {chatbot.failedActions.whatsapp}
-          </a>
-        </OptionGroup>
-      );
-
-    case "submitting":
-      return null;
   }
 }
 
-function OptionGroup({
-  label,
-  error,
-  children,
-}: {
-  label: string;
-  error?: string;
-  children: React.ReactNode;
-}) {
+function OptionGroup({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div role="group" aria-label={label} className="mt-3">
-      {error && (
-        <p role="alert" className={cn(errorText, "mb-2")}>
-          {error}
-        </p>
-      )}
-      <div className="flex flex-wrap gap-2">{children}</div>
+    <div role="group" aria-label={label} className="mt-3 flex flex-wrap gap-2">
+      {children}
     </div>
   );
 }
 
-/** A <select> with the design system's field look and a chevron. */
-function SelectField({ className, children, ...props }: React.SelectHTMLAttributes<HTMLSelectElement>) {
-  return (
-    <div className="relative">
-      <select {...props} className={cn(selectInput, className)}>
-        {children}
-      </select>
-      <ChevronDown aria-hidden className="pointer-events-none absolute right-4 top-1/2 size-5 -translate-y-1/2 text-forest-900" />
-    </div>
-  );
-}
+/** WhatsApp shortens long titles and keeps the full wording as the description; skip it when it says the same. */
+const sameWords = (a: string, b: string) => a.replace(/\s+/g, "").toLowerCase() === b.replace(/\s+/g, "").toLowerCase();
 
-/** The centre, from a dropdown; Confirm stays off until one is chosen. */
-function BranchStep({ defaultValue, error, onPick }: { defaultValue?: string; error?: string; onPick: (branch: string) => void }) {
-  const [value, setValue] = useState(defaultValue && chatBranches.includes(defaultValue) ? defaultValue : "");
-  const id = useId();
+/** The menu's options: chips when there are a few short ones, otherwise a list of rows with descriptions. */
+function Options({ options, onChoose }: { options: ChatOption[]; onChoose: (option: ChatOption) => void }) {
+  const asChips =
+    options.length <= CHIP_MAX && options.every((o) => !o.description && o.title.length <= CHIP_TITLE_MAX);
 
-  return (
-    <form
-      noValidate
-      className="mt-3"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (value) onPick(value);
-      }}
-    >
-      <label htmlFor={`${id}-branch`} className={fieldLabel}>
-        {fields.branch.label}
-      </label>
-      <SelectField
-        id={`${id}-branch`}
-        data-chat-focus=""
-        value={value}
-        onChange={(event) => setValue(event.target.value)}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : undefined}
-      >
-        <option value="" disabled>
-          {fields.branch.placeholder}
-        </option>
-        {chatBranches.map((branch) => (
-          <option key={branch} value={branch}>
-            {branch}
-          </option>
+  if (asChips) {
+    return (
+      <OptionGroup label={labels.group}>
+        {options.map((option, i) => (
+          <Button
+            key={option.id}
+            data-chat-focus={i === 0 ? "" : undefined}
+            onClick={() => onChoose(option)}
+            className={chip}
+          >
+            {option.title}
+          </Button>
         ))}
-      </SelectField>
-      {error && (
-        <p id={`${id}-error`} role="alert" className={cn(errorText, "mt-2")}>
-          {error}
-        </p>
-      )}
-      <Button type="submit" disabled={!value} className={cn(primary, "mt-3")}>
-        {options.confirm}
-      </Button>
-    </form>
+      </OptionGroup>
+    );
+  }
+
+  return (
+    <div
+      role="group"
+      aria-label={labels.group}
+      className="mt-3 overflow-hidden rounded-2xl border border-forest-900/15 bg-white shadow-[0_1px_2px_rgb(13_31_23/0.05)]"
+    >
+      <ul className="divide-y divide-forest-900/10">
+        {options.map((option, i) => (
+          <li key={option.id}>
+            <Button data-chat-focus={i === 0 ? "" : undefined} onClick={() => onChoose(option)} className={row}>
+              <span className="min-w-0">
+                <span className="block">{option.title}</span>
+                {option.description && !sameWords(option.description, option.title) && (
+                  <span className="mt-0.5 block text-xs font-normal leading-snug text-ink-soft">{option.description}</span>
+                )}
+              </span>
+              <ChevronRight aria-hidden className="size-4 shrink-0 text-forest-900/45" />
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
-/** The day, from the browser's own date picker: 7 to 60 days ahead, confirmed with a button. */
-function DateStep({
-  defaultValue,
-  error: serverError,
-  onPick,
-}: {
-  defaultValue?: string;
-  /** What the API said about the date the last time it was sent. */
-  error?: string;
-  onPick: (date: string, label: string) => void;
-}) {
-  // Asked for once per showing of the step, so the limits do not move while the visitor chooses.
-  const [bounds] = useState(() => dateBounds(new Date()));
-  const [value, setValue] = useState(defaultValue ?? "");
-  const [error, setError] = useState<string | null>(serverError ?? null);
+/** A typed answer (a question, an insurer's name, a policy number). */
+function TypedAnswer({ maxLength, onSend }: { maxLength: number; onSend: (text: string) => void }) {
+  const [value, setValue] = useState("");
+  const [error, setError] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const id = useId();
 
@@ -296,116 +206,37 @@ function DateStep({
       className="mt-3"
       onSubmit={(event) => {
         event.preventDefault();
-        const code = validateDate(value, new Date());
-        if (code) {
-          setError(errors.date[code]);
+        const text = value.trim();
+        if (!text) {
+          setError(errors.typed);
           input.current?.focus({ preventScroll: true });
           return;
         }
-        onPick(value, dateLabel(value));
+        onSend(text);
       }}
     >
-      <label htmlFor={`${id}-date`} className={fieldLabel}>
-        {fields.date.label}
-      </label>
-      <input
-        ref={input}
-        id={`${id}-date`}
-        type="date"
-        data-chat-focus=""
-        min={bounds.min}
-        max={bounds.max}
-        value={value}
-        onChange={(event) => {
-          setValue(event.target.value);
-          setError(null);
-        }}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : undefined}
-        className={cn(textInput, "cursor-pointer")}
-      />
-      {error && (
-        <p id={`${id}-error`} role="alert" className={cn(errorText, "mt-2")}>
-          {error}
-        </p>
-      )}
-      <Button type="submit" className={cn(primary, "mt-3")}>
-        {options.confirm}
-      </Button>
-    </form>
-  );
-}
-
-type Checked = { error: string } | { value: string; label: string };
-
-/** One typed answer: a labelled field, a send button, and the reason right under it when it is refused. */
-function TextStep({
-  field,
-  note,
-  defaultValue,
-  serverError,
-  check,
-  onDone,
-  skip,
-  ...inputProps
-}: {
-  field: { label: string; placeholder: string };
-  /** Small print above the field (the consent line on the mobile step). */
-  note?: string;
-  defaultValue?: string;
-  /** What the API said about this answer the last time it was sent. */
-  serverError?: string;
-  check: (raw: string) => Checked;
-  onDone: (value: string, label: string) => void;
-  skip?: { label: string; onSkip: () => void };
-} & Pick<React.ComponentProps<"input">, "type" | "inputMode" | "autoComplete" | "autoCapitalize">) {
-  const [value, setValue] = useState(defaultValue ?? "");
-  const [error, setError] = useState<string | null>(serverError ?? null);
-  const input = useRef<HTMLInputElement>(null);
-  const id = useId();
-
-  return (
-    <form
-      noValidate
-      className="mt-3"
-      onSubmit={(event) => {
-        event.preventDefault();
-        const result = check(value);
-        if ("error" in result) {
-          setError(result.error);
-          input.current?.focus({ preventScroll: true });
-          return;
-        }
-        onDone(result.value, result.label);
-      }}
-    >
-      {note && (
-        <p id={`${id}-note`} className="mb-2.5 text-xs leading-relaxed text-ink-soft">
-          {note}
-        </p>
-      )}
-      <label htmlFor={`${id}-input`} className="mb-1.5 block text-sm font-medium text-forest-900">
-        {field.label}
+      <label htmlFor={`${id}-input`} className="sr-only">
+        {chatbot.typed.label}
       </label>
       <div className="flex items-center gap-2">
         <input
-          {...inputProps}
           ref={input}
           id={`${id}-input`}
           data-chat-focus=""
           value={value}
+          maxLength={maxLength}
           onChange={(event) => {
             setValue(event.target.value);
             setError(null);
           }}
-          placeholder={field.placeholder}
+          placeholder={chatbot.typed.placeholder}
           enterKeyHint="send"
-          spellCheck={false}
+          autoComplete="off"
           aria-invalid={error ? true : undefined}
-          aria-describedby={[error && `${id}-error`, note && `${id}-note`].filter(Boolean).join(" ") || undefined}
+          aria-describedby={error ? `${id}-error` : undefined}
           className={textInput}
         />
-        <Button type="submit" aria-label={options.send} className={cn(primary, "size-12 shrink-0 px-0")}>
+        <Button type="submit" aria-label={labels.send} className={cn(primary, "size-12 shrink-0 px-0")}>
           <ArrowUp aria-hidden className="size-5" />
         </Button>
       </div>
@@ -414,16 +245,100 @@ function TextStep({
           {error}
         </p>
       )}
-      {skip && (
-        <Button type="button" onClick={skip.onSkip} className={cn(chip, "mt-3")}>
-          {skip.label}
-        </Button>
-      )}
     </form>
   );
 }
 
-const ACTION_ICON: Record<DoneAction["id"], LucideIcon> = {
+type FieldName = "name" | "phone" | "email";
+
+/** Name, mobile and an optional email, asked once per chat before the first booking or enquiry is saved. */
+function ContactForm({
+  refused,
+  onSend,
+}: {
+  refused: string[];
+  onSend: (contact: ContactDetails, label: string) => void;
+}) {
+  const [values, setValues] = useState<Record<FieldName, string>>({ name: "", phone: "", email: "" });
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<FieldName, string>>>(() =>
+    Object.fromEntries(refused.filter((f) => f in chatbot.refused).map((f) => [f, chatbot.refused[f]])),
+  );
+  const refs = { name: useRef<HTMLInputElement>(null), phone: useRef<HTMLInputElement>(null), email: useRef<HTMLInputElement>(null) };
+  const id = useId();
+
+  const set = (field: FieldName) => (event: React.ChangeEvent<HTMLInputElement>) => {
+    setValues((v) => ({ ...v, [field]: event.target.value }));
+    setFieldErrors((e) => ({ ...e, [field]: undefined }));
+  };
+
+  const field = (name: FieldName, props: React.ComponentProps<"input">) => {
+    const error = fieldErrors[name];
+    return (
+      <div>
+        <label htmlFor={`${id}-${name}`} className={fieldLabel}>
+          {fields[name].label}
+        </label>
+        <input
+          {...props}
+          ref={refs[name]}
+          id={`${id}-${name}`}
+          value={values[name]}
+          onChange={set(name)}
+          placeholder={fields[name].placeholder}
+          spellCheck={false}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={[error && `${id}-${name}-error`, name === "phone" && `${id}-consent`].filter(Boolean).join(" ") || undefined}
+          className={textInput}
+        />
+        {error && (
+          <p id={`${id}-${name}-error`} role="alert" className={cn(errorText, "mt-1.5")}>
+            {error}
+          </p>
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <form
+      noValidate
+      className="mt-3 flex flex-col gap-3 rounded-2xl border border-forest-900/15 bg-white/70 p-3.5"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const nameCode = validateName(values.name);
+        const phoneCode = validatePhone(values.phone);
+        const emailCode = validateEmail(values.email);
+        const next: Partial<Record<FieldName, string>> = {
+          ...(nameCode ? { name: errors.name[nameCode] } : {}),
+          ...(phoneCode ? { phone: errors.phone[phoneCode] } : {}),
+          ...(emailCode ? { email: errors.email[emailCode] } : {}),
+        };
+        setFieldErrors(next);
+        const first = (["name", "phone", "email"] as const).find((f) => next[f]);
+        if (first) {
+          refs[first].current?.focus({ preventScroll: true });
+          return;
+        }
+        const digits = normalisePhone(values.phone)!;
+        const name = values.name.trim();
+        const email = values.email.trim();
+        onSend({ name, phone: digits, ...(email ? { email } : {}) }, `${name} · ${digits.slice(0, 5)} ${digits.slice(5)}`);
+      }}
+    >
+      {field("name", { autoComplete: "name", autoCapitalize: "words", "data-chat-focus": "" } as React.ComponentProps<"input">)}
+      {field("phone", { type: "tel", inputMode: "numeric", autoComplete: "tel" })}
+      {field("email", { type: "email", inputMode: "email", autoComplete: "email" })}
+      <p id={`${id}-consent`} className="text-xs leading-relaxed text-ink-soft">
+        {chatbot.consent}
+      </p>
+      <Button type="submit" className={cn(primary, "self-start")}>
+        {fields.submit}
+      </Button>
+    </form>
+  );
+}
+
+const ACTION_ICON: Record<ChatDoneAction["id"], LucideIcon> = {
   call: Phone,
   stories: CirclePlay,
   insurance: ShieldCheck,
@@ -432,7 +347,7 @@ const ACTION_ICON: Record<DoneAction["id"], LucideIcon> = {
 
 /** Buttons under the thank-you message. A button whose address is empty is left out. */
 function DoneActions({ onClose }: { onClose: () => void }) {
-  const href: Record<DoneAction["id"], string> = {
+  const href: Record<ChatDoneAction["id"], string> = {
     call: tel(site.phone.consult),
     stories: site.youtubeVideos,
     insurance: chatbot.insuranceHref,
@@ -441,10 +356,9 @@ function DoneActions({ onClose }: { onClose: () => void }) {
   const actions = chatbot.doneActions.filter((action) => href[action.id]);
 
   return (
-    <div role="group" aria-label={options.actionsGroup} className="mt-3 grid grid-cols-2 gap-2">
-      {actions.map((action, i) => {
+    <div role="group" aria-label={labels.actionsGroup} className="mt-3 grid grid-cols-2 gap-2">
+      {actions.map((action) => {
         const Icon = ACTION_ICON[action.id];
-        const focus = i === 0 ? { "data-chat-focus": "" } : {};
         const className = actionLink(cn(chip, "justify-start rounded-2xl"));
         const body = (
           <>
@@ -455,7 +369,7 @@ function DoneActions({ onClose }: { onClose: () => void }) {
         const to = href[action.id];
         if (to.startsWith("/"))
           return (
-            <Link key={action.id} href={to} onClick={onClose} className={className} {...focus}>
+            <Link key={action.id} href={to} onClick={onClose} className={className}>
               {body}
             </Link>
           );
@@ -464,11 +378,10 @@ function DoneActions({ onClose }: { onClose: () => void }) {
             key={action.id}
             href={to}
             className={className}
-            {...focus}
             {...(to.startsWith("http") ? { target: "_blank", rel: "noopener noreferrer" } : {})}
           >
             {body}
-            {to.startsWith("http") && <span className="sr-only"> {options.newTab}</span>}
+            {to.startsWith("http") && <span className="sr-only"> {labels.newTab}</span>}
           </a>
         );
       })}

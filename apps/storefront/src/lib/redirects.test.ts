@@ -47,6 +47,13 @@ test("every entry in the redirect file resolves to its own target", () => {
   }
 });
 
+test("the Additional Specialities page keeps its address; the old footer's misspelling goes to it", () => {
+  assert.equal(resolveRedirect("/additional-specialities"), null);
+  assert.deepEqual(resolveRedirect("/additional-specialities/"), { to: "/additional-specialities", status: 308 });
+  assert.deepEqual(resolveRedirect("/additional-specialties"), { to: "/additional-specialities", status: 301 });
+  assert.equal(resolveRedirect("/diseases"), null);
+});
+
 test("old list pages go to /blog", () => {
   for (const p of ["/blogs", "/blogs/", "/blogs/3", "/blogs/3/", "/blogs/page/2", "/blogs/page/2/"]) {
     assert.deepEqual(resolveRedirect(p), { to: "/blog", status: 301 }, p);

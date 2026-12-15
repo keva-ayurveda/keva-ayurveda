@@ -1,14 +1,32 @@
 # Website chat (Keva-owned)
 
-The website chat is a fixed-script widget on the storefront. Each finished chat is saved as a row in
-the engine's existing `appointments` table, through the same `POST /v1/appointments` the booking form
-uses, and shows in the admin under **Appointments** with the source "Website chat".
+Since 14 Dec 2026 the website chat runs **Keva's WhatsApp menu** (`brand/whatsapp/flow.json`, settings key
+`whatsapp_bot`), so the website and WhatsApp ask the same questions: Consultation, Treatments, Order Medicines
+Online, General Enquiry, Insurance and Franchise Enquiry. Edit the menu once and both channels change
+(`pnpm --filter api whatsapp:flow /abs/path/brand/whatsapp/flow.json`, see `brand/whatsapp/README.md`).
 
-Plan: `docs/plans/2026-12-06-chatbot.md`.
+The API runs the menu for the website at `POST /v1/chat` (`apps/api/src/routes/chat.ts`,
+`apps/api/src/lib/whatsapp-bot/web.ts`, Keva-only like the rest of the typed-answer bot code). The conversation
+lives in the browser as a signed token. WhatsApp knows who is writing, the website does not: when the menu would
+save a booking or enquiry, the chat asks for name, mobile and optional email first, then saves it to
+`appointments` with source `chatbot` and every answer (Admin → Appointments, "Website chat"). Later bookings in
+the same chat reuse those details.
+
+Differences from WhatsApp: a hand-off shows the "chat with us on WhatsApp" link (the site's own WhatsApp link
+while the menu still has the placeholder number); a picture or clip the menu does not have yet is skipped together with its caption (Skin Care and Weight
+Management intros come back once Keva's files are uploaded, see `brand/whatsapp/README.md`); links to
+kevaayurveda.com open as paths on the current site; "Order Medicines Online" also offers "Shop online instead"
+(`shortcuts` in `content/chatbot.ts`). Dates follow the menu (next 5 days), not the old 7-to-60-day window.
+
+Original fixed-script plan: `docs/plans/2026-12-06-chatbot.md` (superseded).
 
 ## Chat-only files (storefront, never conflict with the engine)
 
-`apps/storefront/src/content/chatbot.ts`, `src/components/chat/*`, `src/lib/chatbot.ts`,
+API (Keva-only, keep on engine merges): `apps/api/src/routes/chat.ts`, `apps/api/src/lib/whatsapp-bot/web.ts`,
+`apps/api/src/web-chat.test.ts`, one `register(chatRoutes)` line in `apps/api/src/index.ts`, and `choicesOf` /
+`Choice` exported from `apps/api/src/lib/whatsapp-bot/runner.ts`.
+
+Storefront: `apps/storefront/src/content/chatbot.ts`, `src/components/chat/*`, `src/lib/chatbot.ts`,
 `src/lib/chatbot.test.ts`, `src/lib/panel-events.ts`.
 
 Storefront hooks: `<ChatProvider>` in `src/app/layout.tsx`, `<ChatLauncher />` in
@@ -34,26 +52,22 @@ commerce engine**, or re-apply them after an engine merge conflict.
 | `apps/admin/src/lib/queries.ts` | `useAppointments` takes `q`, refetches every 30 seconds while the tab is visible and keeps the previous rows on screen |
 | `apps/admin/src/pages/Appointments.tsx` | search box (kept in the URL as `q`), "Website chat" source label, empty state for a search |
 
-## What the chat sends
+## What the chat saves
 
-| Chat answer | Request field |
-|---|---|
-| Consultation / Treatment / General Enquiry | `topic`, and `kind`: `appointment` for the first two, `enquiry` for the third |
-| Centre | `location` |
-| Date | `preferredDate` (the chat allows 7 to 60 days ahead; the API itself accepts today to 90) |
-| Name, mobile, email | `name`, `phone`, `email` (left out when skipped) |
-| — | `source: 'chatbot'` |
-
-"Order Medicine Online" goes to `/shop` and saves nothing.
+The same columns as a WhatsApp booking (`draftFromSave`): `kind`, `topic`, `location`, `preferredDate`,
+`heardFrom` from the menu's `save` action, `answers` with every answer, plus `name`, `phone`, `email` from the
+details form and `source: 'chatbot'`. A repeat of the same booking from the same mobile within 10 minutes is not
+saved twice. `web-chat.test.ts` plays the same taps through WhatsApp and the website and checks both save the same.
 
 ## Editing the chat
 
-Everything the chat says, the centre list and the thank-you buttons are in
-`apps/storefront/src/content/chatbot.ts`.
+The questions and answers: `brand/whatsapp/flow.json`, then load it (above). The website's own words (panel
+labels, the details form, error lines, thank-you buttons, shortcuts): `apps/storefront/src/content/chatbot.ts`.
 
 ## Turning it on
 
-The chat shows when the `appointments` feature flag is on (the same switch as the booking form).
+The chat shows when the `appointments` feature flag is on (the same switch as the booking form) and a menu is
+stored (`POST /v1/chat` answers 404 `no_menu` without one). The WhatsApp Cloud API is not needed.
 Flags are developer-only: set `enabled` for the `appointments` key in the `feature_flags` table.
 While it is off, the floating chat button opens WhatsApp as before.
 

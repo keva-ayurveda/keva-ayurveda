@@ -14,6 +14,7 @@ import Image from "next/image";
 import { Dialog } from "@base-ui/react/dialog";
 import { X } from "lucide-react";
 import { site } from "@/content/site";
+import { loadSignInOptions } from "@/lib/sign-in-options-client";
 import type { SignInProps } from "./sign-in";
 
 /** Desktop and up: where the sign-in dialog replaces the full sign-in page. Matches Tailwind's `lg`. */
@@ -25,9 +26,20 @@ type OpenSignIn = (next?: string) => void;
 const SignInDialogContext = createContext<OpenSignIn | null>(null);
 export const useSignInDialog = () => useContext(SignInDialogContext);
 
-/** The form is only needed once someone opens the dialog, so it loads then rather than on every page. */
+const loadForm = () => import("./sign-in").then((m) => m.SignIn);
+
+/**
+ * Warms the dialog: the form's code and the sign-in options (read once per session). SignInLink calls it when the
+ * pointer moves onto or focuses the link, so by the click the form usually opens at its full size with no skeleton.
+ */
+export function prefetchSignIn() {
+  void loadForm().catch(() => {});
+  void loadSignInOptions();
+}
+
+/** The form is only needed once someone heads for the dialog, so it loads then rather than on every page. */
 const SignIn = dynamic<SignInProps>(
-  () => import("./sign-in").then((m) => m.SignIn),
+  loadForm,
   {
     ssr: false,
     loading: () => <FormPlaceholder />,
@@ -65,6 +77,7 @@ export function SignInDialogProvider({ children }: { children: ReactNode }) {
   const [next, setNext] = useState("/account");
 
   const openSignIn = useCallback<OpenSignIn>((target) => {
+    prefetchSignIn();
     setNext(target ?? `${window.location.pathname}${window.location.search}`);
     setMounted(true);
     setOpen(true);

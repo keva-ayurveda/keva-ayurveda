@@ -1,8 +1,10 @@
+import { FaqItem, FaqShutterStyle } from "@/components/faq/faq-list";
+import { splitPostFaq } from "@/lib/blog-faq";
 import { cn } from "@/lib/cn";
 
 /*
  * Long-form typography for post HTML (imported from WordPress or written in the admin editor).
- * The text column is capped near 70 characters; tables may be wider than a phone, so each one scrolls
+ * The column is a middle width, between the old narrow one and the full page (Keva decision, Dec 2026); tables may be wider than a phone, so each one scrolls
  * sideways inside its own box instead of pushing the page wide.
  */
 const BODY_STYLES = [
@@ -40,8 +42,36 @@ const BODY_STYLES = [
   "[&>*:first-child]:mt-0 [&>*:last-child]:mb-0",
 ].join(" ");
 
-/** `html` must already be sanitised (the page runs it through the kit's `sanitizeArticleHtml`). */
+// Answers sit outside the long-form column styles, in the smaller type of the site's FAQ cards.
+const ANSWER_STYLES =
+  "space-y-3 pb-5 text-[15px] leading-relaxed text-ink-soft [overflow-wrap:anywhere] [&_strong]:font-semibold [&_strong]:text-forest-900 [&_ul]:list-disc [&_ul]:space-y-1.5 [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:space-y-1.5 [&_ol]:pl-5 [&_li]:marker:text-gold-700 [&_a]:font-medium [&_a]:text-gold-700 [&_a]:underline [&_a]:underline-offset-4 hover:[&_a]:text-forest-900";
+
+/**
+ * `html` must already be sanitised (the page runs it through the kit's `sanitizeArticleHtml`).
+ * A post's "Frequently Asked Questions" part is shown as the site's FAQ cards, one answer open at a time;
+ * the text stays in the page's HTML, and a question written as a heading stays a heading.
+ */
 export function PostBody({ html, className }: { html: string; className?: string }) {
+  const faq = splitPostFaq(html);
   // `data-blog-body` marks exactly the post body for tooling/seo-checks (word count, headings, images).
-  return <div data-blog-body className={cn(BODY_STYLES, className)} dangerouslySetInnerHTML={{ __html: html }} />;
+  if (!faq) return <div data-blog-body className={cn(BODY_STYLES, className)} dangerouslySetInnerHTML={{ __html: html }} />;
+
+  return (
+    <div data-blog-body className={className}>
+      <div className={BODY_STYLES} dangerouslySetInnerHTML={{ __html: faq.before }} />
+      <div className="mt-6 space-y-3">
+        <FaqShutterStyle />
+        {faq.items.map((item, i) => (
+          <FaqItem
+            key={i}
+            name="post-faq"
+            question={item.heading ? <h3 className="font-[inherit] text-[length:inherit] leading-[inherit]">{item.question}</h3> : item.question}
+          >
+            <div className={ANSWER_STYLES} dangerouslySetInnerHTML={{ __html: item.answerHtml }} />
+          </FaqItem>
+        ))}
+      </div>
+      {faq.after.trim() && <div className={cn(BODY_STYLES, "mt-12")} dangerouslySetInnerHTML={{ __html: faq.after }} />}
+    </div>
+  );
 }

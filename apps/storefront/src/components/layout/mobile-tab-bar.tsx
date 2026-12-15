@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { usePathname } from "next/navigation";
-import { CalendarCheck, CircleUserRound, Phone, ShoppingCart, UserRound } from "lucide-react";
+import { CalendarCheck, CircleUserRound, House, Phone, ShoppingCart, UserRound } from "lucide-react";
 import { useAuth, useCart } from "@store/storefront-kit/react";
 import { useChat } from "@/components/chat/chat-provider";
 import { useBooking } from "@/components/layout/booking-popup";
@@ -14,10 +14,10 @@ import { cn } from "@/lib/cn";
 import { STORE_ENABLED } from "@/lib/store";
 
 /*
- * Bottom tab bar on phones and tablets: Call, Book (the booking assistant), Cart and Account. It replaces
+ * Bottom tab bar on phones and tablets: Home, Call, Book (the booking assistant), Cart and Account. It replaces
  * the floating call / chat buttons and the header's cart and profile icons below desktop width. Carries
  * data-floating-action, so pages with their own bottom bar (cart, checkout, sign-in) hide it like before.
- * Without the shop, only Call and Book show. While the booking assistant or the booking form is open, the bar
+ * Without the shop, only Home, Call and Book show. While the booking assistant or the booking form is open, the bar
  * slides down out of view so that sheet can rise from the bottom edge of the screen.
  */
 
@@ -65,6 +65,11 @@ export function MobileTabBar() {
       >
         <ul className="mx-auto flex max-w-xl">
           <li className="flex flex-1">
+            <Suspense fallback={<HomeTabLink here={false} />}>
+              <HomeTab />
+            </Suspense>
+          </li>
+          <li className="flex flex-1">
             <a
               href={tel(site.phone.consult)}
               data-analytics-placement="tab-bar"
@@ -95,6 +100,22 @@ export function MobileTabBar() {
         </ul>
       </nav>
     </>
+  );
+}
+
+/** Reads the URL, so it renders inside <Suspense>; the fallback is the same link without the highlight. */
+function HomeTab() {
+  return <HomeTabLink here={usePathname() === "/"} />;
+}
+
+function HomeTabLink({ here }: { here: boolean }) {
+  return (
+    <Link href="/" aria-current={here ? "page" : undefined} className={cn(TAB, here && ON)}>
+      <TabIcon on={here}>
+        <House aria-hidden className="size-5" strokeWidth={1.7} />
+      </TabIcon>
+      Home
+    </Link>
   );
 }
 

@@ -80,6 +80,12 @@ const PAGE_ALIASES: RedirectEntry[] = [
   { from: "/treatments", to: "/treatment" },
 ];
 
+/** Misspelt addresses the old site linked to. Hand-kept; redirects.json is generated. */
+const MOVED_PAGES: RedirectEntry[] = [
+  // The old footer's spelling of /additional-specialities, which keeps its address (src/app/additional-specialities).
+  { from: "/additional-specialties", to: "/additional-specialities" },
+];
+
 /**
  * Where an incoming path should be sent, or null to serve it as it is.
  * `pathname` is the raw request path (may be percent-encoded, may end in `/`), without the query string.
@@ -87,6 +93,7 @@ const PAGE_ALIASES: RedirectEntry[] = [
 export const resolveRedirect: (pathname: string) => Redirect | null = createRedirectResolver([
   ...(entries as unknown as RedirectEntry[]),
   ...PAGE_ALIASES,
+  ...MOVED_PAGES,
 ]);
 
 /**

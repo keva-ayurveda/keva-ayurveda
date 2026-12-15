@@ -81,16 +81,10 @@ function BlogResultsSkeleton() {
 export default function BlogPage({ searchParams }: PageProps<"/blog">) {
   return (
     <>
-      <section className="pb-10 pt-12 sm:pt-16 lg:pt-20">
-        <Container className="max-w-4xl text-center">
-          <p className="text-xs font-medium uppercase tracking-[0.22em] text-gold-700">From our doctors</p>
-          <h1 className="mt-4 text-balance font-display text-4xl font-semibold leading-[1.05] text-forest-900 sm:text-6xl">
-            Blog
-          </h1>
-          <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-ink-soft sm:text-lg">
-            Practical Ayurveda for everyday health: food and routine, Panchakarma, and how our doctors treat common
-            conditions.
-          </p>
+      <section className="pb-6 pt-8 sm:pb-8 sm:pt-12">
+        <Container className="text-center">
+          <h1 className="sr-only">Blog</h1>
+          <p className="text-sm font-medium uppercase tracking-[0.22em] text-gold-700">From our doctors</p>
         </Container>
       </section>
 

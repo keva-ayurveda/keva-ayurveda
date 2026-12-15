@@ -14,6 +14,7 @@ import { STORE_ENABLED } from "@/lib/store";
 import { CartButton } from "@/components/store/cart/cart-button";
 import { AccountButton } from "@/components/store/account/account-button";
 import { CartDrawer } from "@/components/store/cart/cart-drawer";
+import { WhatsAppIcon } from "@/components/layout/whatsapp-fab";
 
 /** The online shop's nav entry. Only shown while the shop is switched on (see lib/store). */
 const shopNav: NavGroup = { label: "Shop", href: "/shop" };
@@ -280,12 +281,27 @@ function MobileItem({ item, onNavigate }: { item: NavGroup; onNavigate: () => vo
 export function Header({ yogaEnabled = false }: { yogaEnabled?: boolean }) {
   const navItems = withShop(navFor(yogaEnabled));
   const [scrolled, setScrolled] = useState(false);
+  // Desktop top bar (hours, phones, email): slides away while the page scrolls down, comes back on any scroll up.
+  const [topBarHidden, setTopBarHidden] = useState(false);
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    // Hysteresis: the header is 8px shorter once scrolled, which moves the page by 8px. With a single threshold that
-    // shift pushed scrollY back across it and the header flickered between sizes, so shrink past 48px and grow below 8px.
-    const onScroll = () => setScrolled((was) => (was ? window.scrollY > 8 : window.scrollY > 48));
+    let lastY = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY;
+      // Hysteresis: the header is 8px shorter once scrolled, which moves the page by 8px. With a single threshold that
+      // shift pushed scrollY back across it and the header flickered between sizes, so shrink past 48px and grow below 8px.
+      setScrolled((was) => (was ? y > 8 : y > 48));
+      // The top bar hides by sliding the whole header up by the bar (2rem + its 1px border; a transform, so the page never moves). Direction only
+      // counts after 10px of travel, more than the 8px shift above, so that shift cannot read as a scroll up.
+      if (y < 120) {
+        setTopBarHidden(false);
+        lastY = y;
+      } else if (Math.abs(y - lastY) >= 10) {
+        setTopBarHidden(y > lastY);
+        lastY = y;
+      }
+    };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
@@ -300,9 +316,15 @@ export function Header({ yogaEnabled = false }: { yogaEnabled?: boolean }) {
 
   return (
     <>
-    <header className={cn("load-drop sticky top-0 z-50 transition-all duration-500", scrolled ? "bg-ivory/80 shadow-soft backdrop-blur-xl" : "bg-ivory/70 backdrop-blur-lg")}>
-      {/* same dark forest green as the hero trust-stats bar */}
-      <div className="hidden border-b border-white/10 bg-forest-950 text-xs text-white lg:block">
+    <header
+      className={cn(
+        "load-drop sticky top-0 z-50 transition-all duration-500",
+        scrolled ? "bg-ivory/80 shadow-soft backdrop-blur-xl" : "bg-ivory/70 backdrop-blur-lg",
+        topBarHidden && "lg:translate-y-[calc(-2rem-1px)]",
+      )}
+    >
+      {/* same dark forest green as the hero trust-stats bar. Tabbing into its links brings it back into view. */}
+      <div className="hidden border-b border-white/10 bg-forest-950 text-xs text-white lg:block" onFocusCapture={() => setTopBarHidden(false)}>
         <Container className="flex h-8 items-center justify-between">
           <p>We are open on {site.hours}</p>
           <div className="flex items-center gap-6">
@@ -331,6 +353,20 @@ export function Header({ yogaEnabled = false }: { yogaEnabled?: boolean }) {
           {/* below desktop width these live in the bottom tab bar (components/layout/mobile-tab-bar.tsx) */}
           {STORE_ENABLED && <AccountButton className="max-lg:hidden" />}
           {STORE_ENABLED && <CartButton className="max-lg:hidden" />}
+          {/* Phones and tablets: WhatsApp sits here, left of the menu button; desktop has the floating button instead.
+              data-chat keeps the booking popup from catching the click (it opens for every other link to this URL). */}
+          <a
+            href={ctaHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-chat
+            data-analytics-placement="header-whatsapp"
+            aria-label="Chat with Keva Ayurveda on WhatsApp"
+            title="Chat on WhatsApp"
+            className="grid size-11 place-items-center rounded-full bg-[#25d366] text-white shadow-[0_6px_16px_-8px_rgb(13_31_23/0.5)] transition-transform duration-200 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest-950 active:scale-95 lg:hidden"
+          >
+            <WhatsAppIcon className="size-[1.375rem]" />
+          </a>
           <button
             type="button"
             aria-label={open ? "Close menu" : "Open menu"}

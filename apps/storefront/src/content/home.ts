@@ -1,5 +1,6 @@
-import type { Doctor, Faq, PlatformReviews, Speciality } from "@/types";
+import type { Doctor, FeatureBannerContent, Faq, PlatformReviews, Speciality } from "@/types";
 import { slugify } from "@/lib/slug";
+import { ctaHref } from "@/content/site";
 
 /* -------------------------------------------------------------------------- */
 /*  Hero                                                                      */
@@ -25,7 +26,7 @@ export const heroSlides: HeroSlide[] = [
     title: "Ayurveda treatments to Strengthen Your Spine and Joints",
     cta: "Make an appointment",
     href: "appointment",
-    image: "/hero/hero-spine.webp",
+    image: "/hero/hero-spine-wide.webp",
     alt: "Doctor examining an older man's back in a clinic room",
   },
   {
@@ -33,7 +34,7 @@ export const heroSlides: HeroSlide[] = [
     title: "Ayurveda Panchakarma to Boost Your Immune System",
     cta: "Make an appointment",
     href: "appointment",
-    image: "/hero/hero-panchakarma.webp",
+    image: "/hero/hero-panchakarma-wide.webp",
     alt: "Therapist pouring warm oil on a resting patient's forehead during Shirodhara",
   },
   {
@@ -41,7 +42,7 @@ export const heroSlides: HeroSlide[] = [
     title: "Ayurveda Remedies to Strengthen Your Skin's Immune System",
     cta: "Make an appointment",
     href: "appointment",
-    image: "/hero/hero-skin.webp",
+    image: "/hero/hero-skin-wide.webp",
     alt: "Doctor examining a skin condition on a woman's forearm",
   },
   {
@@ -49,7 +50,7 @@ export const heroSlides: HeroSlide[] = [
     title: "Ayurveda treatments for Infertility",
     cta: "Make an appointment",
     href: "appointment",
-    image: "/hero/hero-fertility.webp",
+    image: "/hero/hero-fertility-wide.webp",
     alt: "Couple consulting an Ayurveda doctor about fertility",
   },
   {
@@ -57,7 +58,7 @@ export const heroSlides: HeroSlide[] = [
     title: "Keva Ayurveda is proud to be empanelled with the GIC Network.",
     cta: "Avail Insurance!",
     href: "/medical-insurance",
-    image: "/hero/hero-gic-award.webp",
+    image: "/hero/hero-gic-award-wide.webp",
     alt: "General Insurance Council award naming Keva Ayurveda an empanelled hospital, on a clinic reception counter",
   },
 ];
@@ -166,18 +167,18 @@ export const awardSlides: AwardSlide[] = [
 /* -------------------------------------------------------------------------- */
 
 export const specialities: Speciality[] = [
-  { title: "Weight Management", blurb: "Constitution-led, sustainable metabolic care.", href: "/weight-management", icon: "scale", image: "/specialities/weight-management.webp" },
-  { title: "Spine & Joint Care", blurb: "Spondylosis, slip disc, sciatica and arthritis.", href: "/spine-joint-care", icon: "bone", image: "/specialities/spine-joint-care.webp" },
-  { title: "Panchakarma Treatment", blurb: "Doctor-supervised detox and rejuvenation.", href: "/panchakarma-treatment", icon: "waves", image: "/specialities/panchakarma-treatment.webp" },
-  { title: "Skin Care", blurb: "Psoriasis, acne, allergies and dermatitis.", href: "/skin-care", icon: "sparkles", image: "/specialities/skin-care.webp" },
-  { title: "Insomnia & Stress Management", blurb: "Restorative sleep and a calmer nervous system.", href: "/insomnia-stress-management", icon: "moon", image: "/specialities/insomnia-stress-management.webp" },
-  { title: "Cholesterol Management", blurb: "Lipid and blood-pressure care.", href: "/cholesterol-management", icon: "activity", image: "/specialities/cholesterol-management.webp" },
-  { title: "Infertility Management", blurb: "Male and female fertility care.", href: "/infertility-management", icon: "heart", image: "/specialities/infertility-management.webp" },
-  { title: "Hair Care", blurb: "Hairfall, dandruff and early graying.", href: "/hair-care", icon: "leaf", image: "/specialities/hair-care.webp" },
-  { title: "Paralysis Management", blurb: "Supervised recovery and rehabilitation.", href: "/paralysis-management", icon: "brain", image: "/specialities/paralysis-management.webp" },
-  { title: "Parkinson Management", blurb: "Supportive Ayurvedic care for Parkinson’s.", href: "/parkinson-management", icon: "zap", image: "/specialities/parkinson-management.webp" },
-  { title: "Women Care", blurb: "PCOD, pre & post natal and complete women’s care.", href: "/women-care", icon: "flower", image: "/specialities/women-care.webp" },
-  { title: "Piles Treatment", blurb: "Piles, fissure and fistula care.", href: "/piles-ayurveda-treatment", icon: "flame", image: "/specialities/piles-ayurveda-treatment.webp" },
+  { title: "Weight Management", blurb: "Constitution-led, sustainable metabolic care.", href: "/weight-management", icon: "scale", image: "/specialities/weight-management-v2.webp" },
+  { title: "Spine & Joint Care", blurb: "Spondylosis, slip disc, sciatica and arthritis.", href: "/spine-joint-care", icon: "bone", image: "/specialities/spine-joint-care-v2.webp" },
+  { title: "Panchakarma Treatment", blurb: "Doctor-supervised detox and rejuvenation.", href: "/panchakarma-treatment", icon: "waves", image: "/specialities/panchakarma-treatment-v2.webp" },
+  { title: "Skin Care", blurb: "Psoriasis, acne, allergies and dermatitis.", href: "/skin-care", icon: "sparkles", image: "/specialities/skin-care-v2.webp" },
+  { title: "Insomnia & Stress Management", blurb: "Restorative sleep and a calmer nervous system.", href: "/insomnia-stress-management", icon: "moon", image: "/specialities/insomnia-stress-management-v2.webp" },
+  { title: "Cholesterol Management", blurb: "Lipid and blood-pressure care.", href: "/cholesterol-management", icon: "activity", image: "/specialities/cholesterol-management-v2.webp" },
+  { title: "Infertility Management", blurb: "Male and female fertility care.", href: "/infertility-management", icon: "heart", image: "/specialities/infertility-management-v2.webp" },
+  { title: "Hair Care", blurb: "Hairfall, dandruff and early graying.", href: "/hair-care", icon: "leaf", image: "/specialities/hair-care-v2.webp" },
+  { title: "Paralysis Management", blurb: "Supervised recovery and rehabilitation.", href: "/paralysis-management", icon: "brain", image: "/specialities/paralysis-management-v2.webp" },
+  { title: "Parkinson Management", blurb: "Supportive Ayurvedic care for Parkinson’s.", href: "/parkinson-management", icon: "zap", image: "/specialities/parkinson-management-v2.webp" },
+  { title: "Women Care", blurb: "PCOD, pre & post natal and complete women’s care.", href: "/women-care", icon: "flower", image: "/specialities/women-care-v2.webp" },
+  { title: "Piles Treatment", blurb: "Piles, fissure and fistula care.", href: "/piles-ayurveda-treatment", icon: "flame", image: "/specialities/piles-ayurveda-treatment-v2.webp" },
 ];
 
 /* -------------------------------------------------------------------------- */
@@ -648,20 +649,24 @@ export const faqs: Faq[] = [
 
 
 /* -------------------------------------------------------------------------- */
-/*  Our Panel Of Doctors — from kevaayurveda.com/about-us (text as published;  */
-/*  only obvious typos fixed)                                                  */
+/*  Our Panel Of Doctors — the ten doctors in Keva's "Website - Doctors       */
+/*  Profiles" document, in its order; nobody else is listed                    */
 /* -------------------------------------------------------------------------- */
 
-const doctorData: Omit<Doctor, "slug">[] = [
+/*
+ * Every doctor here has a long profile in content/doctor-profiles.ts and carries that document's wording.
+ * `slug` is set only where the URL must not follow a changed name.
+ */
+const doctorData: (Omit<Doctor, "slug"> & { slug?: string })[] = [
   {
     name: "Dr. Krishna Kumar",
     role: "Medical Director, Founder",
     credentials: "BAMS, PGDND, FAGE (Manipal)",
-    experience: "16 years",
+    experience: "17+ years",
     photo: "/doctors/krishna.webp",
     cutout: "/doctors/panel/p27.webp",
     about: [
-      "Dr. Krishna Kumar has been rated as one of the best Ayurveda doctors in Bangalore, recently awarded Gold star award for medical excellence by global achievers foundation. Armed with BAMS degree, PG in Nutrition & Dietetics, Fellowship from Manipal (age).",
+      "Dr. Krishna Kumar is a visionary in the field of natural medicine, recognized as one of the best Ayurvedic doctors in Bangalore. As a founder and driving force behind Keva Ayurveda Healthcare Pvt Ltd, he has spent over 17 years perfecting a treatment model that combines classical Ayurvedic therapies with modern nutritional science.",
     ],
     areas: ["Arthritis management", "Sciatica treatment", "Weight management / obesity treatment", "Psoriasis treatment", "Acne treatment", "Panchakarma / detoxification", "Diabetes management", "Hypertension management", "Hair fall & dandruff treatment", "Infertility management"],
   },
@@ -669,124 +674,92 @@ const doctorData: Omit<Doctor, "slug">[] = [
     name: "Dr. Deepika",
     role: "Chief Medical Officer",
     credentials: "BAMS, YIC, FAGE (Manipal)",
-    experience: "13 years",
+    experience: "15+ years",
     photo: "/doctors/deepika.webp",
     cutout: "/doctors/panel/p22.webp",
     specialties: ["PCOD", "Arthritis & spondylitis", "Panchakarma"],
     about: [
-      "Dr. Deepika is one of the best Ayurvedic Doctor in Bangalore, rated with good reviews. She has bagged SIWAA award 2020 for her excellence in Medical Service. She has done her BAMS, YIC from SVYASA and FAGE (Manipal). She has also done certification courses in Ayurvedic Obstetrics & Gynecology, Infertility.",
+      "With over 15 years of clinical experience, Dr. Deepika is the Chief Medical Officer and Senior Ayurvedic Consultant at Keva Ayurveda. She is dedicated to providing holistic, patient-centric Ayurvedic healthcare, combining classical Ayurvedic principles with a structured and personalised approach to managing various acute, chronic and lifestyle-related health conditions.",
+      "With specialised training in Ayurvedic Obstetrics, Gynaecology and Infertility Management, she has a keen clinical interest in women’s reproductive health, hormonal concerns, fertility and overall wellbeing.",
+      "Her approach focuses on understanding individual health conditions, identifying contributing factors and developing personalised treatment plans that integrate Ayurvedic medicines, therapeutic procedures, diet and lifestyle modifications.",
     ],
     areas: ["PCOD", "Arthritis management", "Spondylitis and Sciatica treatment", "Weight management / obesity treatment", "Psoriasis treatment", "Acne treatment", "Panchakarma / detoxification", "Diabetes management", "Hypertension management", "Hair fall & dandruff treatment", "Infertility management", "Post natal care", "Allergies and many more"],
   },
   {
-    name: "Dr. Akkamahadevi D",
-    role: "Yoga & Naturopathy Consultant",
-    credentials: "BNYS – SDM Ujire",
-    experience: "5 years",
-    photo: "/doctors/dr.webp",
-    cutout: "/doctors/panel/p19.webp",
-    specialties: ["Arthritis & spondylitis", "Paralysis & Parkinson", "Obesity & PCOD"],
-    about: [
-      "Dr Akkamahadevi has 5 years of experience in Yoga and Naturopathy. She was working as a Yoga and Naturopathy Consultant in SDM, Ujire and has been treating patients successfully for Arthritis, Spondylitis, Parkinson, Paralysis, Obesity and PCOD, Infertility, Diabetes, Hypertension, stress management, Asthma, Sinusitis, Migraine and others.",
-    ],
-  },
-  {
     name: "Dr. Geetika Thakur",
-    role: "Senior Ayurveda Consultant",
+    role: "Senior Ayurvedic Physician & Lifestyle Specialist",
     credentials: "BAMS, YIC (SVYASA), CCN & CND (VLCC)",
     experience: "15+ years",
     photo: "/doctors/Geetika-Thakur.webp",
     cutout: "/doctors/panel/p23.webp",
     specialties: ["Joint disorders & arthritis", "Skin disorders", "Sciatica & spondylitis"],
     about: [
-      "Dr. Geetika is an Ayurvedic Doctor with more than 15 years of experience. She is a qualified BAMS, certified YIC from SVYASA and CCN & CND from VLCC.",
-      "She is specialized in treating Joint disorders like Arthritis etc; Skin disorders, Sciatica, Spondylitis, Paralysis, Digestive disorders, Lifestyle disorders like Obesity, Diabetes, hypertension, PCOD; General disorder like hair fall, Dandruff; Panchakarma / Detoxification and general health issues.",
-      "She has written many health articles for newspapers and websites.",
+      "With over 15 years of clinical experience, Dr. Geetika is a highly sought-after Ayurvedic doctor in Whitefield, Bangalore. Her unique approach combines traditional Ayurvedic medicine with modern nutritional science and therapeutic yoga, making her a specialist in reversing lifestyle disorders and managing chronic pain.",
     ],
   },
   {
-    name: "Dr. Ayesha Firdous",
-    role: "Senior Ayurveda Consultant",
-    credentials: "BAMS",
-    experience: "16 years",
-    photo: "/doctors/Dr-Ayesha-Firdous.webp",
-    cutout: "/doctors/panel/p21.webp",
-    specialties: ["Panchakarma", "Digestive disorders", "Acne & skin disorders"],
-    about: ["Specialized in panchakarma, Digestive Disorders, Acne, Migraine, Skin Disorders, etc."],
-  },
-  {
-    name: "Dr. Rekha. KM",
-    role: "Ayurveda Consultant",
-    credentials: "BAMS",
-    experience: "14 years",
-    photo: "/doctors/drRekha.webp",
-    cutout: "/doctors/panel/p24.webp",
-    specialties: ["PCOD & infertility", "Pregnancy & post natal care", "Skin, joint & spine"],
+    name: "Dr. Shiny Menon",
+    role: "Senior Ayurvedic Consultant",
+    credentials: "BAMS (Kottakkal)",
+    experience: "16+ years",
+    photo: "/doctors/shiny-menon.png",
+    cutout: "/doctors/panel/shiny-menon.png",
+    specialties: ["IVDP & low back pain", "Weight management", "PCOD & thyroid"],
     about: [
-      "She is specialised in the treatment of PCOD, Female and Male infertility, Pregnancy Care, Post natal Care, Allergies, Asthma, Skin problems like Psoriasis, Acne, Dermatitis etc, Joint disorders like Rheumatoid Arthritis, Gout, Osteoarthritis, Diabetes management, Pain management, Hypertension management, TTTS (twin to twin transfusion syndrome) management, Depression, Thyroid disorder treatment, Obesity / weightloss management, Spine disorders like Sciatica, Cervical Spondylitis, Digestive disorders, Anxiety, Stress related disorders, Insomnia, Constipation, Piles, Fissures, Fistula, Eye disorders, Refractive error treatments for children and adults. Hairfall treatment and management. Beauty enhancement treatments.",
-      "She is skilled in the use of Panchakarma therapies, Ayurvedic medicines, Dietary suggestions according to ailments, Prakruti of a person and seasonal conditions.",
+      "With over 16 years of clinical experience, Dr. Shiny Menon is a distinguished name in the field of authentic Ayurveda. Practicing at Keva Ayurveda, Whitefield, she is known for her deep clinical insight and her ability to treat complex, chronic conditions using the world-renowned principles of Kerala Ayurveda.",
     ],
   },
   {
-    name: "Dr. Anuja Marawar",
-    role: "Senior Ayurveda Physician",
-    credentials: "BAMS, DPCH",
-    experience: "18 years",
-    photo: "/doctors/Dr-Anuja-Marawar.webp",
-    cutout: "/doctors/panel/p20.webp",
-    specialties: ["Hair fall & hair disorders", "Migraine & sinusitis", "Skin & digestive disorders"],
+    name: "Dr. Vidya P.",
+    role: "Senior Ayurvedic Physician",
+    credentials: "BAMS",
+    experience: "13+ years",
+    photo: "/doctors/vidya.png",
+    cutout: "/doctors/panel/vidya.png",
+    specialties: ["Arthritis", "Skin & hair disorders", "Women’s wellness"],
     about: [
-      "Dr Anuja is providing traditional and authentic Ayurvedic treatments with the sole purpose of relief to the patient. Her experience includes providing effective treatments for hair thinning, hair fall and other hair disorders, migraine and headache, sinusitis, skin disorders, hyperacidity and stomach problems, stress management and related lifestyle disorders.",
+      "With over 13 years of clinical experience, Dr. Vidya P. is a highly skilled Ayurvedic physician known for her holistic approach to chronic and lifestyle disorders. Practicing at Keva Ayurveda, she combines traditional diagnostic methods with personalized treatment plans to help patients achieve long-term health and vitality.",
     ],
   },
   {
-    name: "Dr. Kishan",
-    role: "Senior Ayurveda Consultant",
+    name: "Dr. Akkamahadevi D",
+    role: "Yoga & Naturopathy Consultant",
+    credentials: "BNYS – SDM Ujire",
+    experience: "5+ years",
+    photo: "/doctors/dr.webp",
+    cutout: "/doctors/panel/p19.webp",
+    specialties: ["Arthritis & spondylitis", "Paralysis & Parkinson", "Obesity & PCOD"],
+    about: [
+      "If you are looking for a natural, holistic path to recovery that combines the power of Yoga with the science of Naturopathy, Dr. Akkamahadevi D is one of the leading practitioners in the field. Based at Keva Ayurveda, she utilizes the body’s innate ability to heal itself through lifestyle modification, therapeutic yoga, and natural treatments.",
+    ],
+  },
+  {
+    name: "Dr. Megha R",
+    role: "Ayurvedic Surgeon & Proctologist",
+    credentials: "BAMS, MS (Ayurveda)",
+    photo: "/doctors/megha.png",
+    cutout: "/doctors/panel/megha.png",
+    specialties: ["Piles", "Fissure", "Fistula"],
+    about: [
+      "Dr. Megha R is an Ayurvedic Surgeon and Proctologist with clinical experience in the assessment and management of anorectal disorders through evidence-informed Ayurvedic and integrative approaches.",
+      "At Keva Ayurveda, she focuses on providing individualized treatment for conditions such as piles (haemorrhoids), anal fissures, fistula-in-ano and other proctological disorders. With specialized knowledge of Ayurvedic surgical and para-surgical procedures, she combines classical Ayurvedic treatment principles with appropriate clinical assessment to support patient recovery and long-term well-being.",
+      "Her clinical interests also extend to varicose veins, chronic wounds, non-healing ulcers and selected skin and soft-tissue conditions.",
+    ],
+  },
+  {
+    name: "Dr. Kishan G N",
+    slug: "dr-kishan", // his page's address from before the full name was added
+    role: "Senior Ayurvedic Physician",
     credentials: "BAMS, PG Diploma in Panchakarma",
-    experience: "13 years",
+    experience: "13+ years",
     photo: "/doctors/kishan.webp",
     cutout: "/doctors/panel/p28.webp",
     specialties: ["Panchakarma"],
     about: [
-      "Worked as consultant and Medical officer in various reputed Ayurvedic institutions with 9 yrs of experience in practice and specialized in Panchakarma.",
+      // The document's opening says "over 15 years"; its other four mentions say 13, which is used here.
+      "With over 13 years of professional experience in Ayurveda, Dr. Kishan G N is an experienced Ayurvedic physician specializing in Panchakarma and traditional Ayurvedic treatment approaches. Having worked as a Consultant and Medical Officer at various reputed Ayurvedic institutions, he brings strong clinical knowledge and practical experience to patient care.",
+      "Practicing at Keva Ayurveda, Dr. Kishan focuses on understanding individual health concerns and providing personalized Ayurvedic treatment plans that support natural healing, overall wellness, and long-term health.",
     ],
-  },
-  {
-    name: "Dr. Manisha Issac",
-    role: "Senior Ayurveda Consultant",
-    experience: "16+ years",
-    photo: "/doctors/manisha-Issac.webp",
-    cutout: "/doctors/panel/p26.webp",
-    specialties: ["Diabetes", "Spinal disorders & arthritis", "Infertility & skin disorders"],
-    about: [
-      "Dr. Manisha Issac has over 16 years of professional experience in the field of Ayurvedic Medical Science. She is currently working as a Senior Doctor in Ayushman Panchakarma Therapy Centre, Kaggadasapura, Consultant Physician at Keva Ayurveda, Whitefield. She graduated from Government Ayurveda College Trivandrum, a premier institute in the field of Ayurvedic Medical Sciences.",
-      "Dr. Manisha specializes in Diabetes, Spinal Disorders, Arthritis Management, Pediatric, Infertility, Skin Disorders, Metabolic Disorders and Panchakarma.",
-    ],
-  },
-  {
-    name: "Dr. Shraddha",
-    role: "Yoga & Naturopathy Consultant",
-    credentials: "Bachelor’s in Naturopathy and Yogic Sciences; Post graduation in Clinical Yoga from SDM College of Naturopathy and Yogic Sciences",
-    experience: "4 years",
-    photo: "/doctors/newdoc5.webp",
-    cutout: "/doctors/panel/p29.webp",
-    specialties: ["Lifestyle disorders", "Gynaecological disorders", "Pain management"],
-    about: [
-      "Having 4 years of experience in ayurvedic clinical practice.",
-      "Has clinical experience of dealing with lifestyle related disorders, gynaecological disorders, Pain management. Has expertise in effectively delivering therapeutic yoga sessions, acupuncture, diet counselling. Firmly believes in the principles of Nature cure and is enthusiastic to implement the same to the health care system.",
-    ],
-  },
-  {
-    name: "Dr. Pavana Shetty",
-    role: "Ayurvedic Consultant & Wellness Expert",
-    experience: "15+ years",
-    photo: "/doctors/drpavan.webp",
-    cutout: "/doctors/panel/p25.webp",
-    specialties: ["Panchakarma", "Women's health", "Lifestyle disease management"],
-    about: [
-      "With over 15 years of dedicated practice in traditional Ayurveda, Dr. Paavana is a trusted name in holistic healing and preventive care. She specializes in Panchakarma therapy, lifestyle disease management, women’s health, and stress-related disorders. Her deep understanding of ancient Ayurvedic principles, combined with a modern, patient-centric approach, has helped thousands of patients restore balance and vitality in their lives.",
-    ],
-    areas: ["Chronic lifestyle disorders (Diabetes, Hypertension, PCOS)", "Digestive health and detoxification", "Panchakarma treatments", "Ayurvedic skin and hair care", "Reproductive and menstrual health", "Stress, anxiety, and sleep disorders"],
   },
   {
     name: "Dr. Ajna Jasmin J",
@@ -796,14 +769,26 @@ const doctorData: Omit<Doctor, "slug">[] = [
     cutout: "/doctors/panel/p18.webp",
     specialties: ["Spinal disorders & pain", "Digestive issues", "PCOS & gynaecological care"],
     about: [
-      "Dr Ajna Jasmin J is an Ayurvedic consultant. Completed Bachelor in Ayurvedic Medicine and Surgery from Sri Kalabyraveshwara Swamy Ayurvedic College Hospital and Research Center.",
-      "Specialties: She is specialized in Spinal disorders, Pain Management, Digestive issues, Gynaecological disease like PCOS, Preconception care, Post Natal Care, Arthritis, Migraine, Skin Disorders like Psoriasis, Eczema, Allergies, Acne, Obesity and Weight Management.",
+      "Dr. Ajna Jasmin J is an Ayurvedic Consultant at Keva Ayurveda, Hesarghatta dedicated to providing holistic and personalised Ayurvedic healthcare. She completed her Bachelor of Ayurvedic Medicine and Surgery (BAMS) from Sri Kalabyraveshwara Swamy Ayurvedic College, Hospital and Research Centre.",
+      "With a patient-focused approach, she emphasises understanding individual health concerns and recommending suitable Ayurvedic treatment plans that support natural healing, improved wellbeing and long-term health.",
+    ],
+  },
+  {
+    name: "Dr. Pragati Yajurved Selokar",
+    role: "Senior Ayurvedic Physician, Keva Ayurveda Nagpur",
+    credentials: "BAMS, MD (Ayurveda), DNHE",
+    photo: "/doctors/pragati.png",
+    cutout: "/doctors/panel/pragati.png",
+    specialties: ["Women’s health", "Lifestyle disorders", "Panchakarma"],
+    about: [
+      "Dr. Pragati Yajurved Selokar (Bachikwar) is a qualified Ayurvedic physician with a strong academic background and a deep interest in holistic healthcare. With qualifications in BAMS, MD and DNHE, and currently pursuing her PhD, she combines academic knowledge with a patient-centric approach to Ayurvedic healthcare.",
+      "Her clinical interests span women’s health, hormonal disorders, musculoskeletal conditions, lifestyle disorders, skin and hair concerns, and digestive health.",
     ],
   },
 ];
 
 /** Each doctor gets a URL slug (e.g. "dr-krishna-kumar") for /doctors/<slug>. */
-export const doctors: Doctor[] = doctorData.map((d) => ({ ...d, slug: slugify(d.name) }));
+export const doctors: Doctor[] = doctorData.map((d) => ({ ...d, slug: d.slug ?? slugify(d.name) }));
 
 /** Shown on the home page carousel; the full panel lives on /doctors. */
 export const featuredDoctors = doctors.slice(0, 6);
@@ -861,15 +846,26 @@ export const aboutPage = {
 };
 
 /**
- * Home "Our Panel Of Doctors" stage, left to right: Dr. Krishna Kumar stands in the centre, his team on either side
- * (most senior closest to him). Only doctors with a cut-out photo are shown.
+ * Home "Our Panel Of Doctors": Dr. Krishna Kumar has a section of his own, then the team as cards in the same
+ * order as /doctors (the order Keva gave). Only doctors with a cut-out photo are shown.
  */
-const PANEL_ORDER = [
-  "Dr. Akkamahadevi D", "Dr. Rekha. KM", "Dr. Ayesha Firdous", "Dr. Geetika Thakur", "Dr. Deepika",
-  "Dr. Krishna Kumar",
-  "Dr. Kishan", "Dr. Anuja Marawar", "Dr. Manisha Issac", "Dr. Pavana Shetty", "Dr. Shraddha", "Dr. Ajna Jasmin J",
-];
-export const panelDoctors: Doctor[] = PANEL_ORDER.map((n) => doctors.find((d) => d.name === n)).filter((d): d is Doctor => !!d?.cutout);
+export const panelDoctors: Doctor[] = doctors.filter((d) => !!d.cutout);
 export const founderDoctor = panelDoctors.find((d) => d.name === "Dr. Krishna Kumar")!;
 /** everyone else on the panel, as cards under the founder section */
 export const teamDoctors = panelDoctors.filter((d) => d !== founderDoctor);
+
+/**
+ * "Talk to an Ayurveda doctor" banner on the home page, right below the specialities. The illustration (a fictional senior doctor, not anyone on the panel)
+ * was made at 1536x1024 on a vertical gradient; `background` is that gradient sampled down its left edge every 10%.
+ */
+export const doctorsBanner: FeatureBannerContent = {
+  title: "Talk to an Ayurveda doctor.",
+  subtitle: "Consult Keva’s panel of experienced doctors at any of our 12+ branches.",
+  cta: { label: "Book a consultation", href: ctaHref, external: true },
+  image: { src: "/banners/doctors-panel.webp", width: 1536, height: 1024 },
+  background: {
+    top: "#2A5F4A",
+    gradient:
+      "linear-gradient(to bottom, #2A5F4A 0%, #235946 10%, #1F5342 20%, #1B4E3E 30%, #19493A 40%, #144437 50%, #114034 60%, #113D32 70%, #0F3A30 80%, #0C372F 90%, #0A352D 100%)",
+  },
+};

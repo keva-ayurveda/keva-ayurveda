@@ -7,8 +7,9 @@ import { ArrowLeft, CircleAlert, Loader2, Mail, MessageCircle, Smartphone } from
 import { engagement } from "@store/analytics";
 import { safeNextPath, signInWithGoogle, useAuth, useEmailOtp, usePhoneOtp } from "@store/storefront-kit/react";
 import { storeApi } from "@/lib/store";
-import { CALLBACK_PATH, fetchAuthProviders, loadSupabase, type AuthProviders } from "@/lib/auth";
+import { CALLBACK_PATH, loadSupabase, type AuthProviders } from "@/lib/auth";
 import type { SignInOptions } from "@/lib/sign-in-options";
+import { keptSignInOptions, loadSignInOptions } from "@/lib/sign-in-options-client";
 import { site } from "@/content/site";
 import { cn } from "@/lib/cn";
 
@@ -63,27 +64,25 @@ export function SignIn({ plain = false, compact = false, next: nextOverride, onD
   const callbackError = search.get("error") === "callback";
   const { ready, signedIn } = useAuth();
 
-  const [providers, setProviders] = useState<AuthProviders | null>(initial?.providers ?? null);
-  const [channels, setChannels] = useState<Channels>(initial?.channels ?? { whatsapp: false, sms: false });
-  const [emailLogin, setEmailLogin] = useState(initial?.emailLogin ?? false);
+  // Server-read options first; otherwise the copy this browser already read (the dialog, opened before).
+  const [seed] = useState(() => initial ?? keptSignInOptions());
+  const [providers, setProviders] = useState<AuthProviders | null>(seed?.providers ?? null);
+  const [channels, setChannels] = useState<Channels>(seed?.channels ?? { whatsapp: false, sms: false });
+  const [emailLogin, setEmailLogin] = useState(seed?.emailLogin ?? false);
   const [mode, setMode] = useState<"phone" | "email">("phone");
   const [googleError, setGoogleError] = useState("");
   const [googleBusy, setGoogleBusy] = useState(false);
 
   // Without server-read options (the dialog, or the API was down when the page was built), ask from the browser.
+  // Read once per session (sign-in-options-client), so reopening the dialog doesn't fetch or flash a skeleton.
   useEffect(() => {
     if (initial) return;
     let alive = true;
-    void Promise.all([
-      fetchAuthProviders(),
-      storeApi.auth.channels().catch(() => ({ whatsapp: false, sms: false })),
-      // Flags are opt-in: if they can't be read, email stays hidden.
-      storeApi.features().catch((): Partial<Record<string, boolean>> => ({})),
-    ]).then(([p, c, f]) => {
+    void loadSignInOptions().then((o) => {
       if (!alive) return;
-      setProviders(p);
-      setChannels(c);
-      setEmailLogin(f.email_login === true);
+      setProviders(o.providers);
+      setChannels(o.channels);
+      setEmailLogin(o.emailLogin);
     });
     return () => {
       alive = false;

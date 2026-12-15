@@ -4,9 +4,9 @@ import { useCallback, useEffect, useRef } from "react";
 import Image from "next/image";
 import { RotateCcw, X } from "lucide-react";
 import { chatbot } from "@/content/chatbot";
-import { isSettled, type ChatAction, type ChatState } from "@/lib/chatbot";
+import { isSettled, type ChatOption, type ChatState, type ContactDetails } from "@/lib/chatbot";
 import { cn } from "@/lib/cn";
-import { BotTyping, ChatBubble, TypingDots } from "./chat-message";
+import { ArrivedBubble, BotTyping, TypingDots } from "./chat-message";
 import { ChatStepControls } from "./chat-step";
 
 const headerButton =
@@ -14,33 +14,38 @@ const headerButton =
 
 /**
  * The chat window. Desktop: a panel above the floating chat button, where the booking popup also
- * opens (the two close each other, see lib/panel-events.ts). Phones: a bottom sheet over a dim
- * backdrop that stays above the on-screen keyboard. It only draws `state`; ChatProvider owns it.
+ * opens (the two close each other, see lib/panel-events.ts). Phones: a full-height bottom sheet over a
+ * dim backdrop (a thin strip of page shows above it) that stays above the on-screen keyboard. It only draws `state`; ChatProvider owns it.
  */
 export function ChatPanel({
   state,
   isOpen,
   onClose,
   onRestart,
-  onAct,
+  onSettle,
+  onChoose,
+  onType,
+  onContact,
+  onRetry,
 }: {
   state: ChatState;
   isOpen: boolean;
   onClose: () => void;
   onRestart: () => void;
-  onAct: (action: ChatAction) => void;
+  onSettle: (id: number) => void;
+  onChoose: (option: ChatOption) => void;
+  onType: (text: string) => void;
+  onContact: (contact: ContactDetails, label: string) => void;
+  onRetry: () => void;
 }) {
   const panel = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const ready = isSettled(state);
-  const settle = useCallback(
-    (id: number) => onAct({ type: "settle", id }),
-    [onAct],
-  );
+  const settle = useCallback((id: number) => onSettle(id), [onSettle]);
 
   // Bot messages play one at a time: everything up to the first one still on its way in.
-  const firstPending = state.messages.findIndex((m) => !m.settled);
+  const firstPending = state.messages.findIndex((m) => m.from === "bot" && !m.settled);
   const visible =
     firstPending === -1
       ? state.messages
@@ -99,7 +104,7 @@ export function ChatPanel({
         root.focus({ preventScroll: true });
     }, 80);
     return () => clearTimeout(timer);
-  }, [isOpen, ready, state.step]);
+  }, [isOpen, ready, state.status, state.reply]);
 
   // Phones: sit on top of the on-screen keyboard and never grow taller than what is left above it.
   useEffect(() => {
@@ -134,6 +139,21 @@ export function ChatPanel({
     };
   }, [isOpen]);
 
+  // Phones: while the sheet is open the page behind it stays still. A swipe on the backdrop, on the sheet's header or
+  // past the end of the conversation would otherwise scroll the page underneath. Set on <html>, so it doesn't fight the
+  // mobile menu's lock on <body>. Desktop keeps the page scrollable beside the small panel.
+  useEffect(() => {
+    if (!isOpen || !window.matchMedia("(max-width: 639.98px)").matches) return;
+    const html = document.documentElement;
+    const before = { overflow: html.style.overflow, overscroll: html.style.overscrollBehavior };
+    html.style.overflow = "hidden";
+    html.style.overscrollBehavior = "none";
+    return () => {
+      html.style.overflow = before.overflow;
+      html.style.overscrollBehavior = before.overscroll;
+    };
+  }, [isOpen]);
+
   return (
     <>
       {/* phones: dim backdrop behind the bottom sheet */}
@@ -141,7 +161,7 @@ export function ChatPanel({
         aria-hidden
         onClick={onClose}
         className={cn(
-          "fixed inset-0 z-50 bg-forest-950/45 transition-opacity duration-500 sm:hidden",
+          "fixed inset-0 z-50 touch-none bg-forest-950/45 transition-opacity duration-500 sm:hidden",
           isOpen ? "opacity-100" : "pointer-events-none opacity-0",
         )}
       />
@@ -153,7 +173,7 @@ export function ChatPanel({
         inert={!isOpen}
         tabIndex={-1}
         className={cn(
-          "fixed inset-x-0 bottom-[var(--chat-keyboard,0px)] z-50 flex h-[min(36rem,calc(var(--chat-viewport,100dvh)_-_1.5rem))] w-full origin-bottom-right flex-col overflow-hidden rounded-t-[1.75rem] bg-[#f5f0e6] text-forest-900 shadow-[0_30px_70px_-20px_rgb(13_31_23/0.55)] outline-none",
+          "fixed inset-x-0 bottom-[var(--chat-keyboard,0px)] z-50 flex h-[calc(var(--chat-viewport,100dvh)_-_max(0.75rem,env(safe-area-inset-top)))] w-full origin-bottom-right flex-col overflow-hidden rounded-t-[1.75rem] bg-[#f5f0e6] text-forest-900 shadow-[0_30px_70px_-20px_rgb(13_31_23/0.55)] outline-none",
           "sm:inset-x-auto sm:bottom-[7.75rem] sm:right-6 sm:h-[min(38rem,calc(100dvh_-_9rem))] sm:w-[24rem] sm:rounded-[1.75rem]",
           "transition-[opacity,transform,visibility] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:duration-0",
           isOpen
@@ -163,24 +183,27 @@ export function ChatPanel({
       >
         {/* A messaging-app look, deliberately unlike the site around it: a dark header with the Keva mark over a
             warm parchment conversation area with a faint dot texture. */}
-        <div className="shrink-0 bg-forest-950 text-ivory">
+        <div className="shrink-0 touch-none bg-forest-950 text-ivory">
           <span
             aria-hidden
             className="mx-auto mt-2.5 block h-1 w-10 rounded-full bg-white/25 sm:hidden"
           />
           <div className="flex items-center gap-3 py-2 pl-4 pr-3 sm:py-3">
-            <span className="relative size-10 shrink-0 overflow-hidden rounded-full ring-2 ring-white/15">
-              <Image
-                src="/brand/keva-mark.png"
-                alt=""
-                width={40}
-                height={40}
-                className="size-10"
-              />
-              {/* online dot */}
+            <span className="relative size-10 shrink-0">
+              {/* the mark has a margin around its green disc: scale it up inside the round clip so the disc fills it */}
+              <span className="block size-10 overflow-hidden rounded-full ring-1 ring-white/20">
+                <Image
+                  src="/brand/keva-mark.png"
+                  alt=""
+                  width={40}
+                  height={40}
+                  className="size-10 scale-[1.1]"
+                />
+              </span>
+              {/* online dot: outside the clip so it sits whole on the edge of the disc */}
               <span
                 aria-hidden
-                className="absolute bottom-0 right-0 size-2.5 rounded-full bg-sage ring-2 ring-forest-950"
+                className="absolute -bottom-0.5 -right-0.5 size-3 rounded-full bg-sage ring-2 ring-forest-950"
               />
             </span>
             <div className="min-w-0 flex-1 leading-tight">
@@ -214,7 +237,7 @@ export function ChatPanel({
 
         <div
           ref={scroller}
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[radial-gradient(rgb(13_31_23/0.06)_1px,transparent_1px)] bg-[size:16px_16px]"
+          className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[radial-gradient(rgb(13_31_23/0.06)_1px,transparent_1px)] bg-[size:16px_16px]"
         >
           <div
             ref={content}
@@ -227,26 +250,44 @@ export function ChatPanel({
               className="flex flex-col gap-2.5"
             >
               {visible.map((message) =>
-                message.settled ? (
-                  <ChatBubble key={message.id} message={message} />
-                ) : (
+                message.from === "bot" && !message.settled ? (
                   <BotTyping
                     key={message.id}
-                    message={message}
+                    entry={message}
                     onDone={settle}
+                  />
+                ) : (
+                  <ArrivedBubble
+                    key={message.id}
+                    entry={message}
+                    animate
+                    onNavigate={onClose}
                   />
                 ),
               )}
-              {state.step === "submitting" && ready && (
-                <TypingDots label={chatbot.saving} />
+              {(state.status === "sending" || state.status === "idle") &&
+                ready && <TypingDots label={chatbot.waiting} />}
+              {state.status === "failed" && ready && (
+                <ArrivedBubble
+                  entry={{
+                    id: 0,
+                    from: "bot",
+                    settled: true,
+                    type: "text",
+                    text: chatbot.messages.failed,
+                  }}
+                  animate
+                />
               )}
             </div>
             {ready && (
               <ChatStepControls
                 state={state}
-                onAct={onAct}
+                onChoose={onChoose}
+                onType={onType}
+                onContact={onContact}
+                onRetry={onRetry}
                 onClose={onClose}
-                onRestart={onRestart}
               />
             )}
           </div>

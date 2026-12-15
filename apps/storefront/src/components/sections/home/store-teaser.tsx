@@ -23,8 +23,8 @@ const promises = [
 /**
  * "Keva Store" on the home page: a deep-forest panel over the spice-tray photo (the same look as the
  * /shop hero, so the click-through feels continuous). Desktop adds small category tiles and a
- * delivery route (parcel → house) in the corner; phones get the message and the button only, in a
- * panel 70% of the screen tall. No product cards here: the shop page is where products live.
+ * delivery route (parcel → house) in the corner; phones and tablets get the message and the button only, in a
+ * compact panel half the screen tall (20rem at least, for short phones). No product cards here: the shop page is where products live.
  */
 export async function StoreTeaser() {
   const data = STORE_ENABLED ? await getShopData() : null;
@@ -56,8 +56,8 @@ export async function StoreTeaser() {
             </div>
 
             {/* The message */}
-            <div className="flex min-h-[70svh] flex-col justify-center px-6 py-7 sm:px-10 sm:py-8 lg:col-span-5 lg:min-h-0 lg:py-16 lg:pl-14 lg:pr-6">
-              <p className="flex items-center gap-2.5 text-sm font-medium text-sage">
+            <div className="flex h-[50svh] min-h-[20rem] flex-col justify-center px-5 py-5 sm:px-10 sm:py-8 lg:col-span-5 lg:h-auto lg:min-h-0 lg:py-16 lg:pl-14 lg:pr-6">
+              <p className="flex items-center gap-2.5 text-xs font-medium text-sage sm:text-sm">
                 <span className="relative grid size-2.5 place-items-center">
                   <span aria-hidden className="absolute inline-flex size-full animate-ping rounded-full bg-sage/60 motion-reduce:animate-none" />
                   <span aria-hidden className="relative size-2 rounded-full bg-sage" />
@@ -67,11 +67,11 @@ export async function StoreTeaser() {
 
               <h2
                 id="store-title"
-                className="mt-4 text-balance font-display text-[2.1rem] font-medium leading-[1.04] tracking-tight text-ivory sm:text-5xl lg:text-[3.4rem]"
+                className="mt-2.5 text-balance font-display text-[1.6rem] font-medium leading-[1.06] tracking-tight text-ivory sm:mt-4 sm:text-5xl lg:text-[3.4rem]"
               >
                 Authentic Ayurveda, delivered to your doorstep.
               </h2>
-              <p className="mt-4 max-w-md text-[15px] leading-relaxed text-ivory/75 sm:text-lg">
+              <p className="mt-2 max-w-md text-sm leading-snug text-ivory/75 sm:mt-4 sm:text-lg sm:leading-relaxed">
                 <span className="lg:hidden">Medicines, oils and wellness essentials, chosen by our doctors.</span>
                 <span className="max-lg:hidden">
                   Medicines, oils and wellness essentials chosen by our doctors, with the same Authentic, Affordable &amp;
@@ -79,7 +79,7 @@ export async function StoreTeaser() {
                 </span>
               </p>
 
-              <ul className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-[13px] text-ivory/85 sm:text-sm">
+              <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-ivory/85 sm:mt-5 sm:gap-x-6 sm:gap-y-2 sm:text-sm">
                 {promises.map((p) => (
                   <li key={p.text} className="flex items-center gap-2">
                     <p.icon aria-hidden className="size-4 text-sage" strokeWidth={1.8} />
@@ -88,11 +88,11 @@ export async function StoreTeaser() {
                 ))}
               </ul>
 
-              <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 sm:gap-y-3 lg:mt-9">
+              <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-1 sm:mt-6 sm:gap-y-3 lg:mt-9">
                 {STORE_ENABLED ? (
                   <Link
                     href={shopHref}
-                    className="group inline-flex min-h-13 cursor-pointer items-center gap-2 rounded-full bg-sage px-7 text-sm font-semibold text-forest-950 shadow-[0_14px_30px_-12px_rgb(147_218_151/0.55)] transition-[translate,background-color] duration-300 hover:-translate-y-0.5 hover:bg-sage-100"
+                    className="group inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full bg-sage px-6 text-sm sm:min-h-13 sm:px-7 font-semibold text-forest-950 shadow-[0_14px_30px_-12px_rgb(147_218_151/0.55)] transition-[translate,background-color] duration-300 hover:-translate-y-0.5 hover:bg-sage-100"
                   >
                     Shop the store
                     <ArrowRight aria-hidden className="size-4 transition-transform duration-300 group-hover:translate-x-0.5" />
@@ -102,7 +102,7 @@ export async function StoreTeaser() {
                     href={shopHref}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="group inline-flex min-h-13 cursor-pointer items-center gap-2 rounded-full bg-sage px-7 text-sm font-semibold text-forest-950 shadow-[0_14px_30px_-12px_rgb(147_218_151/0.55)] transition-[translate,background-color] duration-300 hover:-translate-y-0.5 hover:bg-sage-100"
+                    className="group inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full bg-sage px-6 text-sm sm:min-h-13 sm:px-7 font-semibold text-forest-950 shadow-[0_14px_30px_-12px_rgb(147_218_151/0.55)] transition-[translate,background-color] duration-300 hover:-translate-y-0.5 hover:bg-sage-100"
                   >
                     Visit our store
                     <ArrowUpRight aria-hidden className="size-4" />
@@ -110,7 +110,7 @@ export async function StoreTeaser() {
                 )}
                 <a
                   href={tel(site.phone.consult)}
-                  className="inline-flex min-h-11 items-center gap-2 text-xs text-ivory/70 underline-offset-4 hover:text-ivory hover:underline sm:text-sm"
+                  className="inline-flex min-h-10 items-center gap-2 text-xs text-ivory/70 underline-offset-4 hover:text-ivory hover:underline sm:text-sm"
                 >
                   <Phone aria-hidden className="size-3.5" />
                   Need help choosing? Call {site.phone.consult}

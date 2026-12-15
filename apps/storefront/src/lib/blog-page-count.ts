@@ -6,7 +6,7 @@
  */
 const TTL_MS = 60_000;
 const TIMEOUT_MS = 1_500;
-const PER_PAGE = 12; // BLOG_PER_PAGE in src/lib/blog.ts; not imported so the proxy bundle stays small
+const PER_PAGE = 9; // BLOG_PER_PAGE in src/lib/blog.ts; not imported so the proxy bundle stays small
 
 let cached: { pageCount: number; at: number } | null = null;
 

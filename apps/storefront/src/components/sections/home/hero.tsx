@@ -15,11 +15,11 @@ export function Hero() {
       <div className="relative order-1 lg:-mt-16">
         <HeroCarousel />
       </div>
-      {/* Desktop: the trust stats are centred on the bottom edge of the banner photo (the photo ends 1.5rem above the banner bottom, hence 50% - 1.5rem), so the photo edge divides the bar. Mobile / tablet: compact action row. On desktop there is no inline form: every appointment CTA opens the booking popup. */}
+      {/* Desktop: the trust stats straddle the bottom edge of the banner photo, sitting 1rem lower than centred (the photo ends 1.5rem above the banner bottom, so 50% - 1.5rem would centre it; 50% - 0.5rem puts a little more of the bar below the photo). Mobile / tablet: compact action row. On desktop there is no inline form: every appointment CTA opens the booking popup. */}
       <Container className="load-rise load-d1 order-2 pt-3 lg:hidden">
         <BookSheet />
       </Container>
-      <Container className="load-rise load-d2 relative z-30 order-3 pb-4 pt-3 lg:absolute lg:inset-x-0 lg:bottom-0 lg:translate-y-[calc(50%-1.5rem)] lg:p-0 lg:px-10">
+      <Container className="load-rise load-d2 relative z-30 order-3 pb-4 pt-3 lg:absolute lg:inset-x-0 lg:bottom-0 lg:translate-y-[calc(50%-0.5rem)] lg:p-0 lg:px-10">
         {/* phones and tablets: the lead figure (patients) large on the left, the other three as a tidy list on the right */}
         <MobileStats />
         {/* desktop: one row of four */}
@@ -27,7 +27,7 @@ export function Hero() {
           {trustStats.map((s, i) => {
             const Icon = icons[s.icon];
             return (
-              <div key={s.label} className={`flex items-center gap-3 border-white/10 px-4 py-4 xl:px-5 ${i ? "border-l" : ""}`}>
+              <div key={s.label} className={`flex items-center gap-3 border-white/10 px-4 py-5 xl:px-5 xl:py-7 ${i ? "border-l" : ""}`}>
                 <span className="grid size-9 shrink-0 place-items-center rounded-full bg-sage/15 text-sage ring-1 ring-sage/30 xl:size-11">
                   <Icon aria-hidden className="size-[18px] xl:size-[21px]" strokeWidth={1.6} />
                 </span>

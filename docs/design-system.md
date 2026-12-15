@@ -65,6 +65,8 @@ shadcn tokens (`--primary`, `--muted`, `--ring`…) are mapped onto this palette
 | Treatment listing page (jump list + one card per anchor) | `treatments/treatment-hub.tsx`, content in `content/treatments/` |
 | Treatment page, `/treatment/<id>` (photo banner with a dark panel over its lower edge, section bar, description, icon-card grids, side list of the other treatments) | `treatments/treatment-page.tsx`, shared pieces in `treatments/treatment-parts.tsx`; banner photo from `public/treatments/hero/<id>.webp` when present |
 | Information page moved from WordPress (banner, open sections, logo tiles, enquiry form) | `insurance/insurance-page.tsx`, content in `content/insurance.ts`, head tags via `lib/page-seo.ts` |
+| Disease page, `/diseases/<slug>` (banner with the booking form, numbers, then blocks with a centred title and rule, the dark booking card, related diseases as link cards). Blocks follow one fixed order and one layout per kind, and no two neighbours share a layout: symptoms as line-icon rows, Panchakarma as icon + name + line, external therapies as numbered steps, medicines as tick tiles, home remedies as centred cards, plain lists as two-column bullets, joined sections (diet include / avoid) as panels, text-only blocks alternating plain text and a soft panel; tables stay tables | order and layout choice in `lib/disease-layout.ts` (tested), drawing in `diseases/disease-landing.tsx`, icons from `pickIcons` in `treatments/treatment-parts.tsx`, table from `ui/table.tsx` |
+| Disease list pages (`/diseases`, `/additional-specialities`): banner, intro, a card per disease with an anchor id | `diseases/disease-index.tsx` |
 | Blog card, body, closing band | `blog/post-card.tsx`, `blog/post-body.tsx`, `blog/consult-cta.tsx` |
 
 New primitives come from shadcn (`npx shadcn@latest add <name>`, style `base-nova`), then take the tokens above.
@@ -89,3 +91,14 @@ Built from the tokens above; the `ui-ux-pro-max` search for "yoga therapy course
   stays in component state, never in the URL or analytics.
 - **FAQ**: shadcn `Accordion` (Base UI), 56px trigger rows. The FAQPage JSON-LD is built from the same array the page prints.
 - shadcn `Badge` carries `"use client"` (it calls a hook), so it can be used from server pages.
+
+## Doctor pages (`/doctors/<slug>`)
+
+Built from the tokens above. A doctor with a long profile (`content/doctor-profiles.ts`) gets these sections under the photo and introduction, each
+with one fixed layout on every doctor's page (`components/doctors/doctor-profile.tsx`); the background alternates so neighbours never look alike:
+
+- **Qualifications and awards**: a light card with small gold labels beside a dark forest card (awards); one full-width card when there are no awards.
+- **Areas of expertise**: one white card per group with a line drawing (`pickIcons`), a line of text and a ticked list.
+- **Treatment approach**: numbered steps under a gold rule. **Why consult**: text left, ticked tiles right. **Reviews**: quote cards.
+- **Where to consult**: clinic pins and short facts in one soft-green card. **Questions**: `FaqList`, numbered. **Booking**: the dark band with
+  "Book now" and the call button. Physician and FAQPage JSON-LD come from `lib/doctor-seo.ts`, built from the same arrays the page prints.
