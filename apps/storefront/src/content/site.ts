@@ -114,7 +114,7 @@ export const mainNav: NavGroup[] = [
   { label: "Insurance", href: "/medical-insurance" },
   { label: YOGA_LABEL, href: site.yoga, external: true },
   { label: "About Us", href: "/about-us" },
-  { label: "Our Panel", href: "/doctors" },
+  { label: "Our Doctors", href: "/doctors" },
   { label: "Blog", href: "/blog" },
 ];
 

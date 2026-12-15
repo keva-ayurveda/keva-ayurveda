@@ -5,8 +5,13 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { Container } from "@/components/ui/container";
 import { CtaLink } from "@/components/ui/cta-link";
+import { DoctorProfileSections } from "@/components/doctors/doctor-profile";
+import { JsonLd } from "@/components/store/catalog/product-notes";
+import { getDoctorProfile } from "@/content/doctor-profiles";
 import { doctors } from "@/content/home";
-import { ctaHref } from "@/content/site";
+import { ctaHref, site, tel } from "@/content/site";
+import { serializeJsonLd } from "@/lib/blog-seo";
+import { doctorDescription, doctorJsonLd, doctorTitle } from "@/lib/doctor-seo";
 
 export function generateStaticParams() {
   return doctors.map((d) => ({ slug: d.slug }));
@@ -15,15 +20,33 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: PageProps<"/doctors/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const d = doctors.find((x) => x.slug === slug);
-  return d ? { title: d.name, description: `${d.name} — ${d.role} at Keva Ayurveda.` } : {};
+  if (!d) return {};
+  const profile = getDoctorProfile(d.slug);
+  return {
+    title: doctorTitle(d, profile),
+    description: doctorDescription(d),
+    ...(profile ? { keywords: profile.keywords } : {}),
+    alternates: { canonical: `${site.url.replace(/\/+$/, "")}/doctors/${d.slug}` },
+  };
 }
+
+/*
+ * Every doctor is known at build time, so every profile is prerendered. `params` is awaited at the top of the page,
+ * not inside Suspense, on purpose (as on /blog/<slug>): the whole profile is in the first HTML response, and an
+ * address with no doctor behind it (a removed doctor, a typo) gets a real 404 status instead of a 200 that says
+ * "not found". `instant = false` tells Next this is intended, so the dev overlay stops reporting it.
+ */
+export const instant = false;
 
 export default async function DoctorPage({ params }: PageProps<"/doctors/[slug]">) {
   const { slug } = await params;
   const d = doctors.find((x) => x.slug === slug);
   if (!d) notFound();
+  const profile = getDoctorProfile(d.slug);
 
   return (
+    <>
+    <JsonLd data={serializeJsonLd(doctorJsonLd(d, profile, site.url))} />
     <section className="py-8 lg:py-12">
       <Container>
         <Link href="/doctors" className="relative z-10 inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium text-forest-900 hover:text-gold-700">
@@ -49,6 +72,7 @@ export default async function DoctorPage({ params }: PageProps<"/doctors/[slug]"
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gold-700">{d.role}</p>
             <h1 className="mt-1 font-display text-4xl leading-tight text-forest-900 sm:text-5xl">{d.name}</h1>
+            {profile?.tagline && <p className="mt-3 max-w-3xl text-lg font-medium leading-snug text-forest-900 sm:text-xl">{profile.tagline}</p>}
 
             {(d.credentials || d.experience) && (
               <dl className="mt-4 flex flex-wrap gap-2 text-sm">
@@ -67,7 +91,8 @@ export default async function DoctorPage({ params }: PageProps<"/doctors/[slug]"
               ))}
             </div>
 
-            {d.areas && (
+            {/* a doctor with a long profile lists the same areas, in full, under "areas of expertise" below */}
+            {d.areas && !profile && (
               <>
                 <h2 className="mt-8 font-sans text-xs font-semibold uppercase tracking-[0.16em] text-forest-900">Specialties</h2>
                 <ul className="mt-3 flex flex-wrap gap-2">
@@ -78,12 +103,17 @@ export default async function DoctorPage({ params }: PageProps<"/doctors/[slug]"
               </>
             )}
 
-            <div className="mt-8">
+            <div className="mt-8 flex flex-wrap gap-3">
               <CtaLink href={ctaHref} external>Make an appointment</CtaLink>
+              {profile && (
+                <CtaLink href={tel(site.phone.consult)} variant="outline" arrow={false}>Call {site.phone.consult}</CtaLink>
+              )}
             </div>
           </div>
         </div>
       </Container>
     </section>
+    {profile && <DoctorProfileSections doctor={d} profile={profile} />}
+    </>
   );
 }

@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import { getBlogCategories, getBlogSlugs } from "@/lib/blog";
 import { diseaseLinks, diseasePath } from "@/content/disease-links";
 import { additionalSeo, diseasesSeo } from "@/content/diseases-index";
+import { doctors } from "@/content/home";
 import { insuranceSeo } from "@/content/insurance";
 import { getYogaEnabled, getYogaSlugs } from "@/lib/yoga";
 import { site } from "@/content/site";
@@ -22,6 +23,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   return [
     { url: `${base}/` },
     { url: `${base}/faqs` },
+    { url: `${base}/terms-privacy-policy` },
+    { url: `${base}/disclaimer` },
     ...treatmentHubs.flatMap((hub) => [
       { url: `${base}/${hub.slug}`, lastModified: hub.modifiedAt },
       ...hub.items.map((t) => ({ url: `${base}${treatmentPath(t.id)}`, lastModified: hub.modifiedAt })),
@@ -31,6 +34,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${base}${diseasesSeo.path}`, lastModified: diseasesSeo.modifiedAt },
     { url: `${base}${additionalSeo.path}`, lastModified: additionalSeo.modifiedAt },
     ...diseaseLinks.map((d) => ({ url: `${base}${diseasePath(d.slug)}` })),
+    // The doctors list and every doctor's own page.
+    { url: `${base}/doctors` },
+    ...doctors.map((d) => ({ url: `${base}/doctors/${d.slug}` })),
     { url: `${base}/blog`, ...(newest ? { lastModified: newest } : {}) },
     ...categories.map((c) => ({ url: `${base}/category/${c.slug}`, lastModified: c.updatedAt })),
     ...posts.map((p) => ({ url: `${base}/blog/${p.slug}`, lastModified: p.updatedAt })),

@@ -4,7 +4,7 @@
     {
       "name": "order_confirmation",
       "category": "utility",
-      "body": "Namaste {{1}}, thank you for your {{2}} with Keva Ayurveda. Your order number is {{3}}. We are packing {{4}} for dispatch. Estimated delivery: {{5}}.",
+      "body": "Namaste {{1}}, thank you for your {{2}} with Keva Ayurveda. Your order number is {{3}}. We are packing {{4}} for dispatch. Estimated delivery: {{5}}. Thank you for choosing us.",
       "bodyExamples": ["Asha", "purchase", "KV-10042", "2 items", "12 Dec 2026"],
       "buttons": [
         { "type": "url", "text": "Track order", "url": "<APP_BASE_URL>/track?number={{1}}", "example": "KV-10042" },
@@ -14,7 +14,7 @@
     {
       "name": "delivery_update",
       "category": "utility",
-      "body": "Namaste {{1}}, your Keva Ayurveda order {{2}} has left our {{3}} and is on its way to you. Your tracking ID is {{4}}.",
+      "body": "Namaste {{1}}, your Keva Ayurveda order {{2}} has left our {{3}} and is on its way to you. Your tracking ID is {{4}}. Thank you for choosing us.",
       "bodyExamples": ["Asha", "KV-10042", "warehouse", "1234567890123"],
       "buttons": [
         { "type": "url", "text": "Track order", "url": "<APP_BASE_URL>/track?number={{1}}", "example": "KV-10042" },
@@ -24,7 +24,7 @@
     {
       "name": "out_for_delivery",
       "category": "utility",
-      "body": "Your Keva Ayurveda order {{1}} is out for delivery and should reach you {{2}}.",
+      "body": "Your Keva Ayurveda order {{1}} is out for delivery and should reach you {{2}}. Please keep your phone reachable.",
       "bodyExamples": ["KV-10042", "today"],
       "buttons": [
         { "type": "url", "text": "Track order", "url": "<APP_BASE_URL>/track?number={{1}}", "example": "KV-10042" }

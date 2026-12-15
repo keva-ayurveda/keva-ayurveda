@@ -91,3 +91,14 @@ Built from the tokens above; the `ui-ux-pro-max` search for "yoga therapy course
   stays in component state, never in the URL or analytics.
 - **FAQ**: shadcn `Accordion` (Base UI), 56px trigger rows. The FAQPage JSON-LD is built from the same array the page prints.
 - shadcn `Badge` carries `"use client"` (it calls a hook), so it can be used from server pages.
+
+## Doctor pages (`/doctors/<slug>`)
+
+Built from the tokens above. A doctor with a long profile (`content/doctor-profiles.ts`) gets these sections under the photo and introduction, each
+with one fixed layout on every doctor's page (`components/doctors/doctor-profile.tsx`); the background alternates so neighbours never look alike:
+
+- **Qualifications and awards**: a light card with small gold labels beside a dark forest card (awards); one full-width card when there are no awards.
+- **Areas of expertise**: one white card per group with a line drawing (`pickIcons`), a line of text and a ticked list.
+- **Treatment approach**: numbered steps under a gold rule. **Why consult**: text left, ticked tiles right. **Reviews**: quote cards.
+- **Where to consult**: clinic pins and short facts in one soft-green card. **Questions**: `FaqList`, numbered. **Booking**: the dark band with
+  "Book now" and the call button. Physician and FAQPage JSON-LD come from `lib/doctor-seo.ts`, built from the same arrays the page prints.

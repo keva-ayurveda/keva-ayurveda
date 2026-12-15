@@ -37,21 +37,33 @@ export const yogaCourseTag = (slug: string) => `yoga:${slug}`;
 
 const isNotFound = (err: unknown) => (err as { status?: number } | null)?.status === 404;
 
+/**
+ * Gives up on a slow read by rejecting. It is used INSIDE the cached functions below, never around them: a page may
+ * only wait for cached data, and a timer racing a cached read from outside counts as uncached data, which Next
+ * reports as a blocking route on every page (the root layout reads the flag). A rejection is not cached.
+ */
+function withTimeout<T>(read: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`no answer after ${ms} ms`)), ms);
+  });
+  return Promise.race([read, timeout]).finally(() => clearTimeout(timer));
+}
+
 async function fetchFlag(): Promise<boolean> {
   "use cache";
   cacheLife(FLAG_CACHE_LIFE);
   cacheTag(YOGA_TAG);
-  const features = await storeApi.features();
+  // A slow API must not stall every page (the root layout waits for this): give up after 2 s.
+  const features = await withTimeout(storeApi.features(), FLAG_TIMEOUT_MS);
   return features[FLAG] === true;
 }
 
-/** Is the yoga module switched on? False on any error, and when no API address is set. */
+/** Is the yoga module switched on? False on any error or timeout, and when no API address is set. */
 export async function getYogaEnabled(): Promise<boolean> {
   if (!API_URL) return false;
   try {
-    // A slow API must not stall every page (the root layout waits for this): give up after 2 s.
-    const timeout = new Promise<boolean>((resolve) => setTimeout(() => resolve(false), FLAG_TIMEOUT_MS));
-    return await Promise.race([fetchFlag(), timeout]);
+    return await fetchFlag();
   } catch (err) {
     console.error("[yoga] feature flag read failed", err);
     return false;
@@ -63,7 +75,7 @@ async function fetchPaymentsFlag(): Promise<boolean> {
   "use cache";
   cacheLife(PAYMENTS_FLAG_CACHE_LIFE);
   cacheTag(YOGA_TAG);
-  const features = await storeApi.features();
+  const features = await withTimeout(storeApi.features(), FLAG_TIMEOUT_MS);
   return features["yoga_payments"] === true;
 }
 
@@ -71,8 +83,7 @@ async function fetchPaymentsFlag(): Promise<boolean> {
 export async function getYogaPaymentsEnabled(): Promise<boolean> {
   if (!API_URL) return false;
   try {
-    const timeout = new Promise<boolean>((resolve) => setTimeout(() => resolve(true), FLAG_TIMEOUT_MS));
-    return await Promise.race([fetchPaymentsFlag(), timeout]);
+    return await fetchPaymentsFlag();
   } catch {
     return true;
   }
