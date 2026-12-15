@@ -59,3 +59,18 @@ export type Doctor = {
   about: string[];
   areas?: string[];
 };
+
+/** A wide promo card (components/ui/feature-banner.tsx): text and a button on the left, an illustration on the right. */
+export type FeatureBannerContent = {
+  title: string;
+  subtitle: string;
+  cta: { label: string; href: string; external?: boolean };
+  /** Flat illustration, 3:2, drawn on its own vertical gradient. Decorative: the text carries the message. */
+  image: { src: string; width: number; height: number };
+  /**
+   * The illustration's background, sampled down its left edge, so the card continues it without a seam:
+   * `top` fills the card behind the text on phones (it matches the image's top row), `gradient` fills the
+   * whole card from md up, where the image spans the card's full height.
+   */
+  background: { top: string; gradient: string };
+};

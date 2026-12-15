@@ -2,21 +2,22 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { useRouter } from "next/navigation";
 import { engagement } from "@store/analytics";
-import { chatbot, chatEnquiryOptions } from "@/content/chatbot";
+import { chatbot } from "@/content/chatbot";
 import {
-  appointmentRequest,
+  ChatRequestError,
   chatReducer,
   initialChatState,
-  isSettled,
-  refusedFields,
+  MENU_ID,
+  postChat,
   type ChatAction,
-  type ChatAnswers,
+  type ChatOption,
+  type ChatRequest,
   type ChatState,
+  type ContactDetails,
 } from "@/lib/chatbot";
 import { announcePanelOpen, onOtherPanelOpen } from "@/lib/panel-events";
-import { storeApi } from "@/lib/store";
+import { API_URL, storeApi } from "@/lib/store";
 
 /** The store-wide switch for website bookings (admin, Settings, Features): the booking form's and the chat's. */
 const FLAG = "appointments";
@@ -38,24 +39,22 @@ interface ChatContextValue {
 const ChatContext = createContext<ChatContextValue>({ enabled: false, isOpen: false, open: () => {}, close: () => {} });
 export const useChat = () => useContext(ChatContext);
 
-const script = chatbot.messages;
-
 /**
- * Site-wide chat widget (a fixed script, not AI). Lives in the root layout, so the conversation
- * survives moving between pages and closing the panel. It is kept in memory only: nothing the
- * visitor types is written to storage, the URL, analytics or the console. A finished chat is saved
- * as a request in the admin's Appointments page, like the booking form's.
+ * Site-wide chat widget. The conversation is Keva's WhatsApp menu, run by the API (POST /v1/chat), so the
+ * website and WhatsApp ask the same questions. Lives in the root layout, so the conversation survives moving
+ * between pages and closing the panel. It is kept in memory only: nothing the visitor types is written to
+ * storage, the URL, analytics or the console. A finished booking or enquiry lands in the admin's Appointments
+ * page (source "chatbot") with every answer.
  */
 export function ChatProvider({ children }: { children: React.ReactNode }) {
-  const router = useRouter();
   const [enabled, setEnabled] = useState(false);
   const [isOpen, setOpen] = useState(false);
-  const [state, setState] = useState<ChatState>(() => initialChatState(script));
+  const [state, setState] = useState<ChatState>(initialChatState);
   // The newest state, readable inside event handlers before React has re-rendered.
-  const latest = useRef<ChatState | null>(null);
-  if (latest.current === null) latest.current = state;
-  // Counts saves and restarts, so the answer to an abandoned save is dropped.
-  const saveSeq = useRef(0);
+  const latest = useRef<ChatState>(state);
+  // Counts requests and restarts, so the answer to an abandoned request is dropped.
+  const seq = useRef(0);
+  const started = useRef(false);
 
   useEffect(() => {
     // No API address (the clinic site before launch) or no answer: the launcher stays a WhatsApp link.
@@ -72,10 +71,59 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  const commit = useCallback((action: ChatAction) => {
+    const prev = latest.current;
+    const next = chatReducer(prev, action);
+    if (next !== prev) {
+      latest.current = next;
+      setState(next);
+    }
+    return { prev, next };
+  }, []);
+
+  /** Send the request the state holds as pending, and record the answer. */
+  const flush = useCallback(async () => {
+    const request = latest.current.pending;
+    if (!request) return;
+    const mine = ++seq.current;
+    try {
+      const turn = await postChat(API_URL, request);
+      if (mine !== seq.current) return;
+      commit({ type: "received", turn, contactPrompt: chatbot.messages.contact });
+      if (request.contact) engagement.appointmentRequested({ via: "website", form: FORM });
+    } catch (err) {
+      if (mine !== seq.current) return;
+      const fields = err instanceof ChatRequestError ? err.fields : null;
+      if (request.contact) engagement.appointmentRequestFailed({ reason: fields ? "invalid" : "unavailable", form: FORM });
+      commit({ type: "failed", fields });
+    }
+  }, [commit]);
+
+  const send = useCallback(
+    (input: Omit<ChatRequest, "state">, label?: string, choice?: string) => {
+      const token = latest.current.token;
+      const request: ChatRequest = { ...(token ? { state: token } : {}), ...input };
+      const { prev, next } = commit({ type: "send", request, label, choice });
+      if (next === prev) return;
+      // The first answer of a conversation counts as starting the form, as the booking form does.
+      if (label && !prev.messages.some((m) => m.from === "user")) engagement.appointmentFormStarted({ form: FORM });
+      void flush();
+    },
+    [commit, flush],
+  );
+
+  // The first open fetches the menu's welcome; a page view alone never calls the API.
+  const start = useCallback(() => {
+    if (started.current) return;
+    started.current = true;
+    send({});
+  }, [send]);
+
   const open = useCallback(() => {
     setOpen(true);
     announcePanelOpen("chat");
-  }, []);
+    start();
+  }, [start]);
 
   const close = useCallback(() => {
     setOpen(false);
@@ -85,62 +133,42 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
   // The booking popup opens in the same corner: make way for it.
   useEffect(() => onOtherPanelOpen("chat", () => setOpen(false)), []);
 
-  const commit = useCallback((action: ChatAction) => {
-    const prev = latest.current!;
-    const next = chatReducer(script, prev, action);
-    if (next !== prev) {
-      latest.current = next;
-      setState(next);
-    }
-    return { prev, next };
-  }, []);
-
-  const save = useCallback(
-    async (answers: ChatAnswers) => {
-      const seq = ++saveSeq.current;
-      let result: ChatAction;
-      // Analytics get the centre (picked from our own list) and nothing the visitor typed.
-      try {
-        const topic = chatEnquiryOptions.find((option) => option.value === answers.enquiry)?.label ?? "";
-        await storeApi.appointments.create(appointmentRequest(answers, topic));
-        engagement.appointmentRequested({ via: "website", form: FORM, location: answers.branch });
-        result = { type: "saved" };
-      } catch (err) {
-        const fields = refusedFields(err);
-        engagement.appointmentRequestFailed({ reason: fields ? "invalid" : "unavailable", form: FORM });
-        result = { type: "save_failed", fields };
-      }
-      if (seq === saveSeq.current) commit(result);
-    },
-    [commit],
+  const onChoose = useCallback(
+    (option: ChatOption) => send({ input: { replyId: option.id } }, option.title, option.id === MENU_ID ? undefined : option.id),
+    [send],
   );
-
-  const act = useCallback(
-    (action: ChatAction) => {
-      const { prev, next } = commit(action);
-      if (next === prev) return;
-      if (prev.step === "enquiry" && next.step === "branch") engagement.appointmentFormStarted({ form: FORM });
-      if (next.step === "submitting" && prev.step !== "submitting") void save(next.answers);
-      // "Order Medicine Online": once the reply has been shown, go to the store.
-      if (action.type === "settle" && next.step === "shop" && isSettled(next)) {
-        router.push(chatbot.shopHref);
-        close();
-      }
-    },
-    [commit, save, router, close],
-  );
+  const onType = useCallback((text: string) => send({ input: { text } }, text), [send]);
+  const onContact = useCallback((contact: ContactDetails, label: string) => send({ contact }, label), [send]);
+  const onSettle = useCallback((id: number) => void commit({ type: "settle", id }), [commit]);
+  const onRetry = useCallback(() => {
+    const { prev, next } = commit({ type: "retry" });
+    if (next !== prev) void flush();
+  }, [commit, flush]);
 
   const restart = useCallback(() => {
-    saveSeq.current += 1;
+    seq.current += 1;
     commit({ type: "restart" });
-  }, [commit]);
+    send({});
+  }, [commit, send]);
 
   const value = useMemo(() => ({ enabled, isOpen, open, close }), [enabled, isOpen, open, close]);
 
   return (
     <ChatContext.Provider value={value}>
       {children}
-      {enabled && <ChatPanel state={state} isOpen={isOpen} onClose={close} onRestart={restart} onAct={act} />}
+      {enabled && (
+        <ChatPanel
+          state={state}
+          isOpen={isOpen}
+          onClose={close}
+          onRestart={restart}
+          onSettle={onSettle}
+          onChoose={onChoose}
+          onType={onType}
+          onContact={onContact}
+          onRetry={onRetry}
+        />
+      )}
     </ChatContext.Provider>
   );
 }

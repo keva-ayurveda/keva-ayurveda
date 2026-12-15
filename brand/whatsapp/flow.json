@@ -199,6 +199,16 @@
             "next": "consult_date"
           },
           {
+            "id": "nagarbhavi",
+            "title": "Nagarbhavi",
+            "next": "consult_date"
+          },
+          {
+            "id": "mysore",
+            "title": "Mysore",
+            "next": "consult_date"
+          },
+          {
             "id": "online",
             "title": "Online Consultation",
             "next": "consult_date"
@@ -260,6 +270,16 @@
             "next": "consult_date"
           },
           {
+            "id": "nagarbhavi",
+            "title": "Nagarbhavi",
+            "next": "consult_date"
+          },
+          {
+            "id": "mysore",
+            "title": "Mysore",
+            "next": "consult_date"
+          },
+          {
             "id": "online",
             "title": "Online Consultation",
             "next": "consult_date"
@@ -308,6 +328,16 @@
           {
             "id": "hesarghatta",
             "title": "Hesarghatta",
+            "next": "consult_date"
+          },
+          {
+            "id": "nagarbhavi",
+            "title": "Nagarbhavi",
+            "next": "consult_date"
+          },
+          {
+            "id": "mysore",
+            "title": "Mysore",
             "next": "consult_date"
           },
           {
@@ -493,6 +523,16 @@
             "id": "hesarghatta",
             "title": "Hesarghatta",
             "next": "treatment_date"
+          },
+          {
+            "id": "nagarbhavi",
+            "title": "Nagarbhavi",
+            "next": "treatment_date"
+          },
+          {
+            "id": "mysore",
+            "title": "Mysore",
+            "next": "treatment_date"
           }
         ]
       }
@@ -549,6 +589,16 @@
             "id": "hesarghatta",
             "title": "Hesarghatta",
             "next": "treatment_date"
+          },
+          {
+            "id": "nagarbhavi",
+            "title": "Nagarbhavi",
+            "next": "treatment_date"
+          },
+          {
+            "id": "mysore",
+            "title": "Mysore",
+            "next": "treatment_date"
           }
         ]
       }
@@ -594,6 +644,16 @@
           {
             "id": "hesarghatta",
             "title": "Hesarghatta",
+            "next": "treatment_date"
+          },
+          {
+            "id": "nagarbhavi",
+            "title": "Nagarbhavi",
+            "next": "treatment_date"
+          },
+          {
+            "id": "mysore",
+            "title": "Mysore",
             "next": "treatment_date"
           }
         ]

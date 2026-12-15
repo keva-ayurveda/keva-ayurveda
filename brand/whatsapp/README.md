@@ -41,6 +41,13 @@ Every answer, typed or tapped, is saved on the enquiry and shown in the admin's 
 
 The main menu keeps the current bot's order, so customers who type a number (1 to 6) still land in the same place.
 
+## The website chat runs this menu too (14 Dec 2026)
+
+The storefront's chat calls `POST /v1/chat`, which runs this same flow (see `CHATBOT.md`). Every change here
+reaches the website as soon as it is loaded into `settings`. Before saving a booking the website asks for name and
+mobile, since it does not know who is writing. Nagarbhavi and Mysore were added to all six centre lists on
+14 Dec 2026 (they were on the website's old centre list).
+
 ## Keva-only bot code (decided 12 Dec 2026)
 
 Typed answers (`input` nodes, keyword `routes`, letter replies "A"/"B") and plain-text questions
