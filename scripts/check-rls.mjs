@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Static RLS gate — no database needed, so it runs in CI.
-// Every table created by a Drizzle migration (packages/db/migrations/*.sql) must have a matching
+// Every table created by a Drizzle migration (packages/db/migrations/*.sql) and not dropped by a later one must have a matching
 // `alter table ... enable row level security` in packages/db/sql/*.sql. A public table without
 // RLS is readable and writable by the anon key through PostgREST, so this exits 1 and names it.
 //   node scripts/check-rls.mjs
@@ -34,12 +34,15 @@ function tableName(ref) {
 
 const IDENT = String.raw`(?:"[^"]+"|[A-Za-z_][\w$]*)(?:\s*\.\s*(?:"[^"]+"|[A-Za-z_][\w$]*))?`;
 
+// Walk the migrations in order: a table a later migration drops no longer exists, so it needs no RLS.
 const created = new Map(); // table -> migration file
-const createRe = new RegExp(String.raw`create\s+table\s+(?:if\s+not\s+exists\s+)?(${IDENT})`, 'gi');
+const tableRe = new RegExp(String.raw`(create|drop)\s+table\s+(?:if\s+(?:not\s+)?exists\s+)?(${IDENT})`, 'gi');
 for (const { file, text } of readSql(migrationsDir)) {
-  for (const m of text.matchAll(createRe)) {
-    const t = tableName(m[1]);
-    if (t && !created.has(t)) created.set(t, file);
+  for (const m of text.matchAll(tableRe)) {
+    const t = tableName(m[2]);
+    if (!t) continue;
+    if (m[1].toLowerCase() === 'drop') created.delete(t);
+    else if (!created.has(t)) created.set(t, file);
   }
 }
 
