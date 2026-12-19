@@ -9,7 +9,7 @@ merge conflict. Every hook line carries the marker `// consultation (client modu
 
 Design: `docs/plans/2026-12-19-consultation-booking.md`. Plan: `docs/plans/2026-12-19-consultation-booking-plan.md`.
 Status: built on branch `feature/consultation-booking`. Nothing has been run against a real database, Razorpay,
-Resend or WhatsApp; the live checks are listed at the end of this file.
+Resend or WhatsApp; the checks are in "Go-live checks" at the end of this file.
 
 The module has nothing to do with yoga: it imports nothing from any yoga file and depends on none. It only sits
 beside yoga's hook lines in a few shared files.
@@ -19,9 +19,13 @@ beside yoga's hook lines in a few shared files.
 - A booking is a row in the existing `appointments` table. Module state lives under `answers._consultation`
   (payment state, and which messages were sent).
 - `consultation_payments` holds the Razorpay order for a booking: one row per order, `captured_at` set when the
-  payment is confirmed. Amounts are integer paise. Status is `created`, `captured`, `failed` or `refunded`.
+  payment is confirmed. Amounts are integer paise. Status is `created`, `captured`, `failed` or `refunded` (a CHECK
+  constraint allows nothing else). Indexed by appointment and by `provider_payment_id` (refund events look rows up by it).
+- Booking payment state (`answers._consultation.payment`): `pending` (payment window opened, not finished), `paid`,
+  `unpaid` (booked without paying) or `refunded` (the whole payment was refunded).
 - Fees are read on the server from the `settings` row `consultation`: `{ clinicFee, onlineFee }` in paise
-  (50000 and 40000 seeded). No request field carries an amount. Managers edit them in Admin, Settings.
+  (50000 and 40000 seeded). No request field carries an amount. Managers edit them in Admin, Settings. The online fee
+  must be at least ₹1 (100 paise, Razorpay's minimum order) and no fee may exceed ₹1,00,000.
 
 ## Switches
 
@@ -29,8 +33,20 @@ beside yoga's hook lines in a few shared files.
 |---|---|---|
 | `appointments` | `feature_flags` table (existing) | Gates the whole module. Off: every consultation route answers 404. |
 | `consultation_payments` | `feature_flags` table | Off (default): `pay` answers 404 and `config` shows no fees. `verify` and `release` need only `appointments`, so money already taken still confirms. |
+| `NEXT_PUBLIC_BOOKINGS_ENABLED=true` | storefront build variable | Without it the page is WhatsApp-only, whatever the flags say, and makes no API call (`apps/storefront/src/lib/store.ts:39`). |
+| `NEXT_PUBLIC_API_URL` | storefront build variable | The API address. Empty: same as bookings off (WhatsApp-only). Both are read at build time, so a change needs a storefront rebuild. |
+| `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | API host environment | Without the keys `config` shows no fees and `pay` answers 503, even with the flag on. |
 
 Flags are flipped only by the developer, in the database (`docs/feature-flags.md`).
+
+What the page does with `config`:
+
+| `config` answer | Page |
+|---|---|
+| Fees (payments on) | "Pay ₹X now" and "Book now, pay later / pay at the clinic". |
+| No fees | "Book now" only. |
+| 404 (`appointments` off) | WhatsApp mode: name, phone, clinic, date, then a pre-filled WhatsApp message. No email field. |
+| No answer within 8 s, offline, 429 or 5xx | "Book now" only (the API may be waking up). If `book` then fails, the page offers the WhatsApp link with the details filled in. |
 
 ## How a payment flows
 
@@ -44,7 +60,20 @@ Flags are flipped only by the developer, in the database (`docs/feature-flags.md
 4. Confirming marks the row `captured` (with `captured_at`), the booking "paid", and sends the "payment
    received" email and WhatsApp once. A plain booking sends "booking received" once.
 5. A closed or failed window: `pay/release` (with the booking token) turns the booking back into a plain one.
-   A retry reuses the order, or confirms an earlier payment, and never makes a second booking.
+   A retry ("Try again") never makes a second booking. It first asks Razorpay what happened on the earlier order:
+   - a captured payment there is confirmed (answer `paid`), never charged again;
+   - any other payment there that has not failed (in flight, authorized) gets the same order back;
+   - if that lookup fails, the API answers 502 and makes no order; the page then offers only "Book without paying";
+   - otherwise the earlier order is handed out again if it is under 15 minutes old and at the current fee; if it is
+     older, was made at another fee, or all its payments failed, a **new order** is made at the current fee. This is
+     the one way a booking can end up with two orders, and so possibly two payments (see Operator rules).
+   - a booking that was refunded answers 409 `refunded`; the page says "This booking was refunded. Please book again."
+6. Refunds are made in the Razorpay dashboard. `refund.processed` for the full amount marks the row `refunded` and the
+   booking `refunded` (admin badge "Refunded ₹X"); a partial refund changes nothing and is logged (payment row id and
+   the two amounts). Each refund is judged on its own amount, so several partial refunds that add up to the whole stay
+   "Paid". An event without an amount counts as full.
+7. The email and the WhatsApp message are sent side by side, each limited to 10 seconds, so one failing or hanging
+   does not hold up the other. Nothing is sent for a refunded booking.
 
 Where state lives: `answers._consultation` on the appointment; the table `consultation_payments`. The browser
 holds a token; only its hash is stored.
@@ -63,30 +92,31 @@ Admin: `GET` and `PUT /v1/admin/consultation/fees` (permissions `settings.read` 
 
 ## Hook lines in engine files
 
-Line numbers are current as of this file. Re-find them with `grep -rn "see CONSULTATION.md" apps packages`.
+Line numbers are current as of this file and point at the statement (a marker comment may sit on the line above).
+Re-find them with `grep -rn "see CONSULTATION.md" apps packages`.
 
 | File:line | What the hook does |
 |---|---|
 | `packages/db/src/schema.ts:1182` | `export * from './schema-consultation';` (marker comment on 1181) |
 | `packages/db/src/apply-sql.ts:17` | `'06_consultation.sql'` added to `FILES` |
 | `packages/db/migrations/meta/_journal.json:104` | journal entry idx 14, tag `0014_consultation` (JSON has no comment) |
-| `packages/core/src/feature-flags.ts:57` | the `consultation_payments` flag (lines 57-63) |
+| `packages/core/src/feature-flags.ts:58` | the `consultation_payments` flag (lines 58-63; marker comment on 57) |
 | `apps/api/src/index.ts:24` | import of `consultationRoutes` |
 | `apps/api/src/index.ts:211` | `await app.register(consultationRoutes);` |
 | `apps/api/src/routes/webhooks.ts:9` | import of `confirmConsultationPayment`, `markConsultationPaymentFailed`, `markConsultationRefunded` |
-| `apps/api/src/routes/webhooks.ts:190` | `payment.captured` / `order.paid`, "no shop payment row" branch, after yoga's statement (lines 190-197): `confirmConsultationPayment(...)`, and a log line on `'mismatch'`. Its own statement, does not read yoga's result. A missing table answers `'missing'`; a real database error still fails the event so Razorpay retries |
+| `apps/api/src/routes/webhooks.ts:191` | `payment.captured` / `order.paid`, "no shop payment row" branch, after yoga's statement (lines 191-197; marker comment on 190): `confirmConsultationPayment(...)`, and a log line on `'mismatch'`. Its own statement, does not read yoga's result. A missing table answers `'missing'`; a real database error still fails the event so Razorpay retries |
 | `apps/api/src/routes/webhooks.ts:210` | `payment.failed`: `markConsultationPaymentFailed(providerOrderId)` |
-| `apps/api/src/routes/webhooks.ts:228` | `refund.processed`: `markConsultationRefunded(<refund entity payment_id>)` |
+| `apps/api/src/routes/webhooks.ts:228` | `refund.processed`: `markConsultationRefunded(<refund entity payment_id>, <refund entity amount>, req.log)` |
 | `apps/api/src/jobs/reconcile-payments.ts:26` | import of `consultationPaymentsForReconcile` |
 | `apps/api/src/jobs/reconcile-payments.ts:101` | `paymentRows.push(...(await consultationPaymentsForReconcile(...)))` after yoga's |
 | `apps/api/src/routes/admin.ts:56` | import of `consultationAdminRoutes` |
 | `apps/api/src/routes/admin.ts:434` | `await app.register(consultationAdminRoutes);` |
-| `apps/admin/src/pages/Reconciliation.tsx:77-89` | a row whose order label starts `CONSULT-` shows the label and no order link (wraps yoga's block in a fragment; yoga's lines unchanged) |
+| `apps/admin/src/pages/Reconciliation.tsx:78-89` | a row whose order label starts `CONSULT-` shows the label and no order link (marker comment on 77; lines 79 and 87-88 are the fragment wrapping yoga's block and carry no marker of their own; yoga's lines unchanged) |
 | `apps/admin/src/pages/Appointments.tsx:5` | import of `ConsultationBadge` |
-| `apps/admin/src/pages/Appointments.tsx:195` | `<ConsultationBadge />` in the detail panel title |
-| `apps/admin/src/pages/Appointments.tsx:513` | `<ConsultationBadge />` in the list row's status cell |
+| `apps/admin/src/pages/Appointments.tsx:196` | `<ConsultationBadge />` in the detail panel title (marker comment on 195) |
+| `apps/admin/src/pages/Appointments.tsx:514` | `<ConsultationBadge />` in the list row's status cell (marker comment on 513) |
 | `apps/admin/src/pages/Settings.tsx:10` | import of `ConsultationFees` |
-| `apps/admin/src/pages/Settings.tsx:157` | `<ConsultationFees canEdit={canEdit} />` after the reminders card |
+| `apps/admin/src/pages/Settings.tsx:158` | `<ConsultationFees canEdit={canEdit} />` after the reminders card (marker comment on 157) |
 | `packages/storefront-kit/src/index.ts:12` | `export * from './consultation';` after yoga's line |
 | `packages/storefront-kit/src/api.ts:14` | import of `createConsultationApi` |
 | `packages/storefront-kit/src/api.ts:430` | `consultation: createConsultationApi(request),` in `createStoreApi`'s return (`storeApi.consultation`) |
@@ -104,6 +134,10 @@ Line numbers are current as of this file. Re-find them with `grep -rn "see CONSU
 | Storefront (client code, not engine) | `apps/storefront/src/app/book-consultation/page.tsx`, `src/components/consultation/{consultation-form,fee-box,booking-done,book-consultation-card}.tsx`, `src/lib/consultation.ts` (+ `consultation.test.ts`) |
 | Content | `apps/storefront/src/content/consultation.ts`, `bookingHref` in `src/content/site.ts`, the sitemap entry |
 | WhatsApp templates | `brand/whatsapp/templates.json`: `consultation_booking_received`, `consultation_payment_received` |
+
+The WhatsApp template wording ("Namaste {{1}}, we have received your booking…") differs from the two texts in the
+design's Messages table on purpose: those texts are the email's (`bookingReceivedText` / `paymentReceivedText`), and the
+templates are worded for Meta's approval. Do not "fix" one to match the other; a template change needs a new approval.
 | Docs | this file, `docs/feature-flags.md`, `docs/plans/2026-12-19-consultation-booking.md` and `-plan.md` |
 
 ## What changed for visitors
@@ -116,34 +150,72 @@ Line numbers are current as of this file. Re-find them with `grep -rn "see CONSU
 ## Operator rules
 
 - **"Payment not completed"** on a booking: the patient opened payment and did not finish. Staff call them. If
-  Razorpay shows a captured payment for it, wait for the webhook retries, or check Reconciliation, where it
-  appears as `CONSULT-<id>`.
-- **A second payment for one booking** (two tabs both paid) is logged as a mismatch and needs a manual refund.
-- **Refunds** are made in the Razorpay dashboard. A partial refund also marks the row `refunded`; the booking
-  stays "Paid".
-- **Messages are sent at most once.** A failed send is not retried.
-- **Changing fees** (Admin, Settings, managers only) takes effect for new orders only; an order already made keeps its amount.
+  Razorpay shows a captured payment for it, the webhook did not arrive or failed: replay the event from Razorpay
+  Dashboard, Webhooks (there is no admin action for it). Reconciliation also lists it as `CONSULT-<id>` with
+  "Payment status differs".
+- **A second payment for one booking** (two orders both paid, see "How a payment flows" step 5) is logged as
+  "second payment for a booking already paid" and needs a manual refund in the Razorpay dashboard. It shows in Admin,
+  Reconciliation as "Payment status differs" on the unconfirmed `CONSULT-` row.
+- **Refunds** are made in the Razorpay dashboard. A full refund turns the badge to "Refunded ₹X"; a partial refund
+  leaves it "Paid" (logged). Every consultation refund shows in Admin, Reconciliation as "Refund not in store",
+  because consultation refunds have no row in the shop's `refunds` table. That line is expected.
+- **Messages are sent at most once.** A failed send is not retried. The two messages are not listed in the
+  appointment's notification log in the admin, so staff cannot see there whether one went; only the API log has it.
+- **Changing fees** (Admin, Settings, managers only) takes effect for new orders only; an order already made keeps its
+  amount. The online fee must be at least ₹1 and no fee more than ₹1,00,000.
+
+## Razorpay prerequisites
+
+- Keys on the API host: `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` (test keys on staging,
+  live keys on production).
+- The Razorpay webhook (to the API's `/webhooks/razorpay`) subscribed to `payment.captured`, `order.paid`,
+  `payment.failed` and `refund.processed`.
+- Account payment capture set to **automatic**: orders are made without `payment_capture`, so capture follows the
+  account setting (`apps/api/src/lib/razorpay.ts`). With manual capture, payments stay "authorized" and never confirm.
 
 ## Deploying
 
-Apply migration 0014 and run `db:sql` (so `06_consultation.sql` turns on row-level security for the new table)
-before or with the API deploy; the API tolerates the table's absence.
+- **Deploy the API first, then the storefront.** The storefront change is not behind a switch: on an old API `config`
+  is an unknown route (404), so every booking button lands on a WhatsApp-only page until the API is live.
+- Apply migration 0014 and run `db:sql` (so `06_consultation.sql` turns on row-level security for the new table)
+  before or with the API deploy; the API tolerates the table's absence (`release` and a retried `pay` answer 404).
+- The storefront build needs `NEXT_PUBLIC_BOOKINGS_ENABLED=true` and `NEXT_PUBLIC_API_URL` (see Switches).
 
-## Go-live order
+## Go-live checks
 
-1. Apply migration 0014 and `db:sql`.
-2. Turn on `appointments`. Confirm a booking email arrives.
-3. Submit the two WhatsApp templates and wait for approval on the real account.
-4. Set the real fees in Admin, Settings.
-5. Run one Razorpay test payment, including: tab closed (webhook only), webhook replay, a refund, and a reconciliation run.
-6. Turn on `consultation_payments`.
+In order. Nothing below has been done yet; it needs a database, test keys and a browser.
 
-## Live checks still pending
+Before or with the merge:
+1. Deploy the API first, then the storefront.
+2. Confirm the storefront build has `NEXT_PUBLIC_BOOKINGS_ENABLED=true` and the API address; open the page on a phone
+   at 360 px, keyboard only on desktop; check the speciality and disease pages for the two stacked buttons.
 
-Nothing below has been done; it needs a database and test keys.
+Before `appointments` is on (or, if it is already on, straight after the deploy):
+3. Apply migration 0014, then `db:sql` at once (row-level security for the new table comes only from the SQL file).
+   Confirm the `consultation_payments` flag row is off and the `consultation` settings row exists.
+4. With `appointments` off: the page offers WhatsApp and the message carries name, phone, clinic, date only.
+5. Turn `appointments` on. One "Book now" with an email: row appears in Admin, Appointments with visit type, note and
+   "how they heard"; the email arrives; the API log line has an id and no phone or concern. One with the honeypot
+   filled (nothing saved). Six in a minute (the sixth is refused).
+6. Check what WhatsApp sender the production API is configured with and whether `WHATSAPP_TEST_RECIPIENTS` is set:
+   every booking now attempts a template send.
 
-- Migration and RLS file applied.
-- Each route against the database.
-- A Razorpay test payment, tab-closed (webhook only), replay, refund and a reconciliation run.
-- One email and one WhatsApp send.
-- The page in a browser at 360 px, with keyboard only.
+Before `consultation_payments` is on in production:
+7. Confirm the Razorpay prerequisites above on the staging account (test keys, webhook events, automatic capture).
+8. On a **staging database with Razorpay test keys**, turn `consultation_payments` on there and run the payment checks:
+   pay and verify; pay and close the tab (webhook only); replay the webhook (no second message); dismiss then "Try
+   again" (same order); dismiss then "Book without paying", then pay late (ends paid, each message once); two tabs both
+   paid (second logged, shows in reconciliation); change the fee while the page is open (the button shows the order's
+   amount); a full refund (badge "Refunded") and a partial refund (stays "Paid", logged); a retry after a full refund
+   (page asks to book again); a reconciliation run for the day.
+9. Confirm the production Razorpay webhook has `payment.captured`, `order.paid`, `payment.failed`, `refund.processed`
+   and that capture is automatic.
+10. Set the real fees in Admin, Settings. Turn the flag on in production; make one real payment, check the badge,
+    refund it in full and check the badge turns "Refunded".
+
+Before the WhatsApp messages can be relied on:
+11. The WhatsApp account question is settled (the live number is on Wati; the Cloud API token for the real account
+    was still pending).
+12. Both templates approved in `en_US` on that account, with exactly 3 and 4 body variables.
+13. One booking and one payment to a real handset; one to an opted-out number (no send). Remember a failed send is
+    never retried and is not shown in the admin.
