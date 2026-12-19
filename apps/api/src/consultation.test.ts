@@ -1,0 +1,155 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  CONSULTATION_SETTINGS_KEY,
+  bookingReceivedText,
+  formatBookingDate,
+  formatRupees,
+  newToken,
+  parseConsultation,
+  parseConsultationFees,
+  paymentReceivedText,
+  stateOf,
+  tokenMatches,
+  withState,
+} from './lib/consultation';
+
+/** Pure rules of the consultation module: form, fees, token, wording, state. */
+
+const NOW = new Date('2026-12-06T06:00:00Z'); // 11:30 am, Sun 6 Dec, in India
+const valid = {
+  name: 'Asha',
+  phone: '98765 43210',
+  visitType: 'new',
+  concern: 'Back pain',
+  location: 'Indiranagar',
+  preferredDate: '2026-12-22',
+};
+
+const okData = (body: unknown, now = NOW) => {
+  const r = parseConsultation(body, now);
+  assert.equal(r.kind, 'ok', JSON.stringify(r));
+  return (r as Extract<typeof r, { kind: 'ok' }>).data;
+};
+const invalidFields = (body: unknown, now = NOW) => {
+  const r = parseConsultation(body, now);
+  assert.equal(r.kind, 'invalid');
+  return (r as Extract<typeof r, { kind: 'invalid' }>).fields;
+};
+
+test('phone shapes all normalise to the same number', () => {
+  for (const phone of ['98765 43210', '+91 98765 43210', '098765-43210', '919876543210']) {
+    assert.equal(okData({ ...valid, phone }).phone, '919876543210');
+  }
+  assert.deepEqual(invalidFields({ ...valid, phone: '12345' }), ['phone']);
+});
+
+test('date window: today to day 90 in India time', () => {
+  // 18:29 UTC on 6 Dec is 23:59 IST on 6 Dec; one minute later it is 7 Dec in India.
+  const beforeMidnight = new Date('2026-12-06T18:29:00Z');
+  const afterMidnight = new Date('2026-12-06T18:31:00Z');
+  assert.equal(okData({ ...valid, preferredDate: '2026-12-06' }, beforeMidnight).preferredDate, '2026-12-06');
+  assert.deepEqual(invalidFields({ ...valid, preferredDate: '2026-12-06' }, afterMidnight), ['preferredDate']);
+  assert.equal(okData({ ...valid, preferredDate: '2026-12-07' }, afterMidnight).preferredDate, '2026-12-07');
+  assert.deepEqual(invalidFields({ ...valid, preferredDate: '2026-12-05' }), ['preferredDate']);
+  assert.equal(okData({ ...valid, preferredDate: '2027-03-06' }).preferredDate, '2027-03-06'); // day 90
+  assert.deepEqual(invalidFields({ ...valid, preferredDate: '2027-03-07' }), ['preferredDate']); // day 91
+  assert.deepEqual(invalidFields({ ...valid, preferredDate: '2026-02-30' }), ['preferredDate']);
+  assert.deepEqual(invalidFields({ ...valid, preferredDate: '22/12/2026' }), ['preferredDate']);
+  const { preferredDate: _d, ...noDate } = valid;
+  assert.deepEqual(invalidFields(noDate), ['preferredDate']);
+});
+
+test('email: empty or absent means none, a bad one is invalid', () => {
+  assert.equal(okData({ ...valid, email: '' }).email, undefined);
+  assert.equal(okData(valid).email, undefined);
+  assert.equal(okData({ ...valid, email: ' Asha@Example.com ' }).email, 'asha@example.com');
+  assert.deepEqual(invalidFields({ ...valid, email: 'nope' }), ['email']);
+});
+
+test('honeypot: filled is recognised even when the rest is invalid; empty passes and is not returned', () => {
+  assert.deepEqual(parseConsultation({ ...valid, website: 'http://spam' }, NOW), { kind: 'honeypot' });
+  assert.deepEqual(parseConsultation({ website: 'x' }, NOW), { kind: 'honeypot' });
+  const data = okData({ ...valid, website: '' });
+  assert.equal('website' in data, false);
+});
+
+test('fields, limits and strictness', () => {
+  const data = okData({ ...valid, visitType: 'followup', note: ' hello ', heardFrom: 'Google' });
+  assert.equal(data.visitType, 'followup');
+  assert.equal(data.note, 'hello');
+  assert.equal(data.heardFrom, 'Google');
+  assert.deepEqual(invalidFields({ ...valid, visitType: 'other' }), ['visitType']);
+  assert.deepEqual(invalidFields({ ...valid, name: '  ' }), ['name']);
+  assert.deepEqual(invalidFields({ ...valid, name: 'x'.repeat(81) }), ['name']);
+  assert.deepEqual(invalidFields({ ...valid, concern: '' }), ['concern']);
+  assert.deepEqual(invalidFields({ ...valid, concern: 'x'.repeat(121) }), ['concern']);
+  assert.deepEqual(invalidFields({ ...valid, note: 'x'.repeat(501) }), ['note']);
+  assert.deepEqual(invalidFields({ ...valid, location: '' }), ['location']);
+  assert.deepEqual(invalidFields({ ...valid, heardFrom: 'x'.repeat(81) }), ['heardFrom']);
+  assert.deepEqual(invalidFields({ ...valid, amount: 1 }), ['body']);
+  assert.deepEqual(invalidFields('nope'), ['body']);
+});
+
+test('fees', () => {
+  assert.equal(CONSULTATION_SETTINGS_KEY, 'consultation');
+  assert.deepEqual(parseConsultationFees({ clinicFee: 50000, onlineFee: 40000 }), { clinicFee: 50000, onlineFee: 40000 });
+  assert.deepEqual(parseConsultationFees({ clinicFee: 40000, onlineFee: 40000 }), { clinicFee: 40000, onlineFee: 40000 });
+  assert.equal(parseConsultationFees({ clinicFee: 40000, onlineFee: 50000 }), null);
+  assert.equal(parseConsultationFees({ clinicFee: 50000, onlineFee: 0 }), null);
+  assert.equal(parseConsultationFees({ clinicFee: '50000', onlineFee: '40000' }), null);
+  assert.equal(parseConsultationFees({ clinicFee: 500.5, onlineFee: 400 }), null);
+  assert.equal(parseConsultationFees({ clinicFee: 10_000_001, onlineFee: 400 }), null);
+  assert.deepEqual(parseConsultationFees({ clinicFee: 10_000_000, onlineFee: 400 }), { clinicFee: 10_000_000, onlineFee: 400 });
+  assert.equal(parseConsultationFees(null), null);
+  assert.equal(parseConsultationFees({ clinicFee: 50000 }), null);
+});
+
+test('token round trip and mismatch', () => {
+  const a = newToken();
+  assert.match(a.token, /^[A-Za-z0-9_-]{43}$/);
+  assert.match(a.hash, /^[0-9a-f]{64}$/);
+  assert.equal(tokenMatches(a.token, a.hash), true);
+  assert.equal(tokenMatches(newToken().token, a.hash), false);
+  assert.equal(tokenMatches('', a.hash), false);
+  assert.equal(tokenMatches(a.token, 'abc'), false);
+  assert.notEqual(newToken().token, a.token);
+});
+
+test('formatting', () => {
+  assert.equal(formatRupees(40000), '₹400');
+  assert.equal(formatRupees(129950), '₹1,299.50');
+  assert.equal(formatRupees(10_000_000), '₹1,00,000');
+  assert.equal(formatRupees(105), '₹1.05');
+  assert.equal(formatBookingDate('2026-12-22'), '22 Dec 2026');
+  assert.equal(formatBookingDate('2027-01-05'), '5 Jan 2027');
+});
+
+test('message texts match the design note', () => {
+  assert.equal(
+    bookingReceivedText({ location: 'Indiranagar', date: '22 Dec 2026' }),
+    'Your booking with Keva Ayurveda at Indiranagar for 22 Dec 2026 is received. Our assistant will contact you shortly.',
+  );
+  assert.equal(
+    paymentReceivedText({ amount: '₹400', location: 'Indiranagar', date: '22 Dec 2026' }),
+    'We received your payment of ₹400. Your booking with Keva Ayurveda at Indiranagar for 22 Dec 2026 is received. Our assistant will contact you shortly.',
+  );
+});
+
+test('state: read, write, keep other keys', () => {
+  assert.equal(stateOf(null), null);
+  assert.equal(stateOf({}), null);
+  assert.equal(stateOf({ _consultation: { payment: 'bogus', sent: [] } }), null);
+  const answers = { visitType: 'new', note: 'n', _notifications: [{ a: 1 }] };
+  const next = withState(answers, { payment: 'pending', amount: 40000, sent: ['booking_received'] });
+  assert.equal(next.visitType, 'new');
+  assert.equal(next.note, 'n');
+  assert.deepEqual(next._notifications, [{ a: 1 }]);
+  assert.deepEqual(stateOf(next), { payment: 'pending', amount: 40000, sent: ['booking_received'] });
+  assert.equal('_consultation' in answers, false);
+  assert.deepEqual(stateOf({ _consultation: { payment: 'paid', sent: ['x', 'payment_received'] } }), {
+    payment: 'paid',
+    sent: ['payment_received'],
+  });
+  assert.deepEqual(withState(null, { payment: 'unpaid', sent: [] }), { _consultation: { payment: 'unpaid', sent: [] } });
+});

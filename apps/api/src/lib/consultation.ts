@@ -1,0 +1,193 @@
+/**
+ * Consultation booking: pure rules (client module, see CONSULTATION.md). No database, no network.
+ * The booking form's body, the two fees, the guest token, the two message texts and the small
+ * state kept in `answers._consultation`. Unit-tested in src/consultation.test.ts.
+ */
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { z } from 'zod';
+import { normalizePhone } from './phone';
+import { WEBSITE_BOOKING_MAX_DAYS, istDate } from './appointments';
+
+// ---- Booking form (POST /v1/consultation/book and /pay) ----
+
+function addDaysIso(date: string, days: number): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .optional()
+    .transform((v) => (v ? v : undefined));
+
+/** Strict body of the booking form. `website` is the honeypot. Dates are judged in India time. */
+export function consultationSchema(now: Date = new Date()) {
+  const today = istDate(now);
+  const last = addDaysIso(today, WEBSITE_BOOKING_MAX_DAYS);
+  return z
+    .object({
+      name: z.string().trim().min(1).max(80),
+      phone: z
+        .string()
+        .trim()
+        .max(32)
+        .transform((v, ctx) => {
+          const normalized = normalizePhone(v);
+          if (!normalized) {
+            ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'not a valid phone number' });
+            return z.NEVER;
+          }
+          return normalized;
+        }),
+      email: z
+        .union([z.literal(''), z.string().trim().toLowerCase().email().max(254)])
+        .optional()
+        .transform((v) => (v ? v : undefined)),
+      visitType: z.enum(['new', 'followup']),
+      concern: z.string().trim().min(1).max(120),
+      note: optionalText(500),
+      location: z.string().trim().min(1).max(120),
+      preferredDate: z
+        .string()
+        .regex(/^\d{4}-\d{2}-\d{2}$/, 'use YYYY-MM-DD')
+        .refine((d) => !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) && addDaysIso(d, 0) === d, 'not a real date')
+        .refine((d) => d >= today && d <= last, `must be between ${today} and ${last}`),
+      heardFrom: optionalText(80),
+      website: z.literal('').optional(),
+    })
+    .strict();
+}
+
+export interface ConsultationInput {
+  name: string;
+  phone: string;
+  email?: string;
+  visitType: 'new' | 'followup';
+  concern: string;
+  note?: string;
+  location: string;
+  preferredDate: string;
+  heardFrom?: string;
+}
+
+export type ConsultationParse =
+  | { kind: 'ok'; data: ConsultationInput }
+  | { kind: 'honeypot' }
+  | { kind: 'invalid'; fields: string[] };
+
+/** A filled honeypot is recognised first, so a bot gets the same silent success whatever else it sent. */
+export function parseConsultation(body: unknown, now: Date = new Date()): ConsultationParse {
+  if (body && typeof body === 'object') {
+    const trap = (body as { website?: unknown }).website;
+    if (trap !== undefined && trap !== null && trap !== '') return { kind: 'honeypot' };
+  }
+  const parsed = consultationSchema(now).safeParse(body);
+  if (parsed.success) {
+    const { website: _website, ...data } = parsed.data;
+    return { kind: 'ok', data };
+  }
+  const fields = [...new Set(parsed.error.issues.map((i) => String(i.path[0] ?? 'body')))];
+  return { kind: 'invalid', fields };
+}
+
+// ---- Fees (settings row, integer paise) ----
+
+export const CONSULTATION_SETTINGS_KEY = 'consultation';
+const MAX_FEE_PAISE = 10_000_000;
+
+export interface ConsultationFees {
+  clinicFee: number;
+  onlineFee: number;
+}
+
+/** Null unless both fees are integers and 0 < onlineFee <= clinicFee <= 10_000_000. */
+export function parseConsultationFees(value: unknown): ConsultationFees | null {
+  if (!value || typeof value !== 'object') return null;
+  const { clinicFee, onlineFee } = value as Record<string, unknown>;
+  if (!Number.isInteger(clinicFee) || !Number.isInteger(onlineFee)) return null;
+  const clinic = clinicFee as number;
+  const online = onlineFee as number;
+  if (online <= 0 || online > clinic || clinic > MAX_FEE_PAISE) return null;
+  return { clinicFee: clinic, onlineFee: online };
+}
+
+// ---- Guest token (lets a guest finish or release their own booking) ----
+
+const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
+
+export function newToken(): { token: string; hash: string } {
+  const token = randomBytes(32).toString('base64url');
+  return { token, hash: hashToken(token) };
+}
+
+/** Constant-time check of a presented token against the stored hash. */
+export function tokenMatches(token: string, hash: string): boolean {
+  const a = Buffer.from(hashToken(token), 'hex');
+  const b = Buffer.from(hash, 'hex');
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+// ---- Wording ----
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "₹400", "₹1,299.50", "₹1,00,000": Indian digit grouping, ".00" dropped. */
+export function formatRupees(paise: number): string {
+  const rupees = Math.floor(paise / 100);
+  const rest = paise % 100;
+  const digits = String(rupees);
+  const head = digits.slice(0, -3);
+  const grouped = (head ? head.replace(/\B(?=(\d{2})+(?!\d))/g, ',') + ',' : '') + digits.slice(-3);
+  return `₹${grouped}${rest ? `.${String(rest).padStart(2, '0')}` : ''}`;
+}
+
+/** "2026-12-22" becomes "22 Dec 2026". */
+export function formatBookingDate(isoDate: string): string {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  return `${d} ${MONTHS[(m ?? 1) - 1]} ${y}`;
+}
+
+export function bookingReceivedText(v: { location: string; date: string }): string {
+  return `Your booking with Keva Ayurveda at ${v.location} for ${v.date} is received. Our assistant will contact you shortly.`;
+}
+
+export function paymentReceivedText(v: { amount: string; location: string; date: string }): string {
+  return `We received your payment of ${v.amount}. Your booking with Keva Ayurveda at ${v.location} for ${v.date} is received. Our assistant will contact you shortly.`;
+}
+
+// ---- State kept in answers._consultation ----
+
+export type SendKind = 'booking_received' | 'payment_received';
+
+export interface ConsultationState {
+  payment: 'pending' | 'paid' | 'unpaid';
+  amount?: number;
+  sent: SendKind[];
+}
+
+const SEND_KINDS: readonly string[] = ['booking_received', 'payment_received'];
+
+/** The module's state on an appointment's `answers`, or null when absent or malformed. */
+export function stateOf(answers: unknown): ConsultationState | null {
+  if (!answers || typeof answers !== 'object') return null;
+  const raw = (answers as Record<string, unknown>)._consultation;
+  if (!raw || typeof raw !== 'object') return null;
+  const { payment, amount, sent } = raw as Record<string, unknown>;
+  if (payment !== 'pending' && payment !== 'paid' && payment !== 'unpaid') return null;
+  const state: ConsultationState = {
+    payment,
+    sent: Array.isArray(sent) ? (sent.filter((k) => SEND_KINDS.includes(k)) as SendKind[]) : [],
+  };
+  if (typeof amount === 'number' && Number.isInteger(amount)) state.amount = amount;
+  return state;
+}
+
+/** `answers` with the module's state replaced; every other key is kept. */
+export function withState(answers: unknown, state: ConsultationState): Record<string, unknown> {
+  const base = answers && typeof answers === 'object' && !Array.isArray(answers) ? (answers as Record<string, unknown>) : {};
+  return { ...base, _consultation: state };
+}
