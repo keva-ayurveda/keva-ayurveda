@@ -31,7 +31,7 @@ export function Footer() {
       <Container>
         {/* invitation */}
         <div className="flex flex-col gap-8 py-16 sm:py-20 lg:flex-row lg:items-end lg:justify-between lg:gap-16 lg:pb-16 lg:pt-24">
-          <h2 className="max-w-2xl text-balance font-display text-3xl font-light leading-[1.15] tracking-tight sm:text-4xl lg:text-5xl">
+          <h2 className="max-w-2xl text-balance font-display text-3xl font-light uppercase leading-[1.15] tracking-tight sm:text-4xl lg:text-5xl">
             Authentic, Affordable &amp; Accessible Ayurveda for all.
           </h2>
           <div className="flex flex-wrap items-center gap-3 lg:shrink-0">
