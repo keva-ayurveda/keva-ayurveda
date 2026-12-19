@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { PageFallback } from "@/components/ui/page-fallback";
 import { notFound } from "next/navigation";
 import { SpecialityPageView } from "@/components/speciality/speciality-page";
 import { getSpeciality, specialityPages } from "@/content/specialityPages";
@@ -25,7 +26,7 @@ async function SpecialityContent({ params }: { params: Promise<{ slug: string }>
 
 export default function SpecialityPage({ params }: PageProps<"/[slug]">) {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<PageFallback />}>
       <SpecialityContent params={params} />
     </Suspense>
   );
