@@ -13,6 +13,8 @@ import {
   tokenMatches,
   withState,
 } from './lib/consultation';
+import { claimSend } from './lib/consultation-notify';
+import { consultationEmail } from './lib/emails/consultation-received';
 
 /** Pure rules of the consultation module: form, fees, token, wording, state. */
 
@@ -152,4 +154,49 @@ test('state: read, write, keep other keys', () => {
     sent: ['payment_received'],
   });
   assert.deepEqual(withState(null, { payment: 'unpaid', sent: [] }), { _consultation: { payment: 'unpaid', sent: [] } });
+});
+
+// ---- Messages: sent once, and no health data in the email ----
+
+test('claimSend records a kind once, then returns null', () => {
+  const state = { payment: 'pending' as const, sent: [] };
+  const first = claimSend(state, 'booking_received');
+  assert.deepEqual(first, { payment: 'pending', sent: ['booking_received'] });
+  assert.equal(claimSend(first!, 'booking_received'), null);
+  assert.deepEqual(state.sent, []); // the input is not mutated
+  // The other kind is still claimable, and keeps amount and payment.
+  const paid = { payment: 'paid' as const, amount: 40000, sent: ['booking_received' as const] };
+  assert.deepEqual(claimSend(paid, 'payment_received'), {
+    payment: 'paid',
+    amount: 40000,
+    sent: ['booking_received', 'payment_received'],
+  });
+});
+
+test('booking email names the place and date, and carries no concern or note', () => {
+  const mail = consultationEmail('booking_received', { name: 'Asha', location: 'Indiranagar', date: '22 Dec 2026' });
+  assert.equal(mail.subject, 'We received your booking');
+  for (const part of [mail.text, mail.html]) {
+    assert.match(part, /Indiranagar/);
+    assert.match(part, /22 Dec 2026/);
+    assert.match(part, /Asha/);
+    for (const secret of ['Back pain', 'knee surgery', 'followup']) assert.doesNotMatch(part, new RegExp(secret, 'i'));
+  }
+});
+
+test('payment email states the amount', () => {
+  const mail = consultationEmail('payment_received', {
+    name: 'Asha',
+    location: 'Indiranagar',
+    date: '22 Dec 2026',
+    amount: formatRupees(40000),
+  });
+  assert.equal(mail.subject, 'We received your payment');
+  assert.match(mail.text, /₹400/);
+  assert.match(mail.html, /₹400/);
+});
+
+test('email html escapes the name', () => {
+  const mail = consultationEmail('booking_received', { name: '<b>x</b>', location: 'A', date: 'B' });
+  assert.doesNotMatch(mail.html, /<b>x<\/b>/);
 });
