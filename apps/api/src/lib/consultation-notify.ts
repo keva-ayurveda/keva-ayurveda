@@ -49,6 +49,8 @@ interface Claimed {
   location: string;
   date: string;
   amount?: string;
+  /** False when the patient unticked WhatsApp updates on the form. */
+  whatsapp: boolean;
 }
 
 async function claim(appointmentId: string, kind: SendKind): Promise<Claimed | null> {
@@ -80,6 +82,7 @@ async function claim(appointmentId: string, kind: SendKind): Promise<Claimed | n
       phone: row.phone,
       location: row.location ?? '',
       date: row.preferredDate ? formatBookingDate(row.preferredDate) : '',
+      whatsapp: state.whatsapp !== false,
       ...(kind === 'payment_received' && state.amount !== undefined ? { amount: formatRupees(state.amount) } : {}),
     };
   });
@@ -112,7 +115,7 @@ async function sendBookingEmail(appointmentId: string, kind: SendKind, c: Claime
 }
 
 async function sendBookingWhatsApp(appointmentId: string, kind: SendKind, c: Claimed, log: Log): Promise<void> {
-  if (!whatsappConfigured) return;
+  if (!whatsappConfigured || !c.whatsapp) return;
   const phone = normalizePhone(c.phone);
   if (!phone) return;
   try {

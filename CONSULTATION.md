@@ -43,10 +43,17 @@ What the page does with `config`:
 
 | `config` answer | Page |
 |---|---|
-| Fees (payments on) | "Pay ₹X now" and "Book now, pay later / pay at the clinic". |
+| Fees (payments on) | "Pay ₹X now" and "Book now, pay at the clinic". |
 | No fees | "Book now" only. |
 | 404 (`appointments` off) | WhatsApp mode: name, phone, clinic, date, then a pre-filled WhatsApp message. No email field. |
 | No answer within 8 s, offline, 429 or 5xx | "Book now" only (the API may be waking up). If `book` then fails, the page offers the WhatsApp link with the details filled in. |
+
+The form asks for name, mobile number (a fixed +91 and 10 digits, the same field as the shop checkout), email (not
+required), new or follow-up, concern, clinic and preferred date. It books clinic visits only: the "Online
+Consultation" entry of `clinics` is left out of the list. It does not ask for a note or "how did you hear about us";
+the API still accepts both (`note`, `heardFrom`) for other callers. "Send me booking updates on WhatsApp" is ticked
+by default and sent as `whatsappUpdates`; unticked, the booking is saved with `_consultation.whatsapp: false` and no
+WhatsApp template is sent for it (the email still is).
 
 ## How a payment flows
 
@@ -194,8 +201,8 @@ Before `appointments` is on (or, if it is already on, straight after the deploy)
 3. Apply migration 0014, then `db:sql` at once (row-level security for the new table comes only from the SQL file).
    Confirm the `consultation_payments` flag row is off and the `consultation` settings row exists.
 4. With `appointments` off: the page offers WhatsApp and the message carries name, phone, clinic, date only.
-5. Turn `appointments` on. One "Book now" with an email: row appears in Admin, Appointments with visit type, note and
-   "how they heard"; the email arrives; the API log line has an id and no phone or concern. One with the honeypot
+5. Turn `appointments` on. One "Book now" with an email: row appears in Admin, Appointments with the visit type;
+   the email arrives; the API log line has an id and no phone or concern. One with the honeypot
    filled (nothing saved). Six in a minute (the sixth is refused).
 6. Check what WhatsApp sender the production API is configured with and whether `WHATSAPP_TEST_RECIPIENTS` is set:
    every booking now attempts a template send.

@@ -5,7 +5,7 @@
  * fields by length only, so a change here needs no API deploy. No health claims on this page.
  */
 
-/** The `clinics` entry (content/site.ts) that is not a place: payment is "later", not "at the clinic". */
+/** The `clinics` entry (content/site.ts) that is not a place. This page books clinic visits only, so it is left out. */
 export const ONLINE_LOCATION = "Online Consultation";
 
 export const VISIT_TYPES = [
@@ -25,51 +25,49 @@ export const CONCERNS = [
   "Other",
 ] as const;
 
-export const HEARD_FROM = ["Google", "FB / Insta", "Patient Referral", "Others"] as const;
-
 export const consultationCopy = {
   meta: {
     title: "Book your consultation",
     description:
-      "Request a consultation with a Keva Ayurveda doctor at a clinic in Bengaluru or Mysore, or online. Pick a date and our team calls you to confirm the time.",
+      "Request a consultation with a Keva Ayurveda doctor at a clinic in Bengaluru or Mysore. Pick a date and our team calls you to confirm the time.",
   },
-  eyebrow: "Consultation",
   title: "Book your consultation",
   intro: "Tell us a little about yourself and pick a day that suits you. Our team calls you to confirm the time.",
-  formTitle: "Your details",
-  requiredNote: "Fields marked * are required.",
+  formTitle: "Booking details",
+  /** The shop checkout's sign-in line, word for word. Signing in fills name, email and phone. */
+  signIn: { before: "Have an account?", link: "Sign in", after: "to fill in your details and keep this order in your account." },
+  /** The same choice as the shop checkout's order updates. Unticked: no WhatsApp message for this booking. */
+  whatsappUpdates: {
+    label: "Send me booking updates on WhatsApp",
+    text: "Booking and payment confirmations to this number. You can stop them at any time.",
+  },
 
   fields: {
     name: { label: "Full name", placeholder: "Your name" },
-    phone: { label: "Mobile number", hint: "10-digit mobile number, or with country code" },
-    email: { label: "Email", hint: "We send a copy of your booking here" },
+    phone: { label: "Mobile number", prefix: "+91", placeholder: "98765 43210" },
+    email: { label: "Email" },
     visitType: { label: "Is this a new consultation or a follow-up?" },
     concern: { label: "What would you like to consult for?", placeholder: "Choose one" },
-    note: { label: "Anything else we should know?", hint: "Up to 500 characters" },
-    location: { label: "Clinic", placeholder: "Choose a clinic or online" },
-    preferredDate: { label: "Preferred date", hint: "Today to 90 days ahead. We confirm the exact time with you." },
-    heardFrom: { label: "How did you hear about us?", placeholder: "Choose one" },
+    location: { label: "Clinic", placeholder: "Choose a clinic" },
+    preferredDate: { label: "Preferred date" },
   },
 
   errors: {
     name: "Please enter your name.",
     nameLong: "Please keep your name under 80 characters.",
-    phone: "Please enter a 10-digit mobile number, or include the country code.",
+    phone: "Please enter a valid 10-digit mobile number starting with 6, 7, 8 or 9.",
     email: "Please enter a valid email address, or leave it empty.",
     visitType: "Please choose new consultation or follow-up.",
     concern: "Please choose what you would like to consult for.",
-    note: "Please keep this under 500 characters.",
-    location: "Please choose a clinic or online consultation.",
+    location: "Please choose a clinic.",
     preferredDate: "Please choose a date from today to 90 days ahead.",
-    heardFrom: "Please choose one of the options.",
     summary: "Please check the highlighted fields.",
   },
 
   fee: {
-    title: "Consultation fee",
-    online: "Pay online",
-    clinicStruck: (amount: string) => `${amount} at the clinic`,
-    save: (amount: string) => `Save ${amount}`,
+    /** On the pay button: "Pay now ₹400", then the clinic fee struck through. `insteadOf` is read out, not shown. */
+    payNow: "Pay now",
+    insteadOf: "instead of",
     /** Once an order exists: its own amount, never the fee read earlier. */
     orderTitle: "Amount to pay online",
     loading: "Checking the consultation fee…",
@@ -80,7 +78,6 @@ export const consultationCopy = {
     pay: (amount: string) => `Pay ${amount} now`,
     payNoAmount: "Pay online now",
     bookNow: "Book now",
-    bookOnline: "Book now, pay later",
     bookClinic: "Book now, pay at the clinic",
     tryAgain: (amount: string) => `Try again: pay ${amount}`,
     bookWithoutPaying: "Book without paying",
@@ -116,10 +113,12 @@ export const consultationCopy = {
     confirming: "Payment received, we are confirming it",
     check: "We could not confirm your payment here. Our team will check it and contact you.",
     payLaterClinic: "Pay at the clinic",
-    payLaterOnline: "We share how to pay when we confirm",
     next: "Our assistant will contact you shortly to confirm the time.",
     email: "A copy of your booking is on its way to your email.",
     home: "Back to home",
+    redirect: (seconds: number) =>
+      `Taking you to the home page in ${seconds} ${seconds === 1 ? "second" : "seconds"}.`,
+    stay: "Stay on this page",
   },
 
   /** The pre-filled WhatsApp message: name, phone, clinic and date only. */
@@ -129,17 +128,5 @@ export const consultationCopy = {
     phone: "Phone",
     clinic: "Clinic",
     date: "Preferred date",
-  },
-
-  reassurance: {
-    title: "What happens next",
-    steps: [
-      { title: "We receive your request", text: "Your details go straight to our front desk." },
-      { title: "We call you", text: "Our team calls or messages you on WhatsApp to confirm the time." },
-      { title: "Your consultation", text: "Meet your doctor at the clinic, or online from home." },
-    ],
-    clinics: (count: number) => `${count} clinics in Bengaluru and Mysore, and online consultations`,
-    callTitle: "Prefer to talk?",
-    call: "Call us",
   },
 } as const;

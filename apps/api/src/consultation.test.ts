@@ -146,6 +146,22 @@ test('message texts match the design note', () => {
   );
 });
 
+test('whatsappUpdates: a boolean, optional; only false is kept in the state, and it survives a state change', () => {
+  assert.equal(okData({ ...valid, whatsappUpdates: false }).whatsappUpdates, false);
+  assert.equal(okData({ ...valid, whatsappUpdates: true }).whatsappUpdates, true);
+  assert.equal(okData(valid).whatsappUpdates, undefined);
+  assert.deepEqual(invalidFields({ ...valid, whatsappUpdates: 'no' }), ['whatsappUpdates']);
+  const off = stateOf({ _consultation: { payment: 'pending', sent: [], whatsapp: false } });
+  assert.deepEqual(off, { payment: 'pending', sent: [], whatsapp: false });
+  assert.deepEqual(stateOf(withState({}, { ...off!, payment: 'paid', amount: 40000 })), {
+    payment: 'paid',
+    amount: 40000,
+    sent: [],
+    whatsapp: false,
+  });
+  assert.deepEqual(stateOf({ _consultation: { payment: 'pending', sent: [], whatsapp: true } }), { payment: 'pending', sent: [] });
+});
+
 test('state: read, write, keep other keys', () => {
   assert.equal(stateOf(null), null);
   assert.equal(stateOf({}), null);

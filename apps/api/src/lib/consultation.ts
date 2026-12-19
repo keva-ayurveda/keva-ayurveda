@@ -57,6 +57,7 @@ export function consultationSchema(now: Date = new Date()) {
         .refine((d) => !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) && addDaysIso(d, 0) === d, 'not a real date')
         .refine((d) => d >= today && d <= last, `must be between ${today} and ${last}`),
       heardFrom: optionalText(80),
+      whatsappUpdates: z.boolean().optional(),
       website: z.literal('').optional(),
     })
     .strict();
@@ -72,6 +73,8 @@ export interface ConsultationInput {
   location: string;
   preferredDate: string;
   heardFrom?: string;
+  /** The form's WhatsApp tick box. Only `false` changes anything: no WhatsApp message for this booking. */
+  whatsappUpdates?: boolean;
 }
 
 export type ConsultationParse =
@@ -181,6 +184,8 @@ export interface ConsultationState {
   payment: PaymentState;
   amount?: number;
   sent: SendKind[];
+  /** Present only as `false`: the patient unticked WhatsApp updates, so no template is sent (email still is). */
+  whatsapp?: false;
 }
 
 const SEND_KINDS: readonly string[] = ['booking_received', 'payment_received'];
@@ -190,13 +195,14 @@ export function stateOf(answers: unknown): ConsultationState | null {
   if (!answers || typeof answers !== 'object') return null;
   const raw = (answers as Record<string, unknown>)._consultation;
   if (!raw || typeof raw !== 'object') return null;
-  const { payment, amount, sent } = raw as Record<string, unknown>;
+  const { payment, amount, sent, whatsapp } = raw as Record<string, unknown>;
   if (typeof payment !== 'string' || !PAYMENT_STATES.includes(payment)) return null;
   const state: ConsultationState = {
     payment: payment as PaymentState,
     sent: Array.isArray(sent) ? (sent.filter((k) => SEND_KINDS.includes(k)) as SendKind[]) : [],
   };
   if (typeof amount === 'number' && Number.isInteger(amount)) state.amount = amount;
+  if (whatsapp === false) state.whatsapp = false;
   return state;
 }
 

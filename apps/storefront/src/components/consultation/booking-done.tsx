@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { CalendarCheck, CircleCheck, CreditCard, MapPin } from "lucide-react";
-import { consultationCopy, ONLINE_LOCATION } from "@/content/consultation";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { CalendarCheck, Check, CreditCard, MapPin } from "lucide-react";
+import { consultationCopy } from "@/content/consultation";
 import { formatInr } from "@/components/store/cart/money";
 import { CtaLink } from "@/components/ui/cta-link";
 import { emailCopyShown, formatBookingDate } from "@/lib/consultation";
@@ -18,6 +19,8 @@ export type DonePayment =
   | { kind: "confirming" }
   | { kind: "check" }
   | { kind: "later" };
+
+const REDIRECT_SECONDS = 5;
 
 /**
  * The confirmation shown in place of the form once the booking is saved. Nothing goes into the URL. Focus moves to
@@ -45,6 +48,21 @@ export function BookingDone({
     heading.current?.focus();
   }, []);
 
+  // Back to the home page by itself after a short countdown, unless the patient chooses to stay. Not when the
+  // payment still needs reading about ("we are confirming it", "our team will check it").
+  const router = useRouter();
+  const auto = payment.kind === "paid" || payment.kind === "later";
+  const [secondsLeft, setSecondsLeft] = useState<number | null>(auto ? REDIRECT_SECONDS : null);
+  useEffect(() => {
+    if (secondsLeft === null) return;
+    if (secondsLeft <= 0) {
+      router.push("/");
+      return;
+    }
+    const timer = setTimeout(() => setSecondsLeft((n) => (n === null ? n : n - 1)), 1000);
+    return () => clearTimeout(timer);
+  }, [secondsLeft, router]);
+
   const firstName = name.trim().split(/\s+/)[0] ?? name;
   const paymentText =
     payment.kind === "paid"
@@ -53,21 +71,28 @@ export function BookingDone({
         ? copy.confirming
         : payment.kind === "check"
           ? copy.check
-          : location === ONLINE_LOCATION
-          ? copy.payLaterOnline
           : copy.payLaterClinic;
 
   return (
-    <div className="rounded-[1.75rem] border border-forest-900/10 bg-white/75 p-6 shadow-soft sm:p-8">
-      <CircleCheck aria-hidden strokeWidth={1.5} className="size-10 text-gold-700" />
+    <div
+      data-booking-done
+      className="flex flex-col items-center rounded-[1.75rem] border border-forest-900/10 bg-white/75 px-6 py-10 text-center shadow-soft sm:px-10 sm:py-14"
+    >
+      <span className="flex size-24 items-center justify-center rounded-full bg-sage-100 text-gold-700 sm:size-28">
+        <Check aria-hidden strokeWidth={2} className="size-12 sm:size-14" />
+      </span>
       <h2
         ref={heading}
         tabIndex={-1}
-        className="mt-4 font-display text-2xl font-semibold text-forest-900 outline-none sm:text-3xl"
+        className="mt-6 max-w-2xl text-balance font-display text-2xl font-semibold text-forest-900 outline-none sm:text-3xl"
       >
         {copy.title(firstName)}
       </h2>
-      <dl className="mt-6 grid gap-4 sm:grid-cols-3">
+      <p className="mt-3 max-w-xl leading-relaxed text-forest-950">{copy.next}</p>
+      {emailCopyShown({ email, confirmed }) && (
+        <p className="mt-1 max-w-xl text-sm leading-relaxed text-ink-soft">{copy.email}</p>
+      )}
+      <dl className="mt-8 grid w-full max-w-3xl gap-4 sm:grid-cols-3">
         <Detail icon={<MapPin aria-hidden strokeWidth={1.75} className="size-5" />} term={copy.where} value={location} />
         <Detail
           icon={<CalendarCheck aria-hidden strokeWidth={1.75} className="size-5" />}
@@ -76,21 +101,29 @@ export function BookingDone({
         />
         <Detail icon={<CreditCard aria-hidden strokeWidth={1.75} className="size-5" />} term={copy.payment} value={paymentText} />
       </dl>
-      <p className="mt-6 leading-relaxed text-forest-950">{copy.next}</p>
-      {emailCopyShown({ email, confirmed }) && (
-        <p className="mt-2 text-sm leading-relaxed text-ink-soft">{copy.email}</p>
-      )}
-      <CtaLink href="/" variant="outline" arrow={false} className="mt-6">
+      <CtaLink href="/" variant="outline" arrow={false} className="mt-8">
         {copy.home}
       </CtaLink>
+      {secondsLeft !== null && (
+        <p className="mt-3 text-sm text-ink-soft">
+          {copy.redirect(Math.max(secondsLeft, 0))}{" "}
+          <button
+            type="button"
+            onClick={() => setSecondsLeft(null)}
+            className="inline-flex min-h-11 cursor-pointer items-center font-medium text-gold-700 underline underline-offset-2 hover:text-forest-950"
+          >
+            {copy.stay}
+          </button>
+        </p>
+      )}
     </div>
   );
 }
 
 function Detail({ icon, term, value }: { icon: React.ReactNode; term: string; value: string }) {
   return (
-    <div className="flex items-start gap-3 rounded-2xl bg-sage-100/50 p-4">
-      <span className="mt-0.5 text-gold-700">{icon}</span>
+    <div className="flex flex-col items-center gap-2 rounded-2xl bg-sage-100/50 p-4">
+      <span className="text-gold-700">{icon}</span>
       <div>
         <dt className="text-xs font-medium uppercase tracking-[0.16em] text-ink-soft">{term}</dt>
         <dd className="mt-1 font-medium text-forest-950">{value}</dd>

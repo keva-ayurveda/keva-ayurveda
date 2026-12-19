@@ -21,6 +21,8 @@ export interface ConsultationInput {
   location: string;
   preferredDate: string;
   heardFrom?: string;
+  /** The form's "send me updates on WhatsApp" tick box. False: no WhatsApp message for this booking. Default true. */
+  whatsappUpdates?: boolean;
 }
 
 /** Honeypot: render it hidden from people and send whatever it holds (empty for a person). */

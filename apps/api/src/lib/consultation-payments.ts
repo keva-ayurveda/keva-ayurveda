@@ -257,7 +257,11 @@ export function bookingValues(d: ConsultationInput, payment: 'pending' | 'unpaid
     location: d.location,
     preferredDate: d.preferredDate,
     heardFrom: d.heardFrom ?? null,
-    answers: { visitType: d.visitType, ...(d.note ? { note: d.note } : {}), _consultation: { payment, sent: [] } },
+    answers: {
+      visitType: d.visitType,
+      ...(d.note ? { note: d.note } : {}),
+      _consultation: { payment, sent: [], ...(d.whatsappUpdates === false ? { whatsapp: false } : {}) },
+    },
   } satisfies typeof schema.appointments.$inferInsert;
 }
 
