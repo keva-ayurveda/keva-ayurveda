@@ -80,10 +80,13 @@ const PAGE_ALIASES: RedirectEntry[] = [
   { from: "/treatments", to: "/treatment" },
 ];
 
-/** Misspelt addresses the old site linked to. Hand-kept; redirects.json is generated. */
+/** Misspelt addresses the old site linked to, and pages that moved in the redesign. Hand-kept; redirects.json is generated. */
 const MOVED_PAGES: RedirectEntry[] = [
   // The old footer's spelling of /additional-specialities, which keeps its address (src/app/additional-specialities).
   { from: "/additional-specialties", to: "/additional-specialities" },
+  // The original "Integrated Care" page, rebuilt as Holistic Care (src/app/holistic-care).
+  { from: "/best-ayurveda-hospital-in-india", to: "/holistic-care" },
+  { from: "/integrated-care", to: "/holistic-care" },
 ];
 
 /**

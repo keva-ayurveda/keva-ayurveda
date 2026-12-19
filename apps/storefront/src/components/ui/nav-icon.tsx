@@ -24,7 +24,7 @@ const RULES: [RegExp, LucideIcon][] = [
   [/swedam|kizhi|lepam|lepa|choorna|patrapotala|njavara|navara/, Flame],
   [/package|programme|program/, Package],
   [/corporate|wellness/, Users],
-  [/integrated/, Layers],
+  [/integrated|holistic/, Layers],
   [/digestive|anorectal|piles/, HeartPulse],
   [/care|management|health/, Heart],
 ];

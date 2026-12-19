@@ -76,3 +76,27 @@ export function Reviews() {
     </div>
   );
 }
+
+/** The three platform ratings on their own (logo, star, score), in the look of the tabs above but not clickable. Used on /holistic-care, whose original shows the ratings without the written reviews. */
+export function PlatformRatings({ className }: { className?: string }) {
+  return (
+    <ul aria-label="Ratings" className={cn("mx-auto flex w-max max-w-full flex-nowrap gap-1 sm:gap-3", className)}>
+      {reviewPlatforms.map((r) => {
+        const l = LOGOS[r.platform];
+        return (
+          <li key={r.platform} className="flex min-h-10 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-forest-900/25 bg-white/50 px-2.5 text-[11px] font-medium text-forest-900 sm:min-h-12 sm:gap-3 sm:px-6 sm:text-sm">
+            <span className="sr-only">{r.rating.toFixed(1)} rating on {r.platform}</span>
+            <span aria-hidden className="flex items-center gap-1 sm:gap-3">
+              {l ? <Image src={l.src} alt="" width={l.w} height={l.h} unoptimized className="h-3 w-auto sm:h-5" /> : r.platform}
+              {l && !l.wordmark && r.platform}
+              <span className="flex items-center gap-0.5 tabular-nums sm:gap-1">
+                <Star className="size-3 fill-current sm:size-3.5" />
+                {r.rating.toFixed(1)}
+              </span>
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

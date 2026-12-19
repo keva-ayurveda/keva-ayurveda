@@ -64,17 +64,17 @@ export const heroSlides: HeroSlide[] = [
 ];
 
 /**
- * Hero trust metrics (client's Dec 2026 revamp: products and awards removed, satisfaction added).
+ * Hero trust metrics, in the client's order (Dec 2026: branches replaced by awards and recognitions).
  * - 1,00,000+ patients: the "Excellence in Panchakarma" award graphic (public/awards/bestpanchakarnma.webp)
  * - 48 conditions: the "Ayurveda Can Treat" list on kevaayurveda.com
- * - 12+ branches and the 97% satisfaction score: supplied by the client (not stated on the original site)
+ * - the 97% satisfaction score and 20+ awards and recognitions: supplied by the client (not stated on the original site)
  * NOTE: the site states no count of doctors, so none is shown.
  */
 export const trustStats = [
   { icon: "patients", value: 100000, suffix: "+", label: "Patients served" },
-  { icon: "conditions", value: 48, suffix: "+", label: "Conditions treated" },
-  { icon: "branches", value: 12, suffix: "+", label: "Branches" },
   { icon: "satisfaction", value: 97, suffix: "%", label: "Satisfaction score" },
+  { icon: "conditions", value: 48, suffix: "+", label: "Conditions treated" },
+  { icon: "awards", value: 20, suffix: "+", label: "Awards & recognitions" },
 ] as const;
 
 /* -------------------------------------------------------------------------- */
