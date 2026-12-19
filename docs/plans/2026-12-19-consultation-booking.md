@@ -1,6 +1,6 @@
 # Book your consultation page, with optional online payment
 
-Status: design approved 19 Dec 2026. Plan: `2026-12-19-consultation-booking-plan.md`. Branch `feature/consultation-booking` (from `main` at ad661a3).
+Status: design approved 19 Dec 2026; built on branch `feature/consultation-booking`, live checks pending (see `CONSULTATION.md`). Plan: `2026-12-19-consultation-booking-plan.md`. Branch `feature/consultation-booking` (from `main` at ad661a3).
 Plan references: Keva Platform Plan BKG-05 (consultation form), DEC-21 (a date request the front desk
 confirms), proposal 2.4 and 2.5 (booking emails), DEC-15 (consultation pricing, not yet decided by Keva).
 
