@@ -2,8 +2,8 @@ import type { SeoPage } from "@/lib/page-seo";
 
 /*
  * The insurance page (/medical-insurance), moved from the WordPress site. The wording is the live
- * page's; `**bold**` markers are rendered by the page. It is an information page with an enquiry
- * form: no claim is processed online.
+ * page's; `**bold**` markers are rendered by the page. It is an information page that leads to
+ * the Book your consultation page: no claim is processed online.
  */
 
 export const insuranceSeo: SeoPage = {
@@ -150,11 +150,11 @@ export const insurance = {
       "However, if your medical needs are covered by the company you work for under a corporate health insurance scheme you may immediately contact your HR/Employee Benefits Manager OR the insurance TPA who services your insurance policy.",
       "We will be happy to support you to ascertain if Ayurveda care is covered under your policy and attendant special terms and conditions.",
     ],
-    /** "If you are still not sure please contact us … / email … / fill in the form". */
-    unsure: "If you are still not sure, please contact us, email your query or fill in the form.",
+    /** "If you are still not sure please contact us … / email … / book a consultation". */
+    unsure: "If you are still not sure, please contact us, email your query or book a consultation.",
     phone: "+91 8050056033",
     email: "info@kevaayurveda.com",
-    formHeading: "Enquire Now",
+    bookHeading: "Enquire Now",
     motto: "Authentic, Affordable, Accessible Ayurveda For All!",
   },
 } as const;

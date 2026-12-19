@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { join, relative } from "node:path";
 import { test } from "node:test";
+import { bookingHref } from "../content/site";
 import {
   dateBounds,
   feeViewFor,
@@ -159,4 +162,28 @@ test("primaryLabel: labelled while sending", () => {
   assert.equal(primaryLabel({ ...area, session, busy: "verify" }), "Confirming payment…");
   assert.equal(primaryLabel({ ...area, busy: "book" }), "Sending…");
   assert.equal(primaryLabel({ ...area, session, stopped: true, busy: "release" }), "Sending…");
+});
+
+// ---- Every enquiry-form trigger goes to the page ----
+
+const SRC = join(__dirname, "..");
+
+/** Every .ts / .tsx file under apps/storefront/src except tests, as [path from src, text]. */
+function sourceFiles(dir = SRC): [string, string][] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((e): [string, string][] => {
+    const path = join(dir, e.name);
+    if (e.isDirectory()) return sourceFiles(path);
+    return /(?<!\.test)\.tsx?$/.test(e.name) ? [[relative(SRC, path), readFileSync(path, "utf8")]] : [];
+  });
+}
+
+test("bookingHref is the Book your consultation page", () => {
+  assert.equal(bookingHref, "/book-consultation");
+});
+
+test("nothing opens the old enquiry form: no BookForm import, no useBooking().open", () => {
+  const offenders = sourceFiles()
+    .filter(([, text]) => /from\s+["'][^"']*\/book-form["']/.test(text) || /useBooking\(\)\.open|\{[^}]*\bopen\b[^}]*\}\s*=\s*useBooking\(\)/.test(text))
+    .map(([path]) => path);
+  assert.deepEqual(offenders, []);
 });

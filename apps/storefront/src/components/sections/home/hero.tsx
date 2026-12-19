@@ -15,7 +15,7 @@ export function Hero() {
       <div className="relative order-1 lg:-mt-16">
         <HeroCarousel />
       </div>
-      {/* Desktop: the trust stats straddle the bottom edge of the banner photo, sitting 1rem lower than centred (the photo ends 1.5rem above the banner bottom, so 50% - 1.5rem would centre it; 50% - 0.5rem puts a little more of the bar below the photo). Mobile / tablet: compact action row. On desktop there is no inline form: every appointment CTA opens the booking popup. */}
+      {/* Desktop: the trust stats straddle the bottom edge of the banner photo, sitting 1rem lower than centred (the photo ends 1.5rem above the banner bottom, so 50% - 1.5rem would centre it; 50% - 0.5rem puts a little more of the bar below the photo). Mobile / tablet: compact action row. On desktop the banner's own button leads to the booking page. */}
       <Container className="load-rise load-d1 order-2 pt-3 lg:hidden">
         <BookSheet />
       </Container>

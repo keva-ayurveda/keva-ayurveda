@@ -4,7 +4,7 @@ import { ArrowUpRight, Clock, Mail, MapPin, Phone } from "lucide-react";
 import { Container } from "@/components/ui/container";
 import { FacebookIcon, InstagramIcon, XIcon, YoutubeIcon } from "@/components/ui/social-icons";
 import { Logo } from "@/components/ui/logo";
-import { clinics, ctaHref, footerNav, site, tel } from "@/content/site";
+import { bookingHref, clinics, footerNav, site, tel } from "@/content/site";
 
 const socials = [
   { name: "Facebook", href: site.social.facebook, Icon: FacebookIcon },
@@ -35,15 +35,13 @@ export function Footer() {
             Authentic, affordable and accessible Ayurveda for all.
           </h2>
           <div className="flex flex-wrap items-center gap-3 lg:shrink-0">
-            <a
-              href={ctaHref}
-              target="_blank"
-              rel="noopener noreferrer"
+            <Link
+              href={`${bookingHref}?from=footer`}
               className="group inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-full bg-sage px-7 text-[15px] font-medium text-forest-950 transition-colors duration-200 hover:bg-sage-100"
             >
               Make an appointment
               <ArrowUpRight aria-hidden className="size-4 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-            </a>
+            </Link>
             <a
               href={tel(site.phone.consult)}
               className="inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-full px-6 text-[15px] text-ivory ring-1 ring-inset ring-ivory/20 transition-colors duration-200 hover:bg-ivory/5 hover:ring-ivory/40"

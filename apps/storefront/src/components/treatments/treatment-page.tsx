@@ -5,7 +5,7 @@ import { pickIcons, rich, TreatmentCta, TreatmentIcon } from "@/components/treat
 import { Container } from "@/components/ui/container";
 import { CtaLink } from "@/components/ui/cta-link";
 import { SectionTitle } from "@/components/ui/section-title";
-import { ctaHref, site, tel } from "@/content/site";
+import { bookingHref, site, tel } from "@/content/site";
 import { TREATMENTS_TITLE, treatmentPath, type TreatmentEntry } from "@/content/treatments";
 import type { Treatment, TreatmentItem } from "@/content/treatments/types";
 import { cn } from "@/lib/cn";
@@ -69,7 +69,7 @@ function HeroActions({ className }: { className?: string }) {
       >
         <Phone aria-hidden className="size-4" /> Call {site.phone.treatment}
       </CtaLink>
-      <CtaLink href={ctaHref} external>
+      <CtaLink href={`${bookingHref}?from=treatment`}>
         Book appointment
       </CtaLink>
     </div>

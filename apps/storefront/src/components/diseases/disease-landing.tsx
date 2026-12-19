@@ -30,7 +30,7 @@ import {
   Wheat,
   type LucideIcon,
 } from "lucide-react";
-import { BookForm } from "@/components/sections/home/book-form";
+import { BookConsultationCard } from "@/components/consultation/book-consultation-card";
 import { DoctorPopCard } from "@/components/doctors/doctor-pop-card";
 import { pickIcons, TreatmentIcon } from "@/components/treatments/treatment-parts";
 import { Reveal } from "@/components/ui/reveal";
@@ -39,7 +39,7 @@ import { CtaLink } from "@/components/ui/cta-link";
 import { SectionTitle } from "@/components/ui/section-title";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { diseasePath } from "@/content/disease-links";
-import { ctaHref, site, tel } from "@/content/site";
+import { bookingHref, site, tel } from "@/content/site";
 import { diseaseData, type DiseasePage, type DiseaseSection } from "@/content/diseases";
 import { cn } from "@/lib/cn";
 import { itemOf, layoutDisease, type Block, type Layout, type Part } from "@/lib/disease-layout";
@@ -330,7 +330,7 @@ function BookingCard({ text }: { text: string }) {
         <div className="grid items-center gap-6 rounded-3xl bg-forest-900 px-6 py-8 sm:px-10 sm:py-10 lg:grid-cols-[1fr_auto] lg:gap-16">
           <p className="text-[15px] leading-[1.85] text-ivory/90 sm:text-lg">{text}</p>
           <div className="flex">
-            <CtaLink href={ctaHref} external>Book now</CtaLink>
+            <CtaLink href={`${bookingHref}?from=disease`}>Book now</CtaLink>
           </div>
         </div>
       </Container>
@@ -342,7 +342,7 @@ function BookingCard({ text }: { text: string }) {
 const DEFAULT_CONTACT = "Consult our Doctors at Keva Ayurveda for an accurate diagnosis of your condition followed by in depth treatment regime.";
 
 /**
- * Disease page (also used as an ad landing page). Full-width banner with the booking form on it (desktop); on phones the form sits below the banner.
+ * Disease page (also used as an ad landing page). Full-width banner with the booking card on it (desktop); on phones the card sits below the banner.
  * Then the numbers, what the disease is, the doctors, its treatment, and links to the related diseases. Only the original site's content is shown.
  * The header and footer come from the root layout.
  */
@@ -352,7 +352,7 @@ export function DiseaseLanding({ disease: c }: { disease: DiseasePage }) {
   const relatedIcons = pickIcons(d.related.map((r) => ({ title: r.label })), DISEASE_ICON_RULES);
   return (
     <>
-      {/* banner: full-width photo, mirrored so the people sit on the left. Left: the disease name and buttons. Right: the form (desktop). */}
+      {/* banner: full-width photo, mirrored so the people sit on the left. Left: the disease name and buttons. Right: the booking card (desktop). */}
       <section className="relative isolate overflow-hidden bg-ivory lg:bg-forest-950">
         <div aria-hidden className="absolute inset-0 -z-20 overflow-hidden">
           <Image src={c.image} alt={c.imageAlt} fill priority sizes="100vw" className="scale-x-[-1] object-cover object-center" />
@@ -365,21 +365,21 @@ export function DiseaseLanding({ disease: c }: { disease: DiseasePage }) {
           <div className="flex max-w-xl flex-col gap-6">
             <h1 className="text-balance font-display text-[2.4rem] font-semibold leading-[1.05] text-forest-950 sm:text-7xl lg:text-white">{c.headline}</h1>
             <div className="flex flex-wrap gap-3">
-              <CtaLink href={ctaHref} external>Book your consultation</CtaLink>
+              <CtaLink href={`${bookingHref}?from=disease`}>Book your consultation</CtaLink>
               <CtaLink href={tel(site.phone.consult)} variant="outline" className="lg:border-white/40 lg:text-white lg:hover:bg-white lg:hover:text-forest-950">Call {site.phone.consult}</CtaLink>
             </div>
           </div>
 
           <div className="hidden lg:block">
-            <BookForm variant="glass" />
+            <BookConsultationCard variant="glass" from="disease" />
           </div>
         </Container>
       </section>
 
-      {/* phones: the form below the banner */}
+      {/* phones: the booking card below the banner */}
       <section className="bg-ivory py-10 lg:hidden">
         <Container className="max-w-xl">
-          <BookForm variant="solid" />
+          <BookConsultationCard variant="solid" from="disease" />
         </Container>
       </section>
 
@@ -462,7 +462,7 @@ export function DiseaseLanding({ disease: c }: { disease: DiseasePage }) {
             </>
           )}
           <div className={cn("flex flex-wrap justify-center gap-3", d.related.length > 0 && "mt-12")}>
-            <CtaLink href={ctaHref} external>Make an appointment</CtaLink>
+            <CtaLink href={`${bookingHref}?from=disease`}>Make an appointment</CtaLink>
             <CtaLink href="/diseases" variant="outline">View all diseases</CtaLink>
           </div>
         </Container>

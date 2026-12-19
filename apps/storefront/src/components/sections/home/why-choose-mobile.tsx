@@ -6,7 +6,7 @@ import { Award, BadgeCheck, HeartHandshake, Layers, Leaf, ShieldCheck } from "lu
 import { CtaLink } from "@/components/ui/cta-link";
 import { cn } from "@/lib/cn";
 import { whyChoose } from "@/content/home";
-import { ctaHref } from "@/content/site";
+import { bookingHref } from "@/content/site";
 
 const ICONS = [Leaf, ShieldCheck, Layers, BadgeCheck, HeartHandshake];
 const R = 18; // marker radius (px)
@@ -113,8 +113,8 @@ export function WhyChooseMobile() {
           );
         })}
         {whyChoose.map((w, i) => {
-          const external = w.cta.href === "appointment" || w.cta.href.startsWith("tel:");
-          const href = w.cta.href === "appointment" ? ctaHref : w.cta.href;
+          const external = w.cta.href.startsWith("tel:");
+          const href = w.cta.href === "appointment" ? `${bookingHref}?from=why-choose` : w.cta.href;
           return (
             <li
               key={w.title}

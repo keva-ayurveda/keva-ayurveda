@@ -1,6 +1,6 @@
 import type { Doctor, FeatureBannerContent, Faq, PlatformReviews, Speciality } from "@/types";
 import { slugify } from "@/lib/slug";
-import { ctaHref } from "@/content/site";
+import { bookingHref } from "@/content/site";
 
 /* -------------------------------------------------------------------------- */
 /*  Hero                                                                      */
@@ -861,7 +861,7 @@ export const teamDoctors = panelDoctors.filter((d) => d !== founderDoctor);
 export const doctorsBanner: FeatureBannerContent = {
   title: "Talk to an Ayurveda doctor.",
   subtitle: "Consult Keva’s panel of experienced doctors at any of our 12+ branches.",
-  cta: { label: "Book a consultation", href: ctaHref, external: true },
+  cta: { label: "Book a consultation", href: `${bookingHref}?from=doctors-banner` },
   image: { src: "/banners/doctors-panel.webp", width: 1536, height: 1024 },
   background: {
     top: "#2A5F4A",

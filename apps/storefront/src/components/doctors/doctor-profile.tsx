@@ -5,7 +5,7 @@ import { Container } from "@/components/ui/container";
 import { CtaLink } from "@/components/ui/cta-link";
 import { SectionTitle } from "@/components/ui/section-title";
 import type { DoctorProfile } from "@/content/doctor-profiles";
-import { ctaHref, site, tel } from "@/content/site";
+import { bookingHref, site, tel } from "@/content/site";
 import { cn } from "@/lib/cn";
 import { itemOf } from "@/lib/disease-layout";
 import type { Doctor } from "@/types";
@@ -260,7 +260,7 @@ function Booking({ cta }: { cta: DoctorProfile["cta"] }) {
         {cta.text && <p className="mt-3 text-[15px] leading-[1.85] text-ivory/85 sm:text-lg">{cta.text}</p>}
       </div>
       <div className="flex flex-wrap gap-3">
-        <CtaLink href={ctaHref} external>Book now</CtaLink>
+        <CtaLink href={`${bookingHref}?from=doctor`}>Book now</CtaLink>
         <CtaLink href={tel(site.phone.consult)} variant="outline" arrow={false} className="border-ivory/40 text-ivory hover:border-sage">
           Call {site.phone.consult}
         </CtaLink>

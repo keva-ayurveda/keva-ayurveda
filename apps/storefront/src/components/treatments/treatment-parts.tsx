@@ -51,7 +51,7 @@ import {
 } from "lucide-react";
 import { Container } from "@/components/ui/container";
 import { CtaLink } from "@/components/ui/cta-link";
-import { ctaHref, site, tel } from "@/content/site";
+import { bookingHref, site, tel } from "@/content/site";
 
 /* Pieces of a treatment's own page (/treatment/<id>). Server-rendered. */
 
@@ -175,7 +175,7 @@ export function TreatmentCta({
           {text}
         </p>
         <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-          <CtaLink href={ctaHref} external>
+          <CtaLink href={`${bookingHref}?from=treatment`}>
             Book your consultation
           </CtaLink>
           <CtaLink href={tel(site.phone.consult)} variant="outline" arrow={false}>

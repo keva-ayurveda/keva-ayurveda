@@ -3,7 +3,6 @@ import { Outfit, Work_Sans } from "next/font/google";
 import "./globals.css";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
-import { BookingProvider } from "@/components/layout/booking-popup";
 import { FloatingActions } from "@/components/layout/floating-actions";
 import { ChatProvider } from "@/components/chat/chat-provider";
 import { StoreProviders } from "@/components/store/store-providers";
@@ -38,7 +37,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${display.variable} ${sans.variable}`}>
       {/* --tabbar-h: height of the phone / tablet bottom tab bar (components/layout/mobile-tab-bar.tsx); bottom
-          sheets (chat, booking, sign-in) sit on its top edge. 0 on desktop and where the bar is hidden (cart, checkout). */}
+          sheets (chat, sign-in) sit on its top edge. 0 on desktop and where the bar is hidden (cart, checkout). */}
       <body className="min-h-dvh max-lg:[--tabbar-h:calc(3.5rem+env(safe-area-inset-bottom))] max-lg:has-[[data-hide-floating-actions]]:[--tabbar-h:0px]">
         <a
           href="#main"
@@ -47,14 +46,12 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           Skip to content
         </a>
         <StoreProviders>
-          <BookingProvider>
-            <ChatProvider>
-              <Header yogaEnabled={yogaEnabled} />
-              <main id="main">{children}</main>
-              <Footer />
-              <FloatingActions />
-            </ChatProvider>
-          </BookingProvider>
+          <ChatProvider>
+            <Header yogaEnabled={yogaEnabled} />
+            <main id="main">{children}</main>
+            <Footer />
+            <FloatingActions />
+          </ChatProvider>
         </StoreProviders>
         <SiteAnalytics />
       </body>

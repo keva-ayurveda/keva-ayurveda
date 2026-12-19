@@ -4,7 +4,7 @@ import { ArrowRight, Check, ChevronDown, Clock, Leaf, MapPin, Phone } from "luci
 import { JumpLinks } from "@/components/treatments/jump-links";
 import { Container } from "@/components/ui/container";
 import { CtaLink } from "@/components/ui/cta-link";
-import { ctaHref, site, tel } from "@/content/site";
+import { bookingHref, site, tel } from "@/content/site";
 import { treatmentPath } from "@/content/treatments";
 import type { Treatment, TreatmentGroup, TreatmentHub } from "@/content/treatments/types";
 import { cn } from "@/lib/cn";
@@ -189,7 +189,7 @@ export function TreatmentHubView({ hub, sibling }: { hub: TreatmentHub; sibling?
               ))}
             </div>
             <div className="flex flex-col gap-3 sm:flex-row lg:flex-col">
-              <CtaLink href={ctaHref} external>
+              <CtaLink href={`${bookingHref}?from=treatments`}>
                 Book an appointment
               </CtaLink>
               <CtaLink
@@ -244,7 +244,7 @@ export function TreatmentHubView({ hub, sibling }: { hub: TreatmentHub; sibling?
             Our doctors will understand your condition and suggest the right treatment for you.
           </p>
           <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-            <CtaLink href={ctaHref} external>
+            <CtaLink href={`${bookingHref}?from=treatments`}>
               Book your consultation
             </CtaLink>
             <CtaLink href={tel(site.phone.consult)} variant="outline" arrow={false}>

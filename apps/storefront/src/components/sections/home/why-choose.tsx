@@ -5,7 +5,7 @@ import { Reveal } from "@/components/ui/reveal";
 import { SectionTitle } from "@/components/ui/section-title";
 import { cn } from "@/lib/cn";
 import { whyChoose, whyTagline } from "@/content/home";
-import { ctaHref } from "@/content/site";
+import { bookingHref } from "@/content/site";
 import { WhyChooseMobile } from "./why-choose-mobile";
 
 /** Soft colour glow behind each row; alternates so rows feel distinct (palette tints only). */
@@ -34,8 +34,8 @@ export function WhyChoose() {
         <ol className="mt-6 hidden space-y-2 lg:block">
           {whyChoose.map((w, i) => {
             const flip = i % 2 === 1;
-            const external = w.cta.href === "appointment" || w.cta.href.startsWith("tel:");
-            const href = w.cta.href === "appointment" ? ctaHref : w.cta.href;
+            const external = w.cta.href.startsWith("tel:");
+            const href = w.cta.href === "appointment" ? `${bookingHref}?from=why-choose` : w.cta.href;
             return (
               <li key={w.title} className="relative">
                 <div aria-hidden className={cn("pointer-events-none absolute -z-10 aspect-square w-[60%] -translate-y-1/2 blur-2xl", GLOWS[i % 2], flip ? "right-[22%] top-1/2" : "left-[22%] top-1/2")} />

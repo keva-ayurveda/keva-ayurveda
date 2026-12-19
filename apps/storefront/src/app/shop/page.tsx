@@ -11,7 +11,7 @@ import { CategoryReveal } from "@/components/store/catalog/category-reveal";
 import { getShopData, productsInHandle, productsTagged, shopCategories, shopPicks } from "@/lib/catalog";
 import { PRICES_INCLUDE_TAX } from "@/lib/catalog-view";
 import { STORE_ENABLED } from "@/lib/store";
-import { ctaHref, site, tel } from "@/content/site";
+import { bookingHref, site, tel } from "@/content/site";
 import { SHELVES_BEFORE_HELP, sampleShelf, shopShelves } from "@/content/shop";
 
 const DESCRIPTION =
@@ -92,15 +92,13 @@ function HelpBand() {
           </p>
         </div>
         <div className="flex flex-col gap-3 sm:flex-row lg:shrink-0">
-          <a
-            href={ctaHref}
-            target="_blank"
-            rel="noopener noreferrer"
+          <Link
+            href={`${bookingHref}?from=shop-help`}
             className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-forest-900 px-7 text-sm font-semibold text-ivory transition-colors duration-300 hover:bg-forest-800"
           >
             <MessageCircle aria-hidden className="size-4" strokeWidth={1.8} />
             Chat with a doctor
-          </a>
+          </Link>
           <a
             href={tel(site.phone.consult)}
             className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-forest-900/20 px-6 text-sm font-semibold text-forest-900 transition-colors duration-300 hover:border-forest-900/40 hover:bg-white"
@@ -245,15 +243,13 @@ export default function ShopPage() {
                 >
                   Shop all products
                 </Link>
-                <a
-                  href={ctaHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                <Link
+                  href={`${bookingHref}?from=shop`}
                   className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-ivory/25 px-6 text-sm font-semibold text-ivory transition-colors duration-300 hover:border-ivory/60 hover:bg-ivory/5"
                 >
                   <MessageCircle aria-hidden className="size-4" strokeWidth={1.8} />
                   Ask a doctor first
-                </a>
+                </Link>
               </div>
               <ul className="load-rise load-d4 mt-10 flex max-w-xl flex-wrap gap-x-7 gap-y-3 border-t border-ivory/10 pt-6 text-sm text-ivory/80">
                 <li className="flex items-center gap-2.5">

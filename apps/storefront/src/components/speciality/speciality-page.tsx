@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Activity, Bandage, CircleDot, Smile, Sprout, ArrowUpRight, Baby, Bone, Brain, CalendarCheck, Check, ClipboardList, Droplets, Dumbbell, FlaskConical, Flame, Flower2, HeartPulse, Leaf, Moon, PersonStanding, Pill, Plus, Salad, Scale, ShieldCheck, Sparkles, Stethoscope, Waves, Zap, type LucideIcon } from "lucide-react";
-import { BookForm } from "@/components/sections/home/book-form";
+import { BookConsultationCard } from "@/components/consultation/book-consultation-card";
 import { BmiCalculator } from "@/components/speciality/bmi-calculator";
 import { VideoTestimonials } from "@/components/sections/home/video-testimonials";
 import { Container } from "@/components/ui/container";
@@ -10,7 +10,7 @@ import { Reveal, Stagger, StaggerItem } from "@/components/ui/reveal";
 import { SPEC_ICON } from "@/components/speciality/speciality-icons";
 import { CountUp } from "@/components/ui/count-up";
 import { doctors, specialities, trustStats } from "@/content/home";
-import { ctaHref, site, tel } from "@/content/site";
+import { bookingHref, site, tel } from "@/content/site";
 import type { SpecialityPage } from "@/content/specialityPages";
 import { cn } from "@/lib/cn";
 import type { Doctor } from "@/types";
@@ -296,7 +296,7 @@ function QA({ heading, open, children }: { heading: string; open: boolean; child
 }
 
 /**
- * Speciality page, laid out like the condition pages: banner with the booking form on it, numbers, the intro,
+ * Speciality page, laid out like the condition pages: banner with the booking card on it, numbers, the intro,
  * the doctors who treat it, the highlights as steps, benefits as tiles, the rest of the original page, the BMI check
  * (weight management), the videos and the other specialities. All copy is the original site's.
  */
@@ -317,7 +317,7 @@ export function SpecialityPageView({ page: p }: { page: SpecialityPage }) {
           {/* two lines at most: the first closing line only */}
           <p className="line-clamp-2 text-[15px] leading-[1.85] text-ivory/90 sm:text-lg">{closing[0]}</p>
           <div className="flex">
-            <CtaLink href={ctaHref} external>Book now</CtaLink>
+            <CtaLink href={`${bookingHref}?from=speciality`}>Book now</CtaLink>
           </div>
         </div>
       </Container>
@@ -325,7 +325,7 @@ export function SpecialityPageView({ page: p }: { page: SpecialityPage }) {
   ) : null;
   return (
     <>
-      {/* banner: photo with the title on the left and the booking form on the right (desktop); the form sits below on phones */}
+      {/* banner: photo with the title on the left and the booking card on the right (desktop); the card sits below on phones */}
       <section className="relative isolate overflow-hidden bg-ivory lg:bg-forest-950">
         <div aria-hidden className="absolute inset-0 -z-20 overflow-hidden">
           {/* the photos keep their subject in the upper half, so the crop is anchored above the middle */}
@@ -341,12 +341,12 @@ export function SpecialityPageView({ page: p }: { page: SpecialityPage }) {
             <h1 className="text-balance font-display text-[2.4rem] font-semibold leading-[1.05] text-forest-950 sm:text-7xl lg:text-white">{p.title}</h1>
             <p className="text-base leading-relaxed text-ink-soft sm:text-lg lg:text-white/90">{p.subtitle}</p>
             <div className="flex flex-wrap gap-3 pt-1">
-              <CtaLink href={ctaHref} external>Book an appointment</CtaLink>
+              <CtaLink href={`${bookingHref}?from=speciality`}>Book an appointment</CtaLink>
               <CtaLink href={tel(site.phone.consult)} variant="outline" className="lg:border-white/40 lg:text-white lg:hover:bg-white lg:hover:text-forest-950">Call {site.phone.consult}</CtaLink>
             </div>
           </div>
           <div className="hidden lg:block">
-            <BookForm variant="glass" />
+            <BookConsultationCard variant="glass" from="speciality" />
           </div>
         </Container>
       </section>
@@ -366,10 +366,10 @@ export function SpecialityPageView({ page: p }: { page: SpecialityPage }) {
         </Container>
       </section>
 
-      {/* phones: the form below the banner */}
+      {/* phones: the booking card below the banner */}
       <section className="bg-ivory py-10 lg:hidden">
         <Container className="max-w-xl">
-          <BookForm variant="solid" />
+          <BookConsultationCard variant="solid" from="speciality" />
         </Container>
       </section>
 
