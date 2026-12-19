@@ -21,6 +21,7 @@ The list lives in `packages/core/src/feature-flags.ts` (`FEATURE_FLAGS`). Each f
 | `appointments` | The storefront booking form and the admin Appointments page |
 | `yoga_courses` | The yoga course pages on the storefront and the admin Yoga section; the courses are delivered by the partner named in `YOGA.md` |
 | `yoga_payments` | Lets signed-in customers buy a yoga course through Razorpay (also needs the partner's keys on the API host, see `YOGA.md`); off means no new payment can start, but a payment already taken is still confirmed |
+| `consultation_payments` | Lets patients pay the consultation fee online through Razorpay on the booking page (also needs `appointments`); off means bookings are still taken but nothing is charged and no fee is shown, and a payment already taken is still confirmed. See `CONSULTATION.md` |
 
 ## Switch a flag on or off
 

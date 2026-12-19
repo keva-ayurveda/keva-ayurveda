@@ -2,6 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { BellDot, CalendarClock, Inbox, Mail, MessageCircleQuestion, Search, SearchX, X, type LucideIcon } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { PhoneIcon, WhatsAppIcon } from '../components/ContactIcons';
+import { ConsultationBadge } from './consultation/ConsultationBadge'; // consultation (client module, see CONSULTATION.md)
 import { APPOINTMENT_FLAGS, useAppointments, useFeatureFlags, useUpdateAppointment } from '../lib/queries';
 import type {
   AdminAppointment,
@@ -191,6 +192,8 @@ function Detail({ appt, canManage, onClose }: { appt: AdminAppointment; canManag
           <h2 className="panel-title">
             {who}
             <span className={`badge ${statusBadge(appt.status)}`}>{appt.status.replace(/_/g, ' ')}</span>
+            {/* consultation (client module, see CONSULTATION.md) */}
+            <ConsultationBadge answers={appt.answers} />
           </h2>
           <p className="panel-meta">
             {KIND_LABELS[appt.kind] ?? appt.kind} · {sourceLabel(appt.source)} · received {dateTime(appt.createdAt)}
@@ -507,6 +510,8 @@ export default function Appointments() {
               <td className="nowrap">{sourceLabel(a.source)}</td>
               <td>
                 <span className={`badge ${statusBadge(a.status)}`}>{a.status.replace(/_/g, ' ')}</span>
+                {/* consultation (client module, see CONSULTATION.md) */}
+                <ConsultationBadge answers={a.answers} />
               </td>
             </tr>
           ))}

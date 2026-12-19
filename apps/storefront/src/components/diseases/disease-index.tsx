@@ -8,7 +8,7 @@ import { additionalSpecialities, diseaseLinks, diseasePath } from "@/content/dis
 import { diseases } from "@/content/diseases";
 import { additionalIndex, diseasesIndex } from "@/content/diseases-index";
 import { conditionCategories } from "@/content/home";
-import { ctaHref, site, tel } from "@/content/site";
+import { bookingHref, site, tel } from "@/content/site";
 
 type Entry = { anchor: string; label: string; slug: string };
 type Group = { id: string; label?: string; items: Entry[] };
@@ -43,7 +43,7 @@ function DiseaseListView({ title, intro, heroImage, groups }: { title: string; i
           <div className="mt-6 grid flex-1 items-center gap-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-16">
             <h1 className="text-balance font-display text-4xl font-semibold leading-[1.05] text-white sm:text-6xl">{title}</h1>
             <div className="flex flex-col gap-3 sm:flex-row lg:flex-col">
-              <CtaLink href={ctaHref} external>
+              <CtaLink href={`${bookingHref}?from=diseases`}>
                 Book an appointment
               </CtaLink>
               <CtaLink

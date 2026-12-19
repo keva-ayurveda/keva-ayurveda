@@ -1,0 +1,270 @@
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { join, relative } from "node:path";
+import { test } from "node:test";
+import { consultationCopy } from "../content/consultation";
+import { bookingHref } from "../content/site";
+import {
+  CONFIG_TIMEOUT_MS,
+  configMode,
+  dateBounds,
+  emailCopyShown,
+  feeViewFor,
+  formatBookingDate,
+  loadConfig,
+  payFailure,
+  placementFrom,
+  primaryLabel,
+  toConsultationInput,
+  validateConsultation,
+  verifyFailure,
+  whatsappHref,
+  type ConsultationValues,
+  type PaymentArea,
+} from "./consultation";
+
+// 10:00 India time on 19 Dec 2026.
+const NOW = new Date("2026-12-19T04:30:00Z");
+
+const valid: ConsultationValues = {
+  name: "Asha Rao",
+  phone: "9876543210",
+  email: "",
+  visitType: "new",
+  concern: "Skin Care",
+  location: "Bangalore - BTM Layout",
+  preferredDate: "2026-12-22",
+};
+
+test("validateConsultation: a complete form has no errors, and an empty email is fine", () => {
+  assert.deepEqual(validateConsultation(valid, NOW), {});
+});
+
+test("validateConsultation: every missing required field is named", () => {
+  const errors = validateConsultation(
+    { ...valid, name: " ", phone: "", visitType: "", concern: "", location: "", preferredDate: "" },
+    NOW,
+  );
+  assert.deepEqual(Object.keys(errors).sort(), ["concern", "location", "name", "phone", "preferredDate", "visitType"]);
+  for (const message of Object.values(errors)) assert.ok(message.length > 0);
+});
+
+test("validateConsultation: the number is the bare 10 digits of an Indian mobile, starting 6 to 9", () => {
+  for (const phone of ["9876543210", "6000000000"]) {
+    assert.equal(validateConsultation({ ...valid, phone }, NOW).phone, undefined, phone);
+  }
+  for (const phone of ["", "12345", "987654321", "98765432101", "5876543210", "98765 43210", "+919876543210"]) {
+    assert.equal(validateConsultation({ ...valid, phone }, NOW).phone, consultationCopy.errors.phone, phone);
+  }
+});
+
+test("validateConsultation: a malformed email fails, optional text has length limits", () => {
+  assert.ok(validateConsultation({ ...valid, email: "asha@" }, NOW).email);
+  assert.equal(validateConsultation({ ...valid, email: "asha@example.com" }, NOW).email, undefined);
+  assert.ok(validateConsultation({ ...valid, name: "x".repeat(81) }, NOW).name);
+});
+
+test("validateConsultation: the date must be today to 90 days ahead, India time", () => {
+  assert.equal(validateConsultation({ ...valid, preferredDate: "2026-12-19" }, NOW).preferredDate, undefined);
+  assert.equal(validateConsultation({ ...valid, preferredDate: "2027-03-19" }, NOW).preferredDate, undefined);
+  assert.ok(validateConsultation({ ...valid, preferredDate: "2027-03-20" }, NOW).preferredDate);
+  assert.ok(validateConsultation({ ...valid, preferredDate: "2026-12-18" }, NOW).preferredDate);
+  assert.ok(validateConsultation({ ...valid, preferredDate: "2026-02-30" }, NOW).preferredDate);
+});
+
+test("validateConsultation: visit type must be one of the two", () => {
+  assert.ok(validateConsultation({ ...valid, visitType: "other" }, NOW).visitType);
+  assert.equal(validateConsultation({ ...valid, visitType: "followup" }, NOW).visitType, undefined);
+});
+
+test("dateBounds: 23:59 India time is still that day, 00:01 is the next", () => {
+  // 23:59 IST on 19 Dec = 18:29 UTC on 19 Dec.
+  assert.deepEqual(dateBounds(new Date("2026-12-19T18:29:00Z")), { min: "2026-12-19", max: "2027-03-19" });
+  // 00:01 IST on 20 Dec = 18:31 UTC on 19 Dec.
+  assert.deepEqual(dateBounds(new Date("2026-12-19T18:31:00Z")), { min: "2026-12-20", max: "2027-03-20" });
+});
+
+test("toConsultationInput: trims, drops an empty email, carries the WhatsApp choice and the empty honeypot", () => {
+  assert.deepEqual(toConsultationInput({ ...valid, name: " Asha Rao " }), {
+    name: "Asha Rao",
+    phone: "+919876543210",
+    visitType: "new",
+    concern: "Skin Care",
+    location: "Bangalore - BTM Layout",
+    preferredDate: "2026-12-22",
+    whatsappUpdates: true,
+    website: "",
+  });
+  const input = toConsultationInput({ ...valid, email: " asha@example.com " }, "", false);
+  assert.equal(input.email, "asha@example.com");
+  assert.equal(input.whatsappUpdates, false);
+});
+
+test("whatsappHref: name, phone, clinic and date only, never the concern", () => {
+  const href = whatsappHref(valid, "918050080058");
+  assert.ok(href.startsWith("https://api.whatsapp.com/send?phone=918050080058&text="));
+  const text = decodeURIComponent(href.split("text=")[1]!);
+  for (const part of ["Asha Rao", "+919876543210", "Bangalore - BTM Layout", "22 Dec 2026"]) assert.ok(text.includes(part), part);
+  for (const part of ["Skin Care", "new"]) assert.ok(!text.includes(part), part);
+});
+
+test("placementFrom: accepted only when it matches the placement shape", () => {
+  assert.equal(placementFrom("?from=hero-banner"), "hero-banner");
+  assert.equal(placementFrom("from=footer&x=1"), "footer");
+  assert.equal(placementFrom(""), null);
+  assert.equal(placementFrom("?from=Hero"), null);
+  assert.equal(placementFrom("?from=" + "a".repeat(41)), null);
+  assert.equal(placementFrom("?from=skin%20care"), null);
+});
+
+test("formatBookingDate: ISO date to 22 Dec 2026", () => {
+  assert.equal(formatBookingDate("2026-12-22"), "22 Dec 2026");
+  assert.equal(formatBookingDate("2027-01-05"), "5 Jan 2027");
+});
+
+const area: PaymentArea = {
+  loading: false,
+  fees: { clinicFee: 50000, onlineFee: 40000 },
+  paymentOff: false,
+  session: null,
+  stopped: false,
+  busy: null,
+};
+// The fee was 400 when the page loaded; the order was made after the admin changed it to 350.
+const session = { appointmentId: "a", token: "t", amount: 35000 };
+
+test("feeViewFor: space held while loading, fees when payment is on, nothing when it is off", () => {
+  assert.deepEqual(feeViewFor({ ...area, loading: true, fees: null }), { kind: "loading" });
+  assert.deepEqual(feeViewFor(area), { kind: "fees", clinicFee: 50000, onlineFee: 40000 });
+  assert.equal(feeViewFor({ ...area, fees: null }), null);
+  assert.equal(feeViewFor({ ...area, paymentOff: true }), null);
+});
+
+test("feeViewFor: once an order exists it shows the order's amount, not the fee read earlier", () => {
+  assert.deepEqual(feeViewFor({ ...area, session }), { kind: "order", amount: 35000 });
+  assert.equal(feeViewFor({ ...area, session, stopped: true }), null);
+});
+
+test("primaryLabel: Pay with the fee, Book now when payment is off", () => {
+  assert.equal(primaryLabel(area), "Pay ₹400 now");
+  assert.equal(primaryLabel({ ...area, fees: null }), "Book now");
+  assert.equal(primaryLabel({ ...area, paymentOff: true }), "Book now");
+});
+
+test("primaryLabel: after pay the amount is the order's own, never the earlier fee", () => {
+  assert.equal(primaryLabel({ ...area, session }), "Try again: pay ₹350");
+  assert.equal(primaryLabel({ ...area, session, stopped: true }), "Book without paying");
+});
+
+test("primaryLabel: labelled while sending", () => {
+  assert.equal(primaryLabel({ ...area, busy: "pay" }), "Opening payment…");
+  assert.equal(primaryLabel({ ...area, session, busy: "verify" }), "Confirming payment…");
+  assert.equal(primaryLabel({ ...area, busy: "book" }), "Sending…");
+  assert.equal(primaryLabel({ ...area, session, stopped: true, busy: "release" }), "Sending…");
+});
+
+// ---- config: only a 404 means WhatsApp (final review Minor 1 and 2) ----
+
+const cfg = { bookingEnabled: true, paymentEnabled: true, clinicFee: 50000, onlineFee: 40000 };
+
+test("configMode: an answer with booking on is ready; booking off is WhatsApp", () => {
+  assert.equal(configMode({ kind: "ok", config: cfg }), "ready");
+  assert.equal(configMode({ kind: "ok", config: { ...cfg, bookingEnabled: false } }), "whatsapp");
+});
+test("configMode: only a 404 (bookings switched off) gives WhatsApp mode", () => {
+  assert.equal(configMode({ kind: "failed", status: 404 }), "whatsapp");
+});
+test("configMode: a timeout, no answer, 429 or 5xx is booking on, payment off", () => {
+  assert.equal(configMode({ kind: "timeout" }), "book_only");
+  assert.equal(configMode({ kind: "failed" }), "book_only");
+  assert.equal(configMode({ kind: "failed", status: 429 }), "book_only");
+  assert.equal(configMode({ kind: "failed", status: 500 }), "book_only");
+  assert.equal(configMode({ kind: "failed", status: 502 }), "book_only");
+  assert.equal(configMode({ kind: "failed", status: 503 }), "book_only");
+});
+
+test("loadConfig: the answer, the failure's status, or a timeout", async () => {
+  assert.equal(CONFIG_TIMEOUT_MS, 8000);
+  assert.deepEqual(await loadConfig(() => Promise.resolve(cfg), 50), { kind: "ok", config: cfg });
+  const err = Object.assign(new Error("not_found"), { status: 404 });
+  assert.deepEqual(await loadConfig(() => Promise.reject(err), 50), { kind: "failed", status: 404 });
+  assert.deepEqual(await loadConfig(() => Promise.reject(new TypeError("fetch failed")), 50), { kind: "failed" });
+  assert.deepEqual(await loadConfig(() => new Promise(() => {}), 20), { kind: "timeout" });
+});
+
+// ---- What a refused pay or verify means for the page (final review F4) ----
+
+test("payFailure: rate limited, whatever else", () => {
+  assert.deepEqual(payFailure({ status: 429 }, false), { kind: "rate_limited" });
+  assert.deepEqual(payFailure({ status: 429 }, true), { kind: "rate_limited" });
+});
+test("payFailure: a 400 naming form fields shows them; unknown fields do not", () => {
+  assert.deepEqual(payFailure({ status: 400, body: { error: "invalid", fields: ["phone", "bogus"] } }, false), {
+    kind: "fields",
+    fields: ["phone"],
+  });
+  assert.deepEqual(payFailure({ status: 400, body: { error: "invalid", fields: ["token"] } }, true), { kind: "stopped" });
+  assert.deepEqual(payFailure({ status: 400, body: { error: "invalid" } }, false), { kind: "payment_off" });
+});
+test("payFailure: no answer: try again with a saved booking, WhatsApp without one", () => {
+  assert.deepEqual(payFailure({}, true), { kind: "offline_retry" });
+  assert.deepEqual(payFailure({}, false), { kind: "offline_whatsapp" });
+});
+test("payFailure: a refunded booking asks to book again", () => {
+  assert.deepEqual(payFailure({ status: 409, body: { error: "refunded" } }, true), { kind: "refunded" });
+});
+test("payFailure: with a saved booking, any other refusal (502 lookup failed, 404, mismatch) offers only Book without paying", () => {
+  assert.deepEqual(payFailure({ status: 502, body: { error: "payment_unavailable" } }, true), { kind: "stopped" });
+  assert.deepEqual(payFailure({ status: 404, body: { error: "not_found" } }, true), { kind: "stopped" });
+  assert.deepEqual(payFailure({ status: 409, body: { error: "mismatch" } }, true), { kind: "stopped" });
+});
+test("payFailure: without a saved booking (nothing saved), any other refusal turns payment off and offers Book now", () => {
+  assert.deepEqual(payFailure({ status: 502, body: { error: "payment_unavailable" } }, false), { kind: "payment_off" });
+  assert.deepEqual(payFailure({ status: 404 }, false), { kind: "payment_off" });
+  assert.deepEqual(payFailure({ status: 409, body: { error: "fees_not_set" } }, false), { kind: "payment_off" });
+});
+
+test("verifyFailure: a refused signature, unknown order or amount mismatch is for staff to check", () => {
+  assert.equal(verifyFailure({ status: 400, body: { error: "invalid_signature" } }), "check");
+  assert.equal(verifyFailure({ status: 404 }), "check");
+  assert.equal(verifyFailure({ status: 409, body: { error: "mismatch" } }), "check");
+});
+test("verifyFailure: offline, rate limited, gateway down or not yet captured is received, confirming", () => {
+  assert.equal(verifyFailure({}), "confirming");
+  assert.equal(verifyFailure({ status: 429 }), "confirming");
+  assert.equal(verifyFailure({ status: 502 }), "confirming");
+  assert.equal(verifyFailure({ status: 409, body: { error: "not_captured" } }), "confirming");
+});
+
+// ---- Done screen: the email line (final review Minor 8) ----
+
+test("emailCopyShown: only with an email and a booking the server confirmed", () => {
+  assert.equal(emailCopyShown({ email: "a@b.in", confirmed: true }), true);
+  assert.equal(emailCopyShown({ email: "  ", confirmed: true }), false);
+  assert.equal(emailCopyShown({ email: "", confirmed: true }), false);
+  assert.equal(emailCopyShown({ email: "a@b.in", confirmed: false }), false);
+});
+
+// ---- Every enquiry-form trigger goes to the page ----
+
+const SRC = join(__dirname, "..");
+
+/** Every .ts / .tsx file under apps/storefront/src except tests, as [path from src, text]. */
+function sourceFiles(dir = SRC): [string, string][] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((e): [string, string][] => {
+    const path = join(dir, e.name);
+    if (e.isDirectory()) return sourceFiles(path);
+    return /(?<!\.test)\.tsx?$/.test(e.name) ? [[relative(SRC, path), readFileSync(path, "utf8")]] : [];
+  });
+}
+
+test("bookingHref is the Book your consultation page", () => {
+  assert.equal(bookingHref, "/book-consultation");
+});
+
+test("nothing opens the old enquiry form: no BookForm import, no useBooking().open", () => {
+  const offenders = sourceFiles()
+    .filter(([, text]) => /from\s+["'][^"']*\/book-form["']/.test(text) || /useBooking\(\)\.open|\{[^}]*\bopen\b[^}]*\}\s*=\s*useBooking\(\)/.test(text))
+    .map(([path]) => path);
+  assert.deepEqual(offenders, []);
+});

@@ -1,7 +1,6 @@
 "use client";
 
 import { useChat } from "@/components/chat/chat-provider";
-import { useBooking } from "@/components/layout/booking-popup";
 import { ctaHref } from "@/content/site";
 import { cn } from "@/lib/cn";
 
@@ -16,14 +15,11 @@ export function WhatsAppIcon({ className }: { className?: string }) {
 
 /**
  * Floating WhatsApp button, desktop only: opens Keva's WhatsApp chat in a new tab, stacked above the chat button.
- * Phones and tablets have it in the header instead, left of the menu button (components/layout/header.tsx). It steps aside while the chat or the booking
- * sheet is open (both rise from that corner), and on cart and checkout through data-floating-action.
- * `data-chat` keeps the booking popup from catching the click (it opens for every other link to this URL).
+ * Phones and tablets have it in the header instead, left of the menu button (components/layout/header.tsx). It steps aside while the chat is open (it
+ * rises from that corner), and on cart and checkout through data-floating-action.
  */
 export function WhatsAppFab() {
-  const chatOpen = useChat().isOpen;
-  const bookingOpen = useBooking().isOpen;
-  const hidden = chatOpen || bookingOpen;
+  const hidden = useChat().isOpen;
   return (
     <a
       href={ctaHref}

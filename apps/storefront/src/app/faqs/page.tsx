@@ -10,7 +10,7 @@ import { Testimonials } from "@/components/sections/home/testimonials";
 import { SectionTitle } from "@/components/ui/section-title";
 import { faqAbout, faqExplore } from "@/content/faqPage";
 import { faqs } from "@/content/home";
-import { ctaHref, site, tel } from "@/content/site";
+import { bookingHref, site, tel } from "@/content/site";
 import { serializeJsonLd } from "@/lib/blog-seo";
 
 const description = "Answers to common questions about Keva Ayurveda: treatments, doctors, Panchakarma, medicines and consultations.";
@@ -71,7 +71,7 @@ export default function FaqsPage() {
               >
                 <Phone aria-hidden className="size-4" /> Call {site.phone.consult}
               </a>
-              <CtaLink href={ctaHref} external className="mt-3 w-full">Book appointment</CtaLink>
+              <CtaLink href={`${bookingHref}?from=faqs`} className="mt-3 w-full">Book appointment</CtaLink>
             </aside>
           </div>
         </Container>

@@ -9,7 +9,7 @@ import { DoctorProfileSections } from "@/components/doctors/doctor-profile";
 import { JsonLd } from "@/components/store/catalog/product-notes";
 import { getDoctorProfile } from "@/content/doctor-profiles";
 import { doctors } from "@/content/home";
-import { ctaHref, site, tel } from "@/content/site";
+import { bookingHref, site, tel } from "@/content/site";
 import { serializeJsonLd } from "@/lib/blog-seo";
 import { doctorDescription, doctorJsonLd, doctorTitle } from "@/lib/doctor-seo";
 
@@ -104,7 +104,7 @@ export default async function DoctorPage({ params }: PageProps<"/doctors/[slug]"
             )}
 
             <div className="mt-8 flex flex-wrap gap-3">
-              <CtaLink href={ctaHref} external>Make an appointment</CtaLink>
+              <CtaLink href={`${bookingHref}?from=doctor`}>Make an appointment</CtaLink>
               {profile && (
                 <CtaLink href={tel(site.phone.consult)} variant="outline" arrow={false}>Call {site.phone.consult}</CtaLink>
               )}

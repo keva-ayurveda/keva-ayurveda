@@ -6,7 +6,6 @@ import { usePathname } from "next/navigation";
 import { CalendarCheck, CircleUserRound, House, Phone, ShoppingCart, UserRound } from "lucide-react";
 import { useAuth, useCart } from "@store/storefront-kit/react";
 import { useChat } from "@/components/chat/chat-provider";
-import { useBooking } from "@/components/layout/booking-popup";
 import { chatbot } from "@/content/chatbot";
 import { ctaHref, site, tel } from "@/content/site";
 import { LOGIN_PATH } from "@/lib/auth";
@@ -17,8 +16,8 @@ import { STORE_ENABLED } from "@/lib/store";
  * Bottom tab bar on phones and tablets: Home, Call, Book (the booking assistant), Cart and Account. It replaces
  * the floating call / chat buttons and the header's cart and profile icons below desktop width. Carries
  * data-floating-action, so pages with their own bottom bar (cart, checkout, sign-in) hide it like before.
- * Without the shop, only Home, Call and Book show. While the booking assistant or the booking form is open, the bar
- * slides down out of view so that sheet can rise from the bottom edge of the screen.
+ * Without the shop, only Home, Call and Book show. While the booking assistant is open, the bar slides down out
+ * of view so its sheet can rise from the bottom edge of the screen.
  */
 
 const TAB =
@@ -41,9 +40,7 @@ function TabIcon({ on, children }: { on?: boolean; children: React.ReactNode }) 
 }
 
 export function MobileTabBar() {
-  const chatOpen = useChat().isOpen;
-  const bookingOpen = useBooking().isOpen;
-  const sheetOpen = chatOpen || bookingOpen;
+  const sheetOpen = useChat().isOpen;
   return (
     <>
       {/* keeps the end of the page (footer) clear of the fixed bar; hidden with it where the bar is hidden */}

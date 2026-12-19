@@ -9,7 +9,7 @@ import { NavIcon } from "@/components/ui/nav-icon";
 import { CtaLink } from "@/components/ui/cta-link";
 import { Container } from "@/components/ui/container";
 import { cn } from "@/lib/cn";
-import { BLOG_LABEL, ctaHref, navFor, site, tel } from "@/content/site";
+import { BLOG_LABEL, bookingHref, ctaHref, navFor, site, tel } from "@/content/site";
 import type { NavGroup, NavLink, NavSection } from "@/types";
 import { STORE_ENABLED } from "@/lib/store";
 import { CartButton } from "@/components/store/cart/cart-button";
@@ -443,8 +443,7 @@ function HeaderView({ yogaEnabled, path }: { yogaEnabled: boolean; path: string 
           {/* below desktop width these live in the bottom tab bar (components/layout/mobile-tab-bar.tsx) */}
           {STORE_ENABLED && <AccountButton className="max-lg:hidden" />}
           {STORE_ENABLED && <CartButton className="max-lg:hidden" />}
-          {/* Phones and tablets: WhatsApp sits here, left of the menu button; desktop has the floating button instead.
-              data-chat keeps the booking popup from catching the click (it opens for every other link to this URL). */}
+          {/* Phones and tablets: WhatsApp sits here, left of the menu button; desktop has the floating button instead. */}
           <a
             href={ctaHref}
             target="_blank"
@@ -485,7 +484,7 @@ function HeaderView({ yogaEnabled, path }: { yogaEnabled: boolean; path: string 
             <MobileItem key={item.label} item={item} onNavigate={() => setOpen(false)} />
           ))}
         </ul>
-        <CtaLink href={ctaHref} external className="mt-8 w-full">Get an appointment</CtaLink>
+        <CtaLink href={`${bookingHref}?from=menu`} className="mt-8 w-full">Get an appointment</CtaLink>
       </div>
       {STORE_ENABLED && <CartDrawer />}
     </PathContext.Provider>

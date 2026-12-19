@@ -1,0 +1,316 @@
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
+import { and, desc, eq, or, sql } from 'drizzle-orm';
+import { db, schema } from '@store/db';
+import { getAuthUser } from '../lib/auth';
+import { isFeatureEnabled } from '../lib/feature-flags';
+import { fetchPayment, razorpay, razorpayConfigured, razorpayKeyId, verifyPaymentSignature } from '../lib/razorpay';
+import { safeError } from '../lib/whatsapp-bot/inbound';
+import { newToken, parseConsultation, phoneTail, toMyConsultation, type ConsultationInput } from '../lib/consultation';
+import { notifyConsultation } from '../lib/consultation-notify';
+import { fetchOrderPayments, type OrderPayment } from '../lib/consultation-razorpay';
+import {
+  bookingPaymentState,
+  bookingValues,
+  confirmConsultationPayment,
+  decidePay,
+  insertBookingWithOrder,
+  insertOrder,
+  latestPayment,
+  loadConsultationFees,
+  releaseBooking,
+  tokenOpens,
+} from '../lib/consultation-payments';
+
+/**
+ * Book your consultation: public routes (client module, see CONSULTATION.md).
+ *
+ *   GET  /v1/consultation/config       -> { bookingEnabled: true, paymentEnabled, clinicFee, onlineFee }
+ *   POST /v1/consultation/book         booking form -> { ok: true }
+ *   POST /v1/consultation/pay          booking form [+ appointmentId, token] ->
+ *                                        { status: 'pay', appointmentId, token, orderId, amount, currency, keyId }
+ *                                        | { status: 'paid' }   (409 `refunded` for a refunded booking)
+ *   POST /v1/consultation/pay/verify   { razorpay_order_id, razorpay_payment_id, razorpay_signature } -> { ok: true }
+ *   POST /v1/consultation/pay/release  { appointmentId, token } -> { ok: true }
+ *
+ * Every route needs the `appointments` flag (404 `not_found` when off) and a database (503). `pay` and the fees in
+ * `config` also need `consultation_payments`; `verify` does not, so money already taken always confirms. The amount
+ * is the online fee from the `consultation` settings row, read here; no request field carries an amount. Answers
+ * never echo stored booking data. Logs carry ids and error codes only: no phone, no health data.
+ */
+
+// Per IP. book and pay: 5/min, as POST /v1/appointments (a person books once; the brake on junk). config is a
+// page-load read behind carrier NAT: 60/min. verify and release follow a pay: 20/min.
+const perMinute = (max: number) => ({ config: { rateLimit: { max, timeWindow: '1 minute' } } });
+const BOOK_LIMIT = perMinute(5);
+const CONFIG_LIMIT = perMinute(60);
+const FOLLOW_UP_LIMIT = perMinute(20);
+
+const retryFields = z
+  .object({
+    appointmentId: z.string().uuid().optional(),
+    token: z.string().min(1).max(128).optional(),
+  })
+  .refine((v) => !v.appointmentId === !v.token, 'appointmentId and token go together');
+
+const verifyBody = z
+  .object({
+    razorpay_order_id: z.string().min(1).max(64),
+    razorpay_payment_id: z.string().min(1).max(64),
+    razorpay_signature: z.string().min(1).max(256),
+  })
+  .strict();
+
+const releaseBody = z.object({ appointmentId: z.string().uuid(), token: z.string().min(1).max(128) }).strict();
+
+const notFound = (reply: FastifyReply) => reply.code(404).send({ error: 'not_found' });
+
+/** The retry fields split off the booking form, which is parsed strictly on its own. */
+function splitRetry(body: unknown): { form: unknown; retry: unknown } {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return { form: body, retry: {} };
+  const { appointmentId, token, ...form } = body as Record<string, unknown>;
+  return { form, retry: { appointmentId, token } };
+}
+
+/** The booking with the signed-in customer's id, when the request carries a valid sign-in. A guest is unchanged. */
+async function withCustomer(req: FastifyRequest, data: ConsultationInput): Promise<ConsultationInput> {
+  try {
+    const user = await getAuthUser(req);
+    return user ? { ...data, userId: user.id } : data;
+  } catch {
+    return data; // a sign-in that cannot be checked never stops a booking
+  }
+}
+
+export async function consultationRoutes(app: FastifyInstance) {
+  app.get('/v1/consultation/config', CONFIG_LIMIT, async (_req, reply) => {
+    if (!db) return reply.code(503).send({ error: 'database not configured' });
+    if (!(await isFeatureEnabled('appointments'))) return notFound(reply);
+    const fees =
+      razorpayConfigured && (await isFeatureEnabled('consultation_payments')) ? await loadConsultationFees() : null;
+    reply.header('cache-control', 'public, max-age=30, s-maxage=60');
+    return {
+      bookingEnabled: true,
+      paymentEnabled: fees !== null,
+      clinicFee: fees?.clinicFee ?? null,
+      onlineFee: fees?.onlineFee ?? null,
+    };
+  });
+
+  // The signed-in customer's appointments, newest first, for their account page: the ones they booked signed in,
+  // and the ones whose phone or email is the account's own. Only Supabase-verified identities are matched (the
+  // rule the shop's order history uses); which of them show full details is decided by `toMyConsultation`.
+  app.get('/v1/consultation/mine', FOLLOW_UP_LIMIT, async (req, reply) => {
+    if (!db) return reply.code(503).send({ error: 'database not configured' });
+    const user = await getAuthUser(req);
+    if (!user) return reply.code(401).send({ error: 'unauthorized' });
+    const a = schema.appointments;
+    const matchers = [sql`${a.answers} -> '_consultation' ->> 'userId' = ${user.id}`];
+    const tail = phoneTail(user.phone);
+    if (tail) {
+      matchers.push(sql`right(regexp_replace(coalesce(${a.phone}, ''), '\\D', '', 'g'), 10) = ${tail}`);
+      matchers.push(sql`right(regexp_replace(coalesce(${a.waUserId}, ''), '\\D', '', 'g'), 10) = ${tail}`);
+    }
+    if (user.email) matchers.push(sql`lower(${a.email}) = ${user.email.toLowerCase()}`);
+    const rows = await db
+      .select({
+        id: a.id,
+        source: a.source,
+        phone: a.phone,
+        waUserId: a.waUserId,
+        location: a.location,
+        preferredDate: a.preferredDate,
+        topic: a.topic,
+        status: a.status,
+        answers: a.answers,
+        confirmedFor: a.confirmedFor,
+        createdAt: a.createdAt,
+      })
+      .from(a)
+      .where(and(eq(a.kind, 'appointment'), or(...matchers)))
+      .orderBy(desc(a.createdAt))
+      .limit(50);
+    return rows.map((row) => toMyConsultation(row, { userId: user.id, phone: user.phone }));
+  });
+
+  app.post('/v1/consultation/book', BOOK_LIMIT, async (req, reply) => {
+    if (!db) return reply.code(503).send({ error: 'database not configured' });
+    if (!(await isFeatureEnabled('appointments'))) return notFound(reply);
+    const parsed = parseConsultation(req.body);
+    if (parsed.kind === 'honeypot') return { ok: true };
+    if (parsed.kind === 'invalid') return reply.code(400).send({ error: 'invalid', fields: parsed.fields });
+    const [row] = await db
+      .insert(schema.appointments)
+      .values(bookingValues(await withCustomer(req, parsed.data), 'unpaid'))
+      .returning({ id: schema.appointments.id });
+    if (row) void notifyConsultation(row.id, 'booking_received', req.log);
+    return { ok: true };
+  });
+
+  app.post('/v1/consultation/pay', BOOK_LIMIT, async (req, reply) => {
+    if (!db) return reply.code(503).send({ error: 'database not configured' });
+    if (!(await isFeatureEnabled('appointments'))) return notFound(reply);
+    if (!(await isFeatureEnabled('consultation_payments'))) return notFound(reply);
+    if (!razorpayConfigured) return reply.code(503).send({ error: 'payment_unavailable' });
+    const fees = await loadConsultationFees();
+    if (!fees) return reply.code(409).send({ error: 'fees_not_set' });
+    const fee = fees.onlineFee;
+
+    const { form, retry: rawRetry } = splitRetry(req.body);
+    const parsed = parseConsultation(form);
+    if (parsed.kind === 'honeypot') return { ok: true };
+    const retry = retryFields.safeParse(rawRetry);
+    if (parsed.kind === 'invalid' || !retry.success) {
+      const fields = [...(parsed.kind === 'invalid' ? parsed.fields : []), ...(retry.success ? [] : ['token'])];
+      return reply.code(400).send({ error: 'invalid', fields });
+    }
+
+    // ---- First attempt: the order first, then the booking and its payment row together. ----
+    if (!retry.data.appointmentId || !retry.data.token) {
+      const appointmentId = randomUUID();
+      const { token, hash } = newToken();
+      let providerOrderId: string;
+      try {
+        ({ providerOrderId } = await razorpay.createOrder({
+          amount: fee,
+          currency: 'INR',
+          receipt: `CONSULT-${appointmentId.slice(0, 8)}`,
+          notes: { consultationAppointmentId: appointmentId },
+        }));
+      } catch (err) {
+        // Nothing saved: the page falls back to a plain booking.
+        req.log.error({ err: safeError(err) }, 'consultation: Razorpay order not created');
+        return reply.code(502).send({ error: 'payment_unavailable' });
+      }
+      await insertBookingWithOrder(appointmentId, await withCustomer(req, parsed.data), {
+        providerOrderId,
+        amount: fee,
+        currency: 'INR',
+        tokenHash: hash,
+      });
+      return payAnswer(appointmentId, token, { providerOrderId, amount: fee, currency: 'INR' });
+    }
+
+    // ---- Retry: the token must open this booking's payment row. Never a second booking. ----
+    const { appointmentId, token } = retry.data;
+    const prior = await latestPayment(appointmentId);
+    if (!prior || !tokenOpens(prior, token)) return notFound(reply);
+    const state = await bookingPaymentState(appointmentId);
+    // Refunded in the Razorpay dashboard: this booking is closed; the page asks the patient to book again.
+    if (prior.status === 'refunded' || state === 'refunded') return reply.code(409).send({ error: 'refunded' });
+    if (prior.status === 'captured' || state === 'paid') return { status: 'paid' as const };
+
+    // Ask the gateway about a waiting order before anything else: paid but never confirmed is confirmed, not charged
+    // again. A lookup that fails makes no new order (the first one may be paid): 502, and the page offers "Book
+    // without paying".
+    let payments: OrderPayment[] | null = null;
+    if (prior.status === 'created' || prior.status === 'failed') {
+      try {
+        payments = await fetchOrderPayments(prior.providerOrderId);
+      } catch (err) {
+        req.log.error({ consultationPayment: prior.id, err: safeError(err) }, 'consultation: order lookup failed');
+        return reply.code(502).send({ error: 'payment_unavailable' });
+      }
+    }
+    const captured = payments?.find((p) => p.status === 'captured');
+    const decision = decidePay(prior, payments, fee, new Date());
+    if (decision === 'confirm_prior') {
+      const result = await confirmConsultationPayment(prior.providerOrderId, {
+        providerPaymentId: captured?.id,
+        amount: captured?.amount,
+        currency: captured?.currency,
+        log: req.log,
+      });
+      if (result === 'confirmed' || result === 'noop') return { status: 'paid' as const };
+      req.log.error({ consultationPayment: prior.id, result }, 'consultation: earlier payment not confirmed');
+      return reply.code(409).send({ error: 'mismatch' });
+    }
+    if (decision === 'reuse') return payAnswer(appointmentId, token, prior);
+
+    let providerOrderId: string;
+    try {
+      ({ providerOrderId } = await razorpay.createOrder({
+        amount: fee,
+        currency: 'INR',
+        receipt: `CONSULT-${appointmentId.slice(0, 8)}`,
+        notes: { consultationAppointmentId: appointmentId },
+      }));
+    } catch (err) {
+      // The booking already exists; the page can still release it with its token.
+      req.log.error({ err: safeError(err) }, 'consultation: Razorpay order not created');
+      return reply.code(502).send({ error: 'payment_unavailable' });
+    }
+    await insertOrder(appointmentId, { providerOrderId, amount: fee, currency: 'INR', tokenHash: prior.tokenHash });
+    return payAnswer(appointmentId, token, { providerOrderId, amount: fee, currency: 'INR' });
+  });
+
+  app.post('/v1/consultation/pay/verify', FOLLOW_UP_LIMIT, async (req, reply) => {
+    if (!db) return reply.code(503).send({ error: 'database not configured' });
+    if (!(await isFeatureEnabled('appointments'))) return notFound(reply);
+    const body = verifyBody.safeParse(req.body);
+    if (!body.success) return reply.code(400).send({ error: 'invalid' });
+    if (!razorpayConfigured) return reply.code(503).send({ error: 'payment_unavailable' });
+    const { razorpay_order_id: orderId, razorpay_payment_id: paymentId, razorpay_signature: signature } = body.data;
+
+    // The signature over order id and payment id is the proof; there is no token here.
+    if (!verifyPaymentSignature(orderId, paymentId, signature)) {
+      return reply.code(400).send({ error: 'invalid_signature' });
+    }
+
+    // The signature says nothing about capture, amount or currency: those come from the gateway.
+    let gateway;
+    try {
+      gateway = await fetchPayment(paymentId);
+    } catch (err) {
+      req.log.error({ err: safeError(err) }, 'consultation: payment lookup failed');
+      return reply.code(502).send({ error: 'payment_unavailable' });
+    }
+    if (gateway.order_id !== orderId) {
+      // Order ids only: the signed one and the one Razorpay holds for this payment. No row is looked up for a log.
+      req.log.error({ orderId, gatewayOrderId: gateway.order_id ?? null }, 'consultation: verify order id mismatch');
+      return reply.code(409).send({ error: 'mismatch' });
+    }
+    // Authorized but not yet captured: the payment.captured webhook confirms it.
+    if (gateway.status !== 'captured') return reply.code(409).send({ error: 'not_captured' });
+
+    const result = await confirmConsultationPayment(orderId, {
+      providerPaymentId: paymentId,
+      amount: gateway.amount,
+      currency: gateway.currency,
+      log: req.log,
+    });
+    // A mismatch is logged inside, with the payment row id and the two amounts only.
+    if (result === 'mismatch') return reply.code(409).send({ error: 'mismatch' });
+    if (result === 'missing') return notFound(reply);
+    return { ok: true };
+  });
+
+  app.post('/v1/consultation/pay/release', FOLLOW_UP_LIMIT, async (req, reply) => {
+    if (!db) return reply.code(503).send({ error: 'database not configured' });
+    if (!(await isFeatureEnabled('appointments'))) return notFound(reply);
+    const body = releaseBody.safeParse(req.body);
+    if (!body.success) return reply.code(400).send({ error: 'invalid' });
+    const { appointmentId, token } = body.data;
+    const row = await latestPayment(appointmentId);
+    if (!tokenOpens(row, token)) return notFound(reply);
+    await releaseBooking(appointmentId, req.log);
+    return { ok: true };
+  });
+}
+
+function payAnswer(
+  appointmentId: string,
+  token: string,
+  order: { providerOrderId: string; amount: number; currency: string },
+) {
+  return {
+    status: 'pay' as const,
+    appointmentId,
+    token,
+    orderId: order.providerOrderId,
+    amount: order.amount,
+    currency: order.currency,
+    keyId: razorpayKeyId,
+  };
+}

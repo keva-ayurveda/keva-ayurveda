@@ -54,6 +54,13 @@ export const FEATURE_FLAGS = {
       'Let signed-in customers buy a course through Razorpay; the course is delivered by the partner named in YOGA.md. Off: courses cannot be bought, whatever the course settings say.',
     defaultEnabled: false,
   },
+  // consultation (client module, see CONSULTATION.md): paying the online fee on the booking page
+  consultation_payments: {
+    label: 'Consultation payments',
+    description:
+      'Let patients pay the consultation fee online through Razorpay on the booking page. Off: bookings are still taken (with "Website bookings"), but nothing is charged and no fee is shown.',
+    defaultEnabled: false,
+  },
 } as const satisfies Record<string, { label: string; description: string; defaultEnabled: boolean }>;
 
 export type FeatureFlagKey = keyof typeof FEATURE_FLAGS;

@@ -6,7 +6,7 @@ import { CtaLink } from "@/components/ui/cta-link";
 import { Reveal } from "@/components/ui/reveal";
 import { SectionTitle } from "@/components/ui/section-title";
 import { DoctorsRow } from "@/components/doctors/doctors-row";
-import { ctaHref } from "@/content/site";
+import { bookingHref } from "@/content/site";
 import { founderDoctor as f, teamDoctors } from "@/content/home";
 
 /** "Our Panel Of Doctors": the founder gets a section of his own, then the rest of the team as cards (full panel on /doctors). */
@@ -66,7 +66,7 @@ export function Doctors() {
                 )}
 
                 <div className="mt-3.5 flex flex-nowrap gap-2 sm:mt-7 sm:gap-3">
-                  <CtaLink href={ctaHref} external className="min-h-10 whitespace-nowrap px-3.5 text-xs sm:min-h-12 sm:px-8 sm:text-base">Book appointment</CtaLink>
+                  <CtaLink href={`${bookingHref}?from=home-doctors`} className="min-h-10 whitespace-nowrap px-3.5 text-xs sm:min-h-12 sm:px-8 sm:text-base">Book appointment</CtaLink>
                   <CtaLink href={`/doctors/${f.slug}`} variant="outline" className="min-h-10 whitespace-nowrap px-3.5 text-xs sm:min-h-12 sm:px-8 sm:text-base">View profile</CtaLink>
                 </div>
               </div>

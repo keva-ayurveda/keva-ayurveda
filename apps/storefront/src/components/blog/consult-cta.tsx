@@ -1,7 +1,7 @@
 import { Phone } from "lucide-react";
 import { Container } from "@/components/ui/container";
 import { CtaLink } from "@/components/ui/cta-link";
-import { ctaHref, site, tel } from "@/content/site";
+import { bookingHref, site, tel } from "@/content/site";
 
 /** The site's closing consultation band (same wording and buttons as the disease pages), for the end of a post. */
 export function ConsultCta() {
@@ -17,7 +17,7 @@ export function ConsultCta() {
           treatment for you.
         </p>
         <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-          <CtaLink href={ctaHref} external>
+          <CtaLink href={`${bookingHref}?from=blog`}>
             Book your consultation
           </CtaLink>
           <CtaLink href={tel(site.phone.consult)} variant="outline" arrow={false}>

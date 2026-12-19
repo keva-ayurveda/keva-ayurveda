@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { PageFallback } from "@/components/ui/page-fallback";
 import { notFound } from "next/navigation";
 import { DiseaseLanding } from "@/components/diseases/disease-landing";
 import { diseasePath } from "@/content/disease-links";
@@ -32,7 +33,7 @@ async function DiseaseContent({ params }: { params: Promise<{ slug: string }> })
 
 export default function DiseasePageRoute({ params }: PageProps<"/diseases/[slug]">) {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<PageFallback />}>
       <DiseaseContent params={params} />
     </Suspense>
   );

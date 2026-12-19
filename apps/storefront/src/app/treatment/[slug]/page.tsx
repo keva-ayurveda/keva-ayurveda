@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { PageFallback } from "@/components/ui/page-fallback";
 import { notFound } from "next/navigation";
 import { JsonLd } from "@/components/store/catalog/product-notes";
 import { TreatmentPageView } from "@/components/treatments/treatment-page";
@@ -35,7 +36,7 @@ async function TreatmentContent({ params }: { params: Promise<{ slug: string }> 
 
 export default function TreatmentPage({ params }: PageProps<"/treatment/[slug]">) {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<PageFallback />}>
       <TreatmentContent params={params} />
     </Suspense>
   );

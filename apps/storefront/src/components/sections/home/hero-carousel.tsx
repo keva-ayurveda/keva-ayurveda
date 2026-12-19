@@ -1,10 +1,11 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { ctaHref } from "@/content/site";
+import { bookingHref } from "@/content/site";
 import { heroSlides } from "@/content/home";
 
 const INTERVAL = 6000;
@@ -84,7 +85,6 @@ export function HeroCarousel() {
       <div aria-hidden className="aspect-[12/5] lg:mb-6 lg:mt-16 lg:aspect-[12/4.5]" />
       {heroSlides.map((s, idx) => {
         const active = idx === i;
-        const external = s.href === "appointment";
         const photo = withPhoto.includes(idx);
         return (
           <div
@@ -131,27 +131,14 @@ export function HeroCarousel() {
                 <p className="max-w-[46%] text-balance font-display text-[0.8rem] font-semibold leading-[1.15] tracking-tight text-forest-950 sm:max-w-[46%] sm:text-2xl md:text-3xl lg:max-w-[24rem] lg:text-[2.3rem] xl:text-[2.7rem]">{s.title}</p>
               )}
               <div className="load-rise load-d2 mt-2 sm:mt-5">
-                {external ? (
-                  <a
-                    href={ctaHref}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    tabIndex={active ? 0 : -1}
-                    className="group inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-full bg-sage px-2.5 text-[7.5px] tracking-[0.06em] sm:min-h-12 sm:gap-2 sm:px-7 sm:text-sm font-semibold uppercase sm:tracking-[0.12em] text-forest-950 shadow-[0_14px_34px_-10px_rgb(147_218_151/0.75)] transition-[translate,background-color,box-shadow] duration-300 hover:-translate-y-0.5 hover:bg-mint"
-                  >
-                    {s.cta}
-                    <ArrowUpRight aria-hidden className="size-2.5 transition-transform sm:size-4 duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-                  </a>
-                ) : (
-                  <a
-                    href={s.href}
-                    tabIndex={active ? 0 : -1}
-                    className="group inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-full bg-sage px-2.5 text-[7.5px] tracking-[0.06em] sm:min-h-12 sm:gap-2 sm:px-7 sm:text-sm font-semibold uppercase sm:tracking-[0.12em] text-forest-950 shadow-[0_14px_34px_-10px_rgb(147_218_151/0.75)] transition-[translate,background-color,box-shadow] duration-300 hover:-translate-y-0.5 hover:bg-mint"
-                  >
-                    {s.cta}
-                    <ArrowUpRight aria-hidden className="size-2.5 transition-transform sm:size-4 duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-                  </a>
-                )}
+                <Link
+                  href={s.href === "appointment" ? `${bookingHref}?from=hero` : s.href}
+                  tabIndex={active ? 0 : -1}
+                  className="group inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-full bg-sage px-2.5 text-[7.5px] tracking-[0.06em] sm:min-h-12 sm:gap-2 sm:px-7 sm:text-sm font-semibold uppercase sm:tracking-[0.12em] text-forest-950 shadow-[0_14px_34px_-10px_rgb(147_218_151/0.75)] transition-[translate,background-color,box-shadow] duration-300 hover:-translate-y-0.5 hover:bg-mint"
+                >
+                  {s.cta}
+                  <ArrowUpRight aria-hidden className="size-2.5 transition-transform sm:size-4 duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                </Link>
               </div>
             </div>
           </div>

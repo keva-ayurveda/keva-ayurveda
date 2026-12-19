@@ -2,10 +2,8 @@ import { Award, Check, GraduationCap, MapPin, Quote } from "lucide-react";
 import { FaqList } from "@/components/faq/faq-list";
 import { pickIcons, TreatmentIcon } from "@/components/treatments/treatment-parts";
 import { Container } from "@/components/ui/container";
-import { CtaLink } from "@/components/ui/cta-link";
 import { SectionTitle } from "@/components/ui/section-title";
 import type { DoctorProfile } from "@/content/doctor-profiles";
-import { ctaHref, site, tel } from "@/content/site";
 import { cn } from "@/lib/cn";
 import { itemOf } from "@/lib/disease-layout";
 import type { Doctor } from "@/types";
@@ -251,24 +249,6 @@ function Visit({ visit: v }: { visit: DoctorProfile["visit"] }) {
   );
 }
 
-/** The closing booking card: the dark band used on the disease pages, with this doctor's own closing line. */
-function Booking({ cta }: { cta: DoctorProfile["cta"] }) {
-  return (
-    <div className="grid items-center gap-6 rounded-3xl bg-forest-900 px-6 py-8 sm:px-10 sm:py-10 lg:grid-cols-[1fr_auto] lg:gap-16">
-      <div>
-        <h2 className="font-display text-2xl font-semibold leading-tight text-ivory sm:text-3xl">{cta.title}</h2>
-        {cta.text && <p className="mt-3 text-[15px] leading-[1.85] text-ivory/85 sm:text-lg">{cta.text}</p>}
-      </div>
-      <div className="flex flex-wrap gap-3">
-        <CtaLink href={ctaHref} external>Book now</CtaLink>
-        <CtaLink href={tel(site.phone.consult)} variant="outline" arrow={false} className="border-ivory/40 text-ivory hover:border-sage">
-          Call {site.phone.consult}
-        </CtaLink>
-      </div>
-    </div>
-  );
-}
-
 export function DoctorProfileSections({ doctor: d, profile: p }: { doctor: Doctor; profile: DoctorProfile }) {
   const sections: { key: string; node: React.ReactNode }[] = [
     { key: "credentials", node: <Credentials profile={p} /> },
@@ -287,7 +267,6 @@ export function DoctorProfileSections({ doctor: d, profile: p }: { doctor: Docto
         </>
       ),
     },
-    { key: "booking", node: <Booking cta={p.cta} /> },
   ];
   return (
     <>

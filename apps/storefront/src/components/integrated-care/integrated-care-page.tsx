@@ -3,7 +3,6 @@ import Link from "next/link";
 import { Check, Phone, ShieldCheck } from "lucide-react";
 import { ExploreLists, WhyTiles } from "@/components/sections/home/about";
 import { Accreditations } from "@/components/sections/home/accreditations";
-import { BookForm } from "@/components/sections/home/book-form";
 import { TrustStats } from "@/components/sections/home/hero";
 import { PlatformRatings } from "@/components/sections/home/reviews";
 import { VideoTestimonials } from "@/components/sections/home/video-testimonials";
@@ -23,7 +22,7 @@ import {
   integratedSeals,
   integratedWhy,
 } from "@/content/integrated-care";
-import { ctaHref, site, tel } from "@/content/site";
+import { bookingHref, site, tel } from "@/content/site";
 
 /**
  * Holistic Care (the original "Integrated Care" page). Its content is a mix of the home and About pages, so it is built from their sections:
@@ -38,14 +37,14 @@ export function IntegratedCarePage() {
 
   return (
     <>
-      {/* banner: photo with the title on the left and the booking form on the right (desktop); the form sits below on phones */}
+      {/* banner: photo with the title on the left and the booking and call buttons under it */}
       <section className="relative isolate overflow-hidden bg-ivory lg:bg-forest-950">
         <div aria-hidden className="absolute inset-0 -z-20 overflow-hidden">
           <Image src={p.image} alt="" fill priority sizes="100vw" className="object-cover object-[60%_28%]" />
         </div>
         <span aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-b from-ivory/20 via-ivory/90 to-ivory lg:hidden" />
         <span aria-hidden className="absolute inset-0 -z-10 hidden bg-gradient-to-r from-forest-950/95 via-forest-950/75 via-50% to-forest-950/30 lg:block" />
-        <Container className="grid gap-6 pb-20 pt-16 sm:pt-20 lg:min-h-[24rem] lg:grid-cols-[1fr_24rem] lg:items-center lg:gap-12 lg:pb-24 lg:pt-20">
+        <Container className="grid gap-6 pb-20 pt-16 sm:pt-20 lg:min-h-[24rem] lg:items-center lg:gap-12 lg:pb-24 lg:pt-20">
           <div className="flex max-w-xl flex-col gap-5">
             <nav aria-label="Breadcrumb" className="text-xs font-medium uppercase tracking-[0.16em] text-forest-900/70 lg:text-white/75">
               <Link href="/" className="hover:text-gold-700">Home</Link> <span aria-hidden>/</span>{" "}
@@ -55,14 +54,11 @@ export function IntegratedCarePage() {
             <h1 className="text-balance font-display text-[2.4rem] font-semibold leading-[1.05] text-forest-950 sm:text-6xl lg:text-white">{p.title}</h1>
             <p className="text-base leading-relaxed text-ink-soft sm:text-lg lg:text-white/90">{p.intro}</p>
             <div className="flex flex-wrap gap-3 pt-1">
-              <CtaLink href={ctaHref} external>Book an appointment</CtaLink>
+              <CtaLink href={`${bookingHref}?from=integrated-care`}>Book an appointment</CtaLink>
               <CtaLink href={tel(site.phone.consult)} variant="outline" arrow={false} className="lg:border-white/40 lg:text-white lg:hover:bg-white lg:hover:text-forest-950">
                 <Phone aria-hidden className="size-4" /> Call {site.phone.consult}
               </CtaLink>
             </div>
-          </div>
-          <div className="hidden lg:block">
-            <BookForm variant="glass" formName="integrated-care-banner" />
           </div>
         </Container>
       </section>
@@ -71,13 +67,6 @@ export function IntegratedCarePage() {
       <section aria-label="Keva Ayurveda in numbers" className="relative z-10 -mt-10 lg:-mt-12">
         <Container>
           <TrustStats />
-        </Container>
-      </section>
-
-      {/* phones and tablets: the form below the banner */}
-      <section className="pt-8 lg:hidden">
-        <Container className="max-w-xl">
-          <BookForm variant="solid" formName="integrated-care-page" />
         </Container>
       </section>
 

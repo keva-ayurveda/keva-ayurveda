@@ -4,7 +4,7 @@ import { Briefcase, GraduationCap, Users } from "lucide-react";
 import { CtaLink } from "@/components/ui/cta-link";
 import { cn } from "@/lib/cn";
 import { trustStats } from "@/content/home";
-import { ctaHref } from "@/content/site";
+import { bookingHref } from "@/content/site";
 import type { Doctor } from "@/types";
 
 const MAX_CHIPS = 3;
@@ -81,7 +81,7 @@ export function DoctorRow({ doctor: d, flip = false }: { doctor: Doctor; flip?: 
           >
             View Profile<span className="sr-only"> of {d.name}</span>
           </Link>
-          <CtaLink href={ctaHref} external className="min-h-0 whitespace-nowrap px-4 py-2.5 text-sm sm:px-6">Make an appointment</CtaLink>
+          <CtaLink href={`${bookingHref}?from=doctors`} className="min-h-0 whitespace-nowrap px-4 py-2.5 text-sm sm:px-6">Make an appointment</CtaLink>
         </div>
       </div>
     </article>

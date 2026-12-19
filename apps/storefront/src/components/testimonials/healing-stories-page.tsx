@@ -4,7 +4,7 @@ import { ArrowRight, Quote } from "lucide-react";
 import { Container } from "@/components/ui/container";
 import { CtaLink } from "@/components/ui/cta-link";
 import { cn } from "@/lib/cn";
-import { ctaHref } from "@/content/site";
+import { bookingHref } from "@/content/site";
 import { healingStories, healingStoriesNote, type HealingStory, type HealingStoryGroup } from "@/content/testimonials";
 
 /** Where the page for all stories and each speciality's page live. */
@@ -152,7 +152,7 @@ export function HealingStoriesPage({ group }: { group?: HealingStoryGroup }) {
         <Container className="flex flex-col items-center text-center">
           <h2 className="font-display text-2xl font-semibold text-forest-900 sm:text-3xl">Start your own healing story</h2>
           <p className="mt-3 max-w-xl text-base leading-relaxed text-ink-soft">Talk to a Keva Ayurveda doctor about your condition.</p>
-          <CtaLink href={ctaHref} external className="mt-6">
+          <CtaLink href={`${bookingHref}?from=testimonials`} className="mt-6">
             Book an appointment
           </CtaLink>
         </Container>

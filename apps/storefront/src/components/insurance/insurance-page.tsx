@@ -18,7 +18,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Associations } from "@/components/sections/home/associations";
-import { BookForm } from "@/components/sections/home/book-form";
+import { BookConsultationCard } from "@/components/consultation/book-consultation-card";
 import { Container } from "@/components/ui/container";
 import { CtaLink } from "@/components/ui/cta-link";
 import { insurance, type Logo } from "@/content/insurance";
@@ -257,7 +257,7 @@ export function InsurancePage() {
         </Container>
       </section>
 
-      {/* enquiry: who to ask, then the form */}
+      {/* enquiry: who to ask, then the booking card */}
       <section id="enquire" aria-labelledby="enquire-title" className="bg-sage/25 py-12 sm:py-16">
         <Container className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-16">
           <div className="max-w-2xl">
@@ -289,10 +289,10 @@ export function InsurancePage() {
           </div>
 
           <div>
-            <p aria-hidden className="mb-3 font-display text-2xl font-semibold text-forest-900">
-              {enquiry.formHeading}
+            <p className="mb-3 font-display text-2xl font-semibold text-forest-900">
+              {enquiry.bookHeading}
             </p>
-            <BookForm variant="solid" hideTitle formName="insurance" />
+            <BookConsultationCard variant="solid" from="insurance" />
           </div>
         </Container>
       </section>
