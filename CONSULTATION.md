@@ -42,6 +42,9 @@ Flags are flipped only by the developer, in the database (`docs/feature-flags.md
 | `apps/api/src/routes/webhooks.ts` | refund branch: `if (event === 'refund.processed') await markConsultationRefunded(<refund entity payment_id>).catch(...)` |
 | `apps/api/src/jobs/reconcile-payments.ts` | the import of `consultationPaymentsForReconcile`, and `paymentRows.push(...(await consultationPaymentsForReconcile(start, end, gatewayOrderIds)));` after yoga's |
 | `apps/admin/src/pages/Reconciliation.tsx` | a row whose order label starts `CONSULT-` shows the label and no order link (wraps yoga's block in a fragment; yoga's lines unchanged) |
+| `apps/api/src/routes/admin.ts` | `import { consultationAdminRoutes } from './admin-consultation';` and `await app.register(consultationAdminRoutes);` |
+| `apps/admin/src/pages/Appointments.tsx` | the `ConsultationBadge` import, and `<ConsultationBadge answers={...} />` in the list row's status cell and in the detail panel title |
+| `apps/admin/src/pages/Settings.tsx` | the `ConsultationFees` import and `<ConsultationFees canEdit={canEdit} />` after the reminders card |
 
 Later tasks append their hook lines here.
 
@@ -50,8 +53,9 @@ Later tasks append their hook lines here.
 | Area | Files |
 |---|---|
 | Database | `packages/db/src/schema-consultation.ts`, `packages/db/migrations/0014_consultation.sql` (+ `meta/0014_snapshot.json`), `packages/db/sql/06_consultation.sql` |
-| API | `apps/api/src/lib/consultation.ts`, `lib/consultation-notify.ts`, `lib/emails/consultation-received.ts`, `lib/consultation-payments.ts`, `lib/consultation-razorpay.ts`, `routes/consultation.ts` |
+| API | `apps/api/src/lib/consultation.ts`, `lib/consultation-notify.ts`, `lib/emails/consultation-received.ts`, `lib/consultation-payments.ts`, `lib/consultation-razorpay.ts`, `routes/consultation.ts`, `routes/admin-consultation.ts` |
 | API tests | `apps/api/src/consultation.test.ts`, `consultation-payments.test.ts` |
+| Admin | `apps/admin/src/lib/consultation-api.ts`, `pages/consultation/ConsultationBadge.tsx`, `pages/consultation/ConsultationFees.tsx` |
 
 ## Deploying
 

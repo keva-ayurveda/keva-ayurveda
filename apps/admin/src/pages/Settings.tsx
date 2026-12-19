@@ -7,6 +7,7 @@ import { useAuth } from '../lib/auth';
 import type { SellerIdentity } from '../lib/api';
 import { BlockSkeleton } from '../components/Skeleton';
 import { BRAND_NAME } from '../lib/brand';
+import { ConsultationFees } from './consultation/ConsultationFees'; // consultation (client module, see CONSULTATION.md)
 
 const EMPTY_SELLER: SellerIdentity = {
   name: '',
@@ -153,6 +154,8 @@ export default function Settings() {
 
       <WhatsAppEventsCard canEdit={canEdit} />
       <WhatsAppRemindersCard canEdit={canEdit} />
+      {/* consultation (client module, see CONSULTATION.md) */}
+      <ConsultationFees canEdit={canEdit} />
 
       <fieldset disabled={!canEdit || saving} style={{ border: 'none', padding: 0, margin: 0 }}>
         <form id="settings-form" onSubmit={save}>

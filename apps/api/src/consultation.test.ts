@@ -8,6 +8,7 @@ import {
   newToken,
   parseConsultation,
   parseConsultationFees,
+  parseFeesBody,
   paymentReceivedText,
   stateOf,
   tokenMatches,
@@ -199,4 +200,28 @@ test('payment email states the amount', () => {
 test('email html escapes the name', () => {
   const mail = consultationEmail('booking_received', { name: '<b>x</b>', location: 'A', date: 'B' });
   assert.doesNotMatch(mail.html, /<b>x<\/b>/);
+});
+
+// ---- Admin fees body (PUT /v1/admin/consultation/fees) ----
+
+test('parseFeesBody accepts two whole-paise fees with online <= clinic', () => {
+  assert.deepEqual(parseFeesBody({ clinicFee: 50000, onlineFee: 40000 }), { clinicFee: 50000, onlineFee: 40000 });
+  assert.deepEqual(parseFeesBody({ clinicFee: 40000, onlineFee: 40000 }), { clinicFee: 40000, onlineFee: 40000 });
+});
+
+test('parseFeesBody rejects online above clinic, zero, negatives, fractions and strings', () => {
+  assert.equal(parseFeesBody({ clinicFee: 40000, onlineFee: 50000 }), null);
+  assert.equal(parseFeesBody({ clinicFee: 50000, onlineFee: 0 }), null);
+  assert.equal(parseFeesBody({ clinicFee: -50000, onlineFee: -40000 }), null);
+  assert.equal(parseFeesBody({ clinicFee: 50000, onlineFee: -1 }), null);
+  assert.equal(parseFeesBody({ clinicFee: 500.5, onlineFee: 400 }), null);
+  assert.equal(parseFeesBody({ clinicFee: '50000', onlineFee: '40000' }), null);
+  assert.equal(parseFeesBody({ clinicFee: 10_000_001, onlineFee: 400 }), null);
+});
+
+test('parseFeesBody rejects extra keys (an amount cannot ride along) and non-objects', () => {
+  assert.equal(parseFeesBody({ clinicFee: 50000, onlineFee: 40000, amount: 1 }), null);
+  assert.equal(parseFeesBody({ clinicFee: 50000 }), null);
+  assert.equal(parseFeesBody(null), null);
+  assert.equal(parseFeesBody([]), null);
 });

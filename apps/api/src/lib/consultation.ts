@@ -115,6 +115,14 @@ export function parseConsultationFees(value: unknown): ConsultationFees | null {
   return { clinicFee: clinic, onlineFee: online };
 }
 
+/** The admin PUT body: exactly `{ clinicFee, onlineFee }` (paise), valid fees, no other key. Null when refused. */
+export function parseFeesBody(body: unknown): ConsultationFees | null {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return null;
+  const keys = Object.keys(body);
+  if (keys.length !== 2 || !keys.includes('clinicFee') || !keys.includes('onlineFee')) return null;
+  return parseConsultationFees(body);
+}
+
 // ---- Guest token (lets a guest finish or release their own booking) ----
 
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
