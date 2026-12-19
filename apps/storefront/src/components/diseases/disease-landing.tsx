@@ -30,7 +30,6 @@ import {
   Wheat,
   type LucideIcon,
 } from "lucide-react";
-import { BookConsultationCard } from "@/components/consultation/book-consultation-card";
 import { DoctorPopCard } from "@/components/doctors/doctor-pop-card";
 import { pickIcons, TreatmentIcon } from "@/components/treatments/treatment-parts";
 import { Reveal } from "@/components/ui/reveal";
@@ -81,9 +80,6 @@ const DISEASE_ICON_RULES: [RegExp, LucideIcon][] = [
 ];
 
 type Item = { title: string; text?: string };
-
-/** The thin bar under a centred heading, as on the treatment pages. */
-const Rule = () => <span aria-hidden className="mx-auto mt-4 block h-1 w-16 rounded-full bg-gold-500" />;
 
 const itemKey = (x: Item) => x.title + (x.text ?? "");
 
@@ -298,7 +294,6 @@ function BlockGroup({ blocks, image, tinted }: { blocks: Block[]; image?: string
         {blocks.map((b, i) => (
           <Reveal key={`${b.kind}-${i}`} className={cn(i > 0 && "mt-12 border-t border-forest-900/15 pt-12 sm:mt-16 sm:pt-16")}>
             <SectionTitle className="sm:text-3xl lg:text-4xl">{b.heading}</SectionTitle>
-            <Rule />
             {b.paragraphs.length > 0 && (
               <div
                 className={cn(
@@ -342,7 +337,7 @@ function BookingCard({ text }: { text: string }) {
 const DEFAULT_CONTACT = "Consult our Doctors at Keva Ayurveda for an accurate diagnosis of your condition followed by in depth treatment regime.";
 
 /**
- * Disease page (also used as an ad landing page). Full-width banner with the booking card on it (desktop); on phones the card sits below the banner.
+ * Disease page (also used as an ad landing page). Full-width banner photo with the disease name and the two buttons (book, call) on it.
  * Then the numbers, what the disease is, the doctors, its treatment, and links to the related diseases. Only the original site's content is shown.
  * The header and footer come from the root layout.
  */
@@ -352,7 +347,7 @@ export function DiseaseLanding({ disease: c }: { disease: DiseasePage }) {
   const relatedIcons = pickIcons(d.related.map((r) => ({ title: r.label })), DISEASE_ICON_RULES);
   return (
     <>
-      {/* banner: full-width photo, mirrored so the people sit on the left. Left: the disease name and buttons. Right: the booking card (desktop). */}
+      {/* banner: full-width photo, mirrored so the people sit on the right. The disease name and the two buttons sit over its lower left. */}
       <section className="relative isolate overflow-hidden bg-ivory lg:bg-forest-950">
         <div aria-hidden className="absolute inset-0 -z-20 overflow-hidden">
           <Image src={c.image} alt={c.imageAlt} fill priority sizes="100vw" className="scale-x-[-1] object-cover object-center" />
@@ -361,7 +356,7 @@ export function DiseaseLanding({ disease: c }: { disease: DiseasePage }) {
         <span aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-b from-ivory/20 via-ivory/90 to-ivory lg:bg-none lg:bg-forest-950/20" />
         <span aria-hidden className="absolute inset-0 -z-10 hidden lg:block bg-[radial-gradient(70%_80%_at_0%_100%,rgb(13_31_23/0.75),transparent_70%)]" />
 
-        <Container className="grid gap-8 pb-16 pt-24 sm:pt-28 lg:min-h-[34rem] lg:grid-cols-[1fr_24rem] lg:items-end lg:gap-12 lg:pb-16 lg:pt-32">
+        <Container className="grid gap-8 pb-16 pt-24 sm:pt-28 lg:min-h-[34rem] lg:items-end lg:pb-16 lg:pt-32">
           <div className="flex max-w-xl flex-col gap-6">
             <h1 className="text-balance font-display text-[2.4rem] font-semibold leading-[1.05] text-forest-950 sm:text-7xl lg:text-white">{c.headline}</h1>
             <div className="flex flex-wrap gap-3">
@@ -369,17 +364,6 @@ export function DiseaseLanding({ disease: c }: { disease: DiseasePage }) {
               <CtaLink href={tel(site.phone.consult)} variant="outline" className="lg:border-white/40 lg:text-white lg:hover:bg-white lg:hover:text-forest-950">Call {site.phone.consult}</CtaLink>
             </div>
           </div>
-
-          <div className="hidden lg:block">
-            <BookConsultationCard variant="glass" from="disease" />
-          </div>
-        </Container>
-      </section>
-
-      {/* phones: the booking card below the banner */}
-      <section className="bg-ivory py-10 lg:hidden">
-        <Container className="max-w-xl">
-          <BookConsultationCard variant="solid" from="disease" />
         </Container>
       </section>
 
@@ -416,7 +400,6 @@ export function DiseaseLanding({ disease: c }: { disease: DiseasePage }) {
         <section className="relative isolate overflow-hidden py-12 sm:py-16">
           <Container>
             <SectionTitle className="sm:text-3xl lg:text-4xl">Doctors who treat {c.condition}</SectionTitle>
-            <Rule />
             <ul className="mt-10 grid gap-6 pt-16 md:grid-cols-3">
               {d.doctors.map((doc) => (
                 <li key={doc.slug} className="grid">
@@ -434,39 +417,32 @@ export function DiseaseLanding({ disease: c }: { disease: DiseasePage }) {
       {/* the booking card, on every disease page */}
       <BookingCard text={plan.contact ?? DEFAULT_CONTACT} />
 
-      {/* the other diseases of the same category, as link cards (the speciality pages' "explore" design), and a last booking button */}
-      <section className="relative isolate overflow-clip py-14 sm:py-20">
-        <div aria-hidden className="absolute inset-0 -z-20 bg-cover bg-center" style={{ backgroundImage: "url('/images/experience.webp')" }} />
-        <div aria-hidden className="absolute inset-0 -z-10 bg-ivory/70" />
-        <Container>
-          {d.related.length > 0 && (
-            <>
-              <SectionTitle className="sm:text-3xl lg:text-4xl">More in {d.categoryLabel}</SectionTitle>
-              <Rule />
-              <ul className="mt-10 grid gap-5 sm:mt-12 sm:grid-cols-2 lg:grid-cols-3">
-                {d.related.map((r, i) => (
-                  <li key={r.slug}>
-                    <Link
-                      href={diseasePath(r.slug)}
-                      className="group flex h-full cursor-pointer items-center gap-4 rounded-2xl bg-white p-5 shadow-soft ring-1 ring-forest-900/5 transition-[translate,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 hover:shadow-lift motion-reduce:hover:translate-y-0"
-                    >
-                      <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-sage-100 text-forest-900 ring-1 ring-gold-500/40 transition-colors duration-300 group-hover:bg-sage">
-                        {createElement(relatedIcons[i], { "aria-hidden": true, className: "size-6", strokeWidth: 1.5 })}
-                      </span>
-                      <span className="min-w-0 flex-1 font-display text-lg font-semibold leading-tight text-forest-900">{r.label}</span>
-                      <ArrowUpRight aria-hidden className="size-4 shrink-0 text-forest-900 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-          <div className={cn("flex flex-wrap justify-center gap-3", d.related.length > 0 && "mt-12")}>
-            <CtaLink href={`${bookingHref}?from=disease`}>Make an appointment</CtaLink>
-            <CtaLink href="/diseases" variant="outline">View all diseases</CtaLink>
-          </div>
-        </Container>
-      </section>
+      {/* the other diseases of the same category, as link cards (the speciality pages' "explore" design) */}
+      {d.related.length > 0 && (
+        <section className="relative isolate overflow-clip py-14 sm:py-20">
+          <div aria-hidden className="absolute inset-0 -z-20 bg-cover bg-center" style={{ backgroundImage: "url('/images/experience.webp')" }} />
+          <div aria-hidden className="absolute inset-0 -z-10 bg-ivory/70" />
+          <Container>
+            <SectionTitle className="sm:text-3xl lg:text-4xl">More in {d.categoryLabel}</SectionTitle>
+            <ul className="mt-10 grid gap-5 sm:mt-12 sm:grid-cols-2 lg:grid-cols-3">
+              {d.related.map((r, i) => (
+                <li key={r.slug}>
+                  <Link
+                    href={diseasePath(r.slug)}
+                    className="group flex h-full cursor-pointer items-center gap-4 rounded-2xl bg-white p-5 shadow-soft ring-1 ring-forest-900/5 transition-[translate,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 hover:shadow-lift motion-reduce:hover:translate-y-0"
+                  >
+                    <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-sage-100 text-forest-900 ring-1 ring-gold-500/40 transition-colors duration-300 group-hover:bg-sage">
+                      {createElement(relatedIcons[i], { "aria-hidden": true, className: "size-6", strokeWidth: 1.5 })}
+                    </span>
+                    <span className="min-w-0 flex-1 font-display text-lg font-semibold leading-tight text-forest-900">{r.label}</span>
+                    <ArrowUpRight aria-hidden className="size-4 shrink-0 text-forest-900 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Container>
+        </section>
+      )}
     </>
   );
 }
