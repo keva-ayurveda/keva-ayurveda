@@ -70,9 +70,8 @@ export const consultationCopy = {
     online: "Pay online",
     clinicStruck: (amount: string) => `${amount} at the clinic`,
     save: (amount: string) => `Save ${amount}`,
-    noPaymentTitle: "No payment needed now",
-    noPaymentClinic: "You pay the consultation fee at the clinic.",
-    noPaymentOnline: "We share how to pay when we confirm your consultation.",
+    /** Once an order exists: its own amount, never the fee read earlier. */
+    orderTitle: "Amount to pay online",
     loading: "Checking the consultation fee…",
     secure: "Payments are processed by Razorpay. We never see your card or UPI details.",
   },
@@ -80,9 +79,10 @@ export const consultationCopy = {
   actions: {
     pay: (amount: string) => `Pay ${amount} now`,
     payNoAmount: "Pay online now",
+    bookNow: "Book now",
     bookOnline: "Book now, pay later",
     bookClinic: "Book now, pay at the clinic",
-    tryAgain: "Try again",
+    tryAgain: (amount: string) => `Try again: pay ${amount}`,
     bookWithoutPaying: "Book without paying",
     whatsapp: "Send my details on WhatsApp",
     sending: "Sending…",

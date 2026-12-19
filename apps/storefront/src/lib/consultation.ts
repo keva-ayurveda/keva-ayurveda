@@ -1,4 +1,5 @@
 import type { ConsultationInput } from "@store/storefront-kit";
+import { formatInr } from "../components/store/cart/money";
 import { consultationCopy, ONLINE_LOCATION } from "../content/consultation";
 
 /*
@@ -141,4 +142,55 @@ const PLACEMENT_RE = /^[a-z0-9-]{1,40}$/;
 export function placementFrom(search: string): string | null {
   const from = new URLSearchParams(search).get("from");
   return from && PLACEMENT_RE.test(from) ? from : null;
+}
+
+// ---- What the payment area shows ----
+
+export interface Fees {
+  clinicFee: number;
+  onlineFee: number;
+}
+
+/** A saved booking whose payment is unfinished; `amount` is its order's own amount from the `pay` answer. */
+export interface PaySession {
+  appointmentId: string;
+  token: string;
+  amount: number;
+}
+
+export type FeeView = { kind: "loading" } | ({ kind: "fees" } & Fees) | { kind: "order"; amount: number };
+
+export interface PaymentArea {
+  /** `config` has not answered yet. */
+  loading: boolean;
+  /** Both fees, when `config` says online payment is on; else null. */
+  fees: Fees | null;
+  /** Online payment stopped on this page after a refused `pay`. */
+  paymentOff: boolean;
+  session: PaySession | null;
+  /** The booking is saved but payment is no longer offered: only "Book without paying". */
+  stopped: boolean;
+  busy: null | "pay" | "verify" | "book" | "release";
+}
+
+/**
+ * The fee box. Space is held only while `config` loads. Once an order exists it shows that order's amount, never the
+ * fee read earlier (the fee may have changed in the admin since). No payment offered: no box.
+ */
+export function feeViewFor(a: PaymentArea): FeeView | null {
+  if (a.session) return a.stopped ? null : { kind: "order", amount: a.session.amount };
+  if (a.loading) return { kind: "loading" };
+  if (a.fees && !a.paymentOff) return { kind: "fees", ...a.fees };
+  return null;
+}
+
+/** The primary (submit) button's label. The amount on it after `pay` is the order's own amount. */
+export function primaryLabel(a: PaymentArea): string {
+  const t = consultationCopy.actions;
+  if (a.busy === "pay") return t.opening;
+  if (a.busy === "verify") return t.confirming;
+  if (a.busy === "book" || a.busy === "release") return t.sending;
+  if (a.session) return a.stopped ? t.bookWithoutPaying : t.tryAgain(formatInr(a.session.amount));
+  if (a.fees && !a.paymentOff) return t.pay(formatInr(a.fees.onlineFee));
+  return t.bookNow;
 }

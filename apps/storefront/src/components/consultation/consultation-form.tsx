@@ -6,24 +6,27 @@ import { engagement } from "@store/analytics";
 import type { ConsultationConfig, ConsultationInput } from "@store/storefront-kit";
 import { openRazorpay } from "@store/storefront-kit/react";
 import { SelectField, TextField } from "@/components/store/checkout/form-field";
-import { formatInr } from "@/components/store/cart/money";
-import { CONCERNS, consultationCopy, HEARD_FROM, ONLINE_LOCATION, VISIT_TYPES } from "@/content/consultation";
+import { CONCERNS, consultationCopy, HEARD_FROM, VISIT_TYPES } from "@/content/consultation";
 import { clinics, site } from "@/content/site";
 import { cn } from "@/lib/cn";
 import {
   dateBounds,
+  feeViewFor,
   FIELD_ORDER,
   placementFrom,
+  primaryLabel,
   secondaryLabel,
   toConsultationInput,
   validateConsultation,
   whatsappHref,
   type ConsultationField,
   type ConsultationValues,
+  type PaymentArea,
+  type PaySession,
 } from "@/lib/consultation";
 import { BOOKINGS_ENABLED, storeApi } from "@/lib/store";
 import { BookingDone, type DonePayment } from "./booking-done";
-import { FeeBox, type FeeView } from "./fee-box";
+import { FeeBox } from "./fee-box";
 
 /*
  * The booking form on /book-consultation (client module, see CONSULTATION.md).
@@ -61,7 +64,7 @@ const WHATSAPP_FIELDS: readonly ConsultationField[] = ["name", "phone", "locatio
 type Config = { kind: "loading" } | { kind: "whatsapp" } | ({ kind: "ready" } & ConsultationConfig);
 type Busy = null | "pay" | "verify" | "book" | "release";
 /** A saved booking whose payment is not finished: retry and release need its id and token (memory only). */
-type Session = { appointmentId: string; token: string; amount: number };
+type Session = PaySession;
 /** Why the payment is unfinished. `stopped`: payment is not available any more, only "Book without paying". */
 type Unfinished = "dismissed" | "failed" | "window" | "stopped";
 type Done = { payment: DonePayment; name: string; location: string; preferredDate: string };
@@ -136,15 +139,16 @@ export function ConsultationForm() {
       ? { clinicFee: config.clinicFee, onlineFee: config.onlineFee }
       : null;
   const payAvailable = !!fees && !paymentOff;
-  const online = values.location === ONLINE_LOCATION;
-  const feeView: FeeView | null =
-    config.kind === "loading"
-      ? { kind: "loading" }
-      : whatsappMode
-        ? null
-        : payAvailable && fees
-          ? { kind: "fees", ...fees }
-          : { kind: "none", online };
+  const area: PaymentArea = {
+    loading: config.kind === "loading",
+    fees,
+    paymentOff,
+    session,
+    stopped: unfinished === "stopped",
+    busy,
+  };
+  const feeView = whatsappMode ? null : feeViewFor(area);
+  const primary = primaryLabel(area);
 
   const set = (field: ConsultationField) => (value: string) => {
     setValues((v) => ({ ...v, [field]: value }));
@@ -198,7 +202,6 @@ export function ConsultationForm() {
   }
 
   function complete(payment: DonePayment) {
-    end();
     if (!requested.current) {
       requested.current = true;
       engagement.appointmentRequested({ via: "website", form: FORM, location: values.location });
@@ -225,11 +228,18 @@ export function ConsultationForm() {
     const input = check();
     if (!input || !begin("pay")) return;
     setUnfinished(null);
+    try {
+      await payOnce(input);
+    } finally {
+      end();
+    }
+  }
+
+  async function payOnce(input: ConsultationInput & { website: string }) {
     let result;
     try {
       result = await storeApi.consultation.pay(input, session ?? undefined);
     } catch (err) {
-      end();
       payFailed(failureOf(err));
       return;
     }
@@ -240,19 +250,25 @@ export function ConsultationForm() {
     const current: Session = { appointmentId: result.appointmentId, token: result.token, amount: result.amount };
     setSession(current);
     let declined = false;
-    const outcome = await openRazorpay({
-      keyId: result.keyId,
-      orderId: result.orderId,
-      amount: result.amount,
-      currency: result.currency,
-      name: site.name,
-      description: copy.meta.title,
-      themeColor: RAZORPAY_THEME,
-      prefill: { name: input.name, email: input.email, contact: input.phone },
-      onFailed: () => {
-        declined = true;
-      },
-    });
+    let outcome: Awaited<ReturnType<typeof openRazorpay>>;
+    try {
+      outcome = await openRazorpay({
+        keyId: result.keyId,
+        orderId: result.orderId,
+        amount: result.amount,
+        currency: result.currency,
+        name: site.name,
+        description: copy.meta.title,
+        themeColor: RAZORPAY_THEME,
+        prefill: { name: input.name, email: input.email, contact: input.phone },
+        onFailed: () => {
+          declined = true;
+        },
+      });
+    } catch {
+      // Checkout threw while opening (a bad key, a broken script): the same as the script not loading.
+      outcome = { status: "unavailable" };
+    }
 
     if (outcome.status === "paid") {
       setBusy("verify");
@@ -268,7 +284,6 @@ export function ConsultationForm() {
       }
       return;
     }
-    end();
     setUnfinished(outcome.status === "unavailable" ? "window" : declined ? "failed" : "dismissed");
   }
 
@@ -301,7 +316,6 @@ export function ConsultationForm() {
       await storeApi.consultation.book(input);
       complete({ kind: "later" });
     } catch (err) {
-      end();
       const { status, body } = failureOf(err);
       if (status === 429) return setNotice(copy.status.rateLimited);
       if (status === 400 && showApiFields(body?.fields)) {
@@ -311,6 +325,8 @@ export function ConsultationForm() {
       // Bookings switched off (404), the server down or offline: hand over to WhatsApp with one tap.
       engagement.appointmentRequestFailed({ reason: "unavailable", form: FORM });
       offerWhatsapp(copy.status.unavailable);
+    } finally {
+      end();
     }
   }
 
@@ -321,16 +337,12 @@ export function ConsultationForm() {
       complete({ kind: "later" });
     } catch (err) {
       const { status } = failureOf(err);
-      if (status === 429) {
-        end();
-        return setNotice(copy.status.rateLimited);
-      }
-      if (status === undefined) {
-        end();
-        return setNotice(copy.status.offline);
-      }
+      if (status === 429) return setNotice(copy.status.rateLimited);
+      if (status === undefined) return setNotice(copy.status.offline);
       // The booking was saved before payment; the front desk has it whatever this answer says.
       complete({ kind: "later" });
+    } finally {
+      end();
     }
   }
 
@@ -375,7 +387,6 @@ export function ConsultationForm() {
             ? copy.status.paymentNotCompleted
             : "";
   const statusText = notice || unfinishedMessage;
-  const payAmount = session?.amount ?? fees?.onlineFee;
   const sending = busy === "book" || busy === "release";
   const f = copy.fields;
   const locked = !!session;
@@ -539,30 +550,19 @@ export function ConsultationForm() {
             </button>
           ) : session ? (
             <>
+              <button type="submit" disabled={busy !== null} className={primaryBtn}>
+                {primary}
+              </button>
               {unfinished !== "stopped" && (
-                <button type="submit" disabled={busy !== null} className={primaryBtn}>
-                  {busy === "pay" ? copy.actions.opening : busy === "verify" ? copy.actions.confirming : copy.actions.tryAgain}
+                <button type="button" onClick={() => void release()} disabled={busy !== null} className={secondaryBtn}>
+                  {sending ? copy.actions.sending : copy.actions.bookWithoutPaying}
                 </button>
               )}
-              <button
-                type={unfinished === "stopped" ? "submit" : "button"}
-                onClick={unfinished === "stopped" ? undefined : () => void release()}
-                disabled={busy !== null}
-                className={unfinished === "stopped" ? primaryBtn : secondaryBtn}
-              >
-                {sending ? copy.actions.sending : copy.actions.bookWithoutPaying}
-              </button>
             </>
           ) : payAvailable ? (
             <>
               <button type="submit" disabled={busy !== null} className={primaryBtn}>
-                {busy === "pay"
-                  ? copy.actions.opening
-                  : busy === "verify"
-                    ? copy.actions.confirming
-                    : payAmount
-                      ? copy.actions.pay(formatInr(payAmount))
-                      : copy.actions.payNoAmount}
+                {primary}
               </button>
               <button type="button" onClick={() => void book()} disabled={busy !== null} className={secondaryBtn}>
                 {sending ? copy.actions.sending : secondaryLabel(values.location)}
@@ -570,7 +570,7 @@ export function ConsultationForm() {
             </>
           ) : (
             <button type="submit" disabled={busy !== null || config.kind === "loading"} className={primaryBtn}>
-              {sending ? copy.actions.sending : secondaryLabel(values.location)}
+              {primary}
             </button>
           )}
         </div>

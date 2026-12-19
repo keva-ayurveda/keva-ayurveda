@@ -2,18 +2,14 @@ import { BadgePercent, Clock } from "lucide-react";
 import { consultationCopy } from "@/content/consultation";
 import { formatInr } from "@/components/store/cart/money";
 import { cn } from "@/lib/cn";
+import type { FeeView } from "@/lib/consultation";
 
 const copy = consultationCopy.fee;
 
-export type FeeView =
-  | { kind: "loading" }
-  | { kind: "none"; online: boolean }
-  | { kind: "fees"; clinicFee: number; onlineFee: number };
-
 /**
- * The fee box above the buttons. It keeps one minimum height in every state (loading, fees, no payment), sized
- * for the fees layout at 360 px, so the buttons below do not jump when the config answer arrives. Amounts are
- * paise from the API.
+ * The fee box above the buttons (what it shows is decided by `feeViewFor`). Its minimum height, sized for the fees
+ * layout at 360 px, is held while `config` loads, so the buttons do not jump when fees arrive. Once an order exists
+ * it shows that order's amount only. Amounts are paise from the API.
  */
 export function FeeBox({ view, className }: { view: FeeView; className?: string }) {
   return (
@@ -29,12 +25,10 @@ export function FeeBox({ view, className }: { view: FeeView; className?: string 
           {copy.loading}
         </p>
       )}
-      {view.kind === "none" && (
+      {view.kind === "order" && (
         <>
-          <p className="font-medium text-forest-900">{copy.noPaymentTitle}</p>
-          <p className="mt-1 text-sm leading-relaxed text-ink-soft">
-            {view.online ? copy.noPaymentOnline : copy.noPaymentClinic}
-          </p>
+          <p className="text-xs font-medium uppercase tracking-[0.22em] text-gold-700">{copy.orderTitle}</p>
+          <p className="mt-2 font-display text-3xl font-semibold text-forest-950">{formatInr(view.amount)}</p>
         </>
       )}
       {view.kind === "fees" && <Fees clinicFee={view.clinicFee} onlineFee={view.onlineFee} />}

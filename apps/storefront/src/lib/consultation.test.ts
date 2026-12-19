@@ -2,13 +2,16 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   dateBounds,
+  feeViewFor,
   formatBookingDate,
   placementFrom,
+  primaryLabel,
   secondaryLabel,
   toConsultationInput,
   validateConsultation,
   whatsappHref,
   type ConsultationValues,
+  type PaymentArea,
 } from "./consultation";
 
 // 10:00 India time on 19 Dec 2026.
@@ -115,4 +118,45 @@ test("placementFrom: accepted only when it matches the placement shape", () => {
 test("formatBookingDate: ISO date to 22 Dec 2026", () => {
   assert.equal(formatBookingDate("2026-12-22"), "22 Dec 2026");
   assert.equal(formatBookingDate("2027-01-05"), "5 Jan 2027");
+});
+
+const area: PaymentArea = {
+  loading: false,
+  fees: { clinicFee: 50000, onlineFee: 40000 },
+  paymentOff: false,
+  session: null,
+  stopped: false,
+  busy: null,
+};
+// The fee was 400 when the page loaded; the order was made after the admin changed it to 350.
+const session = { appointmentId: "a", token: "t", amount: 35000 };
+
+test("feeViewFor: space held while loading, fees when payment is on, nothing when it is off", () => {
+  assert.deepEqual(feeViewFor({ ...area, loading: true, fees: null }), { kind: "loading" });
+  assert.deepEqual(feeViewFor(area), { kind: "fees", clinicFee: 50000, onlineFee: 40000 });
+  assert.equal(feeViewFor({ ...area, fees: null }), null);
+  assert.equal(feeViewFor({ ...area, paymentOff: true }), null);
+});
+
+test("feeViewFor: once an order exists it shows the order's amount, not the fee read earlier", () => {
+  assert.deepEqual(feeViewFor({ ...area, session }), { kind: "order", amount: 35000 });
+  assert.equal(feeViewFor({ ...area, session, stopped: true }), null);
+});
+
+test("primaryLabel: Pay with the fee, Book now when payment is off", () => {
+  assert.equal(primaryLabel(area), "Pay ₹400 now");
+  assert.equal(primaryLabel({ ...area, fees: null }), "Book now");
+  assert.equal(primaryLabel({ ...area, paymentOff: true }), "Book now");
+});
+
+test("primaryLabel: after pay the amount is the order's own, never the earlier fee", () => {
+  assert.equal(primaryLabel({ ...area, session }), "Try again: pay ₹350");
+  assert.equal(primaryLabel({ ...area, session, stopped: true }), "Book without paying");
+});
+
+test("primaryLabel: labelled while sending", () => {
+  assert.equal(primaryLabel({ ...area, busy: "pay" }), "Opening payment…");
+  assert.equal(primaryLabel({ ...area, session, busy: "verify" }), "Confirming payment…");
+  assert.equal(primaryLabel({ ...area, busy: "book" }), "Sending…");
+  assert.equal(primaryLabel({ ...area, session, stopped: true, busy: "release" }), "Sending…");
 });
