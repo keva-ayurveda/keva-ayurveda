@@ -43,10 +43,10 @@ services:
         value: https://www.kevaayurveda.com
       - key: ADMIN_BASE_URL
         value: https://admin.kevaayurveda.com
-      # The vercel.app hostnames stay reachable and keep working as a fallback if the
-      # custom domains ever have to be pulled — they only need CORS, nothing links to them.
+      # Other addresses the site is served from. They only need CORS, nothing links to them.
+      # The storefront and the admin run on these until the main domain moves to them.
       - key: EXTRA_CORS_ORIGINS
-        value: https://keva-ayurveda.vercel.app,https://keva-ayurveda-admin.vercel.app
+        value: https://keva-ayurveda.thecoderhouse.com,https://admin.keva-ayurveda.thecoderhouse.com
 
       # Authenticates the storefront cache purge the API fires after an admin write
       # (apps/api/src/lib/storefront-cache.ts). Must be byte-identical to the storefront's
