@@ -7,15 +7,16 @@
  */
 import { pgTable, uuid, text, integer, timestamp, index, uniqueIndex } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
-import { appointments } from './schema';
 
 export const consultationPayments = pgTable(
   'consultation_payments',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    appointmentId: uuid('appointment_id')
-      .notNull()
-      .references(() => appointments.id, { onDelete: 'restrict' }),
+    /**
+     * appointments.id. The FK to appointments(id) ON DELETE RESTRICT is created in the migration SQL only:
+     * importing `appointments` from './schema' here would be a circular import (schema.ts re-exports this file).
+     */
+    appointmentId: uuid('appointment_id').notNull(),
     providerOrderId: text('provider_order_id').notNull().unique(),
     providerPaymentId: text('provider_payment_id'),
     /** Paise, read from the settings row on the server when the order is made. */
@@ -25,6 +26,8 @@ export const consultationPayments = pgTable(
     status: text('status').notNull().default('created'),
     /** Hash of the token the browser holds to confirm this payment; the token itself is never stored. */
     tokenHash: text('token_hash').notNull(),
+    /** Set when the payment is confirmed; reconciliation's capture time. */
+    capturedAt: timestamp('captured_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

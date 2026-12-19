@@ -5834,6 +5834,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "captured_at": {
+          "name": "captured_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -5882,21 +5888,7 @@
           "with": {}
         }
       },
-      "foreignKeys": {
-        "consultation_payments_appointment_id_appointments_id_fk": {
-          "name": "consultation_payments_appointment_id_appointments_id_fk",
-          "tableFrom": "consultation_payments",
-          "tableTo": "appointments",
-          "columnsFrom": [
-            "appointment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "consultation_payments_provider_order_id_unique": {

@@ -7,11 +7,13 @@ CREATE TABLE "consultation_payments" (
 	"currency" text DEFAULT 'INR' NOT NULL,
 	"status" text DEFAULT 'created' NOT NULL,
 	"token_hash" text NOT NULL,
+	"captured_at" timestamp with time zone,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "consultation_payments_provider_order_id_unique" UNIQUE("provider_order_id")
 );
 --> statement-breakpoint
+-- appointment_id -> appointments(id): in SQL only, because schema-consultation.ts cannot import `appointments` without a circular import.
 ALTER TABLE "consultation_payments" ADD CONSTRAINT "consultation_payments_appointment_id_appointments_id_fk" FOREIGN KEY ("appointment_id") REFERENCES "public"."appointments"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "consultation_payments_appointment_idx" ON "consultation_payments" USING btree ("appointment_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "consultation_payments_one_captured" ON "consultation_payments" USING btree ("appointment_id") WHERE "consultation_payments"."status" = 'captured';--> statement-breakpoint

@@ -38,8 +38,12 @@ import {
  * never echo stored booking data. Logs carry ids and error codes only: no phone, no health data.
  */
 
-// 5/min per IP, as POST /v1/appointments: a person books once; this is the brake on junk.
-const LIMIT = { config: { rateLimit: { max: 5, timeWindow: '1 minute' } } };
+// Per IP. book and pay: 5/min, as POST /v1/appointments (a person books once; the brake on junk). config is a
+// page-load read behind carrier NAT: 60/min. verify and release follow a pay: 20/min.
+const perMinute = (max: number) => ({ config: { rateLimit: { max, timeWindow: '1 minute' } } });
+const BOOK_LIMIT = perMinute(5);
+const CONFIG_LIMIT = perMinute(60);
+const FOLLOW_UP_LIMIT = perMinute(20);
 
 const retryFields = z
   .object({
@@ -68,7 +72,7 @@ function splitRetry(body: unknown): { form: unknown; retry: unknown } {
 }
 
 export async function consultationRoutes(app: FastifyInstance) {
-  app.get('/v1/consultation/config', LIMIT, async (_req, reply) => {
+  app.get('/v1/consultation/config', CONFIG_LIMIT, async (_req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
     if (!(await isFeatureEnabled('appointments'))) return notFound(reply);
     const fees =
@@ -82,7 +86,7 @@ export async function consultationRoutes(app: FastifyInstance) {
     };
   });
 
-  app.post('/v1/consultation/book', LIMIT, async (req, reply) => {
+  app.post('/v1/consultation/book', BOOK_LIMIT, async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
     if (!(await isFeatureEnabled('appointments'))) return notFound(reply);
     const parsed = parseConsultation(req.body);
@@ -96,7 +100,7 @@ export async function consultationRoutes(app: FastifyInstance) {
     return { ok: true };
   });
 
-  app.post('/v1/consultation/pay', LIMIT, async (req, reply) => {
+  app.post('/v1/consultation/pay', BOOK_LIMIT, async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
     if (!(await isFeatureEnabled('appointments'))) return notFound(reply);
     if (!(await isFeatureEnabled('consultation_payments'))) return notFound(reply);
@@ -194,7 +198,7 @@ export async function consultationRoutes(app: FastifyInstance) {
     return payAnswer(appointmentId, token, { providerOrderId, amount: fee, currency: 'INR' });
   });
 
-  app.post('/v1/consultation/pay/verify', LIMIT, async (req, reply) => {
+  app.post('/v1/consultation/pay/verify', FOLLOW_UP_LIMIT, async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
     if (!(await isFeatureEnabled('appointments'))) return notFound(reply);
     const body = verifyBody.safeParse(req.body);
@@ -231,7 +235,7 @@ export async function consultationRoutes(app: FastifyInstance) {
     return { ok: true };
   });
 
-  app.post('/v1/consultation/pay/release', LIMIT, async (req, reply) => {
+  app.post('/v1/consultation/pay/release', FOLLOW_UP_LIMIT, async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
     if (!(await isFeatureEnabled('appointments'))) return notFound(reply);
     const body = releaseBody.safeParse(req.body);

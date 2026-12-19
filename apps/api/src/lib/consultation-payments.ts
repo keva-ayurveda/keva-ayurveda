@@ -104,24 +104,21 @@ async function unlessMissing<T>(run: () => Promise<T>, fallback: T): Promise<T> 
 const cp = schema.consultationPayments;
 
 /**
- * Which rows a reconciliation day needs: created or last changed in [start, end) (the table has no captured_at; a
- * capture sets updated_at), plus every row a gateway payment of that day points at by order id. An empty id list adds
- * no `in` clause.
+ * Which rows a reconciliation day needs: captured or created in [start, end), plus every row a gateway payment of that
+ * day points at by order id. A refund on a later day does not bring a row into that day as a capture. An empty id list
+ * adds no `in` clause.
  */
 export function reconcileScope(start: Date, end: Date, gatewayOrderIds: readonly string[]): SQL | undefined {
   const scope: (SQL | undefined)[] = [
     and(gte(cp.createdAt, start), lt(cp.createdAt, end)),
-    and(gte(cp.updatedAt, start), lt(cp.updatedAt, end)),
+    and(gte(cp.capturedAt, start), lt(cp.capturedAt, end)),
   ];
   const ids = [...new Set(gatewayOrderIds)];
   if (ids.length) scope.push(inArray(cp.providerOrderId, ids));
   return or(...scope);
 }
 
-/**
- * A row in the reconciliation shape: `orderId` is the appointment id, labelled `CONSULT-<first 8 of it>`. The capture
- * time is `updated_at` for a captured or refunded row (a refund moves it to the refund's time).
- */
+/** A row in the reconciliation shape: `orderId` is the appointment id, labelled `CONSULT-<first 8 of it>`. */
 export function toDbPayment(r: {
   id: string;
   appointmentId: string;
@@ -130,7 +127,7 @@ export function toDbPayment(r: {
   amount: number;
   currency: string;
   status: string;
-  updatedAt: Date;
+  capturedAt: Date | null;
 }): DbPayment {
   return {
     id: r.id,
@@ -141,7 +138,7 @@ export function toDbPayment(r: {
     amount: r.amount,
     currency: r.currency,
     status: r.status,
-    capturedAt: r.status === 'captured' || r.status === 'refunded' ? r.updatedAt : null,
+    capturedAt: r.capturedAt,
   };
 }
 
@@ -164,7 +161,7 @@ export async function consultationPaymentsForReconcile(
           amount: cp.amount,
           currency: cp.currency,
           status: cp.status,
-          updatedAt: cp.updatedAt,
+          capturedAt: cp.capturedAt,
         })
         .from(cp)
         .where(reconcileScope(start, end, gatewayOrderIds)),
@@ -356,7 +353,12 @@ function confirmInTx(
     const now = new Date();
     await tx
       .update(cp)
-      .set({ status: 'captured', providerPaymentId: opts.providerPaymentId ?? pay.providerPaymentId, updatedAt: now })
+      .set({
+        status: 'captured',
+        providerPaymentId: opts.providerPaymentId ?? pay.providerPaymentId,
+        capturedAt: now,
+        updatedAt: now,
+      })
       .where(eq(cp.id, pay.id));
     const state = stateOf(appt.answers) ?? { payment: 'paid' as const, sent: [] };
     await tx

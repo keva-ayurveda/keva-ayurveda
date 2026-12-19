@@ -124,7 +124,8 @@ test('reconcileScope: an empty id list gives the time window only, with no in cl
   const q = pg.sqlToQuery(reconcileScope(DAY_START, DAY_END, [])!);
   assert.doesNotMatch(q.sql, / in /i);
   assert.match(q.sql, /"created_at"/);
-  assert.match(q.sql, /"updated_at"/);
+  assert.match(q.sql, /"captured_at"/);
+  assert.doesNotMatch(q.sql, /"updated_at"/);
 });
 test('reconcileScope: gateway order ids add the provider order id match, de-duplicated', () => {
   const q = pg.sqlToQuery(reconcileScope(DAY_START, DAY_END, ['order_A', 'order_B', 'order_A'])!);
@@ -141,18 +142,20 @@ const dbRow = {
   amount: FEE,
   currency: 'INR',
   status: 'captured',
-  updatedAt: new Date('2026-12-19T05:00:00Z'),
+  capturedAt: new Date('2026-12-19T05:00:00Z') as Date | null,
 };
 
-test('toDbPayment: labelled CONSULT-<first 8 of the appointment id>; captured time only for a captured row', () => {
+test('toDbPayment: labelled CONSULT-<first 8 of the appointment id>; capture time is captured_at', () => {
   const p = toDbPayment(dbRow);
   assert.equal(p.orderNumber, 'CONSULT-1234abcd');
   assert.equal(p.orderId, dbRow.appointmentId);
-  assert.deepEqual(p.capturedAt, dbRow.updatedAt);
-  assert.equal(toDbPayment({ ...dbRow, status: 'created', providerPaymentId: null }).capturedAt, null);
+  assert.deepEqual(p.capturedAt, dbRow.capturedAt);
+  assert.equal(toDbPayment({ ...dbRow, status: 'created', providerPaymentId: null, capturedAt: null }).capturedAt, null);
+  // a refunded row keeps its original capture time
+  assert.deepEqual(toDbPayment({ ...dbRow, status: 'refunded' }).capturedAt, dbRow.capturedAt);
 });
 test('a captured gateway payment matches its consultation row: no difference', () => {
-  const at = Math.floor(dbRow.updatedAt.getTime() / 1000);
+  const at = Math.floor(dbRow.capturedAt!.getTime() / 1000);
   const result = reconcile({
     window: { from: Math.floor(DAY_START.getTime() / 1000), to: Math.floor(DAY_END.getTime() / 1000) },
     gatewayPayments: [{ id: 'pay_X', orderId: 'order_X', amount: FEE, currency: 'INR', status: 'captured', createdAt: at }],
