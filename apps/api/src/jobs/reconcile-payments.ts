@@ -23,6 +23,7 @@ import {
   type ReconciliationReport,
 } from '../lib/reconcile';
 import { yogaPaymentsForReconcile } from '../lib/yoga-payments'; // yoga (client module, see YOGA.md)
+import { consultationPaymentsForReconcile } from '../lib/consultation-payments'; // consultation (client module, see CONSULTATION.md)
 
 /**
  * Nightly payment reconciliation (BRF-06): at 02:30 IST, compare the gateway's payments and
@@ -97,6 +98,7 @@ async function buildReport(tx: DbTx, date: string): Promise<ReconciliationReport
     .leftJoin(schema.orders, eq(schema.orders.id, schema.payments.orderId))
     .where(and(eq(schema.payments.provider, 'razorpay'), or(...paymentScope)));
   paymentRows.push(...(await yogaPaymentsForReconcile(start, end, gatewayOrderIds))); // yoga (client module, see YOGA.md)
+  paymentRows.push(...(await consultationPaymentsForReconcile(start, end, gatewayOrderIds))); // consultation (client module, see CONSULTATION.md)
 
   // Refunds created that day, plus rows a gateway refund points at: by refund id, or (for a
   // refund whose gateway call errored and never stored an id) by the payment it is against.

@@ -6,6 +6,7 @@ import { db, schema } from '@store/db';
 import { razorpay } from '../lib/razorpay';
 import { confirmOrderPaid } from '../lib/orders';
 import { confirmYogaPayment, markYogaPaymentFailed } from '../lib/yoga-payments'; // yoga (client module, see YOGA.md)
+import { confirmConsultationPayment, markConsultationPaymentFailed, markConsultationRefunded } from '../lib/consultation-payments'; // consultation (client module, see CONSULTATION.md)
 import { whatsappAppSecret } from '../lib/whatsapp';
 import {
   OPT_IN_KEYWORDS,
@@ -186,6 +187,14 @@ export async function webhookRoutes(app: FastifyInstance) {
               log: { info: (msg) => req.log.info(msg), error: (e) => req.log.error(e) },
             });
             if (yoga === 'mismatch') req.log.error({ providerOrderId, event }, 'razorpay payment does not match yoga payment');
+            // consultation (client module, see CONSULTATION.md): its own statement; an order id is in at most one table
+            const consult = await confirmConsultationPayment(providerOrderId, {
+              providerPaymentId: paymentEntity?.id,
+              amount: typeof paymentEntity?.amount === 'number' ? paymentEntity.amount : undefined,
+              currency: paymentEntity?.currency,
+              log: req.log,
+            });
+            if (consult === 'mismatch') req.log.error({ providerOrderId, event }, 'razorpay payment does not match consultation payment');
           }
         }
       } else if (event === 'payment.failed') {
@@ -198,6 +207,7 @@ export async function webhookRoutes(app: FastifyInstance) {
             .where(eq(schema.payments.providerOrderId, providerOrderId));
           // yoga (client module, see YOGA.md): never let it fail the shop event
           await markYogaPaymentFailed(providerOrderId).catch((e) => req.log.error(e));
+          await markConsultationPaymentFailed(providerOrderId).catch((e) => req.log.error(e)); // consultation (client module, see CONSULTATION.md)
           // Razorpay's own reason for the decline, so a spike can be traced to one cause
           // (bank down, UPI timeout, card declined) without opening the dashboard.
           void capturePaymentFailed(
@@ -215,6 +225,7 @@ export async function webhookRoutes(app: FastifyInstance) {
         }
       } else if (event === 'refund.processed' || event === 'refund.created' || event === 'refund.failed') {
         await applyRefundEvent(db, event, payload?.payload?.refund?.entity);
+        if (event === 'refund.processed') await markConsultationRefunded(String(payload?.payload?.refund?.entity?.payment_id ?? '')).catch((e) => req.log.error(e)); // consultation (client module, see CONSULTATION.md)
       }
 
       await db
