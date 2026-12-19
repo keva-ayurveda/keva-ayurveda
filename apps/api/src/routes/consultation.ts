@@ -1,11 +1,13 @@
-import type { FastifyInstance, FastifyReply } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
+import { and, desc, eq, or, sql } from 'drizzle-orm';
 import { db, schema } from '@store/db';
+import { getAuthUser } from '../lib/auth';
 import { isFeatureEnabled } from '../lib/feature-flags';
 import { fetchPayment, razorpay, razorpayConfigured, razorpayKeyId, verifyPaymentSignature } from '../lib/razorpay';
 import { safeError } from '../lib/whatsapp-bot/inbound';
-import { newToken, parseConsultation } from '../lib/consultation';
+import { newToken, parseConsultation, phoneTail, toMyConsultation, type ConsultationInput } from '../lib/consultation';
 import { notifyConsultation } from '../lib/consultation-notify';
 import { fetchOrderPayments, type OrderPayment } from '../lib/consultation-razorpay';
 import {
@@ -71,6 +73,16 @@ function splitRetry(body: unknown): { form: unknown; retry: unknown } {
   return { form, retry: { appointmentId, token } };
 }
 
+/** The booking with the signed-in customer's id, when the request carries a valid sign-in. A guest is unchanged. */
+async function withCustomer(req: FastifyRequest, data: ConsultationInput): Promise<ConsultationInput> {
+  try {
+    const user = await getAuthUser(req);
+    return user ? { ...data, userId: user.id } : data;
+  } catch {
+    return data; // a sign-in that cannot be checked never stops a booking
+  }
+}
+
 export async function consultationRoutes(app: FastifyInstance) {
   app.get('/v1/consultation/config', CONFIG_LIMIT, async (_req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
@@ -86,6 +98,42 @@ export async function consultationRoutes(app: FastifyInstance) {
     };
   });
 
+  // The signed-in customer's appointments, newest first, for their account page: the ones they booked signed in,
+  // and the ones whose phone or email is the account's own. Only Supabase-verified identities are matched (the
+  // rule the shop's order history uses); which of them show full details is decided by `toMyConsultation`.
+  app.get('/v1/consultation/mine', FOLLOW_UP_LIMIT, async (req, reply) => {
+    if (!db) return reply.code(503).send({ error: 'database not configured' });
+    const user = await getAuthUser(req);
+    if (!user) return reply.code(401).send({ error: 'unauthorized' });
+    const a = schema.appointments;
+    const matchers = [sql`${a.answers} -> '_consultation' ->> 'userId' = ${user.id}`];
+    const tail = phoneTail(user.phone);
+    if (tail) {
+      matchers.push(sql`right(regexp_replace(coalesce(${a.phone}, ''), '\\D', '', 'g'), 10) = ${tail}`);
+      matchers.push(sql`right(regexp_replace(coalesce(${a.waUserId}, ''), '\\D', '', 'g'), 10) = ${tail}`);
+    }
+    if (user.email) matchers.push(sql`lower(${a.email}) = ${user.email.toLowerCase()}`);
+    const rows = await db
+      .select({
+        id: a.id,
+        source: a.source,
+        phone: a.phone,
+        waUserId: a.waUserId,
+        location: a.location,
+        preferredDate: a.preferredDate,
+        topic: a.topic,
+        status: a.status,
+        answers: a.answers,
+        confirmedFor: a.confirmedFor,
+        createdAt: a.createdAt,
+      })
+      .from(a)
+      .where(and(eq(a.kind, 'appointment'), or(...matchers)))
+      .orderBy(desc(a.createdAt))
+      .limit(50);
+    return rows.map((row) => toMyConsultation(row, { userId: user.id, phone: user.phone }));
+  });
+
   app.post('/v1/consultation/book', BOOK_LIMIT, async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
     if (!(await isFeatureEnabled('appointments'))) return notFound(reply);
@@ -94,7 +142,7 @@ export async function consultationRoutes(app: FastifyInstance) {
     if (parsed.kind === 'invalid') return reply.code(400).send({ error: 'invalid', fields: parsed.fields });
     const [row] = await db
       .insert(schema.appointments)
-      .values(bookingValues(parsed.data, 'unpaid'))
+      .values(bookingValues(await withCustomer(req, parsed.data), 'unpaid'))
       .returning({ id: schema.appointments.id });
     if (row) void notifyConsultation(row.id, 'booking_received', req.log);
     return { ok: true };
@@ -135,7 +183,7 @@ export async function consultationRoutes(app: FastifyInstance) {
         req.log.error({ err: safeError(err) }, 'consultation: Razorpay order not created');
         return reply.code(502).send({ error: 'payment_unavailable' });
       }
-      await insertBookingWithOrder(appointmentId, parsed.data, {
+      await insertBookingWithOrder(appointmentId, await withCustomer(req, parsed.data), {
         providerOrderId,
         amount: fee,
         currency: 'INR',

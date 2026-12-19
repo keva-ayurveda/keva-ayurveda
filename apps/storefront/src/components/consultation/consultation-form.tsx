@@ -174,7 +174,7 @@ export function ConsultationForm() {
 
   // Signed in: fill what is still empty from the account (name, email, verified phone), as the shop checkout does.
   // Never overwrites what the patient typed.
-  const { ready: authReady, signedIn, session: account } = useAuth();
+  const { ready: authReady, signedIn, session: account, accessToken } = useAuth();
   const prefilledFor = useRef<string | null>(null);
   useEffect(() => {
     if (!account || prefilledFor.current === account.user.id) return;
@@ -346,7 +346,7 @@ export function ConsultationForm() {
   async function payOnce(input: ConsultationInput & { website: string }) {
     let result;
     try {
-      result = await storeApi.consultation.pay(input, session ?? undefined);
+      result = await storeApi.consultation.pay(input, session ?? undefined, accessToken ?? undefined);
     } catch (err) {
       payFailed(failureOf(err));
       return;
@@ -432,7 +432,7 @@ export function ConsultationForm() {
     const input = check();
     if (!input || !begin("book")) return;
     try {
-      await storeApi.consultation.book(input);
+      await storeApi.consultation.book(input, accessToken ?? undefined);
       complete({ kind: "later" }, true);
     } catch (err) {
       const { status, body } = failureOf(err);

@@ -121,6 +121,28 @@ export const consultationCopy = {
     stay: "Stay on this page",
   },
 
+  /** "Your appointments" on the account page. */
+  mine: {
+    title: "Your appointments",
+    empty: "No appointments yet. Bookings you make while signed in, or with this account’s email or mobile number, show up here.",
+    noClinic: "Consultation",
+    book: "Book your consultation",
+    error: "We couldn’t load your appointments. Refresh the page to try again.",
+    preferred: (date: string) => `Preferred date: ${date}`,
+    confirmedFor: (when: string) => `Confirmed for ${when}`,
+    paid: (amount: string) => `Paid ${amount}`,
+    paidPlain: "Paid",
+    refunded: "Refunded",
+    payAtClinic: "Pay at the clinic",
+    status: {
+      new: "Requested",
+      confirmed: "Confirmed",
+      completed: "Completed",
+      no_show: "Missed",
+      cancelled: "Cancelled",
+    },
+  },
+
   /** The pre-filled WhatsApp message: name, phone, clinic and date only. */
   whatsappMessage: {
     heading: "Appointment request from the Keva Ayurveda website",

@@ -66,24 +66,49 @@ export interface ConsultationVerifyBody {
   razorpay_signature: string;
 }
 
-type Request = <T>(path: string, opts?: { body?: unknown }) => Promise<T>;
+/**
+ * One of the signed-in customer's appointments (`GET /v1/consultation/mine`). `limited`: matched by the account's
+ * verified email or phone only, so `concern` is empty and `visitType` null. `amount` (paise) once paid or refunded.
+ */
+export interface MyConsultation {
+  id: string;
+  /** 'website' | 'whatsapp' | 'chatbot' */
+  source: string;
+  limited: boolean;
+  location: string;
+  preferredDate: string | null;
+  visitType: string | null;
+  concern: string;
+  /** 'new' | 'confirmed' | 'completed' | 'no_show' | 'cancelled' */
+  status: string;
+  /** Null for an appointment not made on the booking page. */
+  payment: 'pending' | 'paid' | 'unpaid' | 'refunded' | null;
+  amount?: number;
+  confirmedFor: string | null;
+  createdAt: string;
+}
+
+type Request = <T>(path: string, opts?: { body?: unknown; bearer?: string }) => Promise<T>;
 
 /** Built by `createStoreApi` with its own `request`, so base URL, error shape and failure analytics are shared. */
 export function createConsultationApi(request: Request) {
   return {
     config: () => request<ConsultationConfig>('/v1/consultation/config'),
     /** Saves the booking without payment. Always `{ ok: true }` on success. */
-    book: (input: WithHoneypot) =>
-      request<{ ok: true }>('/v1/consultation/book', { body: { website: '', ...input } }),
+    book: (input: WithHoneypot, bearer?: string) =>
+      request<{ ok: true }>('/v1/consultation/book', { body: { website: '', ...input }, bearer }),
     /**
      * Saves the booking (first call) and creates the Razorpay order. A retry after an unfinished payment passes
      * the first answer's `appointmentId` and `token`: it never makes a second booking or a second charge.
      * A 502 `payment_unavailable` on the first call saved nothing; on a retry the booking exists (use `release`).
      */
-    pay: (input: WithHoneypot, retry?: PayRetry) =>
+    pay: (input: WithHoneypot, retry?: PayRetry, bearer?: string) =>
       request<PayResult>('/v1/consultation/pay', {
         body: { website: '', ...input, ...(retry ? { appointmentId: retry.appointmentId, token: retry.token } : {}) },
+        bearer,
       }),
+    /** The signed-in customer's appointments, newest first. With `bearer` on `book`/`pay`, the booking shows in full. */
+    mine: (bearer: string) => request<MyConsultation[]>('/v1/consultation/mine', { bearer }),
     /** After Checkout reports success. A 409 `not_captured` means the webhook will confirm it shortly. */
     verify: (body: ConsultationVerifyBody) =>
       request<{ ok: true }>('/v1/consultation/pay/verify', {

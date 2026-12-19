@@ -260,7 +260,12 @@ export function bookingValues(d: ConsultationInput, payment: 'pending' | 'unpaid
     answers: {
       visitType: d.visitType,
       ...(d.note ? { note: d.note } : {}),
-      _consultation: { payment, sent: [], ...(d.whatsappUpdates === false ? { whatsapp: false } : {}) },
+      _consultation: {
+        payment,
+        sent: [],
+        ...(d.whatsappUpdates === false ? { whatsapp: false } : {}),
+        ...(d.userId ? { userId: d.userId } : {}),
+      },
     },
   } satisfies typeof schema.appointments.$inferInsert;
 }

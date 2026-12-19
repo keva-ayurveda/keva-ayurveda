@@ -51,7 +51,16 @@ What the page does with `config`:
 The form asks for name, mobile number (a fixed +91 and 10 digits, the same field as the shop checkout), email (not
 required), new or follow-up, concern, clinic and preferred date. It books clinic visits only: the "Online
 Consultation" entry of `clinics` is left out of the list. It does not ask for a note or "how did you hear about us";
-the API still accepts both (`note`, `heardFrom`) for other callers. "Send me booking updates on WhatsApp" is ticked
+the API still accepts both (`note`, `heardFrom`) for other callers. A booking made while signed in carries the customer's id (`_consultation.userId`, set by the API from the sign-in,
+never from the form). "Your appointments" on the account page (`GET /v1/consultation/mine`, component
+`my-appointments.tsx`, one hook line in `account-view.tsx`) lists appointments (`kind = appointment`) of three kinds:
+- booked on this page while signed in: full details;
+- from the WhatsApp bot, sent from the account's verified number: full details (WhatsApp proves the sender);
+- any other appointment whose email or phone is the account's verified one (a guest booking, the website chat, the
+  old enquiry form): clinic, date, status and payment only, never the concern or visit type, because those contact
+  details were typed in and not proven.
+Only Supabase-verified email and phone are matched, phones on their last 10 digits, as the shop's order history does.
+"Send me booking updates on WhatsApp" is ticked
 by default and sent as `whatsappUpdates`; unticked, the booking is saved with `_consultation.whatsapp: false` and no
 WhatsApp template is sent for it (the email still is).
 

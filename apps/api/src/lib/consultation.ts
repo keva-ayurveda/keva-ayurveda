@@ -75,6 +75,8 @@ export interface ConsultationInput {
   heardFrom?: string;
   /** The form's WhatsApp tick box. Only `false` changes anything: no WhatsApp message for this booking. */
   whatsappUpdates?: boolean;
+  /** Set by the route from the bearer token, never read from the body: the signed-in customer who booked. */
+  userId?: string;
 }
 
 export type ConsultationParse =
@@ -186,6 +188,8 @@ export interface ConsultationState {
   sent: SendKind[];
   /** Present only as `false`: the patient unticked WhatsApp updates, so no template is sent (email still is). */
   whatsapp?: false;
+  /** The signed-in customer who made the booking; absent for a guest. Their account page lists these. */
+  userId?: string;
 }
 
 const SEND_KINDS: readonly string[] = ['booking_received', 'payment_received'];
@@ -195,7 +199,7 @@ export function stateOf(answers: unknown): ConsultationState | null {
   if (!answers || typeof answers !== 'object') return null;
   const raw = (answers as Record<string, unknown>)._consultation;
   if (!raw || typeof raw !== 'object') return null;
-  const { payment, amount, sent, whatsapp } = raw as Record<string, unknown>;
+  const { payment, amount, sent, whatsapp, userId } = raw as Record<string, unknown>;
   if (typeof payment !== 'string' || !PAYMENT_STATES.includes(payment)) return null;
   const state: ConsultationState = {
     payment: payment as PaymentState,
@@ -203,7 +207,81 @@ export function stateOf(answers: unknown): ConsultationState | null {
   };
   if (typeof amount === 'number' && Number.isInteger(amount)) state.amount = amount;
   if (whatsapp === false) state.whatsapp = false;
+  if (typeof userId === 'string' && userId) state.userId = userId;
   return state;
+}
+
+/**
+ * One appointment as the customer's account page shows it. `limited` rows were matched by the account's verified
+ * email or phone only (a guest booking, the website chat, the old enquiry form): the details were typed in, not
+ * proven, so they carry no concern and no visit type. Amount in paise, present once paid or refunded.
+ */
+export interface MyConsultation {
+  id: string;
+  /** 'website' | 'whatsapp' | 'chatbot' */
+  source: string;
+  limited: boolean;
+  location: string;
+  preferredDate: string | null;
+  visitType: string | null;
+  concern: string;
+  /** The appointment's own status: 'new' | 'confirmed' | 'completed' | 'no_show' | 'cancelled'. */
+  status: string;
+  /** Null for an appointment not made on the booking page (it has no payment state). */
+  payment: PaymentState | null;
+  amount?: number;
+  /** ISO time the front desk confirmed for, when set. */
+  confirmedFor: string | null;
+  createdAt: string;
+}
+
+/** The last 10 digits of a phone in any format, or null when it has fewer: how the shop compares phones too. */
+export function phoneTail(raw: string | null | undefined): string | null {
+  const digits = (raw ?? '').replace(/\D/g, '');
+  return digits.length >= 10 ? digits.slice(-10) : null;
+}
+
+export interface MyConsultationRow {
+  id: string;
+  source: string;
+  phone: string | null;
+  waUserId: string | null;
+  location: string | null;
+  preferredDate: string | null;
+  topic: string | null;
+  status: string;
+  answers: unknown;
+  confirmedFor: Date | null;
+  createdAt: Date;
+}
+
+/**
+ * An appointment row for this customer's list. Full details when they made it signed in (`userId` on the row), or
+ * when it came through WhatsApp from their verified number (WhatsApp itself proves who sent it). Anything else the
+ * query matched is `limited`.
+ */
+export function toMyConsultation(row: MyConsultationRow, viewer: { userId: string; phone: string | null }): MyConsultation {
+  const state = stateOf(row.answers);
+  const tail = phoneTail(viewer.phone);
+  const own = state?.userId === viewer.userId;
+  const fromTheirWhatsApp =
+    row.source === 'whatsapp' && tail !== null && (phoneTail(row.waUserId) === tail || phoneTail(row.phone) === tail);
+  const full = own || fromTheirWhatsApp;
+  const visitType = (row.answers as { visitType?: unknown } | null)?.visitType;
+  return {
+    id: row.id,
+    source: row.source,
+    limited: !full,
+    location: row.location ?? '',
+    preferredDate: row.preferredDate,
+    visitType: full && typeof visitType === 'string' ? visitType : null,
+    concern: full ? (row.topic ?? '') : '',
+    status: row.status,
+    payment: state?.payment ?? null,
+    ...(state?.amount !== undefined ? { amount: state.amount } : {}),
+    confirmedFor: row.confirmedFor ? row.confirmedFor.toISOString() : null,
+    createdAt: row.createdAt.toISOString(),
+  };
 }
 
 /** `answers` with the module's state replaced; every other key is kept. */

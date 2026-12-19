@@ -12,6 +12,7 @@ import { LOGIN_PATH } from "@/lib/auth";
 import { formatInr } from "@/components/store/cart/money";
 import { formatWhen, orderPhase, PHASE_LABEL, PHASE_TONE } from "@/components/store/checkout/order-status";
 import { cn } from "@/lib/cn";
+import { MyAppointments } from "@/components/consultation/my-appointments"; // consultation (client module, see CONSULTATION.md)
 
 type Load<T> = { state: "loading" } | { state: "ready"; data: T } | { state: "error" };
 
@@ -121,6 +122,8 @@ export function AccountView() {
             </ul>
           ))}
       </section>
+
+      <MyAppointments accessToken={accessToken} />
 
       <section aria-labelledby="addresses-title" className="rounded-3xl border border-forest-900/10 bg-card/80 p-6 shadow-soft sm:p-7">
         <h2 id="addresses-title" className="flex items-center gap-2 font-display text-xl text-forest-950">

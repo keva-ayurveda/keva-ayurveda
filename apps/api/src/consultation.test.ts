@@ -11,6 +11,8 @@ import {
   parseFeesBody,
   paymentReceivedText,
   stateOf,
+  phoneTail,
+  toMyConsultation,
   tokenMatches,
   withState,
 } from './lib/consultation';
@@ -160,6 +162,80 @@ test('whatsappUpdates: a boolean, optional; only false is kept in the state, and
     whatsapp: false,
   });
   assert.deepEqual(stateOf({ _consultation: { payment: 'pending', sent: [], whatsapp: true } }), { payment: 'pending', sent: [] });
+});
+
+test('userId: kept in the state through a change; toMyConsultation shows a signed-in booking in full, a phone match without the concern', () => {
+  const state = stateOf({ _consultation: { payment: 'pending', sent: [], userId: 'u-1' } });
+  assert.deepEqual(state, { payment: 'pending', sent: [], userId: 'u-1' });
+  assert.equal(stateOf(withState({}, { ...state!, payment: 'paid', amount: 40000 }))?.userId, 'u-1');
+  assert.equal(stateOf({ _consultation: { payment: 'pending', sent: [], userId: 7 } })?.userId, undefined);
+  assert.deepEqual(invalidFields({ ...valid, userId: 'u-1' }), ['body']);
+  const row = {
+    id: 'a-1',
+    source: 'website',
+    phone: '919876543210',
+    waUserId: null,
+    location: 'Indiranagar',
+    preferredDate: '2026-12-22',
+    topic: 'Back pain',
+    status: 'confirmed',
+    answers: { visitType: 'new', note: 'private', _consultation: { payment: 'paid', amount: 40000, sent: [], userId: 'u-1' } },
+    confirmedFor: new Date('2026-12-22T05:00:00Z'),
+    createdAt: new Date('2026-12-19T04:30:00Z'),
+  };
+  const full = {
+    id: 'a-1',
+    source: 'website',
+    limited: false,
+    location: 'Indiranagar',
+    preferredDate: '2026-12-22',
+    visitType: 'new',
+    concern: 'Back pain',
+    status: 'confirmed',
+    payment: 'paid',
+    amount: 40000,
+    confirmedFor: '2026-12-22T05:00:00.000Z',
+    createdAt: '2026-12-19T04:30:00.000Z',
+  };
+  // Booked while signed in: everything, whatever phone the account has.
+  assert.deepEqual(toMyConsultation(row, { userId: 'u-1', phone: null }), full);
+  // The same row seen by another account that only shares the phone: no concern, no visit type.
+  assert.deepEqual(toMyConsultation(row, { userId: 'u-2', phone: '+91 98765 43210' }), {
+    ...full,
+    limited: true,
+    visitType: null,
+    concern: '',
+  });
+});
+
+test('toMyConsultation: a WhatsApp booking from the account\'s verified number is full; other sources and numbers are limited', () => {
+  const row = {
+    id: 'a-2',
+    source: 'whatsapp',
+    phone: null,
+    waUserId: '919876543210',
+    location: 'Mysore',
+    preferredDate: null,
+    topic: 'Skin Care',
+    status: 'new',
+    answers: { visitType: 'followup' },
+    confirmedFor: null,
+    createdAt: new Date('2026-12-01T00:00:00Z'),
+  };
+  const mine = toMyConsultation(row, { userId: 'u-1', phone: '919876543210' });
+  assert.equal(mine.limited, false);
+  assert.equal(mine.concern, 'Skin Care');
+  assert.equal(mine.visitType, 'followup');
+  assert.equal(mine.payment, null);
+  assert.equal(toMyConsultation(row, { userId: 'u-1', phone: '919999900000' }).limited, true);
+  assert.equal(toMyConsultation(row, { userId: 'u-1', phone: null }).concern, '');
+  for (const source of ['chatbot', 'website']) {
+    const other = toMyConsultation({ ...row, source, phone: '919876543210' }, { userId: 'u-1', phone: '919876543210' });
+    assert.equal(other.limited, true, source);
+    assert.equal(other.concern, '', source);
+  }
+  assert.equal(phoneTail('+91 98765-43210'), '9876543210');
+  assert.equal(phoneTail('12345'), null);
 });
 
 test('state: read, write, keep other keys', () => {
