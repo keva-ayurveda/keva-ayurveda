@@ -15,9 +15,9 @@
   },
   "dependencies": {
     "@store/analytics": "workspace:*",
-    "@supabase/supabase-js": "^2.45.0",
-    "posthog-js": "^1.414.0",
-    "sanitize-html": "^2.13.0"
+    "@supabase/supabase-js": "^2.120.1",
+    "posthog-js": "^1.464.1",
+    "sanitize-html": "^2.19.0"
   },
   "peerDependencies": {
     "next": ">=14",
