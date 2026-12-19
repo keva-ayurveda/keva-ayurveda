@@ -5,7 +5,7 @@ import { additionalSeo, diseasesSeo } from "@/content/diseases-index";
 import { doctors } from "@/content/home";
 import { insuranceSeo } from "@/content/insurance";
 import { getYogaEnabled, getYogaSlugs } from "@/lib/yoga";
-import { site } from "@/content/site";
+import { bookingHref, site } from "@/content/site";
 import { treatmentHubs, treatmentPath } from "@/content/treatments";
 
 /*
@@ -23,6 +23,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   return [
     { url: `${base}/` },
     { url: `${base}/faqs` },
+    { url: `${base}${bookingHref}` },
     { url: `${base}/terms-privacy-policy` },
     { url: `${base}/disclaimer` },
     ...treatmentHubs.flatMap((hub) => [

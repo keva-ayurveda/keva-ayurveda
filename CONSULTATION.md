@@ -45,6 +45,8 @@ Flags are flipped only by the developer, in the database (`docs/feature-flags.md
 | `apps/api/src/routes/admin.ts` | `import { consultationAdminRoutes } from './admin-consultation';` and `await app.register(consultationAdminRoutes);` |
 | `apps/admin/src/pages/Appointments.tsx` | the `ConsultationBadge` import, and `<ConsultationBadge answers={...} />` in the list row's status cell and in the detail panel title |
 | `apps/admin/src/pages/Settings.tsx` | the `ConsultationFees` import and `<ConsultationFees canEdit={canEdit} />` after the reminders card |
+| `packages/storefront-kit/src/index.ts` | `export * from './consultation';` after yoga's line |
+| `packages/storefront-kit/src/api.ts` | `import { createConsultationApi } from './consultation';` and `consultation: createConsultationApi(request),` in `createStoreApi`'s return (as `storeApi.consultation`) |
 
 Later tasks append their hook lines here.
 
@@ -56,6 +58,8 @@ Later tasks append their hook lines here.
 | API | `apps/api/src/lib/consultation.ts`, `lib/consultation-notify.ts`, `lib/emails/consultation-received.ts`, `lib/consultation-payments.ts`, `lib/consultation-razorpay.ts`, `routes/consultation.ts`, `routes/admin-consultation.ts` |
 | API tests | `apps/api/src/consultation.test.ts`, `consultation-payments.test.ts` |
 | Admin | `apps/admin/src/lib/consultation-api.ts`, `pages/consultation/ConsultationBadge.tsx`, `pages/consultation/ConsultationFees.tsx` |
+| Kit | `packages/storefront-kit/src/consultation.ts` (`createConsultationApi`, `ConsultationInput`, `ConsultationConfig`, `PayResult`) |
+| Storefront (client code, not engine) | `apps/storefront/src/app/book-consultation/page.tsx`, `src/components/consultation/{consultation-form,fee-box,booking-done}.tsx`, `src/content/consultation.ts`, `src/lib/consultation.ts` (+ `consultation.test.ts`); `bookingHref` in `src/content/site.ts`; the sitemap entry |
 
 ## Deploying
 

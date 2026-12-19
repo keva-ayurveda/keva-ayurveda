@@ -36,6 +36,9 @@ export const tel = (n: string) => `tel:${n.replace(/[^+\d]/g, "")}`;
 /** Same WhatsApp appointment link the original site uses. */
 export const ctaHref = "https://api.whatsapp.com/send?phone=918050080058&text=Hello";
 
+/** The Book your consultation page (client module, see CONSULTATION.md). */
+export const bookingHref = "/book-consultation";
+
 export const specialityLinks: NavLink[] = [
   { label: "Weight Management", href: "/weight-management" },
   { label: "Spine & Joint Care", href: "/spine-joint-care" },

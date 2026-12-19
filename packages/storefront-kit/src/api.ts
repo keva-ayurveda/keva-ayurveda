@@ -11,6 +11,7 @@ import type {
 } from './types';
 import { createBlogApi } from './blog';
 import { createYogaApi } from './yoga'; // yoga (client module, see YOGA.md)
+import { createConsultationApi } from './consultation'; // consultation (client module, see CONSULTATION.md)
 
 /**
  * Typed client for the commerce engine API.
@@ -426,6 +427,7 @@ export function createStoreApi(config: StoreApiConfig) {
     journal,
     blog: createBlogApi(request),
     yoga: createYogaApi(request), // yoga (client module, see YOGA.md)
+    consultation: createConsultationApi(request), // consultation (client module, see CONSULTATION.md)
     auth,
   };
 }

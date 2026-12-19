@@ -1,0 +1,118 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  dateBounds,
+  formatBookingDate,
+  placementFrom,
+  secondaryLabel,
+  toConsultationInput,
+  validateConsultation,
+  whatsappHref,
+  type ConsultationValues,
+} from "./consultation";
+
+// 10:00 India time on 19 Dec 2026.
+const NOW = new Date("2026-12-19T04:30:00Z");
+
+const valid: ConsultationValues = {
+  name: "Asha Rao",
+  phone: "98765 43210",
+  email: "",
+  visitType: "new",
+  concern: "Skin Care",
+  note: "",
+  location: "Bangalore - BTM Layout",
+  preferredDate: "2026-12-22",
+  heardFrom: "",
+};
+
+test("validateConsultation: a complete form has no errors, and an empty email is fine", () => {
+  assert.deepEqual(validateConsultation(valid, NOW), {});
+});
+
+test("validateConsultation: every missing required field is named", () => {
+  const errors = validateConsultation(
+    { ...valid, name: " ", phone: "", visitType: "", concern: "", location: "", preferredDate: "" },
+    NOW,
+  );
+  assert.deepEqual(Object.keys(errors).sort(), ["concern", "location", "name", "phone", "preferredDate", "visitType"]);
+  for (const message of Object.values(errors)) assert.ok(message.length > 0);
+});
+
+test("validateConsultation: phone shapes the API accepts pass, short or junk numbers fail", () => {
+  for (const phone of ["9876543210", "98765 43210", "+91 98765 43210", "098765-43210", "+44 20 7946 0958"]) {
+    assert.equal(validateConsultation({ ...valid, phone }, NOW).phone, undefined, phone);
+  }
+  for (const phone of ["12345", "phone", "98765 4321", "+91 98765 43210 99999"]) {
+    assert.ok(validateConsultation({ ...valid, phone }, NOW).phone, phone);
+  }
+});
+
+test("validateConsultation: a malformed email fails, optional text has length limits", () => {
+  assert.ok(validateConsultation({ ...valid, email: "asha@" }, NOW).email);
+  assert.equal(validateConsultation({ ...valid, email: "asha@example.com" }, NOW).email, undefined);
+  assert.ok(validateConsultation({ ...valid, note: "x".repeat(501) }, NOW).note);
+  assert.equal(validateConsultation({ ...valid, note: "x".repeat(500) }, NOW).note, undefined);
+  assert.ok(validateConsultation({ ...valid, name: "x".repeat(81) }, NOW).name);
+});
+
+test("validateConsultation: the date must be today to 90 days ahead, India time", () => {
+  assert.equal(validateConsultation({ ...valid, preferredDate: "2026-12-19" }, NOW).preferredDate, undefined);
+  assert.equal(validateConsultation({ ...valid, preferredDate: "2027-03-19" }, NOW).preferredDate, undefined);
+  assert.ok(validateConsultation({ ...valid, preferredDate: "2027-03-20" }, NOW).preferredDate);
+  assert.ok(validateConsultation({ ...valid, preferredDate: "2026-12-18" }, NOW).preferredDate);
+  assert.ok(validateConsultation({ ...valid, preferredDate: "2026-02-30" }, NOW).preferredDate);
+});
+
+test("validateConsultation: visit type must be one of the two", () => {
+  assert.ok(validateConsultation({ ...valid, visitType: "other" }, NOW).visitType);
+  assert.equal(validateConsultation({ ...valid, visitType: "followup" }, NOW).visitType, undefined);
+});
+
+test("dateBounds: 23:59 India time is still that day, 00:01 is the next", () => {
+  // 23:59 IST on 19 Dec = 18:29 UTC on 19 Dec.
+  assert.deepEqual(dateBounds(new Date("2026-12-19T18:29:00Z")), { min: "2026-12-19", max: "2027-03-19" });
+  // 00:01 IST on 20 Dec = 18:31 UTC on 19 Dec.
+  assert.deepEqual(dateBounds(new Date("2026-12-19T18:31:00Z")), { min: "2026-12-20", max: "2027-03-20" });
+});
+
+test("secondaryLabel: online consultation pays later, a clinic visit pays at the clinic", () => {
+  assert.equal(secondaryLabel("Online Consultation"), "Book now, pay later");
+  assert.equal(secondaryLabel("Bangalore - BTM Layout"), "Book now, pay at the clinic");
+  assert.equal(secondaryLabel(""), "Book now, pay at the clinic");
+});
+
+test("toConsultationInput: trims, drops empty optional fields, adds the empty honeypot", () => {
+  assert.deepEqual(toConsultationInput({ ...valid, name: " Asha Rao ", heardFrom: "Google" }), {
+    name: "Asha Rao",
+    phone: "98765 43210",
+    visitType: "new",
+    concern: "Skin Care",
+    location: "Bangalore - BTM Layout",
+    preferredDate: "2026-12-22",
+    heardFrom: "Google",
+    website: "",
+  });
+});
+
+test("whatsappHref: name, phone, clinic and date only, never the concern or note", () => {
+  const href = whatsappHref({ ...valid, note: "private note" }, "918050080058");
+  assert.ok(href.startsWith("https://api.whatsapp.com/send?phone=918050080058&text="));
+  const text = decodeURIComponent(href.split("text=")[1]!);
+  for (const part of ["Asha Rao", "98765 43210", "Bangalore - BTM Layout", "22 Dec 2026"]) assert.ok(text.includes(part), part);
+  for (const part of ["Skin Care", "private note", "new"]) assert.ok(!text.includes(part), part);
+});
+
+test("placementFrom: accepted only when it matches the placement shape", () => {
+  assert.equal(placementFrom("?from=hero-banner"), "hero-banner");
+  assert.equal(placementFrom("from=footer&x=1"), "footer");
+  assert.equal(placementFrom(""), null);
+  assert.equal(placementFrom("?from=Hero"), null);
+  assert.equal(placementFrom("?from=" + "a".repeat(41)), null);
+  assert.equal(placementFrom("?from=skin%20care"), null);
+});
+
+test("formatBookingDate: ISO date to 22 Dec 2026", () => {
+  assert.equal(formatBookingDate("2026-12-22"), "22 Dec 2026");
+  assert.equal(formatBookingDate("2027-01-05"), "5 Jan 2027");
+});
