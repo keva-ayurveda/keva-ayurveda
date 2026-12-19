@@ -859,8 +859,9 @@ export const teamDoctors = panelDoctors.filter((d) => d !== founderDoctor);
  * was made at 1536x1024 on a vertical gradient; `background` is that gradient sampled down its left edge every 10%.
  */
 export const doctorsBanner: FeatureBannerContent = {
-  title: "Talk to an Ayurveda doctor.",
-  subtitle: "Consult Keva Ayurveda’s panel of experienced doctors at any of our 12+ branches.",
+  title: "Talk to an Ayurveda Doctor",
+  subtitle:
+    "Connect with Keva Ayurveda’s panel of experienced and qualified Ayurvedic doctors across multiple specialities. Get expert guidance, personalised consultations and treatment recommendations tailored to your individual health needs.",
   cta: { label: "Book a consultation", href: `${bookingHref}?from=doctors-banner` },
   image: { src: "/banners/doctors-panel.webp", width: 1536, height: 1024 },
   background: {
