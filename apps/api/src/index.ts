@@ -184,7 +184,7 @@ await app.register(catalogRoutes);
 // Content (read-only): CMS pages.
 await app.register(contentRoutes);
 await app.register(blogRoutes); // Blog: public reads + /v1/admin/blog (Keva-owned; see BLOG.md).
-await app.register(yogaRoutes); // yoga (client module, see YOGA.md): public reads + customer lessons.
+await app.register(yogaRoutes); // yoga (client module, see YOGA.md): catalogue, enrol, my enrolments.
 // Cart (guest + customer).
 await app.register(cartRoutes);
 // Checkout / payments.

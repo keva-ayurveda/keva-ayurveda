@@ -1,13 +1,15 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { RateLimitOptions } from '@fastify/rate-limit';
 import { randomUUID } from 'node:crypto';
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, ne } from 'drizzle-orm';
 import { db, schema } from '@store/db';
 import { getUserId } from '../lib/auth';
 import { isFeatureEnabled } from '../lib/feature-flags';
 import { fetchPayment, razorpay, razorpayConfigured, razorpayKeyId, verifyPaymentSignature } from '../lib/razorpay';
+import { aurevaConfigured } from '../lib/aureva';
 import { enrolInput, verifyInput } from '../lib/yoga';
-import { confirmYogaPayment, reusableOrder } from '../lib/yoga-payments';
+import { confirmYogaPayment, decidePriorOrder, needsGatewayCheck } from '../lib/yoga-payments';
+import { fetchOrderPayments } from '../lib/yoga-razorpay';
 import { toCourseSummary } from '../lib/yoga-course';
 
 /**
@@ -15,10 +17,11 @@ import { toCourseSummary } from '../lib/yoga-course';
  * yogaRoutes, so requireAuth and the `yoga_courses` flag already apply. `enrol` also needs the
  * `yoga_payments` flag; `verify` does not, so a payment already taken confirms with the flag off.
  *
- *   POST /v1/yoga/enrol         { priceOptionId } -> { paymentId, razorpayOrderId, amount, currency, keyId, courseTitle }
- *   POST /v1/yoga/enrol/verify  { paymentId, razorpayOrderId, razorpayPaymentId, razorpaySignature }
+ *   POST /v1/yoga/enrol         { courseSlug, name, email, phone } -> { paymentId, razorpayOrderId, amount, currency, keyId, courseTitle }
+ *   POST /v1/yoga/enrol/verify  { paymentId, razorpayOrderId, razorpayPaymentId, razorpaySignature } -> { status }
  *
- * The amount and access days come from the price option row loaded here, never from the request.
+ * The amount comes from the course row loaded here, never from the request. Patient details are stored on the
+ * enrolment (they are what is sent to Aureva) and never logged.
  */
 
 /** Per verified customer, falling back to IP (as checkoutKey in lib/rate-limit.ts). */
@@ -43,84 +46,114 @@ export async function yogaEnrolRoutes(app: FastifyInstance) {
       const body = enrolInput.safeParse(req.body);
       if (!body.success) return reply.code(400).send({ error: 'invalid' });
       if (!razorpayConfigured) return reply.code(503).send({ error: 'prepaid_unavailable' });
+      if (!aurevaConfigured) return reply.code(503).send({ error: 'yoga_delivery_unavailable' });
       const customerId = userIdOf(req);
+      const { courseSlug, name, email, phone } = body.data;
 
-      const [option] = await db!
+      const [course] = await db!
         .select({
-          id: schema.yogaPriceOptions.id,
-          amount: schema.yogaPriceOptions.amount,
-          accessDays: schema.yogaPriceOptions.accessDays,
-          isActive: schema.yogaPriceOptions.isActive,
-          courseId: schema.yogaCourses.id,
+          id: schema.yogaCourses.id,
+          slug: schema.yogaCourses.slug,
           title: schema.yogaCourses.title,
           subtitle: schema.yogaCourses.subtitle,
           description: schema.yogaCourses.description,
           keywords: schema.yogaCourses.keywords,
-          slug: schema.yogaCourses.slug,
           lengthDays: schema.yogaCourses.lengthDays,
           status: schema.yogaCourses.status,
+          price: schema.yogaCourses.price,
+          aurevaCourseId: schema.yogaCourses.aurevaCourseId,
         })
-        .from(schema.yogaPriceOptions)
-        .innerJoin(schema.yogaCourses, eq(schema.yogaCourses.id, schema.yogaPriceOptions.courseId))
-        .where(eq(schema.yogaPriceOptions.id, body.data.priceOptionId))
+        .from(schema.yogaCourses)
+        .where(and(eq(schema.yogaCourses.slug, courseSlug), ne(schema.yogaCourses.status, 'hidden')))
         .limit(1);
-      if (!option || option.status === 'hidden') return reply.code(404).send({ error: 'not_found' });
-      if (!option.isActive) return reply.code(409).send({ error: 'not_enrollable' });
-
-      const [lessons, options] = await Promise.all([
-        db!
-          .select({ status: schema.yogaLessons.status })
-          .from(schema.yogaLessons)
-          .where(eq(schema.yogaLessons.courseId, option.courseId)),
-        db!
-          .select({
-            amount: schema.yogaPriceOptions.amount,
-            accessDays: schema.yogaPriceOptions.accessDays,
-            isActive: schema.yogaPriceOptions.isActive,
-          })
-          .from(schema.yogaPriceOptions)
-          .where(eq(schema.yogaPriceOptions.courseId, option.courseId))
-          .orderBy(asc(schema.yogaPriceOptions.position)),
-      ]);
-      if (!toCourseSummary(option, lessons, options).enrollable) {
+      if (!course) return reply.code(404).send({ error: 'not_found' });
+      if (!toCourseSummary(course).enrollable || course.price === null) {
         return reply.code(409).send({ error: 'not_enrollable' });
       }
+      const price = course.price;
 
-      await db!
-        .insert(schema.yogaEnrolments)
-        .values({ customerId, courseId: option.courseId, status: 'pending' })
-        .onConflictDoNothing();
+      // Create or refresh the pending enrolment with the patient details. An active one is left alone (the update is
+      // skipped, no row comes back), so a purchase that confirms between two calls is never knocked back to pending.
+      const now = new Date();
       const [enrolment] = await db!
-        .select({ id: schema.yogaEnrolments.id })
-        .from(schema.yogaEnrolments)
-        .where(and(eq(schema.yogaEnrolments.customerId, customerId), eq(schema.yogaEnrolments.courseId, option.courseId)))
-        .limit(1);
-      if (!enrolment) return reply.code(500).send({ error: 'enrol_failed' });
+        .insert(schema.yogaEnrolments)
+        .values({
+          customerId,
+          courseId: course.id,
+          status: 'pending',
+          patientName: name,
+          patientEmail: email,
+          patientPhone: phone,
+        })
+        .onConflictDoUpdate({
+          target: [schema.yogaEnrolments.customerId, schema.yogaEnrolments.courseId],
+          set: { status: 'pending', patientName: name, patientEmail: email, patientPhone: phone, updatedAt: now },
+          setWhere: ne(schema.yogaEnrolments.status, 'active'),
+        })
+        .returning({ id: schema.yogaEnrolments.id });
+      if (!enrolment) return reply.code(409).send({ error: 'already_enrolled' });
 
-      // Within 15 minutes a second attempt pays the SAME Razorpay order (one captured payment per order), so those two
-      // attempts cannot both be charged. After that, or for another option, a new order is made (see reusableOrder).
-      const [last] = await db!
+      // Within 15 minutes a second attempt pays the SAME Razorpay order (one captured payment per order). After that
+      // the gateway is asked whether the earlier order was paid but never confirmed (tab closed before verify): then it
+      // is confirmed, not charged again. See decidePriorOrder.
+      const [prior] = await db!
         .select({
           id: schema.yogaPayments.id,
           providerOrderId: schema.yogaPayments.providerOrderId,
           status: schema.yogaPayments.status,
-          priceOptionId: schema.yogaPayments.priceOptionId,
           amount: schema.yogaPayments.amount,
-          accessDays: schema.yogaPayments.accessDays,
+          currency: schema.yogaPayments.currency,
           createdAt: schema.yogaPayments.createdAt,
         })
         .from(schema.yogaPayments)
-        .where(and(eq(schema.yogaPayments.enrolmentId, enrolment.id), eq(schema.yogaPayments.priceOptionId, option.id)))
+        .where(eq(schema.yogaPayments.enrolmentId, enrolment.id))
         .orderBy(desc(schema.yogaPayments.createdAt))
         .limit(1);
-      if (last && reusableOrder(last, option, new Date())) {
+
+      let payments: { id: string; status: string; amount: number; currency: string }[] | null = null;
+      if (needsGatewayCheck(prior ?? null)) {
+        try {
+          payments = await fetchOrderPayments(prior!.providerOrderId);
+        } catch (err) {
+          req.log.error(err);
+          return reply.code(502).send({ error: 'payment_gateway_error' });
+        }
+      }
+      // A captured row: the payment may have been confirmed since the upsert above, so read the enrolment again.
+      let enrolmentStatus: string | null = null;
+      if (prior?.status === 'captured') {
+        const [current] = await db!
+          .select({ status: schema.yogaEnrolments.status })
+          .from(schema.yogaEnrolments)
+          .where(eq(schema.yogaEnrolments.id, enrolment.id))
+          .limit(1);
+        enrolmentStatus = current?.status ?? null;
+      }
+      const decision = decidePriorOrder(prior ?? null, price, now, payments, enrolmentStatus);
+      if (decision === 'already_enrolled') return reply.code(409).send({ error: 'already_enrolled' });
+      if (decision === 'payment_pending') return reply.code(409).send({ error: 'payment_pending' });
+      if (prior && decision === 'confirm_prior') {
+        const captured = payments?.find((p) => p.status === 'captured');
+        const confirmed = await confirmYogaPayment(prior.providerOrderId, {
+          providerPaymentId: captured?.id,
+          amount: captured?.amount,
+          currency: captured?.currency,
+          log: { info: (m) => req.log.info(m), error: (e) => req.log.error(e) },
+        });
+        if (confirmed === 'mismatch' || confirmed === 'missing') {
+          req.log.error({ yogaPaymentId: prior.id, result: confirmed }, 'yoga enrol could not confirm earlier payment');
+          return reply.code(409).send({ error: 'payment_review' });
+        }
+        return reply.code(409).send({ error: 'already_enrolled' });
+      }
+      if (prior && decision === 'reuse') {
         return reply.code(201).send({
-          paymentId: last.id,
-          razorpayOrderId: last.providerOrderId,
-          amount: last.amount,
-          currency: 'INR',
+          paymentId: prior.id,
+          razorpayOrderId: prior.providerOrderId,
+          amount: prior.amount,
+          currency: prior.currency,
           keyId: razorpayKeyId,
-          courseTitle: option.title,
+          courseTitle: course.title,
         });
       }
 
@@ -128,7 +161,7 @@ export async function yogaEnrolRoutes(app: FastifyInstance) {
       let providerOrderId: string;
       try {
         const created = await razorpay.createOrder({
-          amount: option.amount,
+          amount: price,
           currency: 'INR',
           receipt: `YOGA-${paymentId.slice(0, 8)}`,
           notes: { yogaPaymentId: paymentId },
@@ -137,11 +170,9 @@ export async function yogaEnrolRoutes(app: FastifyInstance) {
         await db!.insert(schema.yogaPayments).values({
           id: paymentId,
           enrolmentId: enrolment.id,
-          priceOptionId: option.id,
           providerOrderId,
-          amount: option.amount,
+          amount: price,
           currency: 'INR',
-          accessDays: option.accessDays,
         });
       } catch (err) {
         req.log.error(err);
@@ -153,10 +184,10 @@ export async function yogaEnrolRoutes(app: FastifyInstance) {
       return reply.code(201).send({
         paymentId,
         razorpayOrderId: providerOrderId,
-        amount: option.amount,
+        amount: price,
         currency: 'INR',
         keyId: razorpayKeyId,
-        courseTitle: option.title,
+        courseTitle: course.title,
       });
     },
   );
@@ -224,12 +255,7 @@ export async function yogaEnrolRoutes(app: FastifyInstance) {
       });
       if (result === 'mismatch') return reply.code(400).send({ error: 'payment_mismatch' });
       if (result === 'missing') return reply.code(404).send({ error: 'not_found' });
-      const [enrolment] = await db!
-        .select({ endsAt: schema.yogaEnrolments.endsAt })
-        .from(schema.yogaEnrolments)
-        .where(eq(schema.yogaEnrolments.id, pay.enrolmentId))
-        .limit(1);
-      return { status: result, endsAt: enrolment?.endsAt ?? null };
+      return { status: result };
     },
   );
 }

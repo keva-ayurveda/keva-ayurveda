@@ -1,17 +1,25 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { YogaPriceOption } from "@store/storefront-kit";
 import { useAuth, openRazorpay } from "@store/storefront-kit/react";
-import { site } from "@/content/site";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { ctaHref, site } from "@/content/site";
 import { yogaLearn } from "@/content/yoga";
 import { LOGIN_PATH } from "@/lib/auth";
-import { cn } from "@/lib/cn";
 import { storeApi } from "@/lib/store";
 import { formatYogaPrice } from "@/lib/yoga-format";
-import { apiStatus, enrolErrorText, isFinalVerifyFailure } from "@/lib/yoga-learn";
+import {
+  apiCode,
+  apiStatus,
+  enrolErrorText,
+  isFinalVerifyFailure,
+  validateEnrolForm,
+  type EnrolFormErrors,
+  type EnrolFormValues,
+} from "@/lib/yoga-learn";
 
 const FAST_POLL = { every: 3000, forMs: 60_000 };
 /** Gaps (ms) between re-reads after the window is closed: at about 5 s, 15 s and 30 s. */
@@ -20,45 +28,63 @@ const SLOW_POLL = { every: 15_000, forMs: 600_000 };
 
 const buttonClass =
   "inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full bg-sage px-7 text-sm font-semibold tracking-wide text-forest-950 shadow-[0_10px_24px_-10px_rgb(60_140_70/0.55)] transition-[color,background-color,box-shadow] duration-300 hover:bg-mint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest-900 disabled:cursor-not-allowed disabled:opacity-60";
+const inputClass =
+  "h-12 rounded-xl border-forest-900/25 bg-white px-4 text-base text-forest-900 placeholder:text-ink-soft focus-visible:border-gold-500 focus-visible:ring-gold-500 aria-invalid:border-red-800 md:text-base";
+const linkClass = "font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest-900";
 
 /**
  * idle / working: before Razorpay reports a payment ("you have not been charged" is true, buttons work).
- * confirming / slow / slowStopped / confirmed / paidFailed: after it. The pay buttons stay disabled for the
+ * confirming / slow / slowStopped / confirmed / paidFailed: after it. The pay button stays hidden for the
  * rest of this page view, so a second payment cannot be started from here.
  */
 type Phase = "idle" | "working" | "checking" | "confirming" | "slow" | "slowStopped" | "confirmed" | "paidFailed" | "soon";
 const isBusy = (p: Phase) => p !== "idle" && p !== "soon";
 
+type FieldName = keyof EnrolFormValues;
+const FIELDS: { name: FieldName; label: string; type: string; autoComplete: string; inputMode: "text" | "email" | "tel" }[] = [
+  { name: "name", label: yogaLearn.form.name, type: "text", autoComplete: "name", inputMode: "text" },
+  { name: "email", label: yogaLearn.form.email, type: "email", autoComplete: "email", inputMode: "email" },
+  { name: "phone", label: yogaLearn.form.phone, type: "tel", autoComplete: "tel", inputMode: "tel" },
+];
+
 /**
- * Buy a course. The browser sends only the price option id; the amount given to Razorpay is the one the
- * API returned with the order. Access is shown only after the API confirms it (verify, or a poll): the
- * Razorpay success callback alone never marks anyone enrolled. `onEnrolled` re-reads the course and says
- * whether the enrolment is now usable. `onBusyChange` lets the parent keep this component mounted mid-flow.
+ * Buy a course. Pressing Enrol opens a form for the customer's name, email and phone (prefilled from the signed-in
+ * profile); the browser sends the course slug and those three, never an amount: the amount given to Razorpay is the
+ * one the API returned with the order. "Confirmed" is shown only after the API confirms it (verify, or a poll): the
+ * Razorpay success callback alone never marks anyone enrolled. `onEnrolled` re-reads the customer's enrolments and says
+ * whether this course is now enrolled. `onBusyChange` lets the parent keep this component mounted mid-flow.
+ * Nothing the customer types goes to analytics, a URL or the console.
  */
 export function EnrolButton({
   courseSlug,
-  priceOptions,
-  renew = false,
+  courseTitle,
+  price,
   paymentsOn = true,
   onEnrolled,
   onBusyChange,
 }: {
   courseSlug: string;
-  priceOptions: YogaPriceOption[];
-  renew?: boolean;
+  courseTitle: string;
+  /** Paise, shown on the button. The charge itself is decided by the API. */
+  price: number;
   paymentsOn?: boolean;
   onEnrolled: () => Promise<boolean>;
   onBusyChange?: (busy: boolean) => void;
 }) {
-  const { ready, signedIn, accessToken } = useAuth();
+  const { ready, signedIn, accessToken, session } = useAuth();
   const pathname = usePathname();
+  const formId = useId();
   const [phase, setPhaseState] = useState<Phase>("idle");
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [values, setValues] = useState<EnrolFormValues | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<EnrolFormErrors>({});
+  const [formError, setFormError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [reference, setReference] = useState<string | null>(null);
-  const lastOption = useRef<string | null>(null);
   const busy = useRef(false);
   const alive = useRef(true);
+  const inputs = useRef<Partial<Record<FieldName, HTMLInputElement | null>>>({});
   // The newest session token, read at call time: it can refresh while the Razorpay window is open.
   const token = useRef<string | null>(accessToken);
   useEffect(() => {
@@ -79,6 +105,24 @@ export function EnrolButton({
     [onBusyChange],
   );
 
+  /** What the signed-in profile knows; a field stays empty when it is unknown. */
+  const profile = useCallback((): EnrolFormValues => {
+    const user = session?.user;
+    const meta = user?.user_metadata as { full_name?: unknown; name?: unknown } | undefined;
+    const name = [meta?.full_name, meta?.name].find((n): n is string => typeof n === "string" && n.trim() !== "") ?? "";
+    return { name, email: user?.email ?? "", phone: user?.phone ? `+${user.phone.replace(/^\+/, "")}` : "" };
+  }, [session]);
+
+  const openForm = () => {
+    setValues((v) => v ?? profile());
+    setFieldErrors({});
+    setFormError(null);
+    setError(null);
+    setNotice(null);
+    setDialogOpen(true);
+  };
+
+  /** True once this course shows as enrolled for the customer. */
   const poll = useCallback(
     async (cfg: { every: number; forMs: number }): Promise<boolean> => {
       const stop = Date.now() + cfg.forMs;
@@ -86,8 +130,8 @@ export function EnrolButton({
         await new Promise((r) => setTimeout(r, cfg.every));
         if (!alive.current || !token.current) continue;
         try {
-          const c = await storeApi.yoga.myCourse(courseSlug, token.current);
-          if (c.enrolment?.usable) return true;
+          const list = await storeApi.yoga.myEnrolments(token.current);
+          if (list.some((e) => e.courseSlug === courseSlug && e.status === "active")) return true;
         } catch {
           /* keep polling until the time is up */
         }
@@ -97,12 +141,10 @@ export function EnrolButton({
     [courseSlug],
   );
 
-  /** Payment is confirmed server-side: re-read the course. If that fails or lags, keep asking, never a stuck spinner. */
-  const loadCourse = useCallback(async () => {
+  /** Payment is confirmed server-side: tell the parent to re-read, and keep the "all set" message on screen. */
+  const finish = useCallback(async () => {
     setPhase("confirmed");
-    const ok = await onEnrolled().catch(() => false);
-    if (!alive.current) return;
-    if (ok) setPhase("idle");
+    await onEnrolled().catch(() => false);
   }, [onEnrolled, setPhase]);
 
   const afterPayment = useCallback(
@@ -113,7 +155,7 @@ export function EnrolButton({
       try {
         const t = token.current;
         if (!t) throw Object.assign(new Error("no token"), { status: 401 });
-        const v = await storeApi.yoga.verifyEnrolment(
+        const v = await storeApi.yoga.verify(
           {
             paymentId: order.paymentId,
             razorpayOrderId: paid.razorpay_order_id,
@@ -143,33 +185,46 @@ export function EnrolButton({
           }
         }
       }
-      if (alive.current) await loadCourse();
+      if (alive.current) await finish();
     },
-    [poll, loadCourse, setPhase],
+    [poll, finish, setPhase],
   );
 
-  const start = useCallback(
-    async (priceOptionId: string) => {
+  const submit = useCallback(
+    async (v: EnrolFormValues) => {
       if (busy.current || !token.current) return;
       busy.current = true;
-      lastOption.current = priceOptionId;
+      setFormError(null);
       setError(null);
       setNotice(null);
       setPhase("working");
       try {
         let order;
         try {
-          order = await storeApi.yoga.enrol(priceOptionId, token.current);
+          order = await storeApi.yoga.enrol(
+            { courseSlug, name: v.name.trim(), email: v.email.trim(), phone: v.phone.trim() },
+            token.current,
+          );
         } catch (err) {
           if (apiStatus(err) === 404) {
-            // Payments are not switched on (or the option is gone): the API is the judge.
+            // Payments are not switched on (or the course is gone): the API is the judge.
+            setDialogOpen(false);
             setPhase("soon");
             return;
           }
-          setError(enrolErrorText(err));
+          if (apiCode(err) === "already_enrolled") {
+            // Bought already, or an earlier payment was just confirmed (the API confirms it rather than charge again):
+            // show the confirmed state, not an error.
+            setDialogOpen(false);
+            await finish();
+            return;
+          }
+          setFormError(enrolErrorText(err));
           setPhase("idle");
           return;
         }
+        // The Razorpay window sits above everything: close the form first so focus is not fought over.
+        setDialogOpen(false);
         let outcome;
         try {
           outcome = await openRazorpay({
@@ -193,17 +248,17 @@ export function EnrolButton({
           return;
         }
         if (outcome.status === "dismissed") {
-          // A UPI payment can still be approved after the window is closed: look before offering the buttons again.
+          // A UPI payment can still be approved after the window is closed: look before offering the button again.
           setPhase("checking");
           let reads = 0;
           for (const wait of DISMISS_CHECKS) {
             await new Promise((res) => setTimeout(res, wait));
             if (!alive.current) return;
             try {
-              const c = token.current ? await storeApi.yoga.myCourse(courseSlug, token.current) : null;
-              if (c) reads += 1;
-              if (c?.enrolment?.usable) {
-                await loadCourse();
+              const list = token.current ? await storeApi.yoga.myEnrolments(token.current) : null;
+              if (list) reads += 1;
+              if (list?.some((e) => e.courseSlug === courseSlug && e.status === "active")) {
+                await finish();
                 return;
               }
             } catch {
@@ -220,10 +275,21 @@ export function EnrolButton({
         busy.current = false;
       }
     },
-    [afterPayment, setPhase, courseSlug, loadCourse],
+    [afterPayment, setPhase, courseSlug, finish],
   );
 
-  if (priceOptions.length === 0) return null;
+  const onSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!values) return;
+    const errs = validateEnrolForm(values);
+    setFieldErrors(errs);
+    const first = FIELDS.find((f) => errs[f.name]);
+    if (first) {
+      inputs.current[first.name]?.focus();
+      return;
+    }
+    void submit(values);
+  };
 
   if (!ready) {
     return <div aria-hidden className="h-12 w-48 rounded-full bg-forest-900/10 motion-safe:animate-pulse" />;
@@ -247,24 +313,17 @@ export function EnrolButton({
   }
 
   const paid = !["idle", "working", "checking"].includes(phase);
-  const locked = isBusy(phase);
+  const working = phase === "working";
+  const showButton = !isBusy(phase) || phase === "checking";
 
   return (
     <div>
-      {!(phase === "confirmed" || phase === "paidFailed") && (
-        <ul className={cn("grid gap-3", priceOptions.length > 1 && "sm:grid-cols-2")}>
-          {priceOptions.map((o) => (
-            <li key={o.id} className="flex flex-col gap-2">
-              <span className="text-sm font-medium text-ink-soft">{o.label}</span>
-              <button type="button" className={buttonClass} disabled={locked} onClick={() => void start(o.id)}>
-                {phase === "working"
-                  ? yogaLearn.enrolling
-                  : `${renew ? yogaLearn.renew : yogaLearn.enrol}: ${formatYogaPrice(o.amount, o.accessDays)}`}
-              </button>
-            </li>
-          ))}
-        </ul>
+      {showButton && (
+        <button type="button" className={buttonClass} disabled={phase === "checking"} onClick={openForm}>
+          {`${yogaLearn.enrol}: ${formatYogaPrice(price)}`}
+        </button>
       )}
+
       <div aria-live="polite" className="mt-3 space-y-2 text-[15px]">
         {phase === "checking" && <p className="text-ink-soft">{yogaLearn.checkingPayment}</p>}
         {notice && <p className="text-forest-900">{notice}</p>}
@@ -273,10 +332,12 @@ export function EnrolButton({
         {phase === "slowStopped" && <p className="text-forest-900">{yogaLearn.stillConfirmingStopped}</p>}
         {phase === "confirmed" && (
           <p className="text-forest-900">
-            {yogaLearn.paidLoading}{" "}
-            <button type="button" className="min-h-11 cursor-pointer font-medium underline underline-offset-4" onClick={() => void loadCourse()}>
-              {yogaLearn.retry}
-            </button>
+            {yogaLearn.confirmed.before}
+            <a href={ctaHref} target="_blank" rel="noopener" className={linkClass}>
+              {yogaLearn.contactUs}
+              <span className="sr-only"> (opens in a new tab)</span>
+            </a>
+            {yogaLearn.confirmed.after}
           </p>
         )}
         {phase === "paidFailed" && <p role="alert" className="text-red-800">{yogaLearn.paidFailed}</p>}
@@ -286,16 +347,65 @@ export function EnrolButton({
         {error && (
           <p role="alert" className="text-red-800">
             {error}{" "}
-            <button
-              type="button"
-              className="min-h-11 cursor-pointer font-medium underline underline-offset-4"
-              onClick={() => lastOption.current && void start(lastOption.current)}
-            >
+            <button type="button" className={`min-h-11 cursor-pointer ${linkClass}`} onClick={openForm}>
               {yogaLearn.retry}
             </button>
           </p>
         )}
       </div>
+
+      <Dialog open={dialogOpen} onOpenChange={(o) => !working && setDialogOpen(o)}>
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto bg-white p-5 sm:max-w-md sm:p-6">
+          <DialogHeader>
+            <DialogTitle className="font-display text-2xl font-semibold leading-tight text-forest-900">{yogaLearn.form.title}</DialogTitle>
+            <DialogDescription className="text-[15px] text-ink-soft">{yogaLearn.form.description(courseTitle)}</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={onSubmit} noValidate className="grid gap-4">
+            {FIELDS.map((f) => {
+              const id = `${formId}-${f.name}`;
+              const err = fieldErrors[f.name];
+              return (
+                <div key={f.name}>
+                  <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-forest-900">
+                    {f.label}
+                  </label>
+                  <Input
+                    id={id}
+                    ref={(el) => {
+                      inputs.current[f.name] = el;
+                    }}
+                    name={f.name}
+                    type={f.type}
+                    inputMode={f.inputMode}
+                    autoComplete={f.autoComplete}
+                    required
+                    value={values?.[f.name] ?? ""}
+                    aria-invalid={err ? true : undefined}
+                    aria-describedby={err ? `${id}-error` : undefined}
+                    disabled={working}
+                    onChange={(e) => setValues((v) => ({ ...(v ?? { name: "", email: "", phone: "" }), [f.name]: e.target.value }))}
+                    className={inputClass}
+                  />
+                  {err && (
+                    <p id={`${id}-error`} className="mt-1.5 text-sm text-red-800">
+                      {err}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+            <p className="text-sm leading-relaxed text-ink-soft">{yogaLearn.form.share}</p>
+            {formError && (
+              <p role="alert" className="text-[15px] text-red-800">
+                {formError}
+              </p>
+            )}
+            <button type="submit" className={buttonClass} disabled={working}>
+              {working ? yogaLearn.form.paying : yogaLearn.form.pay(formatYogaPrice(price))}
+            </button>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

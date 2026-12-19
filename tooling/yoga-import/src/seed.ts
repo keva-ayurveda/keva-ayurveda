@@ -4,22 +4,19 @@
  *   pnpm --filter yoga-import seed [--dry-run] [--yes] [--force]
  *
  * Existing rows are left alone unless --force is given, and --force refreshes catalogue text only
- * (see the *ForceSet functions in seed-plan.ts). Price options are inserted only for courses created in the
- * same run, and never updated. Nothing is ever
- * deleted. A real write needs --yes and prints its target first. All writes run in one transaction. --dry-run prints the counts and never touches
+ * (see the *ForceSet functions in seed-plan.ts): a course's status, price and Aureva course ID are set when the
+ * row is created and never changed afterwards. Nothing is ever deleted. A real write needs --yes and prints its target first. All writes run in one transaction. --dry-run prints the counts and never touches
  * the database module.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { Catalog } from './extract.js';
 import { describeTarget } from './db-target.js';
 import {
   buildSeedPlan,
   categoryForceSet,
   courseForceSet,
-  lessonForceSet,
-  priceOptionsToInsert,
+  type SeedCatalog,
   type SeedPlan,
 } from './seed-plan.js';
 
@@ -31,9 +28,9 @@ interface Counts {
   skipped: number;
   updated: number;
 }
-type Summary = Record<'categories' | 'courses' | 'lessons' | 'priceOptions', Counts>;
+type Summary = Record<'categories' | 'courses', Counts>;
 
-const PRICE_RULE = 'Price options are written only for courses created in this run; existing courses keep their prices.';
+const PRICE_RULE = 'Price, status and Aureva course ID are set only on courses created in this run; existing courses keep theirs.';
 
 function printSummary(title: string, s: Summary, verb = 'inserted'): void {
   console.log(title);
@@ -48,20 +45,16 @@ function dryRunSummary(plan: SeedPlan): Summary {
   return {
     categories: only(plan.categories.length),
     courses: only(plan.courses.length),
-    lessons: only(plan.lessons.length),
-    priceOptions: only(plan.priceOptions.length),
   };
 }
 
 async function write(plan: SeedPlan, force: boolean): Promise<Summary> {
   // @store/db opens its connection from DATABASE_URL when first imported, so import it only here.
-  const { db, yogaCategories, yogaCourses, yogaLessons, yogaPriceOptions } = await import('@store/db');
+  const { db, yogaCategories, yogaCourses } = await import('@store/db');
   const { eq } = await import('drizzle-orm');
   const summary: Summary = {
     categories: { inserted: 0, skipped: 0, updated: 0 },
     courses: { inserted: 0, skipped: 0, updated: 0 },
-    lessons: { inserted: 0, skipped: 0, updated: 0 },
-    priceOptions: { inserted: 0, skipped: 0, updated: 0 },
   };
   const now = new Date();
 
@@ -85,8 +78,7 @@ async function write(plan: SeedPlan, force: boolean): Promise<Summary> {
       } else summary.categories.skipped++;
     }
 
-    // Courses, keyed by slug. Remember which ones this run creates: only those get price options.
-    const createdCourses = new Set<string>();
+    // Courses, keyed by slug.
     const courseIds = new Map((await tx.select({ id: yogaCourses.id, slug: yogaCourses.slug }).from(yogaCourses)).map((r) => [r.slug, r.id]));
     for (const c of plan.courses) {
       const categoryId = catIds.get(c.categorySlug);
@@ -98,52 +90,12 @@ async function write(plan: SeedPlan, force: boolean): Promise<Summary> {
         const [row] = await tx.insert(yogaCourses).values(values).onConflictDoNothing().returning({ id: yogaCourses.id });
         if (!row) throw new Error(`Course ${c.slug} appeared during the seed; run again.`);
         courseIds.set(c.slug, row.id);
-        createdCourses.add(c.slug);
         summary.courses.inserted++;
       } else if (force) {
         await tx.update(yogaCourses).set({ ...courseForceSet(c, categoryId), updatedAt: now }).where(eq(yogaCourses.id, id));
         summary.courses.updated++;
       } else summary.courses.skipped++;
     }
-
-    // Lessons, keyed by (course, day).
-    const existingLessons = new Map(
-      (await tx.select({ id: yogaLessons.id, courseId: yogaLessons.courseId, day: yogaLessons.dayNumber }).from(yogaLessons)).map((r) => [`${r.courseId}:${r.day}`, r.id]),
-    );
-    const newLessons: (typeof yogaLessons.$inferInsert)[] = [];
-    for (const l of plan.lessons) {
-      const courseId = courseIds.get(l.courseSlug);
-      if (!courseId) throw new Error(`Lesson ${l.courseSlug} day ${l.dayNumber}: unknown course`);
-      const { courseSlug: _unused, ...rest } = l;
-      const values = { ...rest, courseId };
-      const id = existingLessons.get(`${courseId}:${l.dayNumber}`);
-      if (!id) newLessons.push(values);
-      else {
-        const set = force ? lessonForceSet(l) : null;
-        if (set) {
-          await tx.update(yogaLessons).set({ ...set, updatedAt: now }).where(eq(yogaLessons.id, id));
-          summary.lessons.updated++;
-        } else summary.lessons.skipped++;
-      }
-    }
-    for (let i = 0; i < newLessons.length; i += 200) {
-      const chunk = newLessons.slice(i, i + 200);
-      const rows = await tx.insert(yogaLessons).values(chunk).onConflictDoNothing().returning({ id: yogaLessons.id });
-      summary.lessons.inserted += rows.length;
-      summary.lessons.skipped += chunk.length - rows.length;
-    }
-
-    // Price options only for courses created above; an existing course's options belong to the admin and are
-    // never inserted, matched or updated, even with --force.
-    const toInsert = priceOptionsToInsert(plan, createdCourses);
-    for (const o of toInsert) {
-      const courseId = courseIds.get(o.courseSlug);
-      if (!courseId) throw new Error(`Price option ${o.label} for ${o.courseSlug}: unknown course`);
-      const { courseSlug: _unused, ...rest } = o;
-      await tx.insert(yogaPriceOptions).values({ ...rest, courseId });
-      summary.priceOptions.inserted++;
-    }
-    summary.priceOptions.skipped = plan.priceOptions.length - toInsert.length;
   });
   // Close the connection so the process can exit on its own.
   await db.$client.end();
@@ -158,7 +110,7 @@ async function main(): Promise<void> {
     console.error(`Unknown option: ${unknown.join(' ')}. Use --dry-run, --yes and/or --force.`);
     process.exit(2);
   }
-  const plan = buildSeedPlan(JSON.parse(readFileSync(CATALOG_PATH, 'utf8')) as Catalog);
+  const plan = buildSeedPlan(JSON.parse(readFileSync(CATALOG_PATH, 'utf8')) as SeedCatalog);
 
   if (args.has('--dry-run')) {
     printSummary('Dry run (no database opened):', dryRunSummary(plan), 'would write');

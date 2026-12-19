@@ -68,6 +68,7 @@ shadcn tokens (`--primary`, `--muted`, `--ring`…) are mapped onto this palette
 | Disease page, `/diseases/<slug>` (banner with the booking form, numbers, then blocks with a centred title and rule, the dark booking card, related diseases as link cards). Blocks follow one fixed order and one layout per kind, and no two neighbours share a layout: symptoms as line-icon rows, Panchakarma as icon + name + line, external therapies as numbered steps, medicines as tick tiles, home remedies as centred cards, plain lists as two-column bullets, joined sections (diet include / avoid) as panels, text-only blocks alternating plain text and a soft panel; tables stay tables | order and layout choice in `lib/disease-layout.ts` (tested), drawing in `diseases/disease-landing.tsx`, icons from `pickIcons` in `treatments/treatment-parts.tsx`, table from `ui/table.tsx` |
 | Disease list pages (`/diseases`, `/additional-specialities`): banner, intro, a card per disease with an anchor id | `diseases/disease-index.tsx` |
 | Blog card, body, closing band | `blog/post-card.tsx`, `blog/post-body.tsx`, `blog/consult-cta.tsx` |
+| Yoga pages (`/yoga`, `/yoga/courses`, `/yoga/courses/<slug>`): the treatment page's photo banner with the dark panel (85% forest, so white text keeps 4.5:1 over sky or page) and an optional facts strip in the speciality pages' style; category and step icon cards; closing band | `yoga/yoga-hero.tsx`, icons in `yoga/yoga-icons.ts` (`categoryIcon`, a fixed map per category slug), `TreatmentIcon` and `TreatmentCta` from `treatments/treatment-parts.tsx` |
 
 New primitives come from shadcn (`npx shadcn@latest add <name>`, style `base-nova`), then take the tokens above.
 
@@ -80,13 +81,31 @@ New primitives come from shadcn (`npx shadcn@latest add <name>`, style `base-nov
 - Links inside prose are underlined as well as coloured.
 - Tables in prose scroll sideways inside their own box on narrow screens; the page never scrolls sideways.
 
-## Yoga pages (`/yoga`, `/yoga/courses`)
+## Yoga pages (`/yoga`, `/yoga/courses`, `/yoga/courses/<slug>`)
 
 Built from the tokens above; the `ui-ux-pro-max` search for "yoga therapy courses catalogue lesson player healthcare wellness" gave the same
 "Accessible & Ethical" style and checklist, and its palette and fonts were again not used. Patterns added:
 
-- **Text course card** (`components/yoga/course-card.tsx`): the blog card's shape without a cover, one link via `data-card-link`, "Coming soon" as a
-  bordered text badge (never colour alone). Price comes from the API, formatted by `lib/yoga-format.ts`.
+- **Banner** (`components/yoga/yoga-hero.tsx`): `public/images/store/yoga-hero.webp` (1600×1067, `sizes="100vw"`) in a box of fixed height,
+  breadcrumb trail over a dark wash at its top, the `h1` panel over its lower edge, facts strip below (number of courses and concerns on `/yoga`;
+  length, price, "Delivered by Aureva Yoga" on a course). Same photo on all three pages until the clinic supplies others.
+- **Hub order** (`/yoga`): banner (a low, full-width panel: words left, button right; no facts strip) → "What are you working on?" (one-line
+  heading, compact white concern tiles with `TreatmentIcon`, each linking to `/yoga/courses#category-<slug>`) → light `sage/25` band "Your
+  therapist" (portrait in a white-framed rounded card over a soft green block, as tall as the text beside it, with the `therapist.badge` card on its corner; name on one line, two ruled lists from `therapist.groups`) → "How it works"
+  over `yoga-parallax.webp` held in place with `bg-fixed` under an 80% `ivory` wash with dark text, like the home page sections (a simple parallax that scrolls normally under
+  reduced motion), four white step cards → sage band "Safe, every step": one wide white card, `yoga-safety.webp` on the left half and Aureva Yoga's lines (`safety`) as a ticked, ruled list on the right → questions (`yogaFaqs`, shown with the shared `FaqList`) →
+  `TreatmentCta`. Yoga icons use `TreatmentIcon` with `plain` (the line drawing alone, no dot and no filled circle).
+- **Catalogue** (`components/yoga/course-search.tsx`): one folding section per concern (shadcn `Accordion`, several may be open): `TreatmentIcon`,
+  concern name in `gold-700`, "N live · N coming soon". The first section starts open, or the one named in the address; a search opens
+  every match.
+- **Course card** (`components/yoga/course-card.tsx`): live courses only: a small rounded card (`gap-4` between cards) with `TreatmentIcon`,
+  title, subtitle in `gold-700`, two lines of description, then the price with the length under it on the left and "View course" on the right; one link via `data-card-link`. Courses
+  that are coming soon are plain rows under the cards (name and a "Coming soon" pill, no link, no price). The banner panel is a compact
+  `max-w-2xl` box over the lower left of the photo; the facts strip is used on course pages only.
+- **Course page**: on the left "What is <course>?", "This course is for you if…" (ticks), "Please consult your doctor first if…" (a bordered
+  note with the standing disclaimer), "What you get" and "How access works"; the words come from `content/yoga-course-details.ts`, taken from
+  Aureva Yoga's course pages, and a course without an entry shows only its description. The enrol panel (price, then `CourseAccess`) is on the
+  right, sticky from `lg`; below the text on phones, reachable from the banner's "Enrol in this course" link (`#enrol`).
 - **Search box** (`components/yoga/course-search.tsx`): visible label, 48px pill input (shadcn `Input`), result count in a polite live region; the text
   stays in component state, never in the URL or analytics.
 - **FAQ**: shadcn `Accordion` (Base UI), 56px trigger rows. The FAQPage JSON-LD is built from the same array the page prints.

@@ -1,47 +1,21 @@
-import type { YogaLearnerDay } from "@store/storefront-kit";
 import { yogaLearn } from "@/content/yoga";
 
 /* Helpers for the signed-in yoga views. Pure, no server-only imports. */
 
-const TZ = "Asia/Kolkata";
-const dateFmt = new Intl.DateTimeFormat("en-IN", { timeZone: TZ, day: "numeric", month: "long", year: "numeric" });
-const dayFmt = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" });
-const timeFmt = new Intl.DateTimeFormat("en-IN", { timeZone: TZ, hour: "numeric", minute: "2-digit", hour12: true });
-const dateTimeFmt = new Intl.DateTimeFormat("en-IN", {
-  timeZone: TZ, day: "numeric", month: "long", hour: "numeric", minute: "2-digit", hour12: true,
-});
-
-/** "9 December 2026", in India time. */
-export function formatIstDate(iso: string): string {
-  return dateFmt.format(new Date(iso));
-}
-
-/** "6:00 am IST" today, "10 December, 6:00 am IST" on another day. India time. */
-export function formatOpensAt(iso: string, now = new Date()): string {
-  const d = new Date(iso);
-  const sameDay = dayFmt.format(d) === dayFmt.format(now);
-  return `${(sameDay ? timeFmt : dateTimeFmt).format(d)} IST`;
-}
-
-/** The sentence under a day in the list, in words (state is never colour alone). */
-export function dayStateText(day: Pick<YogaLearnerDay, "state" | "opensAt">): string {
-  const p = yogaLearn.progress;
-  switch (day.state) {
-    case "done": return p.done;
-    case "open": return p.open;
-    case "waiting": return day.opensAt ? p.opensAt(formatOpensAt(day.opensAt)) : p.locked;
-    case "locked": return p.locked;
-    default: return p.comingSoon;
-  }
-}
-
-/** Plain sentence for a failed enrol call (before any payment, so "not charged" is true). */
+/**
+ * Plain sentence for a failed enrol call. Most come before any payment, so "not charged" is true; a gateway error can
+ * come from the check of an earlier order that may have been paid, so its wording does not say so.
+ */
 export function enrolErrorText(err: unknown): string {
   const e = yogaLearn.errors;
   switch (apiCode(err)) {
     case "not_enrollable": return e.not_enrollable;
     case "prepaid_unavailable": return e.prepaid_unavailable;
-    case "payment_gateway_error": return e.gateway;
+    case "yoga_delivery_unavailable": return e.yoga_delivery_unavailable;
+    case "already_enrolled": return e.already_enrolled;
+    case "payment_pending": return e.payment_pending;
+    case "payment_review": return e.payment_review;
+    case "payment_gateway_error": return e.payment_gateway_error;
     default: return e.generic;
   }
 }
@@ -62,12 +36,24 @@ export const apiCode = (err: unknown): string | undefined => {
   return typeof c === "string" ? c : undefined;
 };
 
+export interface EnrolFormValues {
+  name: string;
+  email: string;
+  phone: string;
+}
+export type EnrolFormErrors = Partial<Record<keyof EnrolFormValues, string>>;
+
 /**
- * Only a digits-only Vimeo ref is embedded. UNCONFIRMED: the catalogue's refs are 7 to 8 digits, which is the range
- * of Vimeo showcase ids, not current video ids (9 to 10 digits). `player.vimeo.com/video/<id>` plays video ids only,
- * so confirm the ref type with one real embed before the `videosEnabled` setting is turned on.
+ * Cheap checks so an obvious typo is caught before the request; the API stays the judge (it normalises the email and
+ * the phone). A phone uses only digits, spaces, + and - (the API's rule, apps/api/src/lib/yoga.ts) and has 10 to 15
+ * digits.
  */
-export function vimeoEmbedUrl(video: { provider: string; ref: string } | null): string | null {
-  if (!video || video.provider !== "vimeo" || !/^\d{1,12}$/.test(video.ref)) return null;
-  return `https://player.vimeo.com/video/${video.ref}?dnt=1`;
+export function validateEnrolForm(v: EnrolFormValues): EnrolFormErrors {
+  const f = yogaLearn.form.errors;
+  const errors: EnrolFormErrors = {};
+  if (v.name.trim().length < 2) errors.name = f.name;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email.trim())) errors.email = f.email;
+  const digits = v.phone.replace(/\D/g, "");
+  if (!/^[0-9 +-]+$/.test(v.phone.trim()) || digits.length < 10 || digits.length > 15) errors.phone = f.phone;
+  return errors;
 }

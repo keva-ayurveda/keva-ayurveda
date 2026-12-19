@@ -6,7 +6,7 @@ import { TableCardSkeleton } from '../../components/Skeleton';
 import EmptyState from '../../components/EmptyState';
 import YogaTabs from './YogaTabs';
 
-const HEADERS = ['Course', 'Category', 'Status', 'Lessons ready', 'Price'];
+const HEADERS = ['Course', 'Category', 'Status', 'Price', 'Aureva course ID', 'Paid'];
 
 export const COURSE_STATUS_LABEL: Record<CourseStatus, string> = {
   live: 'Live',
@@ -14,14 +14,6 @@ export const COURSE_STATUS_LABEL: Record<CourseStatus, string> = {
   hidden: 'Hidden',
 };
 const STATUS_BADGE: Record<CourseStatus, string> = { live: 'active', coming_soon: 'draft', hidden: 'archived' };
-
-/** The row's own active options: "₹1,999 for 30 days", plus "+1 more" when there are several. */
-function priceText(prices: { label: string; amount: number; accessDays: number }[]): string {
-  const first = prices[0];
-  if (!first) return 'No active price';
-  const base = `${rupees(first.amount)} for ${first.accessDays} ${first.accessDays === 1 ? 'day' : 'days'}`;
-  return prices.length > 1 ? `${base} +${prices.length - 1} more` : base;
-}
 
 export default function YogaCourses() {
   const { role } = useAuth();
@@ -68,10 +60,10 @@ export default function YogaCourses() {
         <TableCardSkeleton headers={HEADERS} rows={6} />
       ) : !data ? null : items.length === 0 ? (
         <EmptyState card icon={Flower2} title="No courses yet" action={add('Add the first course')}>
-          Courses hold the lessons and the price options customers buy.
+          Courses are what customers buy. Each has a price and the ID Aureva Yoga uses for it.
         </EmptyState>
       ) : (
-        <div className="card">
+        <div className="card" style={{ overflowX: 'auto' }}>
           <table>
             <thead>
               <tr>
@@ -93,11 +85,9 @@ export default function YogaCourses() {
                   <td>
                     <span className={`badge ${STATUS_BADGE[c.status]}`}>{COURSE_STATUS_LABEL[c.status]}</span>
                   </td>
-                  <td>
-                    {c.readyLessonCount} of {c.lessonCount}
-                    {c.lengthDays ? <div className="muted">{c.lengthDays} days planned</div> : null}
-                  </td>
-                  <td>{priceText(c.prices)}</td>
+                  <td>{c.price != null ? rupees(c.price) : <span className="muted">Not priced</span>}</td>
+                  <td>{c.aurevaCourseId ? <code>{c.aurevaCourseId}</code> : <span className="muted">No ID</span>}</td>
+                  <td>{c.paidCount}</td>
                 </tr>
               ))}
             </tbody>

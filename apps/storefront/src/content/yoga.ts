@@ -8,10 +8,10 @@ export const yogaHub = {
   eyebrow: "Yoga therapy",
   title: "Yoga therapy courses you can follow at home",
   intro:
-    "Yoga therapy for pregnancy, pain, hormones and everyday health, taught by a hospital-trained therapist, one lesson a day.",
+    "Yoga therapy for pregnancy, pain, hormones and everyday health, designed by a hospital-trained therapist. Pay once here; the course is delivered by Aureva Yoga and you practise at home, day by day.",
   metaTitle: "Yoga therapy courses",
   metaDescription:
-    "Guided yoga therapy courses you can follow at home, one lesson a day, taught by a hospital-trained yoga therapist.",
+    "Guided yoga therapy courses you can follow at home, day by day, designed by a hospital-trained yoga therapist and delivered by Aureva Yoga.",
 };
 
 export const yogaCourses = {
@@ -22,57 +22,94 @@ export const yogaCourses = {
     "Browse the yoga therapy courses by health concern, with the length and price of each course.",
 };
 
-export const therapist = {
+export const therapist: {
+  name: string;
+  role: string;
+  summary: string;
+  /** Two ruled lists, side by side on wide screens. */
+  groups: { title: string; items: string[] }[];
+  /** The portrait in public/ and its alt text. */
+  photo?: string;
+  photoAlt: string;
+  /** The small card over the corner of the portrait. */
+  badge: { value: string; label: string };
+} = {
   name: "Arpitha Kadubi",
-  role: "Yoga therapist and nutritionist",
+  role: "Clinical Yoga Therapist, Founder of Aureva Yoga",
   summary:
-    "Arpitha spent 7.5 years at Narayana Health, building a yoga therapy service inside a hospital and working alongside doctors. Her courses bring that experience to your home.",
-  facts: [
-    "7.5 years at Narayana Health",
-    "Trained BNYS intern doctors",
-    "Certified nutritionist",
-    "500-hour RYT, prenatal certified",
-    "Registered with Yoga Australia",
-    "5,000+ patients",
-    "Co-author of Janani, a pregnancy journal",
+    "Clinical yoga therapist with 13+ years of experience, specialising in back and pelvic pain, pregnancy and women's health.",
+  groups: [
+    {
+      title: "Professionally",
+      items: [
+        "7.5 years of hospital-based yoga therapy as Visiting Consultant at Narayana Health, Bangalore",
+        "Registered Prenatal Yoga Teacher (RPYT) with Yoga Australia and Yoga Alliance",
+        "Completed 500-hour Yoga Alliance–accredited teacher training, plus prenatal and perinatal yoga certifications, including from S-VYASA",
+        "Qualified nutritionist, bringing yoga, breathing and nutrition together in prenatal care",
+      ],
+    },
+    {
+      title: "Highlights",
+      items: [
+        "Has guided 2,000+ mothers through pregnancy and 5,000+ patients overall",
+        "Trained BNYS intern doctors in yoga therapy at Narayana Health (2022–2026)",
+        "Co-author of the Janani 5-in-1 Pregnancy Journal",
+        "Founder of Aureva Yoga (aurevayoga.com): live online and in-person yoga therapy courses and 1:1 therapy",
+      ],
+    },
+  ],
+  photo: "/yoga/arpitha-kadubi.jpg",
+  photoAlt: "Arpitha Kadubi, clinical yoga therapist, in a white coat",
+  badge: { value: "13+ years", label: "in clinical yoga therapy" },
+};
+
+/** Four steps, each with its picture in `stepIcons` (components/yoga/yoga-icons.ts). */
+export const howItWorks = [
+  { title: "Choose a course", text: "Browse by health concern and pick the course that fits you." },
+  { title: "Pay on Keva", text: "One secure payment on this site. The price on the course page is the whole price." },
+  {
+    title: "Get your login link by email from Aureva Yoga",
+    text: "Aureva Yoga, who deliver the course, send it to the email address you give when you enrol.",
+  },
+  { title: "Practise day by day on Aureva Yoga", text: "Log in on Aureva Yoga's site and follow the course at home, at your own pace." },
+];
+
+/** The "How access works" lines on a course page, each with its picture in `accessIcons`. */
+export const courseAccessSteps = [
+  "Pay once, here on Keva. There is nothing more to pay for the course.",
+  "Aureva Yoga email you a link to log in, at the email address you give when you enrol.",
+  "You practise on Aureva Yoga's site, day by day, at home.",
+];
+
+/** Aureva Yoga's own "Safe, every step" lines, in their words ("we" is Aureva Yoga, who deliver the courses). */
+export const safety = {
+  title: "Safe, every step",
+  photoAlt: "A yoga therapist steadying a student's shoulders during a seated twist on a mat in a garden",
+  lines: [
+    "We check your medical history before you begin.",
+    "Every pose has a safe, beginner version.",
+    "We'll tell you when to stop and speak to your doctor.",
+    "Safe from your first trimester, with your doctor's go-ahead.",
   ],
 };
 
-/** The challenge pages exist (Task 11). Set to false to hide the hub's links to them. */
-export const YOGA_CHALLENGE_LIVE = true;
-
-export const challengeTeaser = {
-  eyebrow: "Free, no payment",
-  title: "Try the 21-day challenge",
-  body: "Answer five short questions and get a starting level: Seedling, Sapling, Warrior or Phoenix. Then check in once a day for 21 days, noting your mood, energy, water and sleep.",
-  cta: "Start the challenge",
-  note: "General guidance, not medical advice.",
-};
-
-export const howItWorks = [
-  { title: "Choose a course", text: "Browse by health concern and pick the course that fits." },
-  { title: "Enrol", text: "Pay once for the access period shown on the course page." },
-  { title: "Follow one lesson a day", text: "Each day's lesson opens in turn; poses are shown with a beginner version." },
-  { title: "Track your progress", text: "Mark each day complete and see how far you have come." },
-];
-
-export const safety = [
-  "Check with your doctor before starting, especially during pregnancy or if you have a medical condition, and stop if anything hurts.",
-  "Poses are shown with a beginner version.",
-];
-
+/** The questions on Aureva Yoga's home page, in their words, then the one about buying here. */
 export const yogaFaqs: { q: string; a: string }[] = [
   {
     q: "Is it safe in my first trimester?",
-    a: "Only with your doctor's go-ahead. If you have had bleeding or miscarriages, check with your doctor first.",
+    a: "Yes, with your doctor's go-ahead. If you've had bleeding or miscarriages, check with them first.",
   },
   {
     q: "I've never done yoga. Can I do this?",
-    a: "The courses are made for beginners, and poses are shown with a beginner version.",
+    a: "Yes. Every session is beginner-friendly, with a simpler version of each pose.",
   },
   {
-    q: "What if I have high blood pressure, gestational diabetes or a low-lying placenta?",
-    a: "Check with your doctor before you start, and follow their advice.",
+    q: "High BP, gestational diabetes or a low-lying placenta?",
+    a: "Tell us in your health form and we'll adapt your practice or advise you to check with your doctor.",
+  },
+  {
+    q: "Will yoga help me have a normal delivery?",
+    a: "It prepares your body and improves your chances, but the final decision is a medical one.",
   },
   {
     q: "What do I need?",
@@ -80,17 +117,32 @@ export const yogaFaqs: { q: string; a: string }[] = [
   },
   {
     q: "Is it only for pregnancy?",
-    a: "No. There are courses for back pain, women's health, weight, sleep and stress, gut health and more.",
+    a: "No. There are programmes for back pain, fertility, PCOS, sleep, the pelvic floor and more.",
+  },
+  {
+    q: "Can I continue after delivery?",
+    a: "Yes, with the post-natal recovery programme.",
+  },
+  {
+    q: "I'm in Australia. Can I join?",
+    a: "Yes. Everything is online, and you can join from India or Australia.",
+  },
+  {
+    q: "Where do I follow the course?",
+    a: "On Aureva Yoga, who deliver the courses. After you pay once on Keva, Aureva Yoga email you a link to log in.",
   },
 ];
 
-/** Words for the Enrol button, the enrolled view and the lesson player. No prices here: those come from the API. */
+/** The closing "talk to a doctor" block on the yoga pages (TreatmentCta). No cure claims. */
+export const yogaCta = {
+  title: "Not sure which course suits you?",
+  text: "Our doctors can advise you before you start.",
+};
+
+/** Words for the Enrol button, its form and the enrolled view. No prices here: those come from the API. */
 export const yogaLearn = {
   enrol: "Enrol",
-  enrolling: "Opening payment…",
   signInToEnrol: "Sign in to enrol",
-  signInToContinue: "Sign in to continue",
-  renew: "Renew access",
   paymentsSoon: "Enrolment opens soon",
   confirming: "Confirming your payment…",
   stillConfirming: "We are confirming your payment. This page will update when your payment is confirmed. You can also refresh in a minute.",
@@ -100,49 +152,44 @@ export const yogaLearn = {
     "We have not seen a payment yet. If you approved one in your UPI or banking app, please wait a few minutes and refresh before paying again.",
   paymentCheckFailed:
     "We could not check for a payment just now. If you approved one, please wait a few minutes and refresh before paying again.",
-  paidLoading: "Payment confirmed. Loading your course…",
   paidFailed: "We could not confirm this payment. If money was taken, it will be matched or returned; please contact us with your payment reference.",
   paymentRef: (id: string) => `Payment reference: ${id}`,
   retry: "Try again",
+  contactUs: "contact us",
+  confirmed: {
+    before: "You're all set. Check your email for a login link from Aureva Yoga. If it has not arrived within an hour, ",
+    after: ".",
+  },
+  enrolled: {
+    text: "You're enrolled. Your course is on Aureva Yoga.",
+    link: "Open Aureva Yoga",
+  },
+  form: {
+    title: "Your details",
+    description: (course: string) => `Enrol in ${course}.`,
+    name: "Full name",
+    email: "Email",
+    phone: "Phone",
+    share: "Your name, email and phone number are shared with Aureva Yoga, who deliver this course.",
+    pay: (price: string) => `Pay ${price}`,
+    paying: "Opening payment…",
+    errors: {
+      name: "Enter your full name.",
+      email: "Enter a valid email address, like name@example.com.",
+      phone: "Enter a valid phone number, with 10 digits for India.",
+    },
+  },
   errors: {
     generic: "We could not start your enrolment. You have not been charged. Please try again.",
     not_enrollable: "This course cannot be bought right now.",
     prepaid_unavailable: "Online payment is not available right now. You have not been charged. Please try again later.",
+    yoga_delivery_unavailable: "Enrolment is not available right now. Please try again later.",
+    already_enrolled: "You have already bought this course.",
+    payment_pending: "Your earlier payment is still being processed. Please check again in a few minutes.",
+    payment_review: "We could not confirm an earlier payment for this course. Please contact us before paying again.",
     windowFailed: "We could not open the payment window. You have not been charged. Please try again.",
     gateway: "Online payment is not working right now. You have not been charged. Please try again in a few minutes.",
-  },
-  progress: {
-    title: "Your progress",
-    summary: (done: number, total: number) => `${done} of ${total} days complete`,
-    accessUntil: (date: string) => `Access until ${date}`,
-    accessEnded: (date: string | null) => (date ? `Your access ended on ${date}.` : "Your access has ended."),
-    locked: "Finish the previous day first",
-    comingSoon: "Coming soon",
-    done: "Complete",
-    open: "Ready to watch",
-    opensAt: (when: string) => `Opens at ${when}`,
-    loadFailed: "We could not load your progress.",
-    stillFailing: "It is still not loading. Please try again in a moment.",
-  },
-  lesson: {
-    back: "Back to the course",
-    videoSoon: "Video coming soon",
-    videoTitle: (title: string) => `Lesson video: ${title}`,
-    markComplete: "Mark day complete",
-    marking: "Saving…",
-    completed: "Day complete. Well done.",
-    watchRequired: "Watch the lesson to the end to mark it complete.",
-    watchHint: "The button unlocks when you have watched the video.",
-    locked: "Finish the previous day first.",
-    noAccess: "Your access has ended.",
-    loadFailed: "We could not load this lesson.",
-    notFound: "We could not find this lesson.",
-    notEnrolled: "Enrol in this course to open its lessons.",
-    enrolLink: "See the course",
-    saveFailed: "We could not save that. Please try again.",
-    videoUnavailable: "This lesson's video is not available yet. Please try again later.",
-    videoDidNotLoad: "The video did not load. Check your connection and reload.",
-    reload: "Reload",
-    signIn: "Sign in to open this lesson.",
+    payment_gateway_error:
+      "We could not reach the payment service. Please try again in a few minutes. If money has left your account, do not pay again; contact us.",
   },
 };

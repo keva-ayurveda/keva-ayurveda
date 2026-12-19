@@ -31,7 +31,7 @@ const CATALOG_TAG = 'catalog';
 /** Blog writes purge the blog's own tag, not the catalogue (Keva-owned; see BLOG.md). */
 const BLOG_PREFIX = '/v1/admin/blog';
 const BLOG_TAG = 'blog';
-/** yoga (client module, see YOGA.md): course, lesson and price writes purge the `yoga` tag. Enrolments and the challenge purge nothing. */
+/** yoga (client module, see YOGA.md): admin course writes purge the `yoga` tag, and so does the Aureva send when it corrects a course's status. Enrolment writes purge nothing. */
 const YOGA_PREFIX = '/v1/admin/yoga/courses';
 const YOGA_TAG = 'yoga';
 
@@ -108,6 +108,8 @@ async function purge(app: FastifyInstance, tag: string = CATALOG_TAG): Promise<v
     clearTimeout(timeout);
   }
 }
+
+export const purgeYogaTag = (warn: (obj: unknown, msg?: string) => void = () => {}) => purge({ log: { warn } } as unknown as FastifyInstance, YOGA_TAG); // yoga (client module, see YOGA.md)
 
 export function registerStorefrontCachePurge(app: FastifyInstance): void {
   if (!STOREFRONT_URL || !SECRET) {

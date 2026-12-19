@@ -1,16 +1,17 @@
 /**
  * Yoga (client module, see YOGA.md): types for the Admin API in apps/api/src/routes/admin-yoga.ts
  * and the TanStack Query hooks the yoga screens use. Every mutation invalidates every yoga query,
- * so a saved lesson list or a granted window is right everywhere without each page knowing.
+ * so a saved course or a resent enrolment is right everywhere without each page knowing.
  */
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './api';
 
 // ---------- types ----------
 
 export type CourseStatus = 'live' | 'coming_soon' | 'hidden';
-export type LessonStatus = 'ready' | 'coming_soon';
 export type EnrolmentStatus = 'pending' | 'active' | 'cancelled';
+export type PaymentStatus = 'created' | 'captured' | 'failed';
+export type AurevaStatus = 'none' | 'pending' | 'enrolled' | 'already_enrolled' | 'failed';
 
 export interface YogaCategory {
   id: string;
@@ -30,43 +31,22 @@ export interface YogaCourseRow {
   categoryId: string;
   status: CourseStatus;
   position: number;
+  /** Paise, one-time price; null until priced. */
+  price: number | null;
+  aurevaCourseId: string | null;
   createdAt: string;
   updatedAt: string;
   categoryName: string;
-  lessonCount: number;
-  readyLessonCount: number;
-  activePriceCount: number;
-  /** Active price options, in order; amount in paise. */
-  prices: { label: string; amount: number; accessDays: number }[];
+  /** Paid, not cancelled enrolments. */
+  paidCount: number;
 }
 
-export interface YogaLesson {
-  id?: string;
-  dayNumber: number;
-  title: string | null;
-  videoProvider: string | null;
-  videoRef: string | null;
-  status: LessonStatus;
-}
-
-export interface YogaPriceOption {
-  id: string;
-  label: string;
-  /** Paise. */
-  amount: number;
-  accessDays: number;
-  isActive: boolean;
-  position: number;
-}
-
-export interface YogaCourseDetail extends Omit<YogaCourseRow, 'categoryName' | 'lessonCount' | 'readyLessonCount' | 'activePriceCount' | 'prices'> {
+export interface YogaCourseDetail extends Omit<YogaCourseRow, 'categoryName'> {
   category: { id: string; slug: string; name: string } | null;
-  lessons: (YogaLesson & { id: string })[];
-  priceOptions: YogaPriceOption[];
 }
 
 /** What PATCH and POST return: the course row. */
-export type CourseRowOnly = Omit<YogaCourseDetail, 'category' | 'lessons' | 'priceOptions'>;
+export type CourseRowOnly = Omit<YogaCourseRow, 'categoryName' | 'paidCount'>;
 
 export interface CourseInput {
   slug: string;
@@ -78,54 +58,56 @@ export interface CourseInput {
   lengthDays: number | null;
   status: CourseStatus;
   position: number;
+  price: number | null;
+  aurevaCourseId: string | null;
 }
 
-export interface YogaCustomer {
-  id: string | null;
-  name: string | null;
-  email: string | null;
-  phone: string | null;
-}
-
-export interface YogaEnrolment {
-  id: string;
-  courseId: string;
-  courseTitle: string;
-  status: EnrolmentStatus;
-  usable: boolean;
-  startsAt: string | null;
-  endsAt: string | null;
-  endedReason: string | null;
-  completedDays: number;
-  lengthDays: number | null;
+/** One row of the payments list: a payment with its enrolment and the Aureva outcome. */
+export interface YogaPaymentRow {
+  paymentId: string;
+  enrolmentId: string;
+  paidAt: string | null;
   createdAt: string;
-  customer: YogaCustomer;
+  /** Paise. */
+  amount: number;
+  currency: string;
+  paymentStatus: PaymentStatus;
+  providerPaymentId: string | null;
+  providerOrderId: string | null;
+  courseTitle: string;
+  courseSlug: string;
+  patientName: string | null;
+  patientEmail: string | null;
+  patientPhone: string | null;
+  enrolmentStatus: EnrolmentStatus;
+  aurevaStatus: AurevaStatus;
+  aurevaCourseStatus: string | null;
+  aurevaError: string | null;
+  aurevaAttempts: number;
+  aurevaLastAttemptAt: string | null;
 }
 
-export interface YogaRun {
+/** What resend and cancel return (the enrolment as staff see it afterwards). */
+export interface YogaEnrolmentView {
   id: string;
-  level: string;
-  startedOn: string;
-  endedAt: string | null;
-  completedDays: number;
-  customer: YogaCustomer;
+  status: EnrolmentStatus;
+  endedReason: string | null;
+  patientName: string | null;
+  patientEmail: string | null;
+  patientPhone: string | null;
+  aurevaStatus: AurevaStatus;
+  aurevaCourseStatus: string | null;
+  aurevaError: string | null;
+  aurevaAttempts: number;
+  aurevaLastAttemptAt: string | null;
 }
 
-/** Health data: only ever held by the dialog that asked for it. */
-export interface YogaRunCheckins {
-  run: { id: string; level: string; startedOn: string; endedAt: string | null };
-  checkins: {
-    dayNumber: number;
-    mood: string | number | null;
-    energy: string | number | null;
-    waterGlasses: number | null;
-    sleepHours: number | null;
-    dietNote: string | null;
-    completedAt: string | null;
-  }[];
-}
-
-export type AccessAction = { action: 'grant'; days: number; reason: string } | { action: 'end'; reason: string };
+export type PaymentFilters = {
+  q: string;
+  courseId: string;
+  status: string;
+  aureva: string;
+};
 
 // ---------- helpers ----------
 
@@ -148,15 +130,17 @@ export interface YogaError {
   status: number | null;
   code: string | null;
   message: string;
-  /** Per-field messages from a validation error, keyed by the API's path (e.g. `lessons.3.videoRef`). */
+  /** Per-field messages from a validation error, keyed by the API's path (e.g. `price`). */
   issues: { path: string; message: string }[];
 }
 
 const CODE_TEXT: Record<string, string> = {
-  not_started: 'This customer has not paid or been granted access yet, so there is nothing to end.',
+  not_sellable: 'A live course needs a price and an Aureva course ID. Set both, or choose Coming soon or Hidden.',
+  not_active: 'This payment is no longer active (it may already be cancelled), so this cannot be done.',
+  busy: 'Another attempt to send this to Aureva ran a moment ago. Try again in a minute.',
+  yoga_delivery_unavailable: 'Sending to Aureva is not set up on the server (Aureva address and key). Nothing was changed.',
   slug_locked: 'This course is live, so its address (slug) cannot change. Set it to hidden or coming soon first.',
   slug_taken: 'Another course already uses this slug. Choose a different one.',
-  option_not_in_course: 'A price option does not belong to this course. Reload the page and try again.',
   unknown_category: 'That category does not exist. Pick one from the list.',
   not_found: 'This item was not found. It may have been removed.',
   'not found': 'This item was not found. It may have been removed.',
@@ -211,8 +195,7 @@ export const yogaKeys = {
   categories: [...ROOT, 'categories'] as const,
   courses: [...ROOT, 'courses'] as const,
   course: (id: string) => [...ROOT, 'course', id] as const,
-  enrolments: (p: { q: string; courseId: string; status: string }) => [...ROOT, 'enrolments', p] as const,
-  runs: (q: string) => [...ROOT, 'runs', q] as const,
+  payments: (p: PaymentFilters) => [...ROOT, 'payments', p] as const,
 };
 
 // ---------- reads ----------
@@ -239,27 +222,12 @@ export function useYogaCourse(id: string | undefined) {
   });
 }
 
-export function useYogaEnrolments(p: { q: string; courseId: string; status: string }) {
+export function useYogaPayments(p: PaymentFilters) {
   return useQuery({
-    queryKey: yogaKeys.enrolments(p),
-    queryFn: () => api.get<YogaEnrolment[]>(`/v1/admin/yoga/enrolments${query(p)}`),
+    queryKey: yogaKeys.payments(p),
+    queryFn: () => api.get<YogaPaymentRow[]>(`/v1/admin/yoga/payments${query(p)}`),
+    placeholderData: keepPreviousData,
   });
-}
-
-export function useYogaRuns(q: string) {
-  return useQuery({
-    queryKey: yogaKeys.runs(q),
-    queryFn: () => api.get<YogaRun[]>(`/v1/admin/yoga/challenge/runs${query({ q })}`),
-  });
-}
-
-/**
- * Health answers. Each call writes an audit row, so this is a plain function the click handler calls
- * once: no query, no cache, no refetch, no retry, nothing shared with the invalidation of the other
- * yoga queries. The caller keeps the result in its own state and drops it when the dialog closes.
- */
-export function fetchYogaRunCheckins(runId: string) {
-  return api.get<YogaRunCheckins>(`/v1/admin/yoga/challenge/runs/${runId}/checkins`);
 }
 
 // ---------- writes ----------
@@ -280,31 +248,12 @@ export const useUpdateYogaCourse = () =>
     api.patch<CourseRowOnly>(`/v1/admin/yoga/courses/${id}`, input),
   );
 
-export const useSaveYogaLessons = () =>
-  useInvalidating(({ id, lessons }: { id: string; lessons: YogaLesson[] }) =>
-    api.put<{ lessons: (YogaLesson & { id: string })[] }>(`/v1/admin/yoga/courses/${id}/lessons`, {
-      lessons: lessons.map((l) => ({
-        dayNumber: l.dayNumber,
-        title: l.title,
-        videoProvider: l.videoProvider,
-        videoRef: l.videoRef,
-        status: l.status,
-      })),
-    }),
+export const useResendToAureva = () =>
+  useInvalidating(({ id, body }: { id: string; body: { name?: string; email?: string; phone?: string } }) =>
+    api.post<YogaEnrolmentView>(`/v1/admin/yoga/enrolments/${id}/aureva/resend`, body),
   );
 
-export const useSaveYogaPrices = () =>
-  useInvalidating(
-    ({
-      id,
-      options,
-    }: {
-      id: string;
-      options: { id?: string; label: string; amount: number; accessDays: number; isActive: boolean }[];
-    }) => api.put<{ options: YogaPriceOption[] }>(`/v1/admin/yoga/courses/${id}/prices`, { options }),
-  );
-
-export const useYogaAccess = () =>
-  useInvalidating(({ id, body }: { id: string; body: AccessAction }) =>
-    api.post<unknown>(`/v1/admin/yoga/enrolments/${id}/access`, body),
+export const useCancelYogaEnrolment = () =>
+  useInvalidating(({ id, reason }: { id: string; reason: string }) =>
+    api.post<YogaEnrolmentView>(`/v1/admin/yoga/enrolments/${id}/cancel`, { reason }),
   );

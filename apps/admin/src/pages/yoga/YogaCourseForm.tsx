@@ -1,12 +1,9 @@
 import { useEffect, useId, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Plus, Trash } from 'lucide-react';
 import {
   paiseToRupees,
   rupeesToPaise,
   useCreateYogaCourse,
-  useSaveYogaLessons,
-  useSaveYogaPrices,
   useUpdateYogaCourse,
   useYogaCategories,
   useYogaCourse,
@@ -14,9 +11,6 @@ import {
   yogaError,
   type CourseInput,
   type CourseStatus,
-  type LessonStatus,
-  type YogaLesson,
-  type YogaPriceOption,
   type YogaCourseDetail,
 } from '../../lib/yoga-api';
 import { useAuth } from '../../lib/auth';
@@ -27,9 +21,9 @@ import { COURSE_STATUS_LABEL } from './YogaCourses';
 import './yoga.css';
 
 const STATUSES: CourseStatus[] = ['hidden', 'coming_soon', 'live'];
-const LESSON_STATUS_LABEL: Record<LessonStatus, string> = { ready: 'Ready', coming_soon: 'Coming soon' };
 
 const DIGITS = /^\d+$/;
+const AUREVA_ID = /^[a-z0-9_]{1,64}$/;
 
 /** Keyed on the course id, so state is never shared between two courses. */
 export default function YogaCourseForm() {
@@ -41,7 +35,7 @@ function CourseScreen({ id }: { id: string | undefined }) {
   const { role } = useAuth();
   const canManage = role === 'owner' || role === 'manager';
   const { data: course, error, dataUpdatedAt, refetch } = useYogaCourse(id);
-  // The forms are seeded only from data fetched during this visit, never from a cached copy.
+  // The form is seeded only from data fetched during this visit, never from a cached copy.
   const [mountedAt] = useState(() => Date.now());
   const [ready, setReady] = useState(false);
   useEffect(() => {
@@ -79,9 +73,6 @@ function CourseScreen({ id }: { id: string | undefined }) {
       <Header title={course ? course.title : 'New course'} />
       {!canManage && <p className="yoga-note">You can view this course. Owners and managers can change it.</p>}
       <DetailsCard course={course ?? null} canManage={canManage} />
-      {course && <LessonsCard course={course} canManage={canManage} />}
-      {course && <PricesCard course={course} canManage={canManage} />}
-      {!course && <p className="yoga-note">Save the details first. Lessons and prices are added after that.</p>}
     </>
   );
 }
@@ -174,6 +165,8 @@ function detailsInit(course: CourseRowOnly | YogaCourseDetail | null) {
     categoryId: course?.categoryId ?? '',
     status: (course?.status ?? 'hidden') as CourseStatus,
     position: String(course?.position ?? 0),
+    price: course?.price != null ? paiseToRupees(course.price) : '',
+    aurevaCourseId: course?.aurevaCourseId ?? '',
   };
 }
 
@@ -191,6 +184,8 @@ function DetailsCard({ course, canManage }: { course: YogaCourseDetail | null; c
   const [ok, setOk] = useState('');
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => card.setValue((p) => ({ ...p, [k]: v }));
   const locked = course?.status === 'live';
+  // "Live" needs both answers; the server enforces it too (409 not_sellable).
+  const sellable = rupeesToPaise(f.price) !== null && Number(f.price) > 0 && AUREVA_ID.test(f.aurevaCourseId.trim());
   const busy = create.isPending || update.isPending;
 
   function save(e: React.FormEvent) {
@@ -209,6 +204,12 @@ function DetailsCard({ course, canManage }: { course: YogaCourseDetail | null; c
     const position = Number(f.position.trim());
     if (lenText !== '' && (!DIGITS.test(lenText) || !length || length < 1)) return setErr('Length must be a whole number of days, at least 1.');
     if (!DIGITS.test(f.position.trim())) return setErr('Order must be a whole number, 0 or more.');
+    const priceText = f.price.trim();
+    const price = priceText === '' ? null : rupeesToPaise(priceText);
+    if (priceText !== '' && (price === null || price < 1)) return setErr('Price must be an amount in rupees above zero, for example 1999 or 1999.50.');
+    const aurevaCourseId = f.aurevaCourseId.trim();
+    if (aurevaCourseId !== '' && !AUREVA_ID.test(aurevaCourseId))
+      return setErr('Aureva course ID can use lowercase letters, digits and underscores only, up to 64 characters.');
     const input: CourseInput = {
       slug: f.slug.trim(),
       title: f.title.trim(),
@@ -219,6 +220,8 @@ function DetailsCard({ course, canManage }: { course: YogaCourseDetail | null; c
       lengthDays: length,
       status: f.status,
       position,
+      price,
+      aurevaCourseId: aurevaCourseId || null,
     };
     try {
       if (course) {
@@ -283,13 +286,49 @@ function DetailsCard({ course, canManage }: { course: YogaCourseDetail | null; c
           </div>
           <div className="field">
             <label htmlFor={`${uid}-status`}>Status</label>
-            <select id={`${uid}-status`} value={f.status} onChange={(e) => set('status', e.target.value as CourseStatus)}>
+            <select
+              id={`${uid}-status`}
+              value={f.status}
+              aria-describedby={sellable ? undefined : `${uid}-status-h`}
+              onChange={(e) => set('status', e.target.value as CourseStatus)}
+            >
               {STATUSES.map((s) => (
-                <option key={s} value={s}>
+                <option key={s} value={s} disabled={s === 'live' && !sellable && f.status !== 'live'}>
                   {COURSE_STATUS_LABEL[s]}
                 </option>
               ))}
             </select>
+            {!sellable && (
+              <span id={`${uid}-status-h`} className="field-hint">
+                Live needs a price and an Aureva course ID. Set both first.
+              </span>
+            )}
+          </div>
+          <div className="field">
+            <label htmlFor={`${uid}-price`}>Price (₹)</label>
+            <input
+              id={`${uid}-price`}
+              className="input"
+              inputMode="decimal"
+              placeholder="1999"
+              value={f.price}
+              onChange={(e) => set('price', e.target.value)}
+            />
+            <span className="field-hint">One-time payment, in rupees. Empty means not priced.</span>
+          </div>
+          <div className="field">
+            <label htmlFor={`${uid}-aid`}>Aureva course ID</label>
+            <input
+              id={`${uid}-aid`}
+              className="input"
+              maxLength={64}
+              autoCapitalize="none"
+              spellCheck={false}
+              placeholder="meru_dhanda"
+              value={f.aurevaCourseId}
+              onChange={(e) => set('aurevaCourseId', e.target.value)}
+            />
+            <span className="field-hint">Exactly as Aureva gives it: lowercase letters, digits, underscores.</span>
           </div>
           <div className="field">
             <label htmlFor={`${uid}-len`}>Length in days (optional)</label>
@@ -319,333 +358,6 @@ function DetailsCard({ course, canManage }: { course: YogaCourseDetail | null; c
         </button>
       )}
       {confirming && <OverwriteConfirm what="details" busy={busy} onConfirm={() => void run()} onClose={() => setConfirming(false)} />}
-    </form>
-  );
-}
-
-// ---------- lessons ----------
-
-interface LessonRow {
-  key: number;
-  day: string;
-  title: string;
-  provider: string;
-  ref: string;
-  status: LessonStatus;
-}
-
-function lessonRows(lessons: YogaLesson[]): LessonRow[] {
-  return lessons.map((l, i) => ({
-    key: i,
-    day: String(l.dayNumber),
-    title: l.title ?? '',
-    provider: l.videoProvider ?? '',
-    ref: l.videoRef ?? '',
-    status: l.status,
-  }));
-}
-
-function LessonsCard({ course, canManage }: { course: YogaCourseDetail; canManage: boolean }) {
-  const uid = useId();
-  const save = useSaveYogaLessons();
-  const card = useCardState(lessonRows(course.lessons));
-  const rows = card.value;
-  const setRows = card.setValue;
-  const [confirming, setConfirming] = useState(false);
-  const [removing, setRemoving] = useState<LessonRow | null>(null);
-  const [err, setErr] = useState('');
-  const [ok, setOk] = useState('');
-
-  const patch = (key: number, p: Partial<LessonRow>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...p } : r)));
-  // Days are compared as numbers, so "07" and "7" are the same day.
-  const dayCounts = new Map<number, number>();
-  rows.forEach((r) => {
-    if (DIGITS.test(r.day.trim())) dayCounts.set(Number(r.day), (dayCounts.get(Number(r.day)) ?? 0) + 1);
-  });
-  const rowProblem = (r: LessonRow): string => {
-    if (!DIGITS.test(r.day.trim()) || Number(r.day) < 1) return 'Day must be a whole number, at least 1.';
-    if ((dayCounts.get(Number(r.day)) ?? 0) > 1) return 'Another lesson uses this day.';
-    if (r.status === 'ready' && (!r.provider.trim() || !r.ref.trim())) return 'A ready lesson needs a video provider and reference.';
-    return '';
-  };
-
-  function add() {
-    const max = rows.reduce((m, r) => Math.max(m, DIGITS.test(r.day.trim()) ? Number(r.day) : 0), 0);
-    const key = rows.reduce((m, r) => Math.max(m, r.key), -1) + 1;
-    setRows((rs) => [...rs, { key, day: String(max + 1), title: '', provider: '', ref: '', status: 'coming_soon' }]);
-  }
-
-  function submit(e: React.FormEvent) {
-    e.preventDefault();
-    if (card.stale) setConfirming(true);
-    else void run();
-  }
-
-  async function run() {
-    setConfirming(false);
-    setErr('');
-    setOk('');
-    const bad = rows.find((r) => !DIGITS.test(r.day.trim()) || Number(r.day) < 1);
-    if (bad) return setErr('Every lesson needs a day number of 1 or more, in digits only.');
-    try {
-      const saved = await save.mutateAsync({
-        id: course.id,
-        lessons: rows.map((r) => ({
-          dayNumber: Number(r.day),
-          title: r.title.trim() || null,
-          videoProvider: r.provider.trim() || null,
-          videoRef: r.ref.trim() || null,
-          status: r.status,
-        })),
-      });
-      card.reseed(lessonRows(saved.lessons));
-      setOk(`Saved ${saved.lessons.length} lessons.`);
-    } catch (e2) {
-      setErr(yogaError(e2).message);
-    }
-  }
-
-  const ready = rows.filter((r) => r.status === 'ready').length;
-  return (
-    <form className="card card-body yoga-section yoga-lessons" onSubmit={submit} aria-labelledby={`${uid}-h`}>
-      <div className="card-head">
-        <div>
-          <h3 id={`${uid}-h`}>Lessons</h3>
-          <p>
-            {ready} of {rows.length} ready. Saving sends the whole list; lessons removed here are removed from the course.
-          </p>
-        </div>
-        {canManage && (
-          <button type="button" className="btn" onClick={add}>
-            <Plus size={16} aria-hidden="true" />
-            Add lesson
-          </button>
-        )}
-      </div>
-      {card.stale && <StaleNotice onReload={card.reload} />}
-      <Msg err={err} ok={ok} />
-      {rows.length === 0 ? (
-        <p className="muted">No lessons yet.</p>
-      ) : (
-        <div className="card yoga-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th className="col-day">Day</th>
-                <th>Title</th>
-                <th className="col-provider">Video provider</th>
-                <th>Video reference</th>
-                <th className="col-status">Status</th>
-                {canManage && <th aria-label="Actions" />}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => {
-                const problem = rowProblem(r);
-                const n = `lesson day ${r.day || '?'}`;
-                return (
-                  <tr key={r.key}>
-                    <td className="col-day">
-                      <input className="input" aria-label={`Day number, ${n}`} inputMode="numeric" disabled={!canManage} value={r.day} onChange={(e) => patch(r.key, { day: e.target.value })} />
-                    </td>
-                    <td>
-                      <input className="input" aria-label={`Title, ${n}`} maxLength={200} disabled={!canManage} value={r.title} onChange={(e) => patch(r.key, { title: e.target.value })} />
-                      {problem && <span className="yoga-cell-err">{problem}</span>}
-                    </td>
-                    <td className="col-provider">
-                      <input className="input" aria-label={`Video provider, ${n}`} maxLength={40} disabled={!canManage} value={r.provider} onChange={(e) => patch(r.key, { provider: e.target.value })} />
-                    </td>
-                    <td>
-                      <input className="input" aria-label={`Video reference, ${n}`} maxLength={500} disabled={!canManage} value={r.ref} onChange={(e) => patch(r.key, { ref: e.target.value })} />
-                    </td>
-                    <td className="col-status">
-                      <select aria-label={`Status, ${n}`} disabled={!canManage} value={r.status} onChange={(e) => patch(r.key, { status: e.target.value as LessonStatus })}>
-                        {(Object.keys(LESSON_STATUS_LABEL) as LessonStatus[]).map((s) => (
-                          <option key={s} value={s}>
-                            {LESSON_STATUS_LABEL[s]}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
-                    {canManage && (
-                      <td>
-                        <button type="button" className="icon-btn danger" aria-label={`Remove ${n}`} title="Remove" onClick={() => setRemoving(r)}>
-                          <Trash size={16} aria-hidden="true" />
-                        </button>
-                      </td>
-                    )}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {canManage && (
-        <div style={{ marginTop: 12 }}>
-          <button className="btn btn-primary" disabled={save.isPending}>
-            {save.isPending ? 'Saving…' : 'Save lessons'}
-          </button>
-        </div>
-      )}
-      {confirming && <OverwriteConfirm what="lessons" busy={save.isPending} onConfirm={() => void run()} onClose={() => setConfirming(false)} />}
-      {removing && (
-        <ConfirmDialog
-          title="Remove this lesson?"
-          confirmLabel="Remove lesson"
-          onClose={() => setRemoving(null)}
-          onConfirm={() => {
-            setRows((rs) => rs.filter((r) => r.key !== removing.key));
-            setRemoving(null);
-          }}
-        >
-          Day {removing.day} {removing.title ? `(${removing.title})` : ''} is removed from the list. It leaves the course when you save lessons.
-        </ConfirmDialog>
-      )}
-    </form>
-  );
-}
-
-// ---------- prices ----------
-
-interface PriceRow {
-  key: number;
-  id?: string;
-  label: string;
-  rupees: string;
-  days: string;
-  active: boolean;
-}
-
-function priceRows(options: YogaPriceOption[]): PriceRow[] {
-  return options.map((o, i) => ({
-    key: i,
-    id: o.id,
-    label: o.label,
-    rupees: paiseToRupees(o.amount),
-    days: String(o.accessDays),
-    active: o.isActive,
-  }));
-}
-
-function PricesCard({ course, canManage }: { course: YogaCourseDetail; canManage: boolean }) {
-  const uid = useId();
-  const save = useSaveYogaPrices();
-  const card = useCardState(priceRows(course.priceOptions));
-  const rows = card.value;
-  const setRows = card.setValue;
-  const [confirming, setConfirming] = useState(false);
-  const [err, setErr] = useState('');
-  const [ok, setOk] = useState('');
-  const patch = (key: number, p: Partial<PriceRow>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...p } : r)));
-
-  function submit(e: React.FormEvent) {
-    e.preventDefault();
-    if (card.stale) setConfirming(true);
-    else void run();
-  }
-
-  async function run() {
-    setConfirming(false);
-    setErr('');
-    setOk('');
-    const options = [];
-    for (const r of rows) {
-      const amount = rupeesToPaise(r.rupees);
-      const days = DIGITS.test(r.days.trim()) ? Number(r.days) : NaN;
-      if (!r.label.trim()) return setErr('Every price option needs a name.');
-      if (amount === null || amount < 100) return setErr(`“${r.label}”: enter a price in rupees, at least 1.00, with up to two decimals.`);
-      if (!Number.isInteger(days) || days < 1 || days > 3650) return setErr(`“${r.label}”: access must be a whole number of days from 1 to 3650.`);
-      options.push({ ...(r.id ? { id: r.id } : {}), label: r.label.trim(), amount, accessDays: days, isActive: r.active });
-    }
-    try {
-      const saved = await save.mutateAsync({ id: course.id, options });
-      // Reseed from the response, so rows added here now carry their ids and a second save updates them.
-      card.reseed(priceRows(saved.options));
-      setOk('Prices saved.');
-    } catch (e2) {
-      setErr(yogaError(e2).message);
-    }
-  }
-
-  return (
-    <form className="card card-body yoga-section" onSubmit={submit} aria-labelledby={`${uid}-h`}>
-      <div className="card-head">
-        <div>
-          <h3 id={`${uid}-h`}>Price options</h3>
-          <p>Prices are in rupees. An option that is not active is hidden from customers; options are never deleted.</p>
-        </div>
-        {canManage && (
-          <button
-            type="button"
-            className="btn"
-            onClick={() => {
-              const key = rows.reduce((m, r) => Math.max(m, r.key), -1) + 1;
-              setRows((rs) => [...rs, { key, label: '', rupees: '', days: '30', active: true }]);
-            }}
-          >
-            <Plus size={16} aria-hidden="true" />
-            Add option
-          </button>
-        )}
-      </div>
-      {card.stale && <StaleNotice onReload={card.reload} />}
-      <Msg err={err} ok={ok} />
-      {rows.length === 0 ? (
-        <p className="muted">No price options yet.</p>
-      ) : (
-        <div className="card">
-          <table>
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Price (₹)</th>
-                <th>Access (days)</th>
-                <th>Active</th>
-                {canManage && <th aria-label="Actions" />}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r, i) => (
-                <tr key={r.key}>
-                  <td>
-                    <input className="input" aria-label={`Name, option ${i + 1}`} maxLength={80} disabled={!canManage} value={r.label} onChange={(e) => patch(r.key, { label: e.target.value })} />
-                  </td>
-                  <td>
-                    <input className="input" aria-label={`Price in rupees, option ${i + 1}`} inputMode="decimal" disabled={!canManage} value={r.rupees} onChange={(e) => patch(r.key, { rupees: e.target.value })} />
-                  </td>
-                  <td>
-                    <input className="input" aria-label={`Access days, option ${i + 1}`} inputMode="numeric" disabled={!canManage} value={r.days} onChange={(e) => patch(r.key, { days: e.target.value })} />
-                  </td>
-                  <td>
-                    <label>
-                      <input type="checkbox" disabled={!canManage} checked={r.active} onChange={(e) => patch(r.key, { active: e.target.checked })} />{' '}
-                      {r.active ? 'Active' : 'Inactive'}
-                    </label>
-                  </td>
-                  {canManage && (
-                    <td>
-                      {!r.id && (
-                        <button type="button" className="icon-btn danger" aria-label={`Remove option ${i + 1}`} title="Remove" onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}>
-                          <Trash size={16} aria-hidden="true" />
-                        </button>
-                      )}
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {canManage && (
-        <div style={{ marginTop: 12 }}>
-          <button className="btn btn-primary" disabled={save.isPending}>
-            {save.isPending ? 'Saving…' : 'Save prices'}
-          </button>
-        </div>
-      )}
-      {confirming && <OverwriteConfirm what="prices" busy={save.isPending} onConfirm={() => void run()} onClose={() => setConfirming(false)} />}
     </form>
   );
 }

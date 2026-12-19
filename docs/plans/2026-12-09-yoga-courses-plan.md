@@ -1,5 +1,7 @@
 # Yoga Courses and 21-Day Challenge Implementation Plan
 
+Status: superseded by the 16 Dec design, `docs/plans/2026-12-16-yoga-aureva-integration.md` (Keva sells, Aureva Yoga delivers; lessons and the challenge were removed). Kept as history.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Move Aureva Yoga's Courses and 21-Day Challenge into kevaayurveda.com under the Keva name, with per-course payment on Keva's Razorpay and a Yoga section in the admin.

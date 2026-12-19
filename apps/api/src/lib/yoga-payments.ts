@@ -1,44 +1,68 @@
 /**
  * Paying for a yoga course (Keva-owned; see YOGA.md). The payment is a Razorpay one-time order
- * against a `yoga_price_options` row; confirming it (client verify or the Razorpay webhook)
- * activates or extends the customer's enrolment. Nothing else confirms a payment: reconciliation
- * only reports it, and an operator's "Grant access" is separate (YOGA.md rule 10).
+ * for the course price; confirming it (client verify or the Razorpay webhook) activates the
+ * customer's enrolment and sends it to Aureva Yoga, which delivers the course. An enrol call that
+ * finds an earlier order paid but never confirmed confirms it the same way (`decidePriorOrder`).
+ * Nothing else confirms a payment: reconciliation only reports it.
  *
  * Confirmation is idempotent: a payment that is already captured is a no-op, so replaying the
- * webhook or calling verify twice never moves `endsAt`. Nothing here logs health data (there is
+ * webhook or calling verify twice sends nothing twice. Nothing here logs health data (there is
  * none), and no amount ever comes from the client.
  */
-import { and, eq, gte, inArray, lt, or, type SQL } from 'drizzle-orm';
+import { and, eq, gte, inArray, lt, or, sql, type SQL } from 'drizzle-orm';
 import { db, schema } from '@store/db';
-import { accessWindow } from './yoga';
-
-export { accessWindow };
 import { sendYogaEnrolmentEmail } from './emails/yoga-enrolment';
+import { sendEnrolmentToAureva } from './yoga-aureva';
 import type { DbPayment } from './reconcile';
 
 /** How long an unpaid order is offered again to the same customer instead of creating a new one. */
 export const ORDER_REUSE_MS = 15 * 60_000;
 
 /**
- * Can this earlier payment row be handed out again for a new enrol call? Only an unpaid (`created`) order for the
- * same price option, at the same amount and access length the option has now, made in the last 15 minutes.
- * Within that window a second attempt pays the same Razorpay order, which accepts a single captured payment, so the
- * two attempts cannot both be charged. Outside it (after 15 minutes, another option, a changed price) a new order is
- * made: a capture on the old order that has not been confirmed yet does not stop a second charge (YOGA.md rule 10).
+ * Can this earlier payment row be handed out again for a new enrol call? Only an unpaid (`created`) order at the
+ * course's current price, made in the last 15 minutes. Within that window a second attempt pays the same Razorpay
+ * order, which accepts a single captured payment, so the two attempts cannot both be charged. Outside it (after 15
+ * minutes, a changed price) a new order is made, but only after the gateway has been asked about the old one: a
+ * capture there is confirmed and an authorized payment waits, so neither leads to a second charge (`decidePriorOrder`).
  */
-export function reusableOrder(
-  row: { status: string; priceOptionId: string; amount: number; accessDays: number; createdAt: Date },
-  option: { id: string; amount: number; accessDays: number },
-  now: Date,
-): boolean {
+export function reusableOrder(row: { status: string; amount: number; createdAt: Date }, price: number, now: Date): boolean {
   return (
     row.status === 'created' &&
-    row.priceOptionId === option.id &&
-    row.amount === option.amount &&
-    row.accessDays === option.accessDays &&
+    row.amount === price &&
     now.getTime() - row.createdAt.getTime() < ORDER_REUSE_MS &&
     row.createdAt.getTime() <= now.getTime()
   );
+}
+
+export type PriorOrderDecision = 'reuse' | 'confirm_prior' | 'payment_pending' | 'already_enrolled' | 'new_order';
+
+/** Does the latest payment row need a look at the gateway before deciding? Only an unpaid (`created`) or `failed` row. */
+export function needsGatewayCheck(prior: { status: string } | null): boolean {
+  return !!prior && (prior.status === 'created' || prior.status === 'failed');
+}
+
+/**
+ * What an enrol call does about the customer's latest payment row for the course, given the gateway's payments on that
+ * order (`null` only when `needsGatewayCheck` is false). A captured payment that was never confirmed (tab closed before
+ * verify) is confirmed, not charged again. An authorized one will be captured soon, so no second order is made. Only
+ * then is an unpaid order at the current price, made in the last 15 minutes, handed out again.
+ *
+ * `enrolmentStatus` is the enrolment re-read after the payment row (only needed when that row is `captured`): the webhook
+ * or another tab can confirm the payment between the enrol call's upsert and that read. A captured row on an `active`
+ * enrolment is then `already_enrolled`; on a `pending` one (cancelled, then bought again) a new order is made.
+ */
+export function decidePriorOrder(
+  prior: { status: string; amount: number; createdAt: Date } | null,
+  price: number,
+  now: Date,
+  gatewayPayments: { status: string }[] | null,
+  enrolmentStatus?: string | null,
+): PriorOrderDecision {
+  if (prior?.status === 'captured' && enrolmentStatus === 'active') return 'already_enrolled';
+  if (!prior || !needsGatewayCheck(prior)) return 'new_order';
+  if (gatewayPayments?.some((p) => p.status === 'captured')) return 'confirm_prior';
+  if (gatewayPayments?.some((p) => p.status === 'authorized')) return 'payment_pending';
+  return reusableOrder(prior, price, now) ? 'reuse' : 'new_order';
 }
 
 /**
@@ -82,9 +106,7 @@ async function unlessMissing<T>(run: () => Promise<T>, fallback: T): Promise<T> 
 
 type Confirmed = {
   result: 'confirmed';
-  customerId: string;
-  courseId: string;
-  endsAt: Date;
+  enrolmentId: string;
 };
 
 export async function confirmYogaPayment(
@@ -97,11 +119,15 @@ export async function confirmYogaPayment(
 
   if (typeof outcome === 'string') return outcome;
 
-  // After commit; a failed email never undoes a payment.
+  // After commit. Aureva first and not awaited, so neither verify nor a slow email delays it; the row claim inside
+  // makes verify, webhook and the job safe together.
+  const log = opts.log;
+  void sendEnrolmentToAureva(outcome.enrolmentId, { log }).catch((err) => log?.error(err));
+  // A failed email never undoes a payment.
   try {
-    await sendYogaEnrolmentEmail(outcome.customerId, outcome.courseId, outcome.endsAt, opts.log);
+    await sendYogaEnrolmentEmail(outcome.enrolmentId, log);
   } catch (err) {
-    opts.log?.error(err);
+    log?.error(err);
   }
   return 'confirmed';
 }
@@ -131,11 +157,6 @@ function confirmInTx(
       .limit(1);
     if (!enrolment) return 'missing';
 
-    // A cancelled enrolment that is paid for again starts a fresh window rather than extending
-    // the old one.
-    const base = enrolment.status === 'active' ? enrolment : { startsAt: null, endsAt: null };
-    const window = accessWindow(base, pay.accessDays, now);
-
     await tx
       .update(schema.yogaPayments)
       .set({
@@ -147,9 +168,21 @@ function confirmInTx(
       .where(eq(schema.yogaPayments.id, pay.id));
     await tx
       .update(schema.yogaEnrolments)
-      .set({ status: 'active', startsAt: window.startsAt, endsAt: window.endsAt, endedReason: null, updatedAt: now })
+      .set({
+        status: 'active',
+        // No access window: Aureva delivers the course. `startsAt` marks the first activation only.
+        startsAt: enrolment.status === 'active' && enrolment.startsAt ? enrolment.startsAt : now,
+        endedReason: null,
+        aurevaStatus: 'pending',
+        // Database clock, as the claim compares with: the send right after this commit is always due.
+        aurevaNextAttemptAt: sql`now()`,
+        aurevaAttempts: 0,
+        aurevaError: null,
+        aurevaLastAttemptAt: null,
+        updatedAt: now,
+      })
       .where(eq(schema.yogaEnrolments.id, enrolment.id));
-    return { result: 'confirmed', customerId: enrolment.customerId, courseId: enrolment.courseId, endsAt: window.endsAt };
+    return { result: 'confirmed', enrolmentId: enrolment.id };
   });
 }
 

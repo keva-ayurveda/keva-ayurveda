@@ -8,25 +8,14 @@ export type CourseRow = {
   keywords: string | null;
   lengthDays: number | null;
   status: string;
+  price: number | null;
+  aurevaCourseId: string | null;
 };
 
-export type CourseSummary = CourseRow & {
-  enrollable: boolean;
-  priceFrom: { amount: number; accessDays: number } | null;
-};
+export type CourseSummary = Omit<CourseRow, 'aurevaCourseId'> & { enrollable: boolean };
 
-/** The public shape of a course. `enrollable` needs a live course, a ready lesson and an active price. */
-export function toCourseSummary(
-  row: CourseRow,
-  lessons: { status: string }[],
-  options: { amount: number; accessDays: number; isActive: boolean }[],
-): CourseSummary {
-  const active = options.filter((o) => o.isActive);
-  const cheapest = active.reduce<(typeof active)[number] | null>(
-    (best, o) => (best === null || o.amount < best.amount ? o : best),
-    null,
-  );
-  const hasReady = lessons.some((l) => l.status === 'ready');
+/** Public shape of a course. `enrollable` needs a live course, an Aureva course id and a price above zero. Never exposes the id. */
+export function toCourseSummary(row: CourseRow): CourseSummary {
   return {
     slug: row.slug,
     title: row.title,
@@ -35,7 +24,7 @@ export function toCourseSummary(
     keywords: row.keywords,
     lengthDays: row.lengthDays,
     status: row.status,
-    enrollable: row.status === 'live' && hasReady && cheapest !== null,
-    priceFrom: cheapest ? { amount: cheapest.amount, accessDays: cheapest.accessDays } : null,
+    price: row.price,
+    enrollable: row.status === 'live' && !!row.aurevaCourseId && row.price !== null && row.price > 0,
   };
 }

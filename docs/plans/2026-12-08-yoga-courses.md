@@ -1,6 +1,6 @@
 # Yoga on kevaayurveda.com: courses and 21-day challenge (version 1)
 
-Status: built on branch `feature/yoga`, local and unpushed; runtime checks pending (see `YOGA.md`). Plan IDs: WEB-09, DEC-19, GAP-14 (Keva Platform Plan, 01 §9.7).
+Status: superseded by the 16 Dec design, `docs/plans/2026-12-16-yoga-aureva-integration.md` (Keva sells, Aureva Yoga delivers; lessons and the challenge were removed). Kept as history. Earlier status: built on branch `feature/yoga`, local and unpushed. Plan IDs: WEB-09, DEC-19, GAP-14 (Keva Platform Plan, 01 §9.7).
 This goes beyond WEB-09 as written there (content pages plus an enquiry type) and should be recorded in the
 plan as a change request.
 

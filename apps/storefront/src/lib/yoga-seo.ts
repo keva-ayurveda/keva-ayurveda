@@ -11,8 +11,11 @@ export function courseDescription(course: Pick<YogaCourse, "title" | "subtitle" 
   return `${what}. ${kind} from ${siteName}.`;
 }
 
-/** schema.org Course; offers (price in rupees, from the API's paise) only when the course is enrollable and has active price options. */
-export function courseJsonLd(course: YogaCourse, site: { name: string; url: string }, description: string) {
+/**
+ * schema.org Course; a single offer (price in rupees, from the API's paise) only while yoga payments are on and the
+ * course is enrollable and has a price: an offer must be something a visitor can buy.
+ */
+export function courseJsonLd(course: YogaCourse, site: { name: string; url: string }, description: string, paymentsOn: boolean) {
   const url = `${origin(site.url)}/yoga/courses/${course.slug}`;
   return {
     "@context": "https://schema.org",
@@ -22,15 +25,14 @@ export function courseJsonLd(course: YogaCourse, site: { name: string; url: stri
     url,
     provider: { "@type": "Organization", name: site.name, url: origin(site.url) },
     ...(course.lengthDays ? { timeRequired: `P${course.lengthDays}D` } : {}),
-    ...(course.enrollable && course.status !== "coming_soon" && course.priceOptions.length
+    ...(paymentsOn && course.enrollable && course.status !== "coming_soon" && course.price
       ? {
-          offers: course.priceOptions.map((o) => ({
+          offers: {
             "@type": "Offer",
-            name: o.label,
-            price: (o.amount / 100).toFixed(2),
+            price: (course.price / 100).toFixed(2),
             priceCurrency: "INR",
             url,
-          })),
+          },
         }
       : {}),
   };

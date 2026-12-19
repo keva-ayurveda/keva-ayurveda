@@ -2,12 +2,7 @@
 .yoga-note{font-size:var(--fs-sm);color:var(--muted);line-height:1.5;margin:0 0 12px}
 .yoga-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 16px}
 .yoga-section{margin-bottom:var(--s-4,16px)}
-.yoga-lessons input.input,.yoga-lessons select{min-width:0;width:100%}
-.yoga-lessons td{vertical-align:top}
-.yoga-lessons .col-day{width:84px}
-.yoga-lessons .col-status{width:150px}
-.yoga-lessons .col-provider{width:140px}
 .yoga-cell-err{display:block;color:var(--danger);font-size:12px;margin-top:2px}
-.yoga-lessons .card table th:first-child,.yoga-lessons .card table td:first-child{width:auto;min-width:0}
-.yoga-lessons .card table th:not(:first-child),.yoga-lessons .card table td:not(:first-child){white-space:normal}
-.yoga-scroll{max-height:560px;overflow:auto}
+.yoga-scroll{overflow-x:auto}
+.yoga-pay-id{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.yoga-pay-id code{font-size:12px;word-break:break-all}

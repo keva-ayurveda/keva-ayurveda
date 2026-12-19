@@ -101,6 +101,11 @@ services:
         sync: false
       - key: RAZORPAY_WEBHOOK_SECRET
         sync: false
+      # yoga (client module, see YOGA.md): Aureva Yoga enrolment API; set both in the Render dashboard
+      - key: AUREVA_ENROLMENT_URL # yoga (client module, see YOGA.md)
+        sync: false
+      - key: AUREVA_API_KEY # yoga (client module, see YOGA.md)
+        sync: false
       # Shipping carrier (apps/api/src/lib/carrier.ts): Keva ships through Shiprocket (decision 2026-12-06).
       # SHIPROCKET_EMAIL/PASSWORD are a Shiprocket API user (Settings -> API -> Configure), not the owner
       # login. SHIPROCKET_PICKUP_LOCATION is the pickup address nickname in Settings -> Pickup Addresses.
