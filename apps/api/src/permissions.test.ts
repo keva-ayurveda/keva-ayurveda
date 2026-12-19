@@ -60,6 +60,7 @@ test('yoga admin routes declare the permission the contract gives them', async (
   assert.equal(permissionOf('GET', '/v1/admin/yoga/categories'), 'yoga.read');
   assert.equal(permissionOf('POST', '/v1/admin/yoga/courses'), 'yoga.manage');
   assert.equal(permissionOf('PATCH', '/v1/admin/yoga/courses/:id'), 'yoga.manage');
+  assert.equal(permissionOf('DELETE', '/v1/admin/yoga/courses/:id'), 'yoga.manage');
   assert.equal(permissionOf('GET', '/v1/admin/yoga/payments'), 'yoga.read');
   assert.equal(permissionOf('POST', '/v1/admin/yoga/enrolments/:id/aureva/resend'), 'yoga.manage');
   assert.equal(permissionOf('POST', '/v1/admin/yoga/enrolments/:id/cancel'), 'yoga.manage');

@@ -28,6 +28,7 @@ import { aurevaConfigured } from '../lib/aureva';
  *   GET   /v1/admin/yoga/courses/:id                          yoga.read
  *   POST  /v1/admin/yoga/courses                              yoga.manage  audited; `live` needs a price and an Aureva id (409 not_sellable)
  *   PATCH /v1/admin/yoga/courses/:id                          yoga.manage  audited; slug locked once live (409 slug_locked)
+ *   DELETE /v1/admin/yoga/courses/:id                         yoga.manage  audited; refused once anyone has enrolled (409 has_enrolments)
  *   GET   /v1/admin/yoga/payments?q=&courseId=&status=&aureva=  yoga.read   newest first, with the Aureva outcome
  *   POST  /v1/admin/yoga/enrolments/:id/aureva/resend         yoga.manage  audited (field names only); sends to Aureva again
  *   POST  /v1/admin/yoga/enrolments/:id/cancel                yoga.manage  audited; no refund is made
@@ -212,6 +213,34 @@ export async function yogaAdminRoutes(app: FastifyInstance) {
       });
     } catch (err) {
       if (pgCode(err) === '23505') return reply.code(409).send({ error: 'slug_taken' });
+      return refused(err, reply);
+    }
+  });
+
+  /**
+   * Removes a course nobody has enrolled in. A course with any enrolment (paid, pending or cancelled) keeps its
+   * payment history, so it answers 409 has_enrolments; staff set it to Hidden instead.
+   */
+  app.delete<{ Params: { id: string } }>('/v1/admin/yoga/courses/:id', perm('yoga.manage'), async (req, reply) => {
+    if (!db) return reply.code(503).send(NO_DB);
+    try {
+      await db.transaction(async (tx) => {
+        const [before] = await tx.select().from(c).where(eq(c.id, req.params.id)).limit(1).for('update');
+        if (!before) throw new Refusal(404, { error: 'not found' });
+        const [used] = await tx.select({ id: en.id }).from(en).where(eq(en.courseId, before.id)).limit(1);
+        if (used) throw new Refusal(409, { error: 'has_enrolments' });
+        await tx.delete(c).where(eq(c.id, before.id));
+        await auditInTx(tx, req, {
+          action: 'yoga.course_delete',
+          entityType: 'yoga_course',
+          entityId: before.id,
+          changes: { before: courseAudit(before) },
+        });
+      });
+      return reply.code(204).send();
+    } catch (err) {
+      // An enrolment made between the check and the delete: the foreign key refuses it.
+      if (pgCode(err) === '23503') return reply.code(409).send({ error: 'has_enrolments' });
       return refused(err, reply);
     }
   });
