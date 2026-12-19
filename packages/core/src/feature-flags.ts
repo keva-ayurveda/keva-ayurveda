@@ -45,13 +45,13 @@ export const FEATURE_FLAGS = {
   yoga_courses: {
     label: 'Yoga courses',
     description:
-      'Show the yoga course catalogue and the 21-day challenge on the storefront, and let signed-in customers enrol and watch lessons. Off: the yoga routes are refused.',
+      'Show the yoga course pages on the storefront and the yoga section in the admin. The courses are delivered by the partner named in YOGA.md. Off: the yoga routes are refused.',
     defaultEnabled: false,
   },
   yoga_payments: {
     label: 'Yoga payments',
     description:
-      'Take Razorpay payments for paid yoga courses. Off: paid courses cannot be bought, whatever the course settings say.',
+      'Let signed-in customers buy a course through Razorpay; the course is delivered by the partner named in YOGA.md. Off: courses cannot be bought, whatever the course settings say.',
     defaultEnabled: false,
   },
 } as const satisfies Record<string, { label: string; description: string; defaultEnabled: boolean }>;

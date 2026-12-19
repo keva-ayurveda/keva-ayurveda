@@ -8,6 +8,9 @@ export const serverEnvSchema = z.object({
   RAZORPAY_KEY_ID: z.string().optional(),
   RAZORPAY_KEY_SECRET: z.string().optional(),
   RAZORPAY_WEBHOOK_SECRET: z.string().optional(),
+  // yoga (client module, see YOGA.md): Aureva Yoga enrolment API (apps/api/src/lib/aureva.ts)
+  AUREVA_ENROLMENT_URL: z.string().optional(), // yoga (client module, see YOGA.md)
+  AUREVA_API_KEY: z.string().optional(), // yoga (client module, see YOGA.md)
   /** delhivery | shiprocket | none. Unset = whichever carrier is configured, Shiprocket first. */
   SHIPPING_PROVIDER: z.string().optional(),
   /** Shiprocket API user (Settings → API → Configure), not the account owner's login. */

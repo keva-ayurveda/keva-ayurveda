@@ -142,27 +142,37 @@ export function pickIcons(cards: { title: string; text?: string }[], extraRules:
   });
 }
 
-/** A card's picture: a line drawing over a small soft-green dot, the one accent colour of the set. */
-export function TreatmentIcon({ icon }: { icon: LucideIcon }) {
+/** A card's picture: a line drawing over a small soft-green dot, the one accent colour of the set. `plain` leaves the dot out. */
+export function TreatmentIcon({ icon, plain = false }: { icon: LucideIcon; plain?: boolean }) {
   return (
     <span aria-hidden className="relative grid size-14 shrink-0 place-items-center">
-      <span className="absolute bottom-1 right-0.5 size-8 rounded-full bg-sage/55" />
+      {!plain && <span className="absolute bottom-1 right-0.5 size-8 rounded-full bg-sage/55" />}
       {createElement(icon, { className: "relative size-11 text-forest-900", strokeWidth: 1.25 })}
     </span>
   );
 }
 
-/** The closing call to action. Used at the foot of a treatment's page. */
-export function TreatmentCta({ children }: { children?: React.ReactNode }) {
+/** The closing call to action. Used at the foot of a treatment's page; other pages may pass their own wording. */
+export function TreatmentCta({
+  children,
+  eyebrow = "Talk to a doctor",
+  title = "Not sure which treatment suits you?",
+  text = "Our doctors will understand your condition and suggest the right treatment for you.",
+}: {
+  children?: React.ReactNode;
+  eyebrow?: string;
+  title?: string;
+  text?: string;
+}) {
   return (
     <section id="book" aria-labelledby="treatments-cta-title" className="bg-sage/25 py-14 sm:py-20">
       <Container className="max-w-3xl text-center">
-        <p className="text-xs font-medium uppercase tracking-[0.22em] text-forest-900/70">Talk to a doctor</p>
+        <p className="text-xs font-medium uppercase tracking-[0.22em] text-forest-900/70">{eyebrow}</p>
         <h2 id="treatments-cta-title" className="mt-4 text-balance font-display text-3xl font-semibold text-forest-900 sm:text-4xl">
-          Not sure which treatment suits you?
+          {title}
         </h2>
         <p className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-forest-900/85 sm:text-lg">
-          Our doctors will understand your condition and suggest the right treatment for you.
+          {text}
         </p>
         <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
           <CtaLink href={ctaHref} external>

@@ -58,12 +58,24 @@ test('yoga admin routes declare the permission the contract gives them', async (
   const permissionOf = (method: string, url: string) => routes.find((r) => r.method === method && r.url === url)?.permission;
   assert.equal(permissionOf('GET', '/v1/admin/yoga/courses'), 'yoga.read');
   assert.equal(permissionOf('GET', '/v1/admin/yoga/categories'), 'yoga.read');
-  assert.equal(permissionOf('PUT', '/v1/admin/yoga/courses/:id/prices'), 'yoga.manage');
-  assert.equal(permissionOf('POST', '/v1/admin/yoga/enrolments/:id/access'), 'yoga.manage');
-  assert.equal(permissionOf('GET', '/v1/admin/yoga/challenge/runs'), 'yoga.read');
-  // Health data: managers only.
-  assert.equal(permissionOf('GET', '/v1/admin/yoga/challenge/runs/:id/checkins'), 'yoga.health');
-  assert.equal(can('manager', 'yoga.health'), true);
+  assert.equal(permissionOf('POST', '/v1/admin/yoga/courses'), 'yoga.manage');
+  assert.equal(permissionOf('PATCH', '/v1/admin/yoga/courses/:id'), 'yoga.manage');
+  assert.equal(permissionOf('GET', '/v1/admin/yoga/payments'), 'yoga.read');
+  assert.equal(permissionOf('POST', '/v1/admin/yoga/enrolments/:id/aureva/resend'), 'yoga.manage');
+  assert.equal(permissionOf('POST', '/v1/admin/yoga/enrolments/:id/cancel'), 'yoga.manage');
+  // Removed with the lessons, enrolment access and the challenge.
+  for (const [m, u] of [
+    ['PUT', '/v1/admin/yoga/courses/:id/lessons'],
+    ['PUT', '/v1/admin/yoga/courses/:id/prices'],
+    ['GET', '/v1/admin/yoga/enrolments'],
+    ['POST', '/v1/admin/yoga/enrolments/:id/access'],
+    ['GET', '/v1/admin/yoga/challenge/runs'],
+    ['GET', '/v1/admin/yoga/challenge/runs/:id/checkins'],
+  ] as const)
+    assert.equal(permissionOf(m, u), undefined);
+  assert.equal(isPermission('yoga.health'), false);
+  assert.equal(isPermission('yoga.read'), true);
+  assert.equal(isPermission('yoga.manage'), true);
 });
 
 test('the admin plugin refuses to register a route without a permission', async () => {
@@ -113,7 +125,6 @@ const STAFF_DENIED: Permission[] = [
   'prescription.review',
   'appointment.manage',
   'yoga.manage',
-  'yoga.health',
 ];
 
 for (const p of STAFF_DENIED) {

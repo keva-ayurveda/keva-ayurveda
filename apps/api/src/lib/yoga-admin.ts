@@ -1,14 +1,16 @@
 /**
- * Yoga admin request bodies and access rules (Keva-owned; see YOGA.md). No database, no Fastify,
+ * Yoga admin request bodies and course rules (Keva-owned; see YOGA.md). No database, no Fastify,
  * so tests import this directly. Routes live in routes/admin-yoga.ts.
  */
 import { z } from 'zod';
+import { aurevaPhone } from './yoga-aureva-rules';
+import { patientEmailField, patientNameField, patientPhoneField } from './yoga';
 
 export const COURSE_STATUSES = ['live', 'coming_soon', 'hidden'] as const;
-export const LESSON_STATUSES = ['ready', 'coming_soon'] as const;
-export const ENROLMENT_STATUSES = ['pending', 'active', 'cancelled'] as const;
 export const YOGA_SEARCH_MAX = 100;
-export const ACCESS_DAYS_MAX = 3650;
+export const PRICE_MAX = 10_000_000;
+export const PAYMENT_STATUSES = ['created', 'captured', 'failed'] as const;
+export const AUREVA_STATUSES = ['none', 'pending', 'enrolled', 'already_enrolled', 'failed'] as const;
 export const REASON_MAX = 500;
 
 const text = (max: number) => z.string().trim().max(max);
@@ -35,10 +37,20 @@ const courseFields = {
   categoryId: z.string().uuid(),
   status: z.enum(COURSE_STATUSES),
   position: z.number().int().min(0).max(100_000),
+  /** Paise, one-time price. Null until the course is priced. */
+  price: z.number().int().min(1).max(PRICE_MAX).nullable(),
+  /** Aureva's id for the course, e.g. `meru_dhanda`. */
+  aurevaCourseId: z.string().regex(/^[a-z0-9_]{1,64}$/).nullable(),
 };
 
 export const courseCreateInput = z
-  .object({ ...courseFields, status: courseFields.status.default('hidden'), position: courseFields.position.default(0) })
+  .object({
+    ...courseFields,
+    status: courseFields.status.default('hidden'),
+    position: courseFields.position.default(0),
+    price: courseFields.price.optional(),
+    aurevaCourseId: courseFields.aurevaCourseId.optional(),
+  })
   .strict();
 
 export const coursePatchInput = z
@@ -47,107 +59,54 @@ export const coursePatchInput = z
   .strict()
   .refine((b) => Object.keys(b).length > 0, 'nothing to change');
 
-export const lessonsPutInput = z
-  .object({
-    lessons: z
-      .array(
-        z
-          .object({
-            dayNumber: z.number().int().min(1).max(3650),
-            title: optionalText(200),
-            videoProvider: optionalText(40),
-            videoRef: optionalText(500),
-            status: z.enum(LESSON_STATUSES),
-          })
-          .strict(),
-      )
-      .max(400),
-  })
-  .strict()
-  .refine((b) => new Set(b.lessons.map((l) => l.dayNumber)).size === b.lessons.length, {
-    message: 'day numbers must be unique',
-    path: ['lessons'],
-  })
-  .superRefine((b, ctx) => {
-    b.lessons.forEach((x, i) => {
-      if (x.status !== 'ready') return;
-      for (const f of ['videoProvider', 'videoRef'] as const) {
-        if (!x[f]) ctx.addIssue({ code: 'custom', message: 'a ready lesson needs a video', path: ['lessons', i, f] });
-      }
-    });
-  });
-
-export const pricesPutInput = z
-  .object({
-    options: z
-      .array(
-        z
-          .object({
-            id: z.string().uuid().optional(),
-            label: text(80).min(1),
-            /** Paise. */
-            amount: z.number().int().min(100).max(100_000_000),
-            accessDays: z.number().int().min(1).max(ACCESS_DAYS_MAX),
-            isActive: z.boolean(),
-          })
-          .strict(),
-      )
-      .max(20),
-  })
-  .strict()
-  .refine(
-    (b) => {
-      const ids = b.options.map((o) => o.id).filter((i): i is string => !!i);
-      return new Set(ids).size === ids.length;
-    },
-    { message: 'option ids must be unique', path: ['options'] },
-  );
-
-export const accessInput = z.discriminatedUnion('action', [
-  z
-    .object({
-      action: z.literal('grant'),
-      days: z.number().int().min(1).max(ACCESS_DAYS_MAX),
-      reason: text(REASON_MAX).min(1),
-    })
-    .strict(),
-  z.object({ action: z.literal('end'), reason: text(REASON_MAX).min(1) }).strict(),
-]);
-
-/** Ending access only makes sense for an enrolment that has started; an unpaid `pending` one has nothing to end. */
-export function canEndAccess(e: { status: string }): boolean {
-  return e.status !== 'pending';
+/** A course can be set `live` only when it can be sold: a price above zero and an Aureva course id. */
+export function canGoLive(c: { price: number | null; aurevaCourseId: string | null }): boolean {
+  return c.price !== null && c.price > 0 && !!c.aurevaCourseId;
 }
 
-export const enrolmentListQuery = z.object({
+/**
+ * True when a course save touches status, price or aurevaCourseId and the merged result is `live` without
+ * both. Saves that touch none of them are never blocked, so an old live course's title stays editable.
+ */
+export function wouldBreakSelling(
+  before: { status: string; price: number | null; aurevaCourseId: string | null },
+  patch: { status?: string; price?: number | null; aurevaCourseId?: string | null; [other: string]: unknown },
+): boolean {
+  if (!('status' in patch || 'price' in patch || 'aurevaCourseId' in patch)) return false;
+  const merged = { ...before, ...patch };
+  return merged.status === 'live' && !canGoLive(merged);
+}
+
+export const paymentListQuery = z.object({
   q: z.string().trim().max(YOGA_SEARCH_MAX).optional(),
   courseId: z.string().uuid().optional(),
-  status: z.enum(ENROLMENT_STATUSES).optional(),
+  status: z.enum(PAYMENT_STATUSES).optional(),
+  aureva: z.enum(AUREVA_STATUSES).optional(),
 });
 
-export const runListQuery = z.object({ q: z.string().trim().max(YOGA_SEARCH_MAX).optional() });
+/** Corrections to the patient's details before sending to Aureva again; fields not given stay as they are. */
+export const resendInput = z
+  .object({
+    name: patientNameField.optional(),
+    email: patientEmailField.optional(),
+    phone: patientPhoneField.optional(),
+  })
+  .strict();
 
-/** What a grant starts from: stored dates only while the enrolment is active, else a fresh window. */
-export function grantBase(e: { status: string; startsAt: Date | null; endsAt: Date | null }) {
-  return e.status === 'active' ? { startsAt: e.startsAt, endsAt: e.endsAt } : { startsAt: null, endsAt: null };
-}
+export const cancelInput = z.object({ reason: text(REASON_MAX).min(1) }).strict();
 
-export interface ListedPrice {
-  label: string;
-  amount: number;
-  accessDays: number;
-}
-
-/** Active options per course for the courses list, in the order given (the query orders by position). */
-export function groupActivePrices(
-  rows: { courseId: string; label: string; amount: number; accessDays: number; isActive: boolean }[],
-): Map<string, ListedPrice[]> {
-  const out = new Map<string, ListedPrice[]>();
-  for (const r of rows) {
-    if (!r.isActive) continue;
-    const list = out.get(r.courseId) ?? [];
-    list.push({ label: r.label, amount: r.amount, accessDays: r.accessDays });
-    out.set(r.courseId, list);
-  }
+/**
+ * Which of the given patient fields differ from the stored ones (names only). Email is already
+ * lower-cased by the input schema; phones are compared as Aureva would receive them, so a
+ * re-formatted number is not a change.
+ */
+export function changedPatientFields(
+  before: { patientName: string | null; patientEmail: string | null; patientPhone: string | null },
+  given: { name?: string; email?: string; phone?: string },
+): ('name' | 'email' | 'phone')[] {
+  const out: ('name' | 'email' | 'phone')[] = [];
+  if (given.name !== undefined && given.name !== before.patientName) out.push('name');
+  if (given.email !== undefined && given.email.toLowerCase() !== (before.patientEmail ?? '').toLowerCase()) out.push('email');
+  if (given.phone !== undefined && aurevaPhone(given.phone) !== (before.patientPhone ? aurevaPhone(before.patientPhone) : null)) out.push('phone');
   return out;
 }

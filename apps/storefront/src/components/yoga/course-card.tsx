@@ -1,47 +1,47 @@
 import Link from "next/link";
-import { CalendarDays } from "lucide-react";
 import type { YogaCourseSummary } from "@store/storefront-kit";
-import { Badge } from "@/components/ui/badge";
+import { TreatmentIcon } from "@/components/treatments/treatment-parts";
 import { PriceTag } from "@/components/yoga/price-tag";
+import { categoryIcon } from "@/components/yoga/yoga-icons";
 import { cn } from "@/lib/cn";
 
-/** A course in the catalogue. The whole card is one link to the course page. "Coming soon" is text, not only colour. */
-export function CourseCard({ course, className }: { course: YogaCourseSummary; className?: string }) {
-  const soon = course.status === "coming_soon";
+/**
+ * A live course in the catalogue: a small rounded card with the category's line drawing, title,
+ * subtitle and two lines of description, then the length, the price and a "View course" line. The whole card is one
+ * link to the course page. Courses that are coming soon are listed as rows instead (see course-search.tsx).
+ */
+export function CourseCard({ course, categorySlug, className }: { course: YogaCourseSummary; categorySlug: string; className?: string }) {
   return (
     <article
       className={cn(
-        "group relative flex h-full flex-col gap-3 rounded-[1.75rem] border border-forest-900/10 bg-white/75 p-5 shadow-soft transition-[translate,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:p-6",
-        "hover:-translate-y-1 hover:border-sage/60 hover:shadow-lift motion-reduce:transition-none motion-reduce:hover:translate-y-0",
-        "has-[[data-card-link]:focus-visible]:outline-2 has-[[data-card-link]:focus-visible]:outline-offset-4 has-[[data-card-link]:focus-visible]:outline-gold-500",
+        "group relative flex h-full flex-col rounded-2xl border border-forest-900/10 bg-white/80 p-5 transition-[background-color,border-color,box-shadow] duration-300 hover:border-sage hover:bg-white hover:shadow-soft motion-reduce:transition-none",
+        "has-[[data-card-link]:focus-visible]:outline-2 has-[[data-card-link]:focus-visible]:outline-offset-2 has-[[data-card-link]:focus-visible]:outline-gold-500",
         className,
       )}
     >
-      <h3 className="font-display text-xl font-semibold leading-snug tracking-tight text-forest-900">
-        <Link
-          href={`/yoga/courses/${course.slug}`}
-          data-card-link
-          className="outline-none after:absolute after:inset-0 after:content-[''] group-hover:text-gold-700"
-        >
-          {course.title}
-        </Link>
-      </h3>
-      {course.subtitle && <p className="text-[15px] font-medium text-ink-soft">{course.subtitle}</p>}
-      {course.description && <p className="line-clamp-3 text-[15px] leading-relaxed text-ink-soft">{course.description}</p>}
-      <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-2 pt-2">
-        {course.lengthDays ? (
-          <span className="inline-flex items-center gap-1.5 text-sm text-ink-soft">
-            <CalendarDays aria-hidden className="size-4" strokeWidth={1.75} />
-            {course.lengthDays} days
-          </span>
-        ) : null}
-        {soon ? (
-          <Badge variant="outline" className="h-7 border-forest-900/40 bg-white px-3 text-sm text-forest-900">
-            Coming soon
-          </Badge>
-        ) : (
-          <PriceTag price={course.enrollable ? course.priceFrom : null} />
-        )}
+      <div className="flex items-center gap-3">
+        <TreatmentIcon icon={categoryIcon(categorySlug)} plain />
+        <div className="min-w-0">
+          <h3 className="font-display text-lg font-semibold leading-snug tracking-tight text-forest-900">
+            <Link href={`/yoga/courses/${course.slug}`} data-card-link className="outline-none after:absolute after:inset-0 after:rounded-2xl after:content-['']">
+              {course.title}
+            </Link>
+          </h3>
+          {course.subtitle && <p className="text-sm font-semibold text-gold-700">{course.subtitle}</p>}
+        </div>
+      </div>
+      {course.description && <p className="mt-3 line-clamp-2 text-sm leading-relaxed text-ink-soft">{course.description}</p>}
+      {/* the spacer keeps the footer on the card's bottom edge when cards in a row differ in height */}
+      <div aria-hidden className="min-h-4 flex-1" />
+      {/* price with the length under it on the left, "View course" on the right */}
+      <div className="flex items-end justify-between gap-4 border-t border-forest-900/10 pt-3">
+        <div>
+          <PriceTag price={course.enrollable ? course.price : null} className="font-sans text-base font-semibold leading-tight" />
+          {course.lengthDays ? <p className="text-sm text-ink-soft">{course.lengthDays} days</p> : null}
+        </div>
+        <span aria-hidden className="text-sm font-semibold text-gold-700 group-hover:underline">
+          View course
+        </span>
       </div>
     </article>
   );

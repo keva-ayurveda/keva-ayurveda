@@ -9,7 +9,6 @@ import {
   KeyRound,
   Layers,
   LayoutDashboard,
-  ListChecks, // yoga (client module, see YOGA.md)
   LibraryBig,
   LogOut,
   MapPin,
@@ -102,8 +101,7 @@ const NAV: NavEntry[][] = [
       icon: Flower2,
       flags: ['yoga_courses'],
       children: [
-        { to: '/yoga/enrolments', label: 'Enrolments', icon: Users },
-        { to: '/yoga/challenge', label: 'Challenge', icon: ListChecks },
+        { to: '/yoga/payments', label: 'Payments', icon: Receipt }, // yoga (client module, see YOGA.md)
       ],
     },
     { to: '/staff', label: 'Staff', icon: UserCog, managers: true },

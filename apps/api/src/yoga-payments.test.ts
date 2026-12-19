@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PgDialect } from 'drizzle-orm/pg-core';
-import { accessWindow, decideConfirmation, isMissingTable, reconcileScope, reusableOrder, toDbPayment } from './lib/yoga-payments';
-import { renderYogaEnrolment } from './lib/emails/yoga-enrolment';
+import { decideConfirmation, decidePriorOrder, isMissingTable, needsGatewayCheck, reconcileScope, reusableOrder, toDbPayment } from './lib/yoga-payments';
+import { deliverYogaReceipt, renderYogaEnrolment } from './lib/emails/yoga-enrolment';
+import type { Logger, SendEmailInput, SendEmailResult } from './lib/email';
 import { reconcile } from './lib/reconcile';
 
 const created = { status: 'created', amount: 249900, currency: 'INR' };
@@ -24,27 +25,6 @@ test('decideConfirmation: no gateway amount confirms', () => {
 });
 test('decideConfirmation: a failed attempt that is later paid is confirmed', () => {
   assert.equal(decideConfirmation({ ...created, status: 'failed' }, { amount: 249900, currency: 'INR' }), 'confirm');
-});
-
-const NOW = new Date('2026-12-09T06:00:00Z');
-const DAY = 24 * 60 * 60_000;
-
-test('accessWindow: first purchase starts now', () => {
-  const w = accessWindow({ startsAt: null, endsAt: null }, 30, NOW);
-  assert.equal(w.startsAt.getTime(), NOW.getTime());
-  assert.equal(w.endsAt.getTime(), NOW.getTime() + 30 * DAY);
-});
-test('accessWindow: extending running access keeps the start and adds to the end', () => {
-  const startsAt = new Date(NOW.getTime() - 10 * DAY);
-  const endsAt = new Date(NOW.getTime() + 5 * DAY);
-  const w = accessWindow({ startsAt, endsAt }, 30, NOW);
-  assert.equal(w.startsAt.getTime(), startsAt.getTime());
-  assert.equal(w.endsAt.getTime(), endsAt.getTime() + 30 * DAY);
-});
-test('accessWindow: expired access restarts from now', () => {
-  const w = accessWindow({ startsAt: new Date(NOW.getTime() - 60 * DAY), endsAt: new Date(NOW.getTime() - DAY) }, 30, NOW);
-  assert.equal(w.startsAt.getTime(), NOW.getTime());
-  assert.equal(w.endsAt.getTime(), NOW.getTime() + 30 * DAY);
 });
 
 test('a captured gateway payment matches its yoga row: no missing_in_db', () => {
@@ -74,40 +54,31 @@ test('a captured gateway payment matches its yoga row: no missing_in_db', () => 
   assert.equal(result.differences.filter((d) => d.kind === 'missing_in_db').length, 0);
 });
 
-test('confirmation email: title, India date, course link, no health wording', () => {
-  const m = renderYogaEnrolment({ courseTitle: 'Calm Mind', courseSlug: 'calm-mind', endsAt: new Date('2026-12-31T20:00:00Z') });
-  assert.match(m.text, /1 Jan 2027/); // 20:00 UTC on 31 Dec is already 1 Jan in India
-  assert.match(m.text, /\/yoga\/courses\/calm-mind/);
-  assert.ok(!m.subject.includes('Calm Mind'), 'subject must not carry the course title');
-  assert.doesNotMatch(m.html.match(/<title>.*?<\/title>/s)?.[0] ?? '', /Calm Mind/);
-  assert.doesNotMatch(m.html + m.text + m.subject, /Aureva|health|medical|condition/i);
+test('receipt email: names Aureva Yoga, shows the amount, has no date and no "until"', () => {
+  const m = renderYogaEnrolment({ courseTitle: 'Meru Dhanda', amount: 199900 });
+  assert.match(m.text, /Aureva Yoga/);
+  assert.match(m.text, /1,999/);
+  assert.match(m.html, /Aureva Yoga/);
+  assert.doesNotMatch(m.text + m.html, /until|\b20\d\d\b|\/day/);
+  assert.ok(!m.subject.includes('Meru Dhanda'), 'subject must not carry the course title');
+  assert.match(m.subject, /yoga course is ready/);
 });
 
 const reuseNow = new Date('2026-12-09T06:00:00Z');
-const reuseOpt = { id: 'opt-1', amount: 249900, accessDays: 30 };
 const reuseRow = (over: Partial<Parameters<typeof reusableOrder>[0]> = {}) => ({
   status: 'created',
-  priceOptionId: 'opt-1',
   amount: 249900,
-  accessDays: 30,
   createdAt: new Date(reuseNow.getTime() - 5 * 60_000),
   ...over,
 });
 
-test('reusableOrder: a fresh unpaid order for the same option and price is reused', () => {
-  assert.equal(reusableOrder(reuseRow(), reuseOpt, reuseNow), true);
-});
-test('reusableOrder: not reused at 15 minutes or older', () => {
-  assert.equal(reusableOrder(reuseRow({ createdAt: new Date(reuseNow.getTime() - 15 * 60_000) }), reuseOpt, reuseNow), false);
-  assert.equal(reusableOrder(reuseRow({ createdAt: new Date(reuseNow.getTime() - 14 * 60_000) }), reuseOpt, reuseNow), true);
-});
-test('reusableOrder: not reused unless status is created', () => {
-  for (const status of ['captured', 'failed']) assert.equal(reusableOrder(reuseRow({ status }), reuseOpt, reuseNow), false);
-});
-test('reusableOrder: not reused when amount, access days or option differ', () => {
-  assert.equal(reusableOrder(reuseRow(), { ...reuseOpt, amount: 199900 }, reuseNow), false);
-  assert.equal(reusableOrder(reuseRow(), { ...reuseOpt, accessDays: 90 }, reuseNow), false);
-  assert.equal(reusableOrder(reuseRow({ priceOptionId: 'opt-2' }), reuseOpt, reuseNow), false);
+test('reusableOrder: reused when created, same amount, under 15 minutes; not otherwise', () => {
+  assert.equal(reusableOrder(reuseRow(), 249900, reuseNow), true);
+  assert.equal(reusableOrder(reuseRow({ createdAt: new Date(reuseNow.getTime() - 14 * 60_000) }), 249900, reuseNow), true);
+  assert.equal(reusableOrder(reuseRow({ createdAt: new Date(reuseNow.getTime() - 15 * 60_000) }), 249900, reuseNow), false);
+  for (const status of ['captured', 'failed']) assert.equal(reusableOrder(reuseRow({ status }), 249900, reuseNow), false);
+  assert.equal(reusableOrder(reuseRow(), 199900, reuseNow), false);
+  assert.equal(reusableOrder(reuseRow({ createdAt: new Date(reuseNow.getTime() + 60_000) }), 249900, reuseNow), false);
 });
 
 test('isMissingTable: a plain error with code 42P01', () => {
@@ -144,4 +115,67 @@ test('reconcileScope: gateway order ids add the provider order id match, de-dupl
   assert.equal(q.params.filter((p) => p === 'order_A').length, 1);
   assert.ok(q.params.includes('order_B'));
   assert.ok(q.params.includes('razorpay'));
+});
+
+test('decidePriorOrder', () => {
+  const now = new Date('2026-12-16T10:00:00Z');
+  const ago = (min: number) => new Date(now.getTime() - min * 60_000);
+  const created = (min: number, amount = 199900) => ({ status: 'created', amount, createdAt: ago(min) });
+  assert.equal(decidePriorOrder(null, 199900, now, null), 'new_order');
+  assert.equal(decidePriorOrder(created(5), 199900, now, []), 'reuse');
+  assert.equal(decidePriorOrder(created(5), 199900, now, [{ status: 'failed' }]), 'reuse');
+  assert.equal(decidePriorOrder(created(5), 199900, now, [{ status: 'captured' }]), 'confirm_prior');
+  assert.equal(decidePriorOrder(created(5), 199900, now, [{ status: 'authorized' }]), 'payment_pending');
+  assert.equal(decidePriorOrder(created(20), 199900, now, [{ status: 'captured' }]), 'confirm_prior');
+  assert.equal(decidePriorOrder(created(20), 199900, now, [{ status: 'authorized' }]), 'payment_pending');
+  assert.equal(decidePriorOrder(created(20), 199900, now, [{ status: 'failed' }]), 'new_order');
+  assert.equal(decidePriorOrder(created(5, 149900), 199900, now, []), 'new_order'); // price changed: not reused
+  assert.equal(decidePriorOrder(created(5, 149900), 199900, now, [{ status: 'captured' }]), 'confirm_prior');
+  assert.equal(decidePriorOrder({ ...created(5), status: 'captured' }, 199900, now, null), 'new_order');
+  assert.equal(decidePriorOrder({ ...created(20), status: 'failed' }, 199900, now, [{ status: 'captured' }]), 'confirm_prior');
+});
+
+test('needsGatewayCheck: only a created or failed prior row', () => {
+  assert.equal(needsGatewayCheck(null), false);
+  assert.equal(needsGatewayCheck({ status: 'created' }), true);
+  assert.equal(needsGatewayCheck({ status: 'failed' }), true);
+  assert.equal(needsGatewayCheck({ status: 'captured' }), false);
+});
+
+test('receipt email: logs the enrolment id and the outcome, never the recipient address', async () => {
+  const to = 'asha.rao@example.com';
+  const mail = { to, subject: 's', html: '<p>h</p>', text: 't' };
+  // Mimics lib/email.ts: given a logger, it prints the address on success and the provider message on failure.
+  const fakeSend = (result: SendEmailResult) => async (input: SendEmailInput, log?: Logger) => {
+    if (result.sent) log?.info?.(`email sent: "${input.subject}" → ${input.to} (${result.id})`);
+    else log?.error(new Error(`resend_send_failed: 422 ${result.reason}`));
+    return result;
+  };
+  for (const result of [
+    { sent: true, id: 'em_1' },
+    { sent: false, reason: `Invalid \`to\` field: ${to}` },
+    { sent: false, reason: 'not_configured' },
+  ] as SendEmailResult[]) {
+    const lines: string[] = [];
+    const log = { info: (m: string) => void lines.push(m), error: (e: unknown) => void lines.push(String(e)) };
+    const out = await deliverYogaReceipt('e1', mail, log, fakeSend(result));
+    const logged = lines.join('\n');
+    assert.match(logged, /e1/);
+    assert.ok(!logged.includes(to), `address logged: ${logged}`);
+    assert.ok(!(out.reason ?? '').includes(to), 'address returned in the reason');
+    assert.equal(out.sent, result.sent);
+  }
+});
+
+test('decidePriorOrder: a captured prior payment answers already_enrolled while the enrolment is active', () => {
+  const now = new Date('2026-12-16T10:00:00Z');
+  const captured = { status: 'captured', amount: 199900, createdAt: new Date(now.getTime() - 60_000) };
+  // Confirmed (webhook or another tab) between the upsert and the read of the payment row.
+  assert.equal(decidePriorOrder(captured, 199900, now, null, 'active'), 'already_enrolled');
+  // Cancelled and bought again: the enrolment is pending again, so a new order is made.
+  assert.equal(decidePriorOrder(captured, 199900, now, null, 'pending'), 'new_order');
+  assert.equal(decidePriorOrder(captured, 199900, now, null), 'new_order');
+  // The enrolment status only matters for a captured prior row.
+  assert.equal(decidePriorOrder({ ...captured, status: 'created' }, 199900, now, [], 'active'), 'reuse');
+  assert.equal(decidePriorOrder(null, 199900, now, null, 'active'), 'new_order');
 });

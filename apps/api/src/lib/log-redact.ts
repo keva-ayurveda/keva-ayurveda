@@ -17,7 +17,7 @@
  */
 import type { FastifyServerOptions } from 'fastify';
 
-const SENSITIVE_KEYS = ['otp', 'token', 'phone', 'email', 'password', 'contact', 'accessToken', 'refreshToken'];
+const SENSITIVE_KEYS = ['otp', 'token', 'phone', 'email', 'password', 'contact', 'accessToken', 'refreshToken', 'api_key']; // yoga (client module, see YOGA.md): api_key
 
 export const REDACT_PATHS = [
   'req.headers.authorization',

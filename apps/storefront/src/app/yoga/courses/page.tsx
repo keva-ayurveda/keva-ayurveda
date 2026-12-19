@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Breadcrumbs } from "@/components/store/catalog/breadcrumbs";
+import { TreatmentCta } from "@/components/treatments/treatment-parts";
 import { Container } from "@/components/ui/container";
 import { CourseSearch } from "@/components/yoga/course-search";
-import { yogaCourses } from "@/content/yoga";
+import { YogaHero } from "@/components/yoga/yoga-hero";
+import { yogaCourses, yogaCta, yogaHub } from "@/content/yoga";
 import { site } from "@/content/site";
 import { getYogaCatalog, getYogaEnabled } from "@/lib/yoga";
 
@@ -19,6 +20,7 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
+/** /yoga/courses: the banner of the disease list pages, then the search and the course cards grouped by concern. */
 export default async function YogaCoursesPage() {
   if (!(await getYogaEnabled())) notFound();
   const catalog = await getYogaCatalog();
@@ -27,28 +29,28 @@ export default async function YogaCoursesPage() {
   const categories = catalog.categories;
 
   return (
-    <Container className="pb-16 pt-8 sm:pb-24 sm:pt-12">
-      <Breadcrumbs
-        className="[&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center"
-        items={[
+    <>
+      <YogaHero
+        eyebrow={yogaHub.eyebrow}
+        title={yogaCourses.title}
+        intro={yogaCourses.intro}
+        image="/images/store/yoga-hero.webp"
+        breadcrumbs={[
           { name: "Home", href: "/" },
           { name: "Yoga", href: site.yogaPath },
           { name: "Courses", href: PATH },
         ]}
       />
-      <header className="mt-6 max-w-3xl sm:mt-8">
-        <h1 className="text-balance font-display text-4xl font-semibold text-forest-900 sm:text-6xl">{yogaCourses.title}</h1>
-        <p className="mt-5 text-lg leading-relaxed text-ink-soft">{yogaCourses.intro}</p>
-      </header>
-      <div className="mt-10">
+
+      <Container className="py-12 sm:py-16">
         {categories.length > 0 ? (
           <CourseSearch categories={categories} />
         ) : (
-          <p className="rounded-3xl border border-forest-900/10 bg-white/75 p-8 text-center text-ink-soft">
-            No courses are listed yet.
-          </p>
+          <p className="rounded-3xl border border-forest-900/10 bg-white/75 p-8 text-center text-ink-soft">No courses are listed yet.</p>
         )}
-      </div>
-    </Container>
+      </Container>
+
+      <TreatmentCta title={yogaCta.title} text={yogaCta.text} />
+    </>
   );
 }

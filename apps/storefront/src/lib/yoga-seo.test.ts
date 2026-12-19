@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { YogaCourse } from "@store/storefront-kit";
 import { courseDescription, courseJsonLd, faqJsonLd } from "./yoga-seo";
-import { accessLabel, accessPhrase, formatYogaPrice } from "./yoga-format";
 
 const course: YogaCourse = {
   slug: "demo",
@@ -13,38 +12,31 @@ const course: YogaCourse = {
   lengthDays: 30,
   status: "live",
   enrollable: true,
-  priceFrom: { amount: 199900, accessDays: 30 },
-  lessons: [],
-  priceOptions: [{ id: "p1", label: "Monthly", amount: 199900, accessDays: 30 }],
+  price: 199900,
 };
 
-test("formats paise and access days as a price", () => {
-  assert.equal(formatYogaPrice(199900, 30), "₹1,999/month");
-  assert.equal(formatYogaPrice(499900, 90), "₹4,999/3 months");
-  assert.equal(accessLabel(365), "year");
-  assert.equal(accessLabel(7), "7 days");
-  assert.equal(accessPhrase(30), "1 month");
-  assert.equal(accessPhrase(90), "3 months");
-  assert.equal(accessPhrase(365), "1 year");
-});
-
 test("Course structured data has offers in rupees", () => {
-  const ld = courseJsonLd(course, { name: "Site", url: "https://x.test/" }, "About it") as Record<string, unknown>;
+  const ld = courseJsonLd(course, { name: "Site", url: "https://x.test/" }, "About it", true) as Record<string, unknown>;
   assert.equal(ld["@type"], "Course");
   assert.equal(ld.url, "https://x.test/yoga/courses/demo");
   assert.equal(ld.timeRequired, "P30D");
-  assert.equal((ld.offers as { price: string }[])[0]!.price, "1999.00");
+  assert.equal((ld.offers as { price: string }).price, "1999.00");
 });
 
 test("Course structured data leaves out offers when the course is not enrollable or coming soon", () => {
-  const a = courseJsonLd({ ...course, enrollable: false }, { name: "S", url: "https://x.test" }, "d");
+  const a = courseJsonLd({ ...course, enrollable: false }, { name: "S", url: "https://x.test" }, "d", true);
   assert.equal("offers" in a, false);
-  const b = courseJsonLd({ ...course, status: "coming_soon" }, { name: "S", url: "https://x.test" }, "d");
+  const b = courseJsonLd({ ...course, status: "coming_soon" }, { name: "S", url: "https://x.test" }, "d", true);
   assert.equal("offers" in b, false);
 });
 
-test("Course structured data leaves out offers without price options", () => {
-  const ld = courseJsonLd({ ...course, priceOptions: [] }, { name: "S", url: "https://x.test" }, "d");
+test("Course structured data leaves out offers without a price", () => {
+  const ld = courseJsonLd({ ...course, price: null }, { name: "S", url: "https://x.test" }, "d", true);
+  assert.equal("offers" in ld, false);
+});
+
+test("Course structured data leaves out offers while yoga payments are off", () => {
+  const ld = courseJsonLd(course, { name: "S", url: "https://x.test" }, "d", false);
   assert.equal("offers" in ld, false);
 });
 

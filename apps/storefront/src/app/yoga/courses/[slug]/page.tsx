@@ -1,22 +1,27 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { CalendarDays } from "lucide-react";
-import { Breadcrumbs } from "@/components/store/catalog/breadcrumbs";
+import { Check } from "lucide-react";
 import { JsonLd } from "@/components/store/catalog/product-notes";
-import { Badge } from "@/components/ui/badge";
-import { CourseAccess } from "@/components/yoga/course-progress";
+import { TreatmentCta, TreatmentIcon } from "@/components/treatments/treatment-parts";
 import { Container } from "@/components/ui/container";
+import { CtaLink } from "@/components/ui/cta-link";
+import { CourseAccess } from "@/components/yoga/course-access";
+import { YogaHero } from "@/components/yoga/yoga-hero";
+import { accessIcons } from "@/components/yoga/yoga-icons";
+import { courseAccessSteps, yogaCta } from "@/content/yoga";
+import { consultNote, yogaCourseDetails } from "@/content/yoga-course-details";
 import { site } from "@/content/site";
 import { serializeJsonLd } from "@/lib/blog-seo";
 import { getYogaCourse, getYogaEnabled, getYogaPaymentsEnabled, yogaParams } from "@/lib/yoga";
-import { accessPhrase, formatYogaPrice } from "@/lib/yoga-format";
+import { formatYogaPrice } from "@/lib/yoga-format";
 import { courseDescription, courseJsonLd } from "@/lib/yoga-seo";
 
 /*
  * /yoga/courses/<slug>. Prerendered for every visible course; one added later renders on first visit
  * and is then cached (tags `yoga` and `yoga:<slug>`). Flag off, unknown or hidden slug: 404.
- * Prices below are information; the Enrol button and the enrolled view are client-side (CourseAccess), so
- * nothing customer-specific is rendered or cached here.
+ * Laid out like a treatment page: banner with the facts, then the description and how access works on the left and
+ * the enrol panel on the right (below on phones). The price is information; the Enrol button and the enrolled view are
+ * client-side (CourseAccess), so nothing customer-specific is rendered or cached here.
  */
 export async function generateStaticParams() {
   return yogaParams();
@@ -37,6 +42,9 @@ export async function generateMetadata({ params }: PageProps<"/yoga/courses/[slu
   };
 }
 
+const H2 = "font-display text-2xl font-semibold leading-tight text-forest-900 sm:text-3xl";
+const SECTION = "mt-12 border-t border-forest-900/15 pt-12";
+
 export default async function YogaCoursePage({ params }: PageProps<"/yoga/courses/[slug]">) {
   const { slug } = await params;
   if (!(await getYogaEnabled())) notFound();
@@ -45,82 +53,145 @@ export default async function YogaCoursePage({ params }: PageProps<"/yoga/course
 
   const paymentsOn = await getYogaPaymentsEnabled();
   const soon = course.status === "coming_soon";
+  const price = course.enrollable && course.price ? formatYogaPrice(course.price) : null;
   const description = course.description?.trim() || courseDescription(course, site.name);
+  const coursesPath = `${site.yogaPath}/courses`;
+  const details = yogaCourseDetails(course.slug);
+
+  const facts = [
+    course.lengthDays ? { label: "Length", value: `${course.lengthDays} days` } : null,
+    price ? { label: "Price", value: price } : soon ? { label: "Price", value: "Coming soon" } : null,
+    { label: "Delivered by", value: site.yogaProvider.name },
+  ].filter((f): f is { label: string; value: string } => f !== null);
 
   return (
     <>
-      <JsonLd data={serializeJsonLd(courseJsonLd(course, site, description))} />
+      <JsonLd data={serializeJsonLd(courseJsonLd(course, site, description, paymentsOn))} />
 
-      <article>
-        <Container className="max-w-4xl pb-16 pt-8 sm:pb-24 sm:pt-12">
-          <Breadcrumbs
-            className="[&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center"
-            items={[
-              { name: "Home", href: "/" },
-              { name: "Yoga", href: site.yogaPath },
-              { name: "Courses", href: `${site.yogaPath}/courses` },
-              { name: course.title, href: `${site.yogaPath}/courses/${course.slug}` },
-            ]}
-          />
+      <YogaHero
+        eyebrow="Yoga therapy course"
+        title={course.title}
+        intro={details?.tagline ?? course.subtitle}
+        image="/images/store/yoga-hero.webp"
+        breadcrumbs={[
+          { name: "Home", href: "/" },
+          { name: "Yoga", href: site.yogaPath },
+          { name: "Courses", href: coursesPath },
+          { name: course.title, href: `${coursesPath}/${course.slug}` },
+        ]}
+        facts={facts}
+      >
+        {price && paymentsOn && <CtaLink href="#enrol">Enrol in this course</CtaLink>}
+      </YogaHero>
 
-          <header className="mt-6 sm:mt-8">
-            <h1 className="text-balance font-display text-4xl font-semibold leading-[1.1] text-forest-900 sm:text-5xl">{course.title}</h1>
-            {course.subtitle && <p className="mt-3 text-xl font-medium text-ink-soft">{course.subtitle}</p>}
-            <p className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-[15px] text-ink-soft">
-              {course.lengthDays ? (
-                <span className="inline-flex items-center gap-1.5">
-                  <CalendarDays aria-hidden className="size-4" strokeWidth={1.75} />
-                  {course.lengthDays} days
-                </span>
-              ) : null}
-              {soon && (
-                <Badge variant="outline" className="h-7 border-forest-900/40 bg-white px-3 text-sm text-forest-900">
-                  Coming soon
-                </Badge>
-              )}
-            </p>
-            {course.description && <p className="mt-6 text-lg leading-relaxed text-forest-900/90">{course.description}</p>}
-          </header>
+      <Container className="grid gap-12 py-12 sm:py-16 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-14">
+        <div className="min-w-0">
+          <section aria-labelledby="about-title">
+            <h2 id="about-title" className={H2}>
+              {details?.about ? `What is ${course.title}?` : "About this course"}
+            </h2>
+            <p className="mt-5 text-base leading-relaxed text-forest-900/85 sm:text-lg">{details?.about ?? description}</p>
+          </section>
 
-          <CourseAccess slug={course.slug} enrollable={course.enrollable} paymentsOn={paymentsOn} priceOptions={course.priceOptions} />
-
-          {course.enrollable && course.priceOptions.length > 0 && (
-            <section aria-labelledby="prices-title" className="mt-12">
-              <h2 id="prices-title" className="font-display text-2xl font-semibold text-forest-900 sm:text-3xl">
-                Price options
+          {details && details.forYou.length > 0 && (
+            <section aria-labelledby="for-you-title" className={SECTION}>
+              <h2 id="for-you-title" className={H2}>
+                This course is for you if…
               </h2>
-              <ul className="mt-5 grid gap-4 sm:grid-cols-2">
-                {course.priceOptions.map((o) => (
-                  <li key={o.id} className="rounded-3xl border border-forest-900/10 bg-white/75 p-6 shadow-soft">
-                    <p className="text-sm font-medium text-ink-soft">{o.label}</p>
-                    <p className="mt-1 font-display text-2xl font-semibold text-forest-900">{formatYogaPrice(o.amount, o.accessDays)}</p>
-                    <p className="mt-1 text-sm text-ink-soft">Access for {accessPhrase(o.accessDays)}</p>
+              <ul className="mt-7 space-y-4">
+                {details.forYou.map((line) => (
+                  <li key={line} className="flex gap-4 text-base leading-relaxed text-forest-900/90 sm:text-lg">
+                    <span aria-hidden className="mt-1 grid size-6 shrink-0 place-items-center rounded-full bg-sage text-forest-950">
+                      <Check className="size-3.5" strokeWidth={2.2} />
+                    </span>
+                    <span>{line}</span>
                   </li>
                 ))}
               </ul>
             </section>
           )}
 
-          {course.lessons.length > 0 && (
-            <section aria-labelledby="days-title" className="mt-12">
-              <h2 id="days-title" className="font-display text-2xl font-semibold text-forest-900 sm:text-3xl">
-                What the course covers, day by day
-              </h2>
-              <ol className="mt-5 grid gap-x-8 sm:grid-cols-2">
-                {course.lessons.map((l) => (
-                  <li key={l.dayNumber} className="flex min-h-11 items-baseline justify-between gap-3 border-b border-forest-900/10 py-2.5 text-[15px]">
-                    <span className="text-forest-900">
-                      <span className="font-medium">Day {l.dayNumber}</span>
-                      {l.title ? <span className="text-ink-soft">: {l.title}</span> : null}
-                    </span>
-                    {l.status === "coming_soon" && <span className="shrink-0 text-sm text-ink-soft">Coming soon</span>}
-                  </li>
-                ))}
-              </ol>
+          {details && details.consultFirst.length > 0 && (
+            <section aria-labelledby="consult-title" className={SECTION}>
+              <div className="rounded-3xl border border-forest-900/15 bg-white/70 p-6 sm:p-8">
+                <h2 id="consult-title" className={H2}>
+                  Please consult your doctor first if…
+                </h2>
+                <ul className="mt-6 space-y-3">
+                  {details.consultFirst.map((line) => (
+                    <li key={line} className="flex gap-4 text-base leading-relaxed text-forest-900/90">
+                      <span aria-hidden className="mt-2.5 size-2 shrink-0 rounded-full bg-gold-500" />
+                      <span>{line}</span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-6 border-t border-forest-900/15 pt-5 text-[15px] leading-relaxed text-ink-soft">{consultNote}</p>
+              </div>
             </section>
           )}
-        </Container>
-      </article>
+
+          {details && details.whatYouGet.length > 0 && (
+            <section aria-labelledby="get-title" className={SECTION}>
+              <h2 id="get-title" className={H2}>
+                What you get
+              </h2>
+              <ul className="mt-7 grid gap-x-8 gap-y-4 sm:grid-cols-2">
+                {details.whatYouGet.map((line) => (
+                  <li key={line} className="flex gap-4 text-base leading-relaxed text-forest-900/90">
+                    <span aria-hidden className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-sage text-forest-950">
+                      <Check className="size-3.5" strokeWidth={2.2} />
+                    </span>
+                    <span>{line}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          <section aria-labelledby="how-access-title" className={SECTION}>
+            <h2 id="how-access-title" className={H2}>
+              How access works
+            </h2>
+            <ol className="mt-8 space-y-6">
+              {courseAccessSteps.map((line, i) => (
+                <li key={line} className="flex items-center gap-5">
+                  <TreatmentIcon icon={accessIcons[i]} plain />
+                  <p className="text-base leading-relaxed text-forest-900/90 sm:text-lg">{line}</p>
+                </li>
+              ))}
+            </ol>
+          </section>
+        </div>
+
+        <aside id="enrol" aria-labelledby="enrol-title" className="scroll-mt-28 lg:sticky lg:top-24 lg:scroll-mt-36">
+          <div className="rounded-3xl bg-white p-6 shadow-soft ring-1 ring-forest-900/5 sm:p-8">
+            {price ? (
+              <>
+                <h2 id="enrol-title" className="text-xs font-medium uppercase tracking-[0.22em] text-gold-700">
+                  Price
+                </h2>
+                <p className="mt-2 font-display text-4xl font-semibold text-forest-900">{price}</p>
+                <p className="mt-2 text-[15px] leading-relaxed text-ink-soft">
+                  The whole course is one payment, with nothing more to pay. It is delivered by {site.yogaProvider.name}.
+                </p>
+              </>
+            ) : (
+              <>
+                <h2 id="enrol-title" className="font-display text-2xl font-semibold leading-tight text-forest-900">
+                  {soon ? "Coming soon" : "Enrolment opens soon"}
+                </h2>
+                <p className="mt-2 text-[15px] leading-relaxed text-ink-soft">This course is not open for enrolment yet.</p>
+                <CtaLink href={coursesPath} variant="outline" arrow={false} className="mt-5 w-full">
+                  See other courses
+                </CtaLink>
+              </>
+            )}
+            <CourseAccess course={course} paymentsOn={paymentsOn} />
+          </div>
+        </aside>
+      </Container>
+
+      <TreatmentCta title={yogaCta.title} text={yogaCta.text} />
     </>
   );
 }

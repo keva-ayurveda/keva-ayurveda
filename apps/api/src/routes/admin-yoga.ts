@@ -1,42 +1,38 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
-import { and, asc, desc, eq, ilike, inArray, notInArray, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, ilike, or, sql, type SQL } from 'drizzle-orm';
 import { db, schema } from '@store/db';
 import { perm } from '../lib/admin-route';
 import { auditInTx } from '../lib/audit';
 import { isFeatureEnabled } from '../lib/feature-flags';
 import { parseAppointmentSearch } from '../lib/appointments';
-import { accessWindow, enrolmentUsable } from '../lib/yoga';
 import {
-  accessInput,
-  canEndAccess,
+  canGoLive,
+  cancelInput,
+  changedPatientFields,
   courseCreateInput,
   coursePatchInput,
-  enrolmentListQuery,
-  grantBase,
-  groupActivePrices,
-  lessonsPutInput,
-  pricesPutInput,
-  runListQuery,
+  paymentListQuery,
+  resendInput,
+  wouldBreakSelling,
 } from '../lib/yoga-admin';
+import { sendEnrolmentToAureva } from '../lib/yoga-aureva';
+import { aurevaConfigured } from '../lib/aureva';
 
 /**
- * Admin → Yoga (Keva-owned; see YOGA.md). Registered inside adminRoutes, so it inherits staff
+ * Admin -> Yoga (Keva-owned; see YOGA.md). Registered inside adminRoutes, so it inherits staff
  * sign-in with MFA, the per-route permission check and uuid validation of `:id`. Every route also
  * answers 404 { error: 'not_found' } while the `yoga_courses` flag is off.
  *
- *   GET  /v1/admin/yoga/courses                        yoga.read
- *   GET  /v1/admin/yoga/courses/:id                    yoga.read    course + category + lessons (video fields) + all price options
- *   POST /v1/admin/yoga/courses                        yoga.manage  audited
- *   PATCH /v1/admin/yoga/courses/:id                   yoga.manage  audited; slug locked once live (409 slug_locked)
- *   PUT  /v1/admin/yoga/courses/:id/lessons            yoga.manage  audited; upsert by day, drops days not in the body
- *   PUT  /v1/admin/yoga/courses/:id/prices             yoga.manage  audited; missing options become inactive, never deleted
- *   GET  /v1/admin/yoga/enrolments?q=&courseId=&status=  yoga.read
- *   POST /v1/admin/yoga/enrolments/:id/access          yoga.manage  audited; no payment or refund is made
- *   GET  /v1/admin/yoga/challenge/runs?q=              yoga.read    no tracker values, no quiz answers
- *   GET  /v1/admin/yoga/challenge/runs/:id/checkins    yoga.health  the only response with health data; audited on every view
+ *   GET   /v1/admin/yoga/categories                           yoga.read
+ *   GET   /v1/admin/yoga/courses                              yoga.read    with price, aurevaCourseId, paidCount
+ *   GET   /v1/admin/yoga/courses/:id                          yoga.read
+ *   POST  /v1/admin/yoga/courses                              yoga.manage  audited; `live` needs a price and an Aureva id (409 not_sellable)
+ *   PATCH /v1/admin/yoga/courses/:id                          yoga.manage  audited; slug locked once live (409 slug_locked)
+ *   GET   /v1/admin/yoga/payments?q=&courseId=&status=&aureva=  yoga.read   newest first, with the Aureva outcome
+ *   POST  /v1/admin/yoga/enrolments/:id/aureva/resend         yoga.manage  audited (field names only); sends to Aureva again
+ *   POST  /v1/admin/yoga/enrolments/:id/cancel                yoga.manage  audited; no refund is made
  *
- * Health data (tracker values, quiz answers, diet notes) is never logged and never written to an
- * audit row: the audit row for a view records who looked at which run.
+ * Patient details are read here for staff and never written to a log or an audit row.
  */
 
 const NO_DB = { error: 'database not configured' } as const;
@@ -76,42 +72,10 @@ function courseAudit(c: CourseRow) {
     categoryId: c.categoryId,
     status: c.status,
     position: c.position,
+    price: c.price,
+    aurevaCourseId: c.aurevaCourseId,
   };
 }
-
-const lessonAudit = (l: typeof schema.yogaLessons.$inferSelect) => ({
-  dayNumber: l.dayNumber,
-  title: l.title,
-  videoProvider: l.videoProvider,
-  videoRef: l.videoRef,
-  status: l.status,
-});
-
-const optionAudit = (o: typeof schema.yogaPriceOptions.$inferSelect) => ({
-  id: o.id,
-  label: o.label,
-  amount: o.amount,
-  accessDays: o.accessDays,
-  isActive: o.isActive,
-  position: o.position,
-});
-
-/** Name, email and phone search over profiles, the way the appointments box works. */
-function profileSearch(q: string | undefined) {
-  const search = parseAppointmentSearch(q);
-  const p = schema.profiles;
-  if (!search) return undefined;
-  return search.kind === 'phone'
-    ? ilike(p.phone, search.pattern)
-    : or(ilike(p.fullName, search.pattern), ilike(p.email, search.pattern));
-}
-
-const customerOf = (r: { id: string | null; name: string | null; email: string | null; phone: string | null }) => ({
-  id: r.id,
-  name: r.name?.trim() || null,
-  email: r.email,
-  phone: r.phone,
-});
 
 export async function yogaAdminRoutes(app: FastifyInstance) {
   // After the admin plugin's own hooks (sign-in, permission), so the flag state is not shown to
@@ -121,10 +85,8 @@ export async function yogaAdminRoutes(app: FastifyInstance) {
   });
 
   const c = schema.yogaCourses;
-  const l = schema.yogaLessons;
-  const po = schema.yogaPriceOptions;
   const en = schema.yogaEnrolments;
-  const pr = schema.profiles;
+  const pay = schema.yogaPayments;
 
   // ---- Courses ----
 
@@ -138,38 +100,19 @@ export async function yogaAdminRoutes(app: FastifyInstance) {
     return { categories };
   });
 
+  /** Enrolments of a course that have been paid for and not cancelled. */
+  const paidCountOf = (courseId: SQL | typeof c.id) =>
+    sql<number>`(select count(*)::int from ${en} where ${en.courseId} = ${courseId} and ${en.status} = 'active')`;
+
   app.get('/v1/admin/yoga/courses', perm('yoga.read'), async (_req, reply) => {
     if (!db) return reply.code(503).send(NO_DB);
     const rows = await db
-      .select({
-        course: c,
-        categoryName: schema.yogaCategories.name,
-        lessonCount: sql<number>`(select count(*)::int from ${l} where ${l.courseId} = ${c.id})`,
-        readyLessonCount: sql<number>`(select count(*)::int from ${l} where ${l.courseId} = ${c.id} and ${l.status} = 'ready')`,
-        activePriceCount: sql<number>`(select count(*)::int from ${po} where ${po.courseId} = ${c.id} and ${po.isActive})`,
-      })
+      .select({ course: c, categoryName: schema.yogaCategories.name, paidCount: paidCountOf(c.id) })
       .from(c)
       .innerJoin(schema.yogaCategories, eq(schema.yogaCategories.id, c.categoryId))
       .orderBy(asc(schema.yogaCategories.position), asc(c.position), asc(c.title))
       .limit(LIST_LIMIT);
-    // One extra query for every course's active options, grouped here (no per-course query).
-    const prices = rows.length
-      ? groupActivePrices(
-          await db
-            .select({ courseId: po.courseId, label: po.label, amount: po.amount, accessDays: po.accessDays, isActive: po.isActive })
-            .from(po)
-            .where(and(eq(po.isActive, true), inArray(po.courseId, rows.map((r) => r.course.id))))
-            .orderBy(asc(po.position), asc(po.createdAt)),
-        )
-      : new Map();
-    return rows.map((r) => ({
-      ...r.course,
-      prices: prices.get(r.course.id) ?? [],
-      categoryName: r.categoryName,
-      lessonCount: r.lessonCount,
-      readyLessonCount: r.readyLessonCount,
-      activePriceCount: r.activePriceCount,
-    }));
+    return rows.map((r) => ({ ...r.course, categoryName: r.categoryName, paidCount: r.paidCount }));
   });
 
   async function courseDetail(id: string) {
@@ -180,9 +123,8 @@ export async function yogaAdminRoutes(app: FastifyInstance) {
       .from(schema.yogaCategories)
       .where(eq(schema.yogaCategories.id, course.categoryId))
       .limit(1);
-    const lessons = await db!.select().from(l).where(eq(l.courseId, id)).orderBy(asc(l.dayNumber));
-    const priceOptions = await db!.select().from(po).where(eq(po.courseId, id)).orderBy(asc(po.position), asc(po.createdAt));
-    return { ...course, category: category ?? null, lessons, priceOptions };
+    const [paid] = await db!.select({ n: paidCountOf(c.id) }).from(c).where(eq(c.id, id)).limit(1);
+    return { ...course, category: category ?? null, paidCount: paid?.n ?? 0 };
   }
 
   app.get<{ Params: { id: string } }>('/v1/admin/yoga/courses/:id', perm('yoga.read'), async (req, reply) => {
@@ -206,6 +148,8 @@ export async function yogaAdminRoutes(app: FastifyInstance) {
     const body = courseCreateInput.safeParse(req.body);
     if (!body.success) return reply.code(400).send({ error: 'invalid', details: body.error.flatten() });
     if (!(await categoryExists(body.data.categoryId))) return reply.code(400).send({ error: 'unknown_category' });
+    const sellable = { price: body.data.price ?? null, aurevaCourseId: body.data.aurevaCourseId ?? null };
+    if (body.data.status === 'live' && !canGoLive(sellable)) return reply.code(409).send({ error: 'not_sellable' });
     try {
       const created = await db.transaction(async (tx) => {
         const [row] = await tx
@@ -220,6 +164,7 @@ export async function yogaAdminRoutes(app: FastifyInstance) {
             categoryId: body.data.categoryId,
             status: body.data.status,
             position: body.data.position,
+            ...sellable,
           })
           .returning();
         await auditInTx(tx, req, {
@@ -251,6 +196,7 @@ export async function yogaAdminRoutes(app: FastifyInstance) {
         if (body.data.slug !== undefined && body.data.slug !== before.slug && before.status === 'live') {
           throw new Refusal(409, { error: 'slug_locked' });
         }
+        if (wouldBreakSelling(before, body.data)) throw new Refusal(409, { error: 'not_sellable' });
         const [after] = await tx
           .update(c)
           .set({ ...body.data, updatedAt: new Date() })
@@ -270,277 +216,141 @@ export async function yogaAdminRoutes(app: FastifyInstance) {
     }
   });
 
+  // ---- Payments and the Aureva hand-off ----
+
+  /** Name, email or phone search over the details given at enrolment (phone compared on digits only). */
+  function patientSearch(q: string | undefined): SQL | undefined {
+    const search = parseAppointmentSearch(q);
+    if (!search) return undefined;
+    return search.kind === 'phone'
+      ? sql`regexp_replace(coalesce(${en.patientPhone}, ''), '[^0-9]', '', 'g') like ${search.pattern}`
+      : or(ilike(en.patientName, search.pattern), ilike(en.patientEmail, search.pattern));
+  }
+
+  app.get<{ Querystring: Record<string, string | undefined> }>('/v1/admin/yoga/payments', perm('yoga.read'), async (req, reply) => {
+    if (!db) return reply.code(503).send(NO_DB);
+    const q = paymentListQuery.safeParse(req.query);
+    if (!q.success) return reply.code(400).send({ error: 'invalid' });
+    const where = [
+      patientSearch(q.data.q),
+      q.data.courseId ? eq(en.courseId, q.data.courseId) : undefined,
+      q.data.status ? eq(pay.status, q.data.status) : undefined,
+      q.data.aureva ? eq(en.aurevaStatus, q.data.aureva) : undefined,
+    ].filter((f): f is SQL => f !== undefined);
+    const rows = await db
+      .select({
+        paymentId: pay.id,
+        enrolmentId: en.id,
+        paidAt: pay.capturedAt,
+        createdAt: pay.createdAt,
+        amount: pay.amount,
+        currency: pay.currency,
+        paymentStatus: pay.status,
+        providerPaymentId: pay.providerPaymentId,
+        providerOrderId: pay.providerOrderId,
+        courseTitle: c.title,
+        courseSlug: c.slug,
+        patientName: en.patientName,
+        patientEmail: en.patientEmail,
+        patientPhone: en.patientPhone,
+        enrolmentStatus: en.status,
+        aurevaStatus: en.aurevaStatus,
+        aurevaCourseStatus: en.aurevaCourseStatus,
+        aurevaError: en.aurevaError,
+        aurevaAttempts: en.aurevaAttempts,
+        aurevaLastAttemptAt: en.aurevaLastAttemptAt,
+      })
+      .from(pay)
+      .innerJoin(en, eq(en.id, pay.enrolmentId))
+      .innerJoin(c, eq(c.id, en.courseId))
+      .where(where.length ? and(...where) : undefined)
+      .orderBy(desc(pay.createdAt), asc(pay.id))
+      .limit(LIST_LIMIT);
+    return rows;
+  });
+
+  /** The enrolment as staff see it after an action: status, patient details and the Aureva outcome. */
+  const enrolmentView = (e: typeof en.$inferSelect) => ({
+    id: e.id,
+    status: e.status,
+    endedReason: e.endedReason,
+    patientName: e.patientName,
+    patientEmail: e.patientEmail,
+    patientPhone: e.patientPhone,
+    aurevaStatus: e.aurevaStatus,
+    aurevaCourseStatus: e.aurevaCourseStatus,
+    aurevaError: e.aurevaError,
+    aurevaAttempts: e.aurevaAttempts,
+    aurevaLastAttemptAt: e.aurevaLastAttemptAt,
+  });
+
   /**
-   * Replaces the lesson list in one transaction. Upsert by (course, day), then delete only the
-   * days missing from the body, so a lesson's row (and id) survives an edit. Customer progress is
-   * keyed by (enrolment, day number) with no reference to lessons, so deleting a lesson row never
-   * touches what a customer owns.
+   * Corrects the patient's details if given, then sends to Aureva again and waits for the answer. The
+   * audit row names the fields that changed, never their values. A send refused because another attempt ran in
+   * the last 30 seconds answers 409 busy (the corrections are already saved). Without Aureva's address and key it
+   * answers 503 yoga_delivery_unavailable and changes nothing.
    */
-  app.put<{ Params: { id: string } }>('/v1/admin/yoga/courses/:id/lessons', perm('yoga.manage'), async (req, reply) => {
+  app.post<{ Params: { id: string } }>('/v1/admin/yoga/enrolments/:id/aureva/resend', perm('yoga.manage'), async (req, reply) => {
     if (!db) return reply.code(503).send(NO_DB);
-    const body = lessonsPutInput.safeParse(req.body);
+    // Without Aureva's address and key the send would be skipped; say so before saving anything.
+    if (!aurevaConfigured) return reply.code(503).send({ error: 'yoga_delivery_unavailable' });
+    const body = resendInput.safeParse(req.body ?? {});
     if (!body.success) return reply.code(400).send({ error: 'invalid', details: body.error.flatten() });
     try {
-      return await db.transaction(async (tx) => {
-        const [course] = await tx.select({ id: c.id }).from(c).where(eq(c.id, req.params.id)).limit(1).for('no key update');
-        if (!course) throw new Refusal(404, { error: 'not found' });
-        const before = await tx.select().from(l).where(eq(l.courseId, course.id)).orderBy(asc(l.dayNumber));
-        const days = body.data.lessons.map((x) => x.dayNumber);
-        if (days.length) {
-          await tx
-            .insert(l)
-            .values(
-              body.data.lessons.map((x) => ({
-                courseId: course.id,
-                dayNumber: x.dayNumber,
-                title: x.title ?? null,
-                videoProvider: x.videoProvider ?? null,
-                videoRef: x.videoRef ?? null,
-                status: x.status,
-              })),
-            )
-            .onConflictDoUpdate({
-              target: [l.courseId, l.dayNumber],
-              set: {
-                title: sql`excluded.title`,
-                videoProvider: sql`excluded.video_provider`,
-                videoRef: sql`excluded.video_ref`,
-                status: sql`excluded.status`,
-                updatedAt: new Date(),
-              },
-            });
-        }
-        await tx.delete(l).where(and(eq(l.courseId, course.id), days.length ? notInArray(l.dayNumber, days) : undefined));
-        const after = await tx.select().from(l).where(eq(l.courseId, course.id)).orderBy(asc(l.dayNumber));
+      await db.transaction(async (tx) => {
+        const [before] = await tx.select().from(en).where(eq(en.id, req.params.id)).limit(1).for('update');
+        if (!before) throw new Refusal(404, { error: 'not found' });
+        if (before.status !== 'active') throw new Refusal(409, { error: 'not_active' });
+        const changed = changedPatientFields(before, body.data);
+        const patch = {
+          ...(changed.includes('name') ? { patientName: body.data.name } : {}),
+          ...(changed.includes('email') ? { patientEmail: body.data.email } : {}),
+          ...(changed.includes('phone') ? { patientPhone: body.data.phone } : {}),
+        };
+        if (changed.length) await tx.update(en).set({ ...patch, updatedAt: new Date() }).where(eq(en.id, before.id));
         await auditInTx(tx, req, {
-          action: 'yoga.lessons_replace',
-          entityType: 'yoga_course',
-          entityId: course.id,
-          changes: { before: before.map(lessonAudit), after: after.map(lessonAudit) },
+          action: 'yoga.enrolment.aureva_resend',
+          entityType: 'yoga_enrolment',
+          entityId: before.id,
+          changes: { fieldsChanged: changed },
         });
-        return { lessons: after };
       });
     } catch (err) {
       return refused(err, reply);
     }
+    const sent = await sendEnrolmentToAureva(req.params.id, { manual: true, log: req.log });
+    if (sent === 'skipped') return reply.code(409).send({ error: 'busy' });
+    const [fresh] = await db.select().from(en).where(eq(en.id, req.params.id)).limit(1);
+    return enrolmentView(fresh!);
   });
 
-  /** Options with an id are updated, without are inserted, missing become inactive (never deleted). */
-  app.put<{ Params: { id: string } }>('/v1/admin/yoga/courses/:id/prices', perm('yoga.manage'), async (req, reply) => {
+  /** Marks a paid enrolment cancelled (for example after a refund made in Razorpay). Moves no money. */
+  app.post<{ Params: { id: string } }>('/v1/admin/yoga/enrolments/:id/cancel', perm('yoga.manage'), async (req, reply) => {
     if (!db) return reply.code(503).send(NO_DB);
-    const body = pricesPutInput.safeParse(req.body);
-    if (!body.success) return reply.code(400).send({ error: 'invalid', details: body.error.flatten() });
-    try {
-      return await db.transaction(async (tx) => {
-        const [course] = await tx.select({ id: c.id }).from(c).where(eq(c.id, req.params.id)).limit(1).for('no key update');
-        if (!course) throw new Refusal(404, { error: 'not found' });
-        const before = await tx.select().from(po).where(eq(po.courseId, course.id));
-        const own = new Set(before.map((o) => o.id));
-        for (const o of body.data.options) {
-          if (o.id && !own.has(o.id)) throw new Refusal(400, { error: 'option_not_in_course', id: o.id });
-        }
-        const kept = new Set<string>();
-        for (const [position, o] of body.data.options.entries()) {
-          const values = { label: o.label, amount: o.amount, accessDays: o.accessDays, isActive: o.isActive, position };
-          if (o.id) {
-            kept.add(o.id);
-            await tx.update(po).set({ ...values, updatedAt: new Date() }).where(and(eq(po.id, o.id), eq(po.courseId, course.id)));
-          } else {
-            const [row] = await tx.insert(po).values({ courseId: course.id, ...values }).returning({ id: po.id });
-            kept.add(row!.id);
-          }
-        }
-        const dropped = before.filter((o) => !kept.has(o.id) && o.isActive).map((o) => o.id);
-        if (dropped.length) {
-          await tx.update(po).set({ isActive: false, updatedAt: new Date() }).where(inArray(po.id, dropped));
-        }
-        const after = await tx.select().from(po).where(eq(po.courseId, course.id)).orderBy(asc(po.position), asc(po.createdAt));
-        await auditInTx(tx, req, {
-          action: 'yoga.prices_replace',
-          entityType: 'yoga_course',
-          entityId: course.id,
-          changes: { before: before.map(optionAudit), after: after.map(optionAudit) },
-        });
-        return { options: after };
-      });
-    } catch (err) {
-      return refused(err, reply);
-    }
-  });
-
-  // ---- Enrolments ----
-
-  app.get<{ Querystring: Record<string, string | undefined> }>(
-    '/v1/admin/yoga/enrolments',
-    perm('yoga.read'),
-    async (req, reply) => {
-      if (!db) return reply.code(503).send(NO_DB);
-      const q = enrolmentListQuery.safeParse(req.query);
-      if (!q.success) return reply.code(400).send({ error: 'invalid' });
-      const where = [
-        profileSearch(q.data.q),
-        q.data.courseId ? eq(en.courseId, q.data.courseId) : undefined,
-        q.data.status ? eq(en.status, q.data.status) : undefined,
-      ].filter((f) => f !== undefined);
-      const rows = await db
-        .select({
-          id: en.id,
-          courseId: en.courseId,
-          courseTitle: c.title,
-          lengthDays: c.lengthDays,
-          status: en.status,
-          startsAt: en.startsAt,
-          endsAt: en.endsAt,
-          endedReason: en.endedReason,
-          createdAt: en.createdAt,
-          customerId: pr.id,
-          customerName: pr.fullName,
-          customerEmail: pr.email,
-          customerPhone: pr.phone,
-          completedDays: sql<number>`(select count(*)::int from ${schema.yogaLessonProgress} where ${schema.yogaLessonProgress.enrolmentId} = ${en.id})`,
-        })
-        .from(en)
-        .innerJoin(c, eq(c.id, en.courseId))
-        .leftJoin(pr, eq(pr.id, en.customerId))
-        .where(where.length ? and(...where) : undefined)
-        .orderBy(desc(en.updatedAt), asc(en.id))
-        .limit(LIST_LIMIT);
-      const now = new Date();
-      return rows.map((r) => ({
-        id: r.id,
-        courseId: r.courseId,
-        courseTitle: r.courseTitle,
-        status: r.status,
-        usable: enrolmentUsable(r, now),
-        startsAt: r.startsAt,
-        endsAt: r.endsAt,
-        endedReason: r.endedReason,
-        completedDays: r.completedDays,
-        lengthDays: r.lengthDays,
-        createdAt: r.createdAt,
-        customer: customerOf({ id: r.customerId, name: r.customerName, email: r.customerEmail, phone: r.customerPhone }),
-      }));
-    },
-  );
-
-  app.post<{ Params: { id: string } }>('/v1/admin/yoga/enrolments/:id/access', perm('yoga.manage'), async (req, reply) => {
-    if (!db) return reply.code(503).send(NO_DB);
-    const body = accessInput.safeParse(req.body);
+    const body = cancelInput.safeParse(req.body);
     if (!body.success) return reply.code(400).send({ error: 'invalid', details: body.error.flatten() });
     try {
       return await db.transaction(async (tx) => {
         const [before] = await tx.select().from(en).where(eq(en.id, req.params.id)).limit(1).for('update');
         if (!before) throw new Refusal(404, { error: 'not found' });
-        if (body.data.action === 'end' && !canEndAccess(before)) throw new Refusal(409, { error: 'not_started' });
-        const now = new Date();
-        const patch =
-          body.data.action === 'grant'
-            ? { status: 'active', endedReason: null, ...accessWindow(grantBase(before), body.data.days, now) }
-            : // 'cancelled' is the schema's ended status; endsAt = now so access stops at once.
-              { status: 'cancelled', endsAt: now, endedReason: body.data.reason };
+        if (before.status !== 'active') throw new Refusal(409, { error: 'not_active' });
         const [after] = await tx
           .update(en)
-          .set({ ...patch, updatedAt: now })
+          // aurevaNextAttemptAt null: the retry job leaves the row alone.
+          .set({ status: 'cancelled', endedReason: body.data.reason, aurevaNextAttemptAt: null, updatedAt: new Date() })
           .where(eq(en.id, before.id))
           .returning();
-        const view = (e: typeof before) => ({ status: e.status, startsAt: e.startsAt, endsAt: e.endsAt });
         await auditInTx(tx, req, {
-          action: body.data.action === 'grant' ? 'yoga.access_grant' : 'yoga.access_end',
+          action: 'yoga.enrolment.cancel',
           entityType: 'yoga_enrolment',
           entityId: before.id,
           reason: body.data.reason,
-          changes: {
-            ...(body.data.action === 'grant' ? { days: body.data.days } : {}),
-            before: view(before),
-            after: view(after!),
-          },
+          changes: { before: { status: before.status }, after: { status: after!.status } },
         });
-        return {
-          id: after!.id,
-          status: after!.status,
-          usable: enrolmentUsable(after!, now),
-          startsAt: after!.startsAt,
-          endsAt: after!.endsAt,
-          endedReason: after!.endedReason,
-        };
+        return enrolmentView(after!);
       });
     } catch (err) {
       return refused(err, reply);
     }
   });
-
-  // ---- Challenge ----
-
-  app.get<{ Querystring: Record<string, string | undefined> }>(
-    '/v1/admin/yoga/challenge/runs',
-    perm('yoga.read'),
-    async (req, reply) => {
-      if (!db) return reply.code(503).send(NO_DB);
-      const q = runListQuery.safeParse(req.query);
-      if (!q.success) return reply.code(400).send({ error: 'invalid' });
-      const run = schema.yogaChallengeRuns;
-      const search = profileSearch(q.data.q);
-      // Level, dates and a count only: no tracker values and no quiz answers.
-      const rows = await db
-        .select({
-          id: run.id,
-          level: run.level,
-          startedOn: run.startedOn,
-          endedAt: run.endedAt,
-          customerId: pr.id,
-          customerName: pr.fullName,
-          customerEmail: pr.email,
-          customerPhone: pr.phone,
-          completedDays: sql<number>`(select count(*)::int from ${schema.yogaChallengeCheckins} where ${schema.yogaChallengeCheckins.runId} = ${run.id})`,
-        })
-        .from(run)
-        .leftJoin(pr, eq(pr.id, run.customerId))
-        .where(search)
-        .orderBy(desc(run.startedOn), asc(run.id))
-        .limit(LIST_LIMIT);
-      return rows.map((r) => ({
-        id: r.id,
-        level: r.level,
-        startedOn: r.startedOn,
-        endedAt: r.endedAt,
-        completedDays: r.completedDays,
-        customer: customerOf({ id: r.customerId, name: r.customerName, email: r.customerEmail, phone: r.customerPhone }),
-      }));
-    },
-  );
-
-  // The audit row is written first, in the same transaction as the read: if the view cannot be
-  // recorded, nothing is returned. The row holds who looked at which run, never the values.
-  app.get<{ Params: { id: string } }>(
-    '/v1/admin/yoga/challenge/runs/:id/checkins',
-    perm('yoga.health'),
-    async (req, reply) => {
-      if (!db) return reply.code(503).send(NO_DB);
-      const run = schema.yogaChallengeRuns;
-      const ck = schema.yogaChallengeCheckins;
-      try {
-        const result = await db.transaction(async (tx) => {
-          const [r] = await tx.select().from(run).where(eq(run.id, req.params.id)).limit(1);
-          if (!r) throw new Refusal(404, { error: 'not found' });
-          await auditInTx(tx, req, { action: 'yoga.health_view', entityType: 'yoga_challenge_run', entityId: r.id });
-          const checkins = await tx.select().from(ck).where(eq(ck.runId, r.id)).orderBy(asc(ck.dayNumber));
-          return {
-            run: { id: r.id, level: r.level, startedOn: r.startedOn, endedAt: r.endedAt },
-            checkins: checkins.map((x) => ({
-              dayNumber: x.dayNumber,
-              mood: x.mood,
-              energy: x.energy,
-              waterGlasses: x.waterGlasses,
-              sleepHours: Number(x.sleepHours),
-              dietNote: x.dietNote,
-              completedAt: x.completedAt,
-            })),
-          };
-        });
-        return reply.header('Cache-Control', 'no-store').send(result);
-      } catch (err) {
-        return refused(err, reply);
-      }
-    },
-  );
 }

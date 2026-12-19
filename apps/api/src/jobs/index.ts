@@ -4,6 +4,7 @@ import { startBatchExpiry } from './batch-expiry';
 import { startPaymentReconciliation } from './reconcile-payments';
 import { startWhatsappBotJob } from './whatsapp-bot';
 import { startAppointmentReminders } from './appointment-reminders';
+import { startYogaAurevaRetry } from './yoga-aureva'; // yoga (client module, see YOGA.md)
 
 /**
  * Background jobs started with the API process. Each job must be idempotent and safe to run on
@@ -17,6 +18,7 @@ export function startJobs(app: FastifyInstance): void {
   startPaymentReconciliation(log); // BRF-06: nightly gateway vs database check
   startWhatsappBotJob(log, app.log); // outbox ordering fallback + stuck inbound retries (flag whatsapp_bot)
   startAppointmentReminders(log, app.log); // WhatsApp reminders before confirmed appointments (setting whatsapp_reminders)
+  startYogaAurevaRetry(log); // yoga (client module, see YOGA.md)
 }
 
 export interface JobLogger {

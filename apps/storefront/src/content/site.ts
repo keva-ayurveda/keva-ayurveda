@@ -1,6 +1,8 @@
 import type { Clinic, NavGroup, NavLink } from "@/types";
 import { diseaseLinks, diseasePath } from "@/content/disease-links";
 
+const YOGA_URL = "https://aurevayoga.com/kevaayurveda";
+
 export const site = {
   name: "Keva Ayurveda",
   tagline: "Authentic, Affordable, Accessible Ayurveda for All",
@@ -16,7 +18,9 @@ export const site = {
   /** Social profiles shown in the footer; an empty string hides that icon until the real URL is added. */
   social: { facebook: "", instagram: "", twitter: "", youtube: "https://www.youtube.com/channel/UCBdIflvPYc4fmk7wXO6X6rA" },
   youtubeVideos: "https://www.youtube.com/@kevaayurveda6054/videos",
-  yoga: "https://aurevayoga.com/kevaayurveda",
+  yoga: YOGA_URL,
+  /** Who delivers the yoga courses Keva sells: the partner's own site, opened in a new tab. */
+  yogaProvider: { name: "Aureva Yoga", url: YOGA_URL },
   /** Where yoga lives on this site once the `yoga_courses` flag is on; until then the nav uses `yoga` above. */
   yogaPath: "/yoga",
   /** Keva online store. PLACEHOLDER address: replace with the real store URL. */
