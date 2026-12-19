@@ -5,7 +5,7 @@ import { CalendarCheck, CircleCheck, CreditCard, MapPin } from "lucide-react";
 import { consultationCopy, ONLINE_LOCATION } from "@/content/consultation";
 import { formatInr } from "@/components/store/cart/money";
 import { CtaLink } from "@/components/ui/cta-link";
-import { formatBookingDate } from "@/lib/consultation";
+import { emailCopyShown, formatBookingDate } from "@/lib/consultation";
 
 const copy = consultationCopy.done;
 
@@ -28,11 +28,17 @@ export function BookingDone({
   location,
   preferredDate,
   payment,
+  email,
+  confirmed,
 }: {
   name: string;
   location: string;
   preferredDate: string;
   payment: DonePayment;
+  /** As typed in the form; empty when not given. */
+  email: string;
+  /** The server answered OK for this booking (not "we are confirming it"), so its messages are on their way. */
+  confirmed: boolean;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -71,7 +77,9 @@ export function BookingDone({
         <Detail icon={<CreditCard aria-hidden strokeWidth={1.75} className="size-5" />} term={copy.payment} value={paymentText} />
       </dl>
       <p className="mt-6 leading-relaxed text-forest-950">{copy.next}</p>
-      <p className="mt-2 text-sm leading-relaxed text-ink-soft">{copy.email}</p>
+      {emailCopyShown({ email, confirmed }) && (
+        <p className="mt-2 text-sm leading-relaxed text-ink-soft">{copy.email}</p>
+      )}
       <CtaLink href="/" variant="outline" arrow={false} className="mt-6">
         {copy.home}
       </CtaLink>

@@ -1,4 +1,4 @@
-import type { ConsultationInput } from "@store/storefront-kit";
+import type { ConsultationConfig, ConsultationInput } from "@store/storefront-kit";
 import { formatInr } from "../components/store/cart/money";
 import { consultationCopy, ONLINE_LOCATION } from "../content/consultation";
 
@@ -193,4 +193,91 @@ export function primaryLabel(a: PaymentArea): string {
   if (a.session) return a.stopped ? t.bookWithoutPaying : t.tryAgain(formatInr(a.session.amount));
   if (a.fees && !a.paymentOff) return t.pay(formatInr(a.fees.onlineFee));
   return t.bookNow;
+}
+
+// ---- What the API's answers mean for the page ----
+
+/** A refused call as the kit throws it (`ApiError`): no `status` means no answer at all (offline, CORS, DNS). */
+export interface ApiFailure {
+  status?: number;
+  body?: { error?: string; fields?: unknown };
+}
+
+export const failureOf = (err: unknown): ApiFailure => (err && typeof err === "object" ? (err as ApiFailure) : {});
+
+/** How long the page waits for `config` (the API may be waking up) before offering "Book now" anyway. */
+export const CONFIG_TIMEOUT_MS = 8000;
+
+export type ConfigResult =
+  | { kind: "ok"; config: ConsultationConfig }
+  | { kind: "failed"; status?: number }
+  | { kind: "timeout" };
+
+/** Calls `config` once, giving up after `ms`. Never rejects. */
+export function loadConfig(fetchConfig: () => Promise<ConsultationConfig>, ms: number = CONFIG_TIMEOUT_MS): Promise<ConfigResult> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<ConfigResult>((resolve) => {
+    timer = setTimeout(() => resolve({ kind: "timeout" }), ms);
+  });
+  const answer = fetchConfig().then(
+    (config): ConfigResult => ({ kind: "ok", config }),
+    (err): ConfigResult => {
+      const { status } = failureOf(err);
+      return typeof status === "number" ? { kind: "failed", status } : { kind: "failed" };
+    },
+  );
+  return Promise.race([answer, timeout]).finally(() => clearTimeout(timer));
+}
+
+/**
+ * `ready`: use the answer. `whatsapp`: bookings are switched off (404, or the answer says so). `book_only`: the API
+ * did not answer in time, or failed (offline, 429, 5xx): offer "Book now" without payment; a `book` that then fails
+ * offers WhatsApp with the details filled in.
+ */
+export function configMode(r: ConfigResult): "ready" | "whatsapp" | "book_only" {
+  if (r.kind === "ok") return r.config.bookingEnabled ? "ready" : "whatsapp";
+  if (r.kind === "failed" && r.status === 404) return "whatsapp";
+  return "book_only";
+}
+
+export type PayFailure =
+  | { kind: "rate_limited" }
+  | { kind: "fields"; fields: ConsultationField[] }
+  /** No answer, booking saved: try again. */
+  | { kind: "offline_retry" }
+  /** No answer, nothing saved: WhatsApp keeps the request. */
+  | { kind: "offline_whatsapp" }
+  /** The booking was refunded (409 `refunded`): it is closed, book again. */
+  | { kind: "refunded" }
+  /** Booking saved, payment not offered any more (502 on a retry, 404, mismatch): only "Book without paying". */
+  | { kind: "stopped" }
+  /** Nothing saved (payments off, fees not set, gateway down): offer "Book now" instead. */
+  | { kind: "payment_off" };
+
+/** What a refused `pay` means. `saved`: the page holds a booking from an earlier `pay` (this was a retry). */
+export function payFailure({ status, body }: ApiFailure, saved: boolean): PayFailure {
+  if (status === 429) return { kind: "rate_limited" };
+  if (status === 400) {
+    const fields = Array.isArray(body?.fields)
+      ? body.fields.filter((f): f is ConsultationField => FIELD_ORDER.includes(f as ConsultationField))
+      : [];
+    if (fields.length) return { kind: "fields", fields };
+  }
+  if (status === undefined) return { kind: saved ? "offline_retry" : "offline_whatsapp" };
+  if (status === 409 && body?.error === "refunded") return { kind: "refunded" };
+  return { kind: saved ? "stopped" : "payment_off" };
+}
+
+/**
+ * What a refused `verify` after a successful payment window means. The server also confirms by webhook, so offline,
+ * rate limited, a gateway hiccup or "not yet captured" is `confirming`. A refused signature, an order we do not know
+ * or an amount mismatch is `check`: staff look at it.
+ */
+export function verifyFailure({ status, body }: ApiFailure): "check" | "confirming" {
+  return status === 400 || status === 404 || (status === 409 && body?.error === "mismatch") ? "check" : "confirming";
+}
+
+/** The done screen's "a copy is on its way" line: only with an email and a booking the server confirmed. */
+export function emailCopyShown(v: { email: string; confirmed: boolean }): boolean {
+  return v.confirmed && v.email.trim() !== "";
 }

@@ -102,6 +102,7 @@ export const consultationCopy = {
     paymentFailed: "The payment did not go through. Your booking is saved: try again, or book without paying.",
     paymentWindowFailed: "The payment window could not open. Your booking is saved: try again, or book without paying.",
     paymentStopped: "Online payment is not available right now. Your booking is saved: you can book without paying.",
+    refunded: "This booking was refunded. Please book again.",
     detailsLocked: "Your details are saved with this booking.",
     somethingWrong: "Something went wrong. Please try again, or call us.",
   },
@@ -117,7 +118,7 @@ export const consultationCopy = {
     payLaterClinic: "Pay at the clinic",
     payLaterOnline: "We share how to pay when we confirm",
     next: "Our assistant will contact you shortly to confirm the time.",
-    email: "If you gave an email address, a copy of your booking is on its way.",
+    email: "A copy of your booking is on its way to your email.",
     home: "Back to home",
   },
 

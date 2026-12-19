@@ -10,15 +10,21 @@ import { CONCERNS, consultationCopy, HEARD_FROM, VISIT_TYPES } from "@/content/c
 import { clinics, site } from "@/content/site";
 import { cn } from "@/lib/cn";
 import {
+  configMode,
   dateBounds,
+  failureOf,
   feeViewFor,
   FIELD_ORDER,
+  loadConfig,
+  payFailure,
   placementFrom,
   primaryLabel,
   secondaryLabel,
   toConsultationInput,
   validateConsultation,
+  verifyFailure,
   whatsappHref,
+  type ApiFailure,
   type ConsultationField,
   type ConsultationValues,
   type PaymentArea,
@@ -33,8 +39,10 @@ import { FeeBox } from "./fee-box";
  *
  * Two ways to finish: "Pay online" (POST /pay, then Razorpay Checkout, then /pay/verify) and "Book now" (POST /book).
  * The booking is saved before the payment window opens, so a dismissed or failed payment offers "Try again" (the same
- * booking, never a second charge) and "Book without paying" (/pay/release). With bookings off, or the config call
- * failing, the form hands the details to WhatsApp instead (name, phone, clinic and date only).
+ * booking, never a second charge) and "Book without paying" (/pay/release). With bookings off (built without them, or
+ * `config` answering 404), the form hands the details to WhatsApp instead (name, phone, clinic and date only). A
+ * `config` that is slow (8 s), unreachable, rate limited or failing gives "Book now" without payment; a `book` that
+ * then fails offers WhatsApp.
  *
  * book and pay allow 5 calls a minute per IP: each user action makes at most one call, and a second click while one
  * is running does nothing. Health data (concern, note, visit type) never reaches the URL or an analytics event.
@@ -67,10 +75,18 @@ type Busy = null | "pay" | "verify" | "book" | "release";
 type Session = PaySession;
 /** Why the payment is unfinished. `stopped`: payment is not available any more, only "Book without paying". */
 type Unfinished = "dismissed" | "failed" | "window" | "stopped";
-type Done = { payment: DonePayment; name: string; location: string; preferredDate: string };
+/** `confirmed`: the server answered OK for this booking, so its messages are on their way. */
+type Done = {
+  payment: DonePayment;
+  name: string;
+  location: string;
+  preferredDate: string;
+  email: string;
+  confirmed: boolean;
+};
 
-type ApiFailure = { status?: number; body?: { error?: string; fields?: unknown } };
-const failureOf = (err: unknown): ApiFailure => (err && typeof err === "object" ? (err as ApiFailure) : {});
+/** `config` did not answer usefully (slow, offline, 429, 5xx): booking on, payment off. */
+const BOOK_ONLY: ConsultationConfig = { bookingEnabled: true, paymentEnabled: false, clinicFee: null, onlineFee: null };
 
 const noop = () => () => {};
 const todayMin = () => dateBounds(new Date()).min;
@@ -115,14 +131,17 @@ export function ConsultationForm() {
     engagement.appointmentFormOpened({ placement: placementFrom(window.location.search) ?? "direct" });
   }, []);
 
-  // Config in the browser, so the page builds with no API address. A failure hands over to WhatsApp.
+  // Config in the browser, so the page builds with no API address. Only a 404 hands over to WhatsApp; anything else
+  // that is not an answer within 8 s offers "Book now" without payment.
   useEffect(() => {
     if (!BOOKINGS_ENABLED) return;
     let live = true;
-    storeApi.consultation
-      .config()
-      .then((c) => live && setConfig(c.bookingEnabled ? { kind: "ready", ...c } : { kind: "whatsapp" }))
-      .catch(() => live && setConfig({ kind: "whatsapp" }));
+    void loadConfig(() => storeApi.consultation.config()).then((r) => {
+      if (!live) return;
+      const mode = configMode(r);
+      if (mode === "whatsapp") setConfig({ kind: "whatsapp" });
+      else setConfig({ kind: "ready", ...(r.kind === "ok" && mode === "ready" ? r.config : BOOK_ONLY) });
+    });
     return () => {
       live = false;
     };
@@ -201,22 +220,33 @@ export function ConsultationForm() {
     setBusy(null);
   }
 
-  function complete(payment: DonePayment) {
+  function complete(payment: DonePayment, confirmed: boolean) {
     if (!requested.current) {
       requested.current = true;
       engagement.appointmentRequested({ via: "website", form: FORM, location: values.location });
     }
     setSession(null);
     setUnfinished(null);
-    setDone({ payment, name: values.name, location: values.location, preferredDate: values.preferredDate });
+    setDone({
+      payment,
+      name: values.name,
+      location: values.location,
+      preferredDate: values.preferredDate,
+      email: values.email,
+      confirmed,
+    });
   }
 
   /** A 400 from the API: show its fields with this form's own messages. */
   function showApiFields(fields: unknown): boolean {
     const list = Array.isArray(fields) ? fields.filter((f): f is ConsultationField => FIELD_ORDER.includes(f)) : [];
     if (!list.length) return false;
-    showErrors(Object.fromEntries(list.map((f) => [f, copy.errors[f]])));
+    showFields(list);
     return true;
+  }
+
+  function showFields(list: readonly ConsultationField[]) {
+    showErrors(Object.fromEntries(list.map((f) => [f, copy.errors[f]])));
   }
 
   function offerWhatsapp(message: string) {
@@ -243,8 +273,10 @@ export function ConsultationForm() {
       payFailed(failureOf(err));
       return;
     }
-    if (result.status === "paid") return complete({ kind: "paid", amount: session?.amount ?? fees?.onlineFee ?? 0 });
-    if (result.status !== "pay") return complete({ kind: "later" }); // filled honeypot: a silent success
+    if (result.status === "paid") {
+      return complete({ kind: "paid", amount: session?.amount ?? fees?.onlineFee ?? 0 }, true);
+    }
+    if (result.status !== "pay") return complete({ kind: "later" }, true); // filled honeypot: a silent success
 
     // The amount shown from here on is this order's own amount, not the fee from config.
     const current: Session = { appointmentId: result.appointmentId, token: result.token, amount: result.amount };
@@ -274,39 +306,41 @@ export function ConsultationForm() {
       setBusy("verify");
       try {
         await storeApi.consultation.verify(outcome.payment);
-        complete({ kind: "paid", amount: current.amount });
+        complete({ kind: "paid", amount: current.amount }, true);
       } catch (err) {
-        const { status, body } = failureOf(err);
-        // The server also confirms by webhook: offline, rate limited, a gateway hiccup or not yet captured is
-        // "received, confirming". A refused signature or amount is left for staff to check.
-        const refused = status === 400 || status === 404 || (status === 409 && body?.error === "mismatch");
-        complete({ kind: refused ? "check" : "confirming" });
+        // "received, confirming" (the webhook confirms it) or "check" (left for staff): see verifyFailure.
+        complete({ kind: verifyFailure(failureOf(err)) }, false);
       }
       return;
     }
     setUnfinished(outcome.status === "unavailable" ? "window" : declined ? "failed" : "dismissed");
   }
 
-  function payFailed({ status, body }: ApiFailure) {
-    if (status === 429) return setNotice(copy.status.rateLimited);
-    if (status === 400 && showApiFields(body?.fields)) {
-      engagement.appointmentRequestFailed({ reason: "invalid", form: FORM });
-      return;
+  function payFailed(failure: ApiFailure) {
+    const what = payFailure(failure, !!session);
+    switch (what.kind) {
+      case "rate_limited":
+        return setNotice(copy.status.rateLimited);
+      case "fields":
+        engagement.appointmentRequestFailed({ reason: "invalid", form: FORM });
+        return showFields(what.fields);
+      case "offline_retry":
+        return setNotice(copy.status.offline);
+      case "offline_whatsapp":
+        engagement.appointmentRequestFailed({ reason: "unavailable", form: FORM });
+        return offerWhatsapp(copy.status.offline);
+      case "refunded":
+        // The booking is closed; the details unlock so the patient can book again.
+        setSession(null);
+        setUnfinished(null);
+        return setNotice(copy.status.refunded);
+      case "stopped":
+        // The booking exists (payment switched off, gateway down, an earlier payment to check): finish without paying.
+        return setUnfinished("stopped");
+      case "payment_off":
+        setPaymentOff(true);
+        return setNotice(copy.status.paymentOff);
     }
-    if (status === undefined) {
-      // No answer at all. With a saved booking, let them try again; without one, WhatsApp keeps the request.
-      if (session) return setNotice(copy.status.offline);
-      engagement.appointmentRequestFailed({ reason: "unavailable", form: FORM });
-      return offerWhatsapp(copy.status.offline);
-    }
-    if (session) {
-      // The booking exists (payment switched off, gateway down, an earlier payment to check): finish without paying.
-      setUnfinished("stopped");
-      return;
-    }
-    // Nothing was saved (payments off, fees not set, gateway down): offer "Book now" instead.
-    setPaymentOff(true);
-    setNotice(copy.status.paymentOff);
   }
 
   async function book() {
@@ -314,7 +348,7 @@ export function ConsultationForm() {
     if (!input || !begin("book")) return;
     try {
       await storeApi.consultation.book(input);
-      complete({ kind: "later" });
+      complete({ kind: "later" }, true);
     } catch (err) {
       const { status, body } = failureOf(err);
       if (status === 429) return setNotice(copy.status.rateLimited);
@@ -334,13 +368,13 @@ export function ConsultationForm() {
     if (!session || !begin("release")) return;
     try {
       await storeApi.consultation.release({ appointmentId: session.appointmentId, token: session.token });
-      complete({ kind: "later" });
+      complete({ kind: "later" }, true);
     } catch (err) {
       const { status } = failureOf(err);
       if (status === 429) return setNotice(copy.status.rateLimited);
       if (status === undefined) return setNotice(copy.status.offline);
       // The booking was saved before payment; the front desk has it whatever this answer says.
-      complete({ kind: "later" });
+      complete({ kind: "later" }, false);
     } finally {
       end();
     }
@@ -424,6 +458,7 @@ export function ConsultationForm() {
         <TextField
           label={`${f.name.label} *`}
           name="name"
+          aria-required
           autoComplete="name"
           maxLength={80}
           placeholder={f.name.placeholder}
@@ -435,6 +470,7 @@ export function ConsultationForm() {
         <TextField
           label={`${f.phone.label} *`}
           name="phone"
+          aria-required
           type="tel"
           inputMode="tel"
           autoComplete="tel"
@@ -444,19 +480,21 @@ export function ConsultationForm() {
           error={errors.phone}
           hint={f.phone.hint}
         />
-        <TextField
-          label={f.email.label}
-          optional
-          name="email"
-          type="email"
-          inputMode="email"
-          autoComplete="email"
-          maxLength={254}
-          value={values.email}
-          onChange={(e) => set("email")(e.target.value)}
-          error={errors.email}
-          hint={f.email.hint}
-        />
+        {!whatsappMode && (
+          <TextField
+            label={f.email.label}
+            optional
+            name="email"
+            type="email"
+            inputMode="email"
+            autoComplete="email"
+            maxLength={254}
+            value={values.email}
+            onChange={(e) => set("email")(e.target.value)}
+            error={errors.email}
+            hint={f.email.hint}
+          />
+        )}
 
         {!whatsappMode && (
           <VisitType value={values.visitType} onChange={set("visitType")} error={errors.visitType} />
@@ -466,6 +504,7 @@ export function ConsultationForm() {
           <SelectField
             label={`${f.concern.label} *`}
             name="concern"
+            aria-required
             value={values.concern}
             onChange={(e) => set("concern")(e.target.value)}
             error={errors.concern}
@@ -485,6 +524,7 @@ export function ConsultationForm() {
         <SelectField
           label={`${f.location.label} *`}
           name="location"
+          aria-required
           value={values.location}
           onChange={(e) => set("location")(e.target.value)}
           error={errors.location}
@@ -501,6 +541,7 @@ export function ConsultationForm() {
         <TextField
           label={`${f.preferredDate.label} *`}
           name="preferredDate"
+          aria-required
           type="date"
           min={minDate || undefined}
           max={maxDate || undefined}

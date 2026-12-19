@@ -5,8 +5,9 @@
  *
  * Errors arrive as the shared `ApiError` (`status`, `body.error`): `invalid` (400, with `fields`),
  * `not_found` (404: bookings or payments switched off, or a retry/release token that does not open the booking),
- * `fees_not_set` (409), `mismatch` / `not_captured` (409), `payment_unavailable` (502/503), and 429 when rate
- * limited (`book` and `pay` allow 5 a minute per IP).
+ * `fees_not_set` (409), `mismatch` / `not_captured` (409), `refunded` (409: a retried `pay` on a booking that was
+ * refunded; book again), `payment_unavailable` (502/503; on a retried `pay` also when the earlier order could not be
+ * looked up, so no second order is made), and 429 when rate limited (`book` and `pay` allow 5 a minute per IP).
  */
 
 /** The booking form. `phone` in any common format; `preferredDate` YYYY-MM-DD, today to 90 days ahead (India time). */

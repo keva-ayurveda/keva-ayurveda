@@ -4,14 +4,20 @@ import { join, relative } from "node:path";
 import { test } from "node:test";
 import { bookingHref } from "../content/site";
 import {
+  CONFIG_TIMEOUT_MS,
+  configMode,
   dateBounds,
+  emailCopyShown,
   feeViewFor,
   formatBookingDate,
+  loadConfig,
+  payFailure,
   placementFrom,
   primaryLabel,
   secondaryLabel,
   toConsultationInput,
   validateConsultation,
+  verifyFailure,
   whatsappHref,
   type ConsultationValues,
   type PaymentArea,
@@ -162,6 +168,88 @@ test("primaryLabel: labelled while sending", () => {
   assert.equal(primaryLabel({ ...area, session, busy: "verify" }), "Confirming payment…");
   assert.equal(primaryLabel({ ...area, busy: "book" }), "Sending…");
   assert.equal(primaryLabel({ ...area, session, stopped: true, busy: "release" }), "Sending…");
+});
+
+// ---- config: only a 404 means WhatsApp (final review Minor 1 and 2) ----
+
+const cfg = { bookingEnabled: true, paymentEnabled: true, clinicFee: 50000, onlineFee: 40000 };
+
+test("configMode: an answer with booking on is ready; booking off is WhatsApp", () => {
+  assert.equal(configMode({ kind: "ok", config: cfg }), "ready");
+  assert.equal(configMode({ kind: "ok", config: { ...cfg, bookingEnabled: false } }), "whatsapp");
+});
+test("configMode: only a 404 (bookings switched off) gives WhatsApp mode", () => {
+  assert.equal(configMode({ kind: "failed", status: 404 }), "whatsapp");
+});
+test("configMode: a timeout, no answer, 429 or 5xx is booking on, payment off", () => {
+  assert.equal(configMode({ kind: "timeout" }), "book_only");
+  assert.equal(configMode({ kind: "failed" }), "book_only");
+  assert.equal(configMode({ kind: "failed", status: 429 }), "book_only");
+  assert.equal(configMode({ kind: "failed", status: 500 }), "book_only");
+  assert.equal(configMode({ kind: "failed", status: 502 }), "book_only");
+  assert.equal(configMode({ kind: "failed", status: 503 }), "book_only");
+});
+
+test("loadConfig: the answer, the failure's status, or a timeout", async () => {
+  assert.equal(CONFIG_TIMEOUT_MS, 8000);
+  assert.deepEqual(await loadConfig(() => Promise.resolve(cfg), 50), { kind: "ok", config: cfg });
+  const err = Object.assign(new Error("not_found"), { status: 404 });
+  assert.deepEqual(await loadConfig(() => Promise.reject(err), 50), { kind: "failed", status: 404 });
+  assert.deepEqual(await loadConfig(() => Promise.reject(new TypeError("fetch failed")), 50), { kind: "failed" });
+  assert.deepEqual(await loadConfig(() => new Promise(() => {}), 20), { kind: "timeout" });
+});
+
+// ---- What a refused pay or verify means for the page (final review F4) ----
+
+test("payFailure: rate limited, whatever else", () => {
+  assert.deepEqual(payFailure({ status: 429 }, false), { kind: "rate_limited" });
+  assert.deepEqual(payFailure({ status: 429 }, true), { kind: "rate_limited" });
+});
+test("payFailure: a 400 naming form fields shows them; unknown fields do not", () => {
+  assert.deepEqual(payFailure({ status: 400, body: { error: "invalid", fields: ["phone", "bogus"] } }, false), {
+    kind: "fields",
+    fields: ["phone"],
+  });
+  assert.deepEqual(payFailure({ status: 400, body: { error: "invalid", fields: ["token"] } }, true), { kind: "stopped" });
+  assert.deepEqual(payFailure({ status: 400, body: { error: "invalid" } }, false), { kind: "payment_off" });
+});
+test("payFailure: no answer: try again with a saved booking, WhatsApp without one", () => {
+  assert.deepEqual(payFailure({}, true), { kind: "offline_retry" });
+  assert.deepEqual(payFailure({}, false), { kind: "offline_whatsapp" });
+});
+test("payFailure: a refunded booking asks to book again", () => {
+  assert.deepEqual(payFailure({ status: 409, body: { error: "refunded" } }, true), { kind: "refunded" });
+});
+test("payFailure: with a saved booking, any other refusal (502 lookup failed, 404, mismatch) offers only Book without paying", () => {
+  assert.deepEqual(payFailure({ status: 502, body: { error: "payment_unavailable" } }, true), { kind: "stopped" });
+  assert.deepEqual(payFailure({ status: 404, body: { error: "not_found" } }, true), { kind: "stopped" });
+  assert.deepEqual(payFailure({ status: 409, body: { error: "mismatch" } }, true), { kind: "stopped" });
+});
+test("payFailure: without a saved booking (nothing saved), any other refusal turns payment off and offers Book now", () => {
+  assert.deepEqual(payFailure({ status: 502, body: { error: "payment_unavailable" } }, false), { kind: "payment_off" });
+  assert.deepEqual(payFailure({ status: 404 }, false), { kind: "payment_off" });
+  assert.deepEqual(payFailure({ status: 409, body: { error: "fees_not_set" } }, false), { kind: "payment_off" });
+});
+
+test("verifyFailure: a refused signature, unknown order or amount mismatch is for staff to check", () => {
+  assert.equal(verifyFailure({ status: 400, body: { error: "invalid_signature" } }), "check");
+  assert.equal(verifyFailure({ status: 404 }), "check");
+  assert.equal(verifyFailure({ status: 409, body: { error: "mismatch" } }), "check");
+});
+test("verifyFailure: offline, rate limited, gateway down or not yet captured is received, confirming", () => {
+  assert.equal(verifyFailure({}), "confirming");
+  assert.equal(verifyFailure({ status: 429 }), "confirming");
+  assert.equal(verifyFailure({ status: 502 }), "confirming");
+  assert.equal(verifyFailure({ status: 409, body: { error: "not_captured" } }), "confirming");
+});
+
+// ---- Done screen: the email line (final review Minor 8) ----
+
+test("emailCopyShown: only with an email and a booking the server confirmed", () => {
+  assert.equal(emailCopyShown({ email: "a@b.in", confirmed: true }), true);
+  assert.equal(emailCopyShown({ email: "  ", confirmed: true }), false);
+  assert.equal(emailCopyShown({ email: "", confirmed: true }), false);
+  assert.equal(emailCopyShown({ email: "a@b.in", confirmed: false }), false);
 });
 
 // ---- Every enquiry-form trigger goes to the page ----
