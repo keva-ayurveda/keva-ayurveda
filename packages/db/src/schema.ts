@@ -1177,3 +1177,6 @@ export * from './schema-blog';
 
 // Yoga course tables: yoga (client module, see YOGA.md).
 export * from './schema-yoga';
+
+// Consultation payments: consultation (client module, see CONSULTATION.md).
+export * from './schema-consultation';
