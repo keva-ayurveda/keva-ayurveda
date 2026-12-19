@@ -70,11 +70,6 @@ export function TreatmentIndexView({ treatments, heroImage }: { treatments: Trea
                   <span className="flex min-w-0 flex-1 flex-col">
                     <h2 className="font-display text-lg font-semibold leading-snug text-forest-900">{t.name}</h2>
                     {t.tagline && <span className="mt-1 text-sm leading-snug text-ink-soft first-letter:uppercase">{t.tagline}</span>}
-                    {(t.duration || t.price) && (
-                      <span className="mt-2 text-xs font-medium text-forest-900/80">
-                        {[t.duration, t.price && `MRP ${t.price}`].filter(Boolean).join(" · ")}
-                      </span>
-                    )}
                     <span className="mt-auto inline-flex items-center gap-1.5 pt-3 text-sm font-semibold text-gold-700">
                       View treatment
                       <ArrowRight aria-hidden className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" />

@@ -46,15 +46,14 @@ export function getDisease(slug: string) {
 /** Shared content a disease page shows: doctors with photos, reviews, the other diseases of its category, the clinic-wide numbers. */
 export function diseaseData(c: DiseasePage) {
   const category = conditionCategories.find((x) => x.id === c.conditionCategory);
-  const matched: Doctor[] = doctors.filter(
-    (d) => d.cutout && c.doctorMatch.test([...(d.specialties ?? []), ...(d.areas ?? [])].join(" ")),
-  );
-  const fallback = doctors.filter((d) => d.cutout).slice(0, 3);
+  /* every doctor with a photo, in panel order, the ones whose specialties name this condition first */
+  const panel: Doctor[] = doctors.filter((d) => d.cutout);
+  const treats = (d: Doctor) => c.doctorMatch.test([...(d.specialties ?? []), ...(d.areas ?? [])].join(" "));
   return {
     /** the other disease pages of the same category, A to Z */
     related: diseaseLinks.filter((l) => l.category === c.conditionCategory && l.slug !== c.slug),
     categoryLabel: category?.label ?? c.condition,
-    doctors: (matched.length ? matched : fallback).slice(0, 3),
+    doctors: [...panel.filter(treats), ...panel.filter((d) => !treats(d))],
     reviews: reviewPlatforms.flatMap((p) => p.reviews.map((r) => ({ ...r, platform: p.platform }))).slice(0, 3),
     stats: trustStats,
   };

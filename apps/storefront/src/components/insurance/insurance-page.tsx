@@ -17,7 +17,6 @@ import {
   Wallet,
   type LucideIcon,
 } from "lucide-react";
-import { Associations } from "@/components/sections/home/associations";
 import { BookConsultationCard } from "@/components/consultation/book-consultation-card";
 import { Container } from "@/components/ui/container";
 import { CtaLink } from "@/components/ui/cta-link";
@@ -296,8 +295,6 @@ export function InsurancePage() {
           </div>
         </Container>
       </section>
-
-      <Associations />
     </>
   );
 }

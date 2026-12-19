@@ -57,9 +57,9 @@ export const chatbot = {
   },
 
   /** Read out by screen readers while the next message is on its way. */
-  waiting: "Keva is typing",
+  waiting: "Keva Ayurveda is typing",
   /** Read out by screen readers before each message. */
-  speaker: { bot: "Keva:", user: "You:" },
+  speaker: { bot: "Keva Ayurveda:", user: "You:" },
 
   options: {
     group: "Choose an option",

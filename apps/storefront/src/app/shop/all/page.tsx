@@ -28,7 +28,7 @@ export const metadata: Metadata = STORE_ENABLED
       description: DESCRIPTION,
       // Filtered and sorted views are the same list; collections have their own pages.
       alternates: { canonical: "/shop/all" },
-      openGraph: { title: "All products | Keva Store", description: DESCRIPTION, url: "/shop/all", type: "website" },
+      openGraph: { title: "All products | Keva Ayurveda Store", description: DESCRIPTION, url: "/shop/all", type: "website" },
     }
   : {};
 

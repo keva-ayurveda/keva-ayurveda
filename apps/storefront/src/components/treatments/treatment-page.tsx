@@ -4,28 +4,24 @@ import { MapPin, Phone, type LucideIcon } from "lucide-react";
 import { pickIcons, rich, TreatmentCta, TreatmentIcon } from "@/components/treatments/treatment-parts";
 import { Container } from "@/components/ui/container";
 import { CtaLink } from "@/components/ui/cta-link";
-import { SectionTitle } from "@/components/ui/section-title";
 import { bookingHref, site, tel } from "@/content/site";
 import { TREATMENTS_TITLE, treatmentPath, type TreatmentEntry } from "@/content/treatments";
 import type { Treatment, TreatmentItem } from "@/content/treatments/types";
 import { cn } from "@/lib/cn";
 
-const body = "text-base leading-relaxed text-forest-900/85 sm:text-lg";
+const body = "text-[15px] font-light leading-relaxed text-forest-900/85 sm:text-base";
 
 /** A heading for a list that has none: such a list continues the text above it. */
 const fallbackHeading = (packaged: boolean) => (packaged ? "What's included" : "Best for");
-
-/** The thin bar under a centred heading. */
-const Rule = () => <span aria-hidden className="mx-auto mt-4 block h-1 w-16 rounded-full bg-gold-500" />;
 
 /** An icon card: picture, short title, and the line under it. */
 function Card({ icon, title, text }: { icon: LucideIcon; title: string; text?: string }) {
   return (
     <li className="flex gap-5">
-      <TreatmentIcon icon={icon} />
+      <TreatmentIcon icon={icon} plain />
       <div>
-        <h3 className="text-lg font-semibold leading-snug text-forest-900">{rich(title)}</h3>
-        {text && <p className="mt-1.5 text-[15px] leading-relaxed text-ink-soft">{rich(text)}</p>}
+        <h3 className="text-base font-semibold leading-snug text-forest-900 sm:text-lg">{rich(title)}</h3>
+        {text && <p className={cn("mt-1.5", body)}>{rich(text)}</p>}
       </div>
     </li>
   );
@@ -37,9 +33,9 @@ const cardOf = (item: TreatmentItem) => (typeof item === "string" ? { title: ite
 function Items({ items }: { items: TreatmentItem[] }) {
   if (items.every((item) => typeof item === "string")) {
     return (
-      <ul className="mt-8 grid list-disc gap-x-12 gap-y-4 pl-5 marker:text-forest-900 sm:mt-10 sm:grid-cols-2">
+      <ul className="mt-6 grid list-disc gap-x-12 gap-y-3 pl-5 marker:text-forest-900 sm:grid-cols-2">
         {items.map((item) => (
-          <li key={item} className="pl-1 text-lg leading-snug text-forest-900">
+          <li key={item} className={cn("pl-1", body)}>
             {rich(item)}
           </li>
         ))}
@@ -49,7 +45,7 @@ function Items({ items }: { items: TreatmentItem[] }) {
   const cards = items.map(cardOf);
   const icons = pickIcons(cards);
   return (
-    <ul className="mt-10 grid gap-x-12 gap-y-10 sm:mt-12 sm:grid-cols-2">
+    <ul className="mt-8 grid gap-x-12 gap-y-8 sm:grid-cols-2">
       {cards.map((card, i) => (
         <Card key={card.title} icon={icons[i]} {...card} />
       ))}
@@ -76,14 +72,9 @@ function HeroActions({ className }: { className?: string }) {
   );
 }
 
-/** The highlighted facts in the banner panel: time and price for a package, otherwise where it is offered. */
+/** The highlighted fact in the banner panel: where the treatment is offered. Time and price are not shown on the site. */
 function heroFacts(t: Treatment): { label: string; value: string }[] {
-  const facts = [
-    t.duration && { label: "Duration", value: t.duration },
-    t.price && { label: "MRP", value: t.price },
-  ].filter((f): f is { label: string; value: string } => Boolean(f));
-  if (facts.length === 0 && t.availableAt) facts.push({ label: "Available at", value: t.availableAt });
-  return facts;
+  return t.availableAt ? [{ label: "Available at", value: t.availableAt }] : [];
 }
 
 /**
@@ -210,12 +201,12 @@ export function TreatmentPageView({
 
           {sections.map(({ group, id }) => (
             <section key={id} id={id} aria-labelledby={`${id}-title`} className="mt-12 border-t border-forest-900/15 pt-12 sm:mt-16 sm:pt-16 lg:scroll-mt-8">
-              <SectionTitle id={`${id}-title`} className="sm:text-3xl lg:text-4xl">
+              {/* same size and alignment as the "About" heading above */}
+              <h2 id={`${id}-title`} className="font-display text-2xl font-semibold leading-tight text-forest-900 sm:text-3xl">
                 {group.heading || fallbackHeading(packaged)}
-              </SectionTitle>
-              <Rule />
+              </h2>
               {group.paragraphs && (
-                <div className="mx-auto mt-8 max-w-3xl space-y-5">
+                <div className="mt-6 space-y-5">
                   {group.paragraphs.map((p) => (
                     <p key={p.slice(0, 40)} className={body}>
                       {rich(p)}

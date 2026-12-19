@@ -11,8 +11,19 @@ export type SpecialitySection = {
   questions?: string[];
   /** overview only: which paragraph the bullet list belongs to */
   itemsAt?: number;
+  /** shown as a table under the heading (a column per `head` entry); an empty cell is left blank */
+  table?: { head: string[]; rows: string[][] };
 };
-export type SpecialityPage = { slug: string; title: string; subtitle: string; image: string; videos: string[]; sections: SpecialitySection[] };
+export type SpecialityPage = {
+  slug: string;
+  title: string;
+  subtitle: string;
+  image: string;
+  videos: string[];
+  sections: SpecialitySection[];
+  /** picture cards shown after the questions (piles: the three treatments) */
+  cards?: { title: string; image: string }[];
+};
 
 export const specialityPages: SpecialityPage[] = [
   {
@@ -152,7 +163,7 @@ export const specialityPages: SpecialityPage[] = [
         heading: "",
         questions: ["Why does high cholesterol matter?", "What does a Lipid Profile test measure?", "How does Keva Ayurveda manage cholesterol?", "What is the comprehensive cholesterol approach?"],
         itemsAt: 1,
-        paragraphs: ["Maintaining healthy cholesterol levels is crucial for overall well-being, as high cholesterol is a significant risk factor for heart disease and stroke. It’s generally recommended to have your cholesterol levels checked every five years once you reach the age of 25. Furthermore, it becomes even more important to monitor these levels more frequently after the ages of 35 and 45 to proactively rule out any potential health concerns.", "The standard blood test for monitoring cholesterol levels is called a Lipid Profile. This test provides a detailed breakdown of different types of fats in your blood, including:", "Keva Ayurveda has developed SOP under the guidance of Dr Krishna, Dr Deepika and Dr Geetika to manage cholesterol levels naturally. This comprehensive approach integrates Ayurveda, Yoga, Naturopathy, and personalized diet and lifestyle modifications. These are customized to individual needs based on thorough reports. To effectively track progress, relevant tests are repeated on a quarterly basis.", "At [Keva Ayurveda], we offer a comprehensive approach to managing cholesterol, which includes:"],
+        paragraphs: ["Maintaining healthy cholesterol levels is crucial for overall well-being, as high cholesterol is a significant risk factor for heart disease and stroke. It’s generally recommended to have your cholesterol levels checked every five years once you reach the age of 25. Furthermore, it becomes even more important to monitor these levels more frequently after the ages of 35 and 45 to proactively rule out any potential health concerns.", "The standard blood test for monitoring cholesterol levels is called a Lipid Profile. This test provides a detailed breakdown of different types of fats in your blood, including:", "Keva Ayurveda has developed SOP under the guidance of Dr Krishna, Dr Deepika and Dr Geetika to manage cholesterol levels naturally. This comprehensive approach integrates Ayurveda, Yoga, Naturopathy, and personalized diet and lifestyle modifications. These are customized to individual needs based on thorough reports. To effectively track progress, relevant tests are repeated on a quarterly basis.", "At Keva Ayurveda, we offer a comprehensive approach to managing cholesterol, which includes:"],
         items: ["LDL (Low-Density Lipoprotein): Often referred to as “bad cholesterol,” high levels of LDL can accumulate on the walls of your arteries, increasing your risk of heart disease. Lower LDL levels are desirable for better heart health.", "HDL (High-Density Lipoprotein): Known as “good cholesterol,” HDL helps remove LDL from the arteries.", "Triglycerides: These are another type of fat in the blood. When you consume excess sugar, alcohol, and calories, your body converts them into triglycerides for storage.", "Total Cholesterol: This is the overall measure of all cholesterol and other fats in your blood."],
       },
       {
@@ -162,8 +173,18 @@ export const specialityPages: SpecialityPage[] = [
       },
       {
         heading: "What are the LDL values?",
-        paragraphs: ["LDL Cholesterol Category", "Less Than 100 Optimal", "100-129 Near Optimal/ above Optimal", "130-159 Borderline", "160-189 High", "190 and Above Very High"],
+        paragraphs: [],
         items: [],
+        table: {
+          head: ["LDL Cholesterol", "Category"],
+          rows: [
+            ["Less Than 100", "Optimal"],
+            ["100-129", "Near Optimal/ above Optimal"],
+            ["130-159", "Borderline"],
+            ["160-189", "High"],
+            ["190 and Above", "Very High"],
+          ],
+        },
       },
       {
         heading: "What does the consultation include?",
@@ -196,14 +217,20 @@ export const specialityPages: SpecialityPage[] = [
         items: ["Age", "Smoking", "Alcohol Consumption", "Being Obese or Overweight", "Mental Stress", "Diabetes", "Sedentary Lifestyle", "Infertility can be categorized into Male Infertility & Female Infertility"],
       },
       {
-        heading: "What causes male infertility?",
+        heading: "What causes male and female infertility?",
         paragraphs: [],
-        items: ["Low Sperm Count", "Abnormal sperm", "Less Motility & Vitality", "Illnesses or injuries", "Lifestyle disorders"],
-      },
-      {
-        heading: "What causes female infertility?",
-        paragraphs: [],
-        items: ["Ovulation Disorders like PCOD, Hypothalamic dysfunction,etc", "Thyroid Disorders", "Obesity", "Damage to fallopian tubes", "Endometriosis", "Uterine or cervical causes like fibroids, etc"],
+        items: [],
+        table: {
+          head: ["Male infertility", "Female infertility"],
+          rows: [
+            ["Low Sperm Count", "Ovulation Disorders like PCOD, Hypothalamic dysfunction,etc"],
+            ["Abnormal sperm", "Thyroid Disorders"],
+            ["Less Motility & Vitality", "Obesity"],
+            ["Illnesses or injuries", "Damage to fallopian tubes"],
+            ["Lifestyle disorders", "Endometriosis"],
+            ["", "Uterine or cervical causes like fibroids, etc"],
+          ],
+        },
       },
       {
         heading: "How is infertility diagnosed?",
@@ -320,20 +347,15 @@ export const specialityPages: SpecialityPage[] = [
     videos: [],
     sections: [
       {
-        heading: "",
-        paragraphs: ["Piles, Fissure and Fistula in Bangalore !", "NABH", "Accredited"],
-        items: ["Advanced Kshara Sutra techniques", "20+ Years of Experienced Doctor", "IRDAI Approved and ROHINI Registered", "Treated 1,00,000+ Patients", "4.5 Rating on Practo, Lybrate and Google"],
-      },
-      {
-        heading: "Is the treatment covered by insurance?",
-        paragraphs: ["Expert Ayurveda", "Doctors"],
-        items: [],
-      },
-      {
         heading: "Why choose Kshara Sutra treatment?",
         paragraphs: [],
         items: ["Minimal invasive day care procedure", "Faster Recovery", "No complication like anal incontinence and anal stenosis", "Cost effective"],
       },
+    ],
+    cards: [
+      { title: "Piles Treatment", image: "/specialities/piles/piles.jpg" },
+      { title: "Fissure Treatment", image: "/specialities/piles/fissure.jpg" },
+      { title: "Fistula Treatment", image: "/specialities/piles/fistula.jpg" },
     ],
   },
 ];

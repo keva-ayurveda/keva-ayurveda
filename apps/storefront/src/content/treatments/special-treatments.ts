@@ -150,7 +150,7 @@ export const specialTreatments: TreatmentHub = {
       duration: "90 mins",
       price: "₹2,499",
       paragraphs: [
-        "The corporate world is a highly competitive environment and requires one to be at his very best at any given point of time. Continuous exposure to stress has a detrimental effect on the body and the mind. The harmony of the body and mind must be restored regularly, in order to live a healthy and successful life. The Ayurvedic treatments like Abhyangam (De-stressing massages), Shiroabhyangam, Choorna Kizhi, Swedam, Akshi sekam etc do exactly that. The Corporate wellness Programme at Keva has been planned keeping in mind the heath of the working populace."
+        "The corporate world is a highly competitive environment and requires one to be at his very best at any given point of time. Continuous exposure to stress has a detrimental effect on the body and the mind. The harmony of the body and mind must be restored regularly, in order to live a healthy and successful life. The Ayurvedic treatments like Abhyangam (De-stressing massages), Shiroabhyangam, Choorna Kizhi, Swedam, Akshi sekam etc do exactly that. The Corporate wellness Programme at Keva Ayurveda has been planned keeping in mind the heath of the working populace."
       ],
       groups: [
         {
@@ -196,7 +196,7 @@ export const specialTreatments: TreatmentHub = {
       duration: "90 mins",
       price: "₹2,999",
       paragraphs: [
-        "Travelling is food for the soul. But being continuously on the move has its effect on the health of the body. Unpredictable quality of food and water, and the irregular daily schedules, throws the body of its rhythm. Travellers are frequently affected with gastro-intestinal upsets like constipation or diarrhea or intestinal infections and also end up having pain of the joints or a tired fatigued body. Keva offers a special detoxification treatment for the frequent traveller, involving relaxing full body massages and special potali massages for the weary body. Special attention is given to any joint pains by a specialized treatment of picchu application. The body is then cleansed by means of Basti administration. All throughout their treatment in the serene ambience at Keva, its staff ensures that the traveller is ready for his next travel with a refreshed and rejuvenated body and mind."
+        "Travelling is food for the soul. But being continuously on the move has its effect on the health of the body. Unpredictable quality of food and water, and the irregular daily schedules, throws the body of its rhythm. Travellers are frequently affected with gastro-intestinal upsets like constipation or diarrhea or intestinal infections and also end up having pain of the joints or a tired fatigued body. Keva Ayurveda offers a special detoxification treatment for the frequent traveller, involving relaxing full body massages and special potali massages for the weary body. Special attention is given to any joint pains by a specialized treatment of picchu application. The body is then cleansed by means of Basti administration. All throughout their treatment in the serene ambience at Keva Ayurveda, its staff ensures that the traveller is ready for his next travel with a refreshed and rejuvenated body and mind."
       ],
       groups: [
         {
@@ -242,7 +242,7 @@ export const specialTreatments: TreatmentHub = {
       duration: "2 hrs",
       price: "₹3,999",
       paragraphs: [
-        "The showbiz industry demands, constant and continuous readiness, to face the camera. Beautiful skin and a relaxed mind is a valued trait. But, the regular application of beauty products and make up, coupled with exposure to sun and dust, makes the skin, dull and lusterless. Through this treatment package named “Nirvana” the experienced therapists at Keva, aspire to pamper your body and skin taking you to state of bliss at the end of the session. Therapies like utgarshanam using herbal powders that are beneficial to the skin health, full body lepanam, Shiroabhyangam etc are employed to relax your body and mind, to restore and enhance your natural vigour and vitality."
+        "The showbiz industry demands, constant and continuous readiness, to face the camera. Beautiful skin and a relaxed mind is a valued trait. But, the regular application of beauty products and make up, coupled with exposure to sun and dust, makes the skin, dull and lusterless. Through this treatment package named “Nirvana” the experienced therapists at Keva Ayurveda, aspire to pamper your body and skin taking you to state of bliss at the end of the session. Therapies like utgarshanam using herbal powders that are beneficial to the skin health, full body lepanam, Shiroabhyangam etc are employed to relax your body and mind, to restore and enhance your natural vigour and vitality."
       ],
       groups: [
         {
@@ -289,7 +289,7 @@ export const specialTreatments: TreatmentHub = {
       duration: "90 mins",
       price: "₹1,999",
       paragraphs: [
-        "Men and women today are at constant exposure to stress both at work and at home. Exposure to constant stress, slowly deteriorates the body, leading to several stress induced disorders like insomnia, gastric ulcers, hairfall, migraines etc. Therefore it is the need of the hour to regularly take a step back and relax. Treatment procedures like Shirovasti, Abhyangam, Shirodhara greatly help in reducing stress and preparing the body to combat stress. Keva has a specific detailed De-stress package which ensures that you are relaxed and de-stressed at the end of it."
+        "Men and women today are at constant exposure to stress both at work and at home. Exposure to constant stress, slowly deteriorates the body, leading to several stress induced disorders like insomnia, gastric ulcers, hairfall, migraines etc. Therefore it is the need of the hour to regularly take a step back and relax. Treatment procedures like Shirovasti, Abhyangam, Shirodhara greatly help in reducing stress and preparing the body to combat stress. Keva Ayurveda has a specific detailed De-stress package which ensures that you are relaxed and de-stressed at the end of it."
       ],
       groups: [
         {
@@ -327,7 +327,7 @@ export const specialTreatments: TreatmentHub = {
       duration: "90 mins",
       price: "₹1,999",
       paragraphs: [
-        "The journey into motherhood is one filled with joy and new experiences. Throughout the pregnancy and the process of childbirth, the mother’s body undergoes various changes, preparing her for motherhood. As the mother and the newborn embark on this journey together, it is of utmost importance that the health of the mother, physically, mentally, emotionally are in harmony. Recognising the importance of restoring the health of the mother, Keva has a post delivery package aimed at relieving the aches and pains, and toning the abdominal muscles and the uterine wall, by means of authentic Ayurvedic therapies like Abhyangam, kashayadharam, Ruksha churna swedam, Lepam and veshtanam etc."
+        "The journey into motherhood is one filled with joy and new experiences. Throughout the pregnancy and the process of childbirth, the mother’s body undergoes various changes, preparing her for motherhood. As the mother and the newborn embark on this journey together, it is of utmost importance that the health of the mother, physically, mentally, emotionally are in harmony. Recognising the importance of restoring the health of the mother, Keva Ayurveda has a post delivery package aimed at relieving the aches and pains, and toning the abdominal muscles and the uterine wall, by means of authentic Ayurvedic therapies like Abhyangam, kashayadharam, Ruksha churna swedam, Lepam and veshtanam etc."
       ],
       groups: [
         {
@@ -363,7 +363,7 @@ export const specialTreatments: TreatmentHub = {
       duration: "90 mins",
       price: "₹1,999",
       paragraphs: [
-        "As one grows old, the muscle tone and strength is lesser. The skin loses its elasticity and there is appearance of wrinkles and sagging of skin. Elderly people are most affected with joint stiffness and pain, greatly impeding their mobility, indirectly affecting their independence, compelling them to become dependent on others. Timely and frequent administration of age old effective therapies of Ayurveda like Abhyangam with Patra potala swedam helps relieve the pain and stiffness. The Geriatric care package of Keva, is a well planned treatment keeping in mind the needs of the older population, which includes Patrapotala swedam along with Mukhalepanam usng specific herbs that improves the elasticity and tone of the skin. Keva’s Geriatric care package is designed to make you feel good and confident in your old age!"
+        "As one grows old, the muscle tone and strength is lesser. The skin loses its elasticity and there is appearance of wrinkles and sagging of skin. Elderly people are most affected with joint stiffness and pain, greatly impeding their mobility, indirectly affecting their independence, compelling them to become dependent on others. Timely and frequent administration of age old effective therapies of Ayurveda like Abhyangam with Patra potala swedam helps relieve the pain and stiffness. The Geriatric care package of Keva Ayurveda, is a well planned treatment keeping in mind the needs of the older population, which includes Patrapotala swedam along with Mukhalepanam usng specific herbs that improves the elasticity and tone of the skin. Keva Ayurveda’s Geriatric care package is designed to make you feel good and confident in your old age!"
       ],
       groups: [
         {

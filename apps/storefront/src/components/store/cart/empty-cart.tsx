@@ -8,7 +8,7 @@ export function EmptyCart({
   onNavigate,
   className,
   title = "Your cart is empty",
-  children = "Browse Ayurvedic medicines, oils and everyday wellness essentials from Keva.",
+  children = "Browse Ayurvedic medicines, oils and everyday wellness essentials from Keva Ayurveda.",
 }: {
   onNavigate?: () => void;
   className?: string;

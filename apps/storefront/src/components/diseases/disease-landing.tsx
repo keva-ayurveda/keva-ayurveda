@@ -30,7 +30,7 @@ import {
   Wheat,
   type LucideIcon,
 } from "lucide-react";
-import { DoctorPopCard } from "@/components/doctors/doctor-pop-card";
+import { DoctorsRow } from "@/components/doctors/doctors-row";
 import { pickIcons, TreatmentIcon } from "@/components/treatments/treatment-parts";
 import { Reveal } from "@/components/ui/reveal";
 import { Container } from "@/components/ui/container";
@@ -400,13 +400,10 @@ export function DiseaseLanding({ disease: c }: { disease: DiseasePage }) {
         <section className="relative isolate overflow-hidden py-12 sm:py-16">
           <Container>
             <SectionTitle className="sm:text-3xl lg:text-4xl">Doctors who treat {c.condition}</SectionTitle>
-            <ul className="mt-10 grid gap-6 pt-16 md:grid-cols-3">
-              {d.doctors.map((doc) => (
-                <li key={doc.slug} className="grid">
-                  <DoctorPopCard doctor={doc} />
-                </li>
-              ))}
-            </ul>
+            {/* the whole panel, in one row that scrolls: the doctors whose specialties name this condition come first */}
+            <div className="-mb-4 mt-4">
+              <DoctorsRow doctors={d.doctors} compact />
+            </div>
           </Container>
         </section>
       )}

@@ -62,7 +62,7 @@ export async function StoreTeaser() {
                   <span aria-hidden className="absolute inline-flex size-full animate-ping rounded-full bg-sage/60 motion-reduce:animate-none" />
                   <span aria-hidden className="relative size-2 rounded-full bg-sage" />
                 </span>
-                The Keva Store is now online
+                The Keva Ayurveda Store is now online
               </p>
 
               <h2
