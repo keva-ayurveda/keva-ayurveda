@@ -1,12 +1,12 @@
-import { HeartHandshake, HeartPulse, Hospital, Smile } from "lucide-react";
+import { Award, HeartHandshake, HeartPulse, Smile } from "lucide-react";
 import { Container } from "@/components/ui/container";
 import { CountUp } from "@/components/ui/count-up";
 import { trustStats } from "@/content/home";
 import { BookSheet } from "./book-sheet";
 import { HeroCarousel } from "./hero-carousel";
 
-/** patients = care given, conditions = health, branches = clinics, satisfaction = happy patients */
-const icons = { patients: HeartHandshake, conditions: HeartPulse, branches: Hospital, satisfaction: Smile } as const;
+/** patients = care given, satisfaction = happy patients, conditions = health, awards = recognition */
+const icons = { patients: HeartHandshake, satisfaction: Smile, conditions: HeartPulse, awards: Award } as const;
 
 export function Hero() {
   return (
@@ -20,29 +20,38 @@ export function Hero() {
         <BookSheet />
       </Container>
       <Container className="load-rise load-d2 relative z-30 order-3 pb-4 pt-3 lg:absolute lg:inset-x-0 lg:bottom-0 lg:translate-y-[calc(50%-0.5rem)] lg:p-0 lg:px-10">
-        {/* phones and tablets: the lead figure (patients) large on the left, the other three as a tidy list on the right */}
-        <MobileStats />
-        {/* desktop: one row of four */}
-        <dl className="hidden overflow-hidden rounded-2xl bg-forest-950 text-ivory shadow-[0_24px_48px_-20px_rgb(13_31_23/0.6)] ring-1 ring-white/10 lg:grid lg:grid-cols-4">
-          {trustStats.map((s, i) => {
-            const Icon = icons[s.icon];
-            return (
-              <div key={s.label} className={`flex items-center gap-3 border-white/10 px-4 py-5 xl:px-5 xl:py-7 ${i ? "border-l" : ""}`}>
-                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-sage/15 text-sage ring-1 ring-sage/30 xl:size-11">
-                  <Icon aria-hidden className="size-[18px] xl:size-[21px]" strokeWidth={1.6} />
-                </span>
-                <div className="flex flex-col-reverse">
-                  <dt className="mt-1.5 text-[10px] font-medium uppercase leading-tight tracking-[0.08em] text-sage-100/75 xl:whitespace-nowrap xl:text-[11px] xl:tracking-[0.1em]">{s.label}</dt>
-                  <dd className="font-sans text-[1.5rem] font-semibold leading-none tracking-tight text-ivory tabular-nums xl:text-[1.8rem]">
-                    <CountUp value={s.value} suffix={s.suffix} duration={1400} />
-                  </dd>
-                </div>
-              </div>
-            );
-          })}
-        </dl>
+        <TrustStats />
       </Container>
     </section>
+  );
+}
+
+/** The trust figures bar: one card on phones and tablets, a row of four on desktop. Also used on /holistic-care. */
+export function TrustStats() {
+  return (
+    <>
+      {/* phones and tablets: the lead figure (patients) large on the left, the other three as a tidy list on the right */}
+      <MobileStats />
+      {/* desktop: one row of four */}
+      <dl className="hidden overflow-hidden rounded-2xl bg-forest-950 text-ivory shadow-[0_24px_48px_-20px_rgb(13_31_23/0.6)] ring-1 ring-white/10 lg:grid lg:grid-cols-4">
+        {trustStats.map((s, i) => {
+          const Icon = icons[s.icon];
+          return (
+            <div key={s.label} className={`flex items-center gap-3 border-white/10 px-4 py-5 xl:px-5 xl:py-7 ${i ? "border-l" : ""}`}>
+              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-sage/15 text-sage ring-1 ring-sage/30 xl:size-11">
+                <Icon aria-hidden className="size-[18px] xl:size-[21px]" strokeWidth={1.6} />
+              </span>
+              <div className="flex flex-col-reverse">
+                <dt className="mt-1.5 text-[10px] font-medium uppercase leading-tight tracking-[0.08em] text-sage-100/75 xl:whitespace-nowrap xl:text-[11px] xl:tracking-[0.1em]">{s.label}</dt>
+                <dd className="font-sans text-[1.5rem] font-semibold leading-none tracking-tight text-ivory tabular-nums xl:text-[1.8rem]">
+                  <CountUp value={s.value} suffix={s.suffix} duration={1400} />
+                </dd>
+              </div>
+            </div>
+          );
+        })}
+      </dl>
+    </>
   );
 }
 

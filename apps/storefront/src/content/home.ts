@@ -64,17 +64,17 @@ export const heroSlides: HeroSlide[] = [
 ];
 
 /**
- * Hero trust metrics (client's Dec 2026 revamp: products and awards removed, satisfaction added).
+ * Hero trust metrics, in the client's order (Dec 2026: branches replaced by awards and recognitions).
  * - 1,00,000+ patients: the "Excellence in Panchakarma" award graphic (public/awards/bestpanchakarnma.webp)
  * - 48 conditions: the "Ayurveda Can Treat" list on kevaayurveda.com
- * - 12+ branches and the 97% satisfaction score: supplied by the client (not stated on the original site)
+ * - the 97% satisfaction score and 20+ awards and recognitions: supplied by the client (not stated on the original site)
  * NOTE: the site states no count of doctors, so none is shown.
  */
 export const trustStats = [
   { icon: "patients", value: 100000, suffix: "+", label: "Patients served" },
-  { icon: "conditions", value: 48, suffix: "+", label: "Conditions treated" },
-  { icon: "branches", value: 12, suffix: "+", label: "Branches" },
   { icon: "satisfaction", value: 97, suffix: "%", label: "Satisfaction score" },
+  { icon: "conditions", value: 48, suffix: "+", label: "Conditions treated" },
+  { icon: "awards", value: 20, suffix: "+", label: "Awards & recognitions" },
 ] as const;
 
 /* -------------------------------------------------------------------------- */
@@ -338,14 +338,14 @@ export type WhyItem = {
 
 /**
  * "What Makes Keva Ayurveda Different" — the five points and tagline supplied by the client (Dec 2026 revamp).
- * Points 2–5 use the client's own headings; point 1 came without one, so its heading is taken from its first words.
+ * Points 1 and 5 were reworded by the client on 19 Dec 2026.
  */
 export const whyTagline = "Wellness that begins before illness";
 
 export const whyChoose: WhyItem[] = [
   {
-    title: "Authentic Ayurveda Within Everyone’s Reach",
-    text: "Bringing Authentic Ayurveda within everyone’s reach through traditional treatments, personalised care and affordable healthcare solutions.",
+    title: "Authentic, Affordable & Accessible Ayurveda",
+    text: "Rooted in traditional Ayurvedic principles, delivered with personalised care. Our treatments focus on holistic healing, improved wellbeing and long-term health.",
     image: "/images/affordable-v2.webp",
     alt: "A three-generation family being welcomed at the clinic reception desk",
     cta: { label: "Make an appointment", href: "appointment" },
@@ -372,8 +372,8 @@ export const whyChoose: WhyItem[] = [
     cta: { label: "Avail Insurance!", href: "/medical-insurance" },
   },
   {
-    title: "Care That Continues Beyond Treatment",
-    text: "Your healing journey doesn’t end when your treatment is complete. We stay connected through regular follow-ups, personalised wellness guidance and continued support to help you maintain your health.",
+    title: "Customised & Personalised Care",
+    text: "Our personalised approach combines individual health assessments, customised Ayurvedic treatments, diet and lifestyle guidance to address your specific needs and support long-term wellness.",
     image: "/images/support-v2.webp",
     alt: "A patient at home on a video call with her Ayurveda doctor",
     cta: { label: "Make an appointment", href: "appointment" },

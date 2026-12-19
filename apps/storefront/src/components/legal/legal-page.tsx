@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { PostBody } from "@/components/blog/post-body";
 import { Container } from "@/components/ui/container";
 import type { TermsSection } from "@/content/terms";
 
@@ -16,12 +17,8 @@ function withMailLinks(text: string) {
   );
 }
 
-/**
- * A policy page (terms, disclaimer): breadcrumb, title, then the sections, with no contents list
- * (Keva decision, Dec 2026). `intro` goes above the first section and `footer` under the last.
- * The copy comes from src/content.
- */
-export function LegalPage({ title, sections, intro, footer }: { title: string; sections: TermsSection[]; intro?: ReactNode; footer?: ReactNode }) {
+/** Breadcrumb and title shared by both kinds of policy page. */
+function LegalShell({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="pb-16 pt-4 sm:pb-24 sm:pt-6">
       <Container>
@@ -38,7 +35,32 @@ export function LegalPage({ title, sections, intro, footer }: { title: string; s
         </nav>
 
         <h1 className="mt-3 font-display text-3xl font-semibold text-forest-900 sm:text-4xl">{title}</h1>
+        {children}
+      </Container>
+    </section>
+  );
+}
 
+/**
+ * A policy page whose wording was written in the admin (Content > Pages). `html` must already be sanitised
+ * (src/lib/legal.ts does it). Same breadcrumb, title and column as the built-in pages below.
+ */
+export function LegalHtmlPage({ title, html }: { title: string; html: string }) {
+  return (
+    <LegalShell title={title}>
+      <PostBody html={html} className="mt-8 max-w-4xl text-base leading-relaxed text-ink-soft sm:text-base sm:leading-relaxed" />
+    </LegalShell>
+  );
+}
+
+/**
+ * A policy page (terms, disclaimer): breadcrumb, title, then the sections, with no contents list
+ * (Keva decision, Dec 2026). `intro` goes above the first section and `footer` under the last.
+ * The copy comes from src/content.
+ */
+export function LegalPage({ title, sections, intro, footer }: { title: string; sections: TermsSection[]; intro?: ReactNode; footer?: ReactNode }) {
+  return (
+    <LegalShell title={title}>
         <div className="mt-8 max-w-4xl space-y-10">
           {intro && <div className="space-y-3 text-base leading-relaxed text-ink-soft">{intro}</div>}
           {sections.map((s) => (
@@ -67,7 +89,6 @@ export function LegalPage({ title, sections, intro, footer }: { title: string; s
           ))}
           {footer}
         </div>
-      </Container>
-    </section>
+    </LegalShell>
   );
 }

@@ -1,21 +1,32 @@
 import type { Metadata } from "next";
-import { LegalPage } from "@/components/legal/legal-page";
+import { LegalHtmlPage, LegalPage } from "@/components/legal/legal-page";
 import { disclaimerCompany, disclaimerIntro, disclaimerSections, disclaimerSignOff } from "@/content/disclaimer";
+import { getAdminLegalPage } from "@/lib/legal";
 
+const SLUG = "disclaimer";
+const TITLE = "Disclaimer";
 const description =
   "Keva Ayurveda's disclaimer: medical information, treatments and medicines, results, liability, insurance, and consent to be contacted.";
 
-export const metadata: Metadata = {
-  title: "Disclaimer",
-  description,
-  alternates: { canonical: "/disclaimer" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const page = await getAdminLegalPage(SLUG);
+  return {
+    title: page?.seoTitle || page?.title || TITLE,
+    description: page?.seoDescription || description,
+    alternates: { canonical: `/${SLUG}` },
+  };
+}
 
-/* The copy lives in src/content/disclaimer.ts. */
-export default function DisclaimerPage() {
+/*
+ * The wording is edited in the admin: Content > Pages, the published page with the slug `disclaimer`.
+ * Until that page exists (or if the API cannot be reached) the built-in wording in src/content/disclaimer.ts shows.
+ */
+export default async function DisclaimerPage() {
+  const page = await getAdminLegalPage(SLUG);
+  if (page) return <LegalHtmlPage title={page.title} html={page.html} />;
   return (
     <LegalPage
-      title="Disclaimer"
+      title={TITLE}
       sections={disclaimerSections}
       intro={
         <>

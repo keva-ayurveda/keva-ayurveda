@@ -99,10 +99,13 @@ const specialTreatmentLinks: NavLink[] = treatmentPages([
 ]);
 
 const YOGA_LABEL = "Yoga";
+/** The menu entry the shop link is placed just before. */
+export const BLOG_LABEL = "Blog";
 
 export const mainNav: NavGroup[] = [
   {
     label: "Ayurveda",
+    // no page of its own: the tab only opens its menu (header.tsx renders it as a button). `href` is used only to match the current page.
     href: "/ayurveda-treatments",
     // Each section is a row; pointing at one opens its full list in a second panel.
     flyout: true,
@@ -114,15 +117,17 @@ export const mainNav: NavGroup[] = [
       },
       // Every treatment, each on its own page. The list page (/treatment) is not linked from the menu.
       { title: "Treatments", items: [...treatmentLinks, ...specialTreatmentLinks] },
-      // The page is not built yet; the link is kept so the menu is ready for it.
-      { title: "Integrated Care", items: [{ label: "Integrated Care", href: "/integrated-care" }] },
+      // Holistic Care: the redesign of the original /best-ayurveda-hospital-in-india page (content/integrated-care.ts).
+      { title: "Holistic Care", items: [{ label: "Holistic Care", href: "/holistic-care" }] },
     ],
   },
   { label: "Insurance", href: "/medical-insurance" },
-  { label: YOGA_LABEL, href: site.yoga, external: true },
-  { label: "About Us", href: "/about-us" },
   { label: "Our Doctors", href: "/doctors" },
-  { label: "Blog", href: "/blog" },
+  // "Spotlight" is the About Us page under its menu name (Keva decision, Dec 2026); the address is unchanged.
+  { label: "Spotlight", href: "/about-us" },
+  // With the shop on, "Shop" is placed here, before Blog (components/layout/header.tsx).
+  { label: BLOG_LABEL, href: "/blog" },
+  { label: YOGA_LABEL, href: site.yoga, external: true },
 ];
 
 export const footerNav: { title: string; links: NavLink[] }[] = [
@@ -132,10 +137,10 @@ export const footerNav: { title: string; links: NavLink[] }[] = [
       { label: "Covid 19", href: "/covid-19" },
       { label: "Insurance", href: "/medical-insurance" },
       { label: "Franchise", href: "/best-franchisee-in-india" },
-      { label: "About Us", href: "/about-us" },
+      { label: "Spotlight", href: "/about-us" },
       { label: "Contact Us", href: "/contact-us" },
       { label: "FAQs", href: "/faqs" },
-      { label: "Testimonials", href: "/testimonials" },
+      { label: "Healing Stories", href: "/testimonials" },
       { label: "Blogs", href: "/blog" },
       { label: "Home Care", href: "/home-care-services" },
       { label: "Disclaimer", href: "/disclaimer" },
@@ -145,7 +150,7 @@ export const footerNav: { title: string; links: NavLink[] }[] = [
   {
     title: "Specialities",
     links: [
-      { label: "Specialities", href: "/best-ayurveda-hospital-in-india" },
+      { label: "Holistic Care", href: "/holistic-care" },
       { label: "Additional Specialities", href: "/additional-specialities" },
       { label: "Ayurveda Beauty Treatments", href: "/ayurveda-facials-details" },
       { label: "Rejuvenative Treatments", href: "/rejuvenative-treatments-details" },

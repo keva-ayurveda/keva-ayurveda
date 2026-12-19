@@ -1,3 +1,4 @@
+import { healingStories } from "@/content/testimonials";
 import type { MetadataRoute } from "next";
 import { getBlogCategories, getBlogSlugs } from "@/lib/blog";
 import { diseaseLinks, diseasePath } from "@/content/disease-links";
@@ -24,6 +25,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${base}/` },
     { url: `${base}/faqs` },
     { url: `${base}${bookingHref}` },
+    { url: `${base}/holistic-care` },
+    // Healing stories: the page for all, and one per speciality.
+    { url: `${base}/testimonials` },
+    ...healingStories.map((g) => ({ url: `${base}/testimonials/${g.slug}` })),
     { url: `${base}/terms-privacy-policy` },
     { url: `${base}/disclaimer` },
     ...treatmentHubs.flatMap((hub) => [

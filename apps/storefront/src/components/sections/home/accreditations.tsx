@@ -51,22 +51,32 @@ function Seal({ b }: { b: Accreditation }) {
  * "Your Wellbeing & Privacy Come First": a deep green panel with the promise on the left and the accreditations on the
  * right as matching seals (one above two on desktop, a row of three on phones; layout after the client's reference).
  * Behind the seals sits a brass guilloché rosette, the line work of a certificate, so the backdrop itself reads as
- * "certified"; a soft sage glow and a print grain give the panel depth.
+ * "certified"; a soft sage glow and a print grain give the panel depth. /holistic-care passes its own heading, list and seals.
  */
-export function Accreditations() {
-  const { title, text, badges } = accreditation;
+export function Accreditations({
+  id = "accreditations-title",
+  title = accreditation.title,
+  badges = accreditation.badges,
+  children,
+}: {
+  id?: string;
+  title?: string;
+  badges?: Accreditation[];
+  /** what sits under the heading; the home page's paragraph by default */
+  children?: React.ReactNode;
+}) {
   return (
-    <section aria-labelledby="accreditations-title" className="py-10 sm:py-14 lg:py-16">
+    <section aria-labelledby={id} className="py-10 sm:py-14 lg:py-16">
       <Container>
         <Reveal>
           <div className="relative isolate overflow-hidden rounded-[1.75rem] bg-forest-900 bg-[linear-gradient(140deg,var(--color-forest-800),var(--color-forest-950)_75%)] px-6 py-10 ring-1 ring-inset ring-white/10 sm:px-10 sm:py-14 lg:rounded-[2.5rem] lg:px-16 lg:py-20">
             <div aria-hidden className="absolute inset-0 -z-10 opacity-[0.16] mix-blend-soft-light" style={{ backgroundImage: GRAIN }} />
             <div className="grid items-center gap-12 lg:grid-cols-[1.2fr_1fr] lg:gap-14">
               <div>
-                <h2 id="accreditations-title" className="text-balance text-[1.65rem] font-semibold leading-tight text-white sm:text-4xl lg:text-5xl">
+                <h2 id={id} className="text-balance text-[1.65rem] font-semibold leading-tight text-white sm:text-4xl lg:text-5xl">
                   {title}
                 </h2>
-                <p className="mt-5 max-w-xl text-base leading-relaxed text-white/80 sm:text-lg">{text}</p>
+                {children ?? <p className="mt-5 max-w-xl text-base leading-relaxed text-white/80 sm:text-lg">{accreditation.text}</p>}
               </div>
               <div className="relative">
                 {/* glow and rosette are centred on the seals themselves, so they stay aligned at every width */}

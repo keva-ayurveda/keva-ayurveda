@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { createContext, Suspense, useContext, useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { ArrowRight, ChevronDown, ChevronRight, Menu, Phone, X } from "lucide-react";
 import { Logo } from "@/components/ui/logo";
 import { NavIcon } from "@/components/ui/nav-icon";
 import { CtaLink } from "@/components/ui/cta-link";
 import { Container } from "@/components/ui/container";
 import { cn } from "@/lib/cn";
-import { bookingHref, ctaHref, navFor, site, tel } from "@/content/site";
+import { BLOG_LABEL, bookingHref, ctaHref, navFor, site, tel } from "@/content/site";
 import type { NavGroup, NavLink, NavSection } from "@/types";
 import { STORE_ENABLED } from "@/lib/store";
 import { CartButton } from "@/components/store/cart/cart-button";
@@ -18,17 +19,53 @@ import { WhatsAppIcon } from "@/components/layout/whatsapp-fab";
 
 /** The online shop's nav entry. Only shown while the shop is switched on (see lib/store). */
 const shopNav: NavGroup = { label: "Shop", href: "/shop" };
-/** The menu in order; with the shop on, "Shop" sits second, right after the first entry. */
-const withShop = (nav: NavGroup[]): NavGroup[] => (STORE_ENABLED ? [nav[0], shopNav, ...nav.slice(1)] : nav);
+/** The menu in order; with the shop on, "Shop" sits just before Blog. */
+const withShop = (nav: NavGroup[]): NavGroup[] => {
+  if (!STORE_ENABLED) return nav;
+  const at = nav.findIndex((item) => item.label === BLOG_LABEL);
+  return at < 0 ? [...nav, shopNav] : [...nav.slice(0, at), shopNav, ...nav.slice(at)];
+};
+
+/** The address of the page being shown, so every menu link can tell whether it is the current one. */
+const PathContext = createContext("/");
+
+/** True when `href` is the current page, or (with `deep`) a page under it. External links never are. */
+function isHere(path: string, href: string, deep = false) {
+  if (!href.startsWith("/")) return false;
+  if (href === "/") return path === "/";
+  return path === href || (deep && path.startsWith(`${href}/`));
+}
+
+const sectionIsHere = (path: string, g: NavSection) =>
+  g.items.some((l) => isHere(path, l.href)) || (g.more ? isHere(path, g.more.href, true) : false);
+
+/** Whether the current page is this menu entry's own page, a page under it, or one of the links in its panel. */
+function groupIsHere(path: string, item: NavGroup) {
+  return isHere(path, item.href, true) || (item.groups ?? []).some((g) => sectionIsHere(path, g));
+}
+
+/** The look of the current page's link in the phone menu. */
+const HERE = "bg-sage-100 font-semibold text-forest-950";
+
+/*
+ * Desktop panel links, same as the menu bar: a line under the label grows from the middle in light green on hover
+ * or focus, and stays, dark green, on the current page. The link carries `group/sub`; the label carries LINE.
+ */
+const LINE =
+  "relative after:absolute after:inset-x-0 after:-bottom-0.5 after:h-0.5 after:origin-center after:rounded-full after:transition-transform after:duration-300 after:ease-out motion-reduce:after:transition-none";
+const LINE_IDLE = "after:scale-x-0 after:bg-gold-500 group-hover/sub:after:scale-x-100 group-focus-visible/sub:after:scale-x-100";
+const LINE_OPEN = "after:scale-x-100 after:bg-gold-500";
+const LINE_HERE = "after:scale-x-100 after:bg-forest-900";
+const SUB_HERE = "font-semibold text-forest-950";
 
 const panelWidth = (n: number) => (n >= 4 ? "w-[66rem]" : n === 3 ? "w-[52rem]" : n === 2 ? "w-[34rem]" : "w-64");
 const panelCols = (n: number) => (n >= 4 ? "grid-cols-4" : n === 3 ? "grid-cols-3" : n === 2 ? "grid-cols-2" : "grid-cols-1");
 
-function NavAnchor({ item, className, onClick, children }: { item: NavLink; className?: string; onClick?: () => void; children: React.ReactNode }) {
+function NavAnchor({ item, className, onClick, current, children }: { item: NavLink; className?: string; onClick?: () => void; current?: boolean; children: React.ReactNode }) {
   return item.external ? (
     <a href={item.href} target="_blank" rel="noopener noreferrer" className={className} onClick={onClick}>{children}</a>
   ) : (
-    <Link href={item.href} className={className} onClick={onClick}>{children}</Link>
+    <Link href={item.href} aria-current={current ? "page" : undefined} className={className} onClick={onClick}>{children}</Link>
   );
 }
 
@@ -43,6 +80,7 @@ function toColumns(sections: NavSection[]): NavSection[][] {
 }
 
 function DesktopSection({ section }: { section: NavSection }) {
+  const path = useContext(PathContext);
   return (
     <div>
       {section.title && (
@@ -53,10 +91,14 @@ function DesktopSection({ section }: { section: NavSection }) {
           <li key={l.label}>
             <NavAnchor
               item={l}
-              className="group/link flex items-start gap-2.5 rounded-xl px-2.5 py-2 text-[14.5px] leading-snug text-ink-soft transition-colors duration-200 hover:bg-sage-100 hover:text-forest-950 focus-visible:bg-sage-100 focus-visible:text-forest-950"
+              current={isHere(path, l.href)}
+              className={cn(
+                "group/link group/sub flex items-start gap-2.5 rounded-xl px-2.5 py-2 text-[14.5px] leading-snug text-ink-soft transition-colors duration-200 hover:text-forest-950 focus-visible:text-forest-950",
+                isHere(path, l.href) && SUB_HERE,
+              )}
             >
               <NavIcon label={l.label} group={section.title} className="mt-px size-4 shrink-0 text-gold-700 transition-transform duration-200 group-hover/link:scale-110" />
-              <span>{l.label}</span>
+              <span className={cn(LINE, isHere(path, l.href) ? LINE_HERE : LINE_IDLE)}>{l.label}</span>
             </NavAnchor>
           </li>
         ))}
@@ -80,9 +122,10 @@ function DesktopSection({ section }: { section: NavSection }) {
  * that link; a row with more is a button, so the section name itself goes nowhere.
  */
 function FlyoutPanel({ sections }: { sections: NavSection[] }) {
+  const path = useContext(PathContext);
   const [active, setActive] = useState<number | null>(null);
   const current = active === null ? null : sections[active];
-  const row = "flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 text-left text-[14.5px] font-medium text-forest-900 transition-colors duration-200 hover:bg-sage-100 focus-visible:bg-sage-100";
+  const row = "group/sub flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 text-left text-[14.5px] font-medium text-forest-900 transition-colors duration-200 hover:text-forest-950";
   return (
     <div className="flex rounded-3xl border border-forest-900/10 bg-ivory p-3 shadow-lift" onMouseLeave={() => setActive(null)}>
       <ul className="w-60 shrink-0 space-y-0.5 py-2">
@@ -99,16 +142,20 @@ function FlyoutPanel({ sections }: { sections: NavSection[] }) {
                   onMouseEnter={() => setActive(i)}
                   onFocus={() => setActive(i)}
                   onClick={() => setActive(i)}
-                  className={cn(row, active === i && "bg-sage-100")}
+                  className={cn(row, sectionIsHere(path, g) && SUB_HERE)}
                 >
                   {icon}
-                  <span className="flex-1">{label}</span>
+                  <span className="flex-1">
+                    <span className={cn(LINE, sectionIsHere(path, g) ? LINE_HERE : active === i ? LINE_OPEN : LINE_IDLE)}>{label}</span>
+                  </span>
                   <ChevronRight aria-hidden className="size-4 text-gold-700" />
                 </button>
               ) : (
-                <NavAnchor item={g.items[0]} className={row}>
+                <NavAnchor item={g.items[0]} current={isHere(path, g.items[0].href)} className={cn(row, isHere(path, g.items[0].href) && SUB_HERE)}>
                   {icon}
-                  <span className="flex-1">{label}</span>
+                  <span className="flex-1">
+                    <span className={cn(LINE, isHere(path, g.items[0].href) ? LINE_HERE : LINE_IDLE)}>{label}</span>
+                  </span>
                 </NavAnchor>
               )}
             </li>
@@ -125,10 +172,14 @@ function FlyoutPanel({ sections }: { sections: NavSection[] }) {
               <li key={l.label}>
                 <NavAnchor
                   item={l}
-                  className="flex min-h-10 items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-[14px] leading-snug text-ink-soft transition-colors duration-200 hover:bg-sage-100 hover:text-forest-950 focus-visible:bg-sage-100 focus-visible:text-forest-950"
+                  current={isHere(path, l.href)}
+                  className={cn(
+                    "group/sub flex min-h-10 items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-[14px] leading-snug text-ink-soft transition-colors duration-200 hover:text-forest-950 focus-visible:text-forest-950",
+                    isHere(path, l.href) && SUB_HERE,
+                  )}
                 >
                   <NavIcon label={l.label} group={current.title} className="size-4 shrink-0 text-gold-700" />
-                  <span>{l.label}</span>
+                  <span className={cn(LINE, isHere(path, l.href) ? LINE_HERE : LINE_IDLE)}>{l.label}</span>
                 </NavAnchor>
               </li>
             ))}
@@ -149,11 +200,21 @@ function FlyoutPanel({ sections }: { sections: NavSection[] }) {
 }
 
 function DesktopItem({ item }: { item: NavGroup }) {
+  const path = useContext(PathContext);
+  const here = groupIsHere(path, item);
   const columns = toColumns(item.groups ?? []);
   const n = columns.length;
   // The panel opens on hover / focus alone, so a click on one of its links would leave it open over
   // the page just reached (the pointer is still inside). A click closes it until the pointer leaves.
   const [dismissed, setDismissed] = useState(false);
+  // The line under the label: grows from the middle in mid green on hover or focus; stays, dark green, on the current page.
+  const tab = cn(
+    "relative flex cursor-pointer items-center gap-1 px-3.5 py-2 text-sm font-medium text-forest-900 transition-colors hover:text-gold-700",
+    "after:absolute after:inset-x-3 after:bottom-0.5 after:h-0.5 after:origin-center after:rounded-full after:transition-transform after:duration-300 after:ease-out motion-reduce:after:transition-none",
+    here
+      ? "font-semibold text-forest-950 after:scale-x-100 after:bg-forest-900"
+      : "after:scale-x-0 after:bg-gold-500 group-hover:after:scale-x-100 group-focus-within:after:scale-x-100",
+  );
   return (
     <div
       className="group relative"
@@ -165,13 +226,18 @@ function DesktopItem({ item }: { item: NavGroup }) {
         (document.activeElement as HTMLElement | null)?.blur();
       }}
     >
-      <NavAnchor
-        item={item}
-        className="flex cursor-pointer items-center gap-1 rounded-full px-3.5 py-2 text-sm font-medium text-forest-900 transition-colors hover:text-gold-700"
-      >
-        {item.label}
-        {n > 0 && <ChevronDown aria-hidden className={cn("size-3.5 transition-transform duration-300", !dismissed && "group-hover:rotate-180 group-focus-within:rotate-180")} />}
-      </NavAnchor>
+      {/* a tab with a menu has no page of its own, so it is a button, not a link. The menu opens on hover (and on keyboard focus);
+          a click does nothing: preventDefault on mouse down stops the click from focusing the button, which would hold the menu open. */}
+      {n > 0 ? (
+        <button type="button" aria-haspopup="true" onMouseDown={(e) => e.preventDefault()} className={cn(tab, "cursor-default")}>
+          {item.label}
+          {n > 0 && <ChevronDown aria-hidden className={cn("size-3.5 transition-transform duration-300", !dismissed && "group-hover:rotate-180 group-focus-within:rotate-180")} />}
+        </button>
+      ) : (
+        <NavAnchor item={item} current={isHere(path, item.href)} className={tab}>
+          {item.label}
+        </NavAnchor>
+      )}
       {n > 0 && (
         <div
           className={cn(
@@ -204,26 +270,35 @@ function DesktopItem({ item }: { item: NavGroup }) {
 
 /** Mobile menu entry: the label is a link; entries with groups get a chevron that opens them, and each group (category) folds too. */
 function MobileItem({ item, onNavigate }: { item: NavGroup; onNavigate: () => void }) {
+  const path = useContext(PathContext);
+  const here = groupIsHere(path, item);
   const [open, setOpen] = useState(false);
   const groups = item.groups ?? [];
   const id = `m-${item.label.replace(/\W+/g, "-").toLowerCase()}`;
   return (
     <li className="py-1">
-      {/* tapping empty space in a closed row opens it; an open one stays open (use the chevron to close). The label still navigates. */}
+      {/* tapping empty space in a closed row opens it */}
       <div
         className={cn("flex items-center justify-between", groups.length > 0 && "cursor-pointer")}
         onClick={(e) => {
           if (groups.length > 0 && !open && !(e.target as Element).closest("a, button")) setOpen(true);
         }}
       >
-        {/* with sub-sections the label only covers its text, so tapping empty space in the row opens the section instead of navigating */}
-        <NavAnchor item={item} onClick={onNavigate} className={cn("py-3 font-display text-xl text-forest-900", groups.length === 0 && "flex-1")}>{item.label}</NavAnchor>
+        {/* a row with sub-sections has no page of its own: its label opens and closes the section. A plain row is a link. */}
+        {groups.length > 0 ? (
+          <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen((v) => !v)} className={cn("flex-1 cursor-pointer py-3 text-left font-display text-xl text-forest-900", here && "font-semibold text-gold-700")}>
+            {item.label}
+          </button>
+        ) : (
+          <NavAnchor item={item} onClick={onNavigate} current={isHere(path, item.href)} className={cn("flex-1 py-3 font-display text-xl text-forest-900", here && "font-semibold text-gold-700")}>{item.label}</NavAnchor>
+        )}
         {groups.length > 0 && (
           <button
             type="button"
             aria-expanded={open}
             aria-controls={id}
-            aria-label={`${open ? "Collapse" : "Expand"} ${item.label}`}
+            aria-hidden
+            tabIndex={-1}
             onClick={() => setOpen((v) => !v)}
             className="grid size-11 cursor-pointer place-items-center rounded-full text-forest-900 active:bg-sage-100"
           >
@@ -240,7 +315,7 @@ function MobileItem({ item, onNavigate }: { item: NavGroup; onNavigate: () => vo
                   <ul className="grid grid-cols-2 gap-x-4 gap-y-1 pb-2 pt-1">
                     {g.items.map((l) => (
                       <li key={l.label}>
-                        <NavAnchor item={l} onClick={onNavigate} className="flex items-start gap-2 rounded-lg px-1.5 py-1 text-[13px] leading-snug text-ink-soft active:bg-sage-100">
+                        <NavAnchor item={l} onClick={onNavigate} current={isHere(path, l.href)} className={cn("flex items-start gap-2 rounded-lg px-1.5 py-1 text-[13px] leading-snug text-ink-soft active:bg-sage-100", isHere(path, l.href) && HERE)}>
                           <NavIcon label={l.label} group={g.title} className="mt-0.5 size-3.5 shrink-0 text-gold-700" />
                           <span>{l.label}</span>
                         </NavAnchor>
@@ -279,9 +354,25 @@ function MobileItem({ item, onNavigate }: { item: NavGroup; onNavigate: () => vo
 
 /** `yogaEnabled` is read on the server (root layout) from the `yoga_courses` flag. */
 export function Header({ yogaEnabled = false }: { yogaEnabled?: boolean }) {
+  // usePathname() is request data on a route with params (e.g. /checkout/confirmation/[orderNumber]), and with Cache Components
+  // that may only be read under <Suspense>, or the build fails. Such a page's static shell gets the header with no tab marked;
+  // the marked one streams in. Every other page is prerendered with its tab already marked.
+  return (
+    <Suspense fallback={<HeaderView yogaEnabled={yogaEnabled} path="" />}>
+      <HeaderWithPath yogaEnabled={yogaEnabled} />
+    </Suspense>
+  );
+}
+
+function HeaderWithPath({ yogaEnabled }: { yogaEnabled: boolean }) {
+  return <HeaderView yogaEnabled={yogaEnabled} path={usePathname() ?? "/"} />;
+}
+
+/** `path` is the current pathname; "" marks no tab. */
+function HeaderView({ yogaEnabled, path }: { yogaEnabled: boolean; path: string }) {
   const navItems = withShop(navFor(yogaEnabled));
   const [scrolled, setScrolled] = useState(false);
-  // Desktop top bar (hours, phones, email): slides away while the page scrolls down, comes back on any scroll up.
+  // Desktop top bar (hours on the left, phones on the right): slides away while the page scrolls down, comes back on any scroll up.
   const [topBarHidden, setTopBarHidden] = useState(false);
   const [open, setOpen] = useState(false);
 
@@ -315,7 +406,7 @@ export function Header({ yogaEnabled = false }: { yogaEnabled?: boolean }) {
   }, [open]);
 
   return (
-    <>
+    <PathContext.Provider value={path}>
     <header
       className={cn(
         "load-drop sticky top-0 z-50 transition-all duration-500",
@@ -332,7 +423,6 @@ export function Header({ yogaEnabled = false }: { yogaEnabled?: boolean }) {
               <Phone aria-hidden className="size-3" /> Have a question? {site.phone.consult}
             </a>
             <a href={tel(site.phone.treatment)} className="transition-colors hover:text-sage">{site.phone.treatment}</a>
-            <a href={`mailto:${site.email}`} className="transition-colors hover:text-sage">{site.email}</a>
           </div>
         </Container>
       </div>
@@ -343,7 +433,7 @@ export function Header({ yogaEnabled = false }: { yogaEnabled?: boolean }) {
             (store only) so nothing wraps. Without the store the header is exactly as before. */}
         <nav
           aria-label="Primary"
-          className={cn("hidden items-center gap-0.5 xl:flex", STORE_ENABLED && "[&>div>a]:px-2 [&>div>a]:whitespace-nowrap")}
+          className={cn("ml-auto hidden items-center gap-0.5 xl:mr-4 xl:flex", STORE_ENABLED && "[&>div>a]:px-2 [&>div>a]:whitespace-nowrap [&>div>a]:after:inset-x-2")}
         >
           {navItems.map((item) => (
             <DesktopItem key={item.label} item={item} />
@@ -397,6 +487,6 @@ export function Header({ yogaEnabled = false }: { yogaEnabled?: boolean }) {
         <CtaLink href={`${bookingHref}?from=menu`} className="mt-8 w-full">Get an appointment</CtaLink>
       </div>
       {STORE_ENABLED && <CartDrawer />}
-    </>
+    </PathContext.Provider>
   );
 }
