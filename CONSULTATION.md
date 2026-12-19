@@ -235,3 +235,14 @@ Before the WhatsApp messages can be relied on:
 12. Both templates approved in `en_US` on that account, with exactly 3 and 4 body variables.
 13. One booking and one payment to a real handset; one to an opted-out number (no send). Remember a failed send is
     never retried and is not shown in the admin.
+
+## Timed enquiry popup
+
+Separate from booking: `components/enquiry/enquiry-popup.tsx` (mounted once in `app/layout.tsx`) opens a short
+enquiry form by itself, once per browser session, 12 seconds after the visitor's first page (`ENQUIRY_DELAY_MS` in
+`lib/enquiry-popup.ts`). It is for visitors who are not signed in. It waits while the visitor is typing, has the
+chat or another dialog open, or is on a booking, checkout, cart, account, sign-in or order-tracking page, and it
+needs `NEXT_PUBLIC_BOOKINGS_ENABLED`. The form (name, mobile, nearest clinic, what they want to ask, the contact
+consent tick) is saved through `POST /v1/appointments` with `kind: "enquiry"`, so the admin lists it under
+Enquiries and it never appears in a customer's "Your appointments". No link or button opens this popup; booking
+buttons still go to `/book-consultation`.

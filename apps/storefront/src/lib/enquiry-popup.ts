@@ -1,0 +1,76 @@
+import type { AppointmentRequest } from "@store/storefront-kit";
+import { MOBILE_RE } from "@/components/store/checkout/india";
+import { enquiryCopy } from "@/content/enquiry";
+
+/*
+ * The timed enquiry popup: it opens once per browser session, a set time after the visitor's first page.
+ * Pure rules live here so they can be tested; the component is components/enquiry/enquiry-popup.tsx.
+ */
+
+/** How long after the first page of a session the popup opens. */
+export const ENQUIRY_DELAY_MS = 12_000;
+/** When the moment comes at a bad time (chat open, visitor typing, a page it must not cover): look again after this. */
+export const ENQUIRY_RETRY_MS = 5_000;
+
+/** sessionStorage: when this session's first page loaded (ms), so moving between pages doesn't restart the wait. */
+export const ENQUIRY_START_KEY = "keva:enquiry-popup:start";
+/** sessionStorage: set once the popup has opened (or was ruled out), so it never opens twice in a session. */
+export const ENQUIRY_SEEN_KEY = "keva:enquiry-popup:seen";
+
+/** Pages the popup never covers: the booking and payment steps, the cart, and the account and sign-in pages. */
+const QUIET_PATHS = ["/book-consultation", "/checkout", "/cart", "/account", "/auth", "/track"];
+
+export function quietPath(pathname: string): boolean {
+  return QUIET_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+}
+
+/** Milliseconds still to wait, given when the session started. Never negative; a broken stored value waits in full. */
+export function remainingDelay(startedAt: number, now: number, delay: number = ENQUIRY_DELAY_MS): number {
+  if (!Number.isFinite(startedAt) || startedAt > now) return delay;
+  return Math.max(0, delay - (now - startedAt));
+}
+
+export interface EnquiryValues {
+  name: string;
+  /** The bare 10 digits; "+91" is fixed in front, as on the checkout. */
+  phone: string;
+  clinic: string;
+  message: string;
+  consent: boolean;
+}
+
+export const EMPTY_ENQUIRY: EnquiryValues = { name: "", phone: "", clinic: "", message: "", consent: false };
+
+/** Field → message for what the visitor must fix; empty when the enquiry can be sent. */
+export function validateEnquiry(v: EnquiryValues): Partial<Record<"name" | "phone" | "consent", string>> {
+  const errors: Partial<Record<"name" | "phone" | "consent", string>> = {};
+  if (!v.name.trim()) errors.name = enquiryCopy.errors.name;
+  if (!MOBILE_RE.test(v.phone)) errors.phone = enquiryCopy.errors.phone;
+  if (!v.consent) errors.consent = enquiryCopy.errors.consent;
+  return errors;
+}
+
+/** The body for POST /v1/appointments: saved as an enquiry, so the admin lists it under Enquiries. */
+export function toEnquiryInput(v: EnquiryValues, website = ""): AppointmentRequest {
+  const message = v.message.trim();
+  return {
+    kind: "enquiry",
+    name: v.name.trim(),
+    phone: `+91${v.phone}`,
+    ...(message ? { topic: message } : {}),
+    ...(v.clinic ? { location: v.clinic } : {}),
+    website,
+  };
+}
+
+/** The same details as a pre-filled WhatsApp message, for when the API can't take the enquiry. */
+export function enquiryWhatsappHref(v: EnquiryValues, phoneDigits: string): string {
+  const lines = [
+    enquiryCopy.whatsappIntro,
+    `Name: ${v.name.trim()}`,
+    `Phone: +91${v.phone}`,
+    ...(v.clinic ? [`Nearest clinic: ${v.clinic}`] : []),
+    ...(v.message.trim() ? [`Enquiry: ${v.message.trim()}`] : []),
+  ];
+  return `https://api.whatsapp.com/send?phone=${phoneDigits}&text=${encodeURIComponent(lines.join("\n"))}`;
+}

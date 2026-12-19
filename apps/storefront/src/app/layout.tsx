@@ -5,6 +5,7 @@ import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 import { FloatingActions } from "@/components/layout/floating-actions";
 import { ChatProvider } from "@/components/chat/chat-provider";
+import { EnquiryPopup } from "@/components/enquiry/enquiry-popup";
 import { StoreProviders } from "@/components/store/store-providers";
 import { SiteAnalytics } from "@/components/analytics/site-analytics";
 import { site } from "@/content/site";
@@ -51,6 +52,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
             <main id="main">{children}</main>
             <Footer />
             <FloatingActions />
+            <EnquiryPopup />
           </ChatProvider>
         </StoreProviders>
         <SiteAnalytics />
