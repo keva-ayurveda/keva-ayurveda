@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { usePathname } from "next/navigation";
 import { CircleAlert, CircleCheck } from "lucide-react";
 import { engagement } from "@store/analytics";
 import { useAuth } from "@store/storefront-kit/react";
@@ -46,16 +45,17 @@ function busy(): boolean {
  * POST /v1/appointments with kind "enquiry", so the admin lists it under Enquiries. Nothing else opens it.
  */
 export function EnquiryPopup() {
-  const pathname = usePathname();
   const { signedIn, ready } = useAuth();
   const { isOpen: chatOpen } = useChat();
   const [open, setOpen] = useState(false);
 
-  // What the timer reads when it fires, kept current without restarting the wait on every page change.
-  const live = useRef({ pathname, signedIn, ready, chatOpen });
+  // What the timer reads when it fires, kept current without restarting the wait. The page is read from
+  // window.location at that moment, not with usePathname(): that hook in the root layout stops Next from
+  // prerendering pages with a dynamic address (the build fails on them).
+  const live = useRef({ signedIn, ready, chatOpen });
   useEffect(() => {
-    live.current = { pathname, signedIn, ready, chatOpen };
-  }, [pathname, signedIn, ready, chatOpen]);
+    live.current = { signedIn, ready, chatOpen };
+  }, [signedIn, ready, chatOpen]);
 
   useEffect(() => {
     if (!BOOKINGS_ENABLED) return;
@@ -79,7 +79,7 @@ export function EnquiryPopup() {
         store.setItem(ENQUIRY_SEEN_KEY, "1"); // a signed-in customer is not a new visitor
         return;
       }
-      if (!now.ready || quietPath(now.pathname) || now.chatOpen || busy()) {
+      if (!now.ready || quietPath(window.location.pathname) || now.chatOpen || busy()) {
         timer = setTimeout(attempt, ENQUIRY_RETRY_MS);
         return;
       }
