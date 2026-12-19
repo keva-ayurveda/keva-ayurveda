@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, Suspense, useContext, useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { ArrowRight, ChevronDown, ChevronRight, Menu, Phone, X } from "lucide-react";
 import { Logo } from "@/components/ui/logo";
@@ -354,8 +354,23 @@ function MobileItem({ item, onNavigate }: { item: NavGroup; onNavigate: () => vo
 
 /** `yogaEnabled` is read on the server (root layout) from the `yoga_courses` flag. */
 export function Header({ yogaEnabled = false }: { yogaEnabled?: boolean }) {
+  // usePathname() is request data on a route with params (e.g. /checkout/confirmation/[orderNumber]), and with Cache Components
+  // that may only be read under <Suspense>, or the build fails. Such a page's static shell gets the header with no tab marked;
+  // the marked one streams in. Every other page is prerendered with its tab already marked.
+  return (
+    <Suspense fallback={<HeaderView yogaEnabled={yogaEnabled} path="" />}>
+      <HeaderWithPath yogaEnabled={yogaEnabled} />
+    </Suspense>
+  );
+}
+
+function HeaderWithPath({ yogaEnabled }: { yogaEnabled: boolean }) {
+  return <HeaderView yogaEnabled={yogaEnabled} path={usePathname() ?? "/"} />;
+}
+
+/** `path` is the current pathname; "" marks no tab. */
+function HeaderView({ yogaEnabled, path }: { yogaEnabled: boolean; path: string }) {
   const navItems = withShop(navFor(yogaEnabled));
-  const path = usePathname() ?? "/";
   const [scrolled, setScrolled] = useState(false);
   // Desktop top bar (hours on the left, phones on the right): slides away while the page scrolls down, comes back on any scroll up.
   const [topBarHidden, setTopBarHidden] = useState(false);
