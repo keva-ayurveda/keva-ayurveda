@@ -140,6 +140,8 @@ const CODE_TEXT: Record<string, string> = {
   busy: 'Another attempt to send this to Aureva ran a moment ago. Try again in a minute.',
   yoga_delivery_unavailable: 'Sending to Aureva is not set up on the server (Aureva address and key). Nothing was changed.',
   slug_locked: 'This course is live, so its address (slug) cannot change. Set it to hidden or coming soon first.',
+  has_enrolments:
+    'People have enrolled in this course, so it cannot be deleted (their payment records point to it). Set it to Hidden to take it off the site.',
   slug_taken: 'Another course already uses this slug. Choose a different one.',
   unknown_category: 'That category does not exist. Pick one from the list.',
   not_found: 'This item was not found. It may have been removed.',
@@ -247,6 +249,9 @@ export const useUpdateYogaCourse = () =>
   useInvalidating(({ id, input }: { id: string; input: Partial<CourseInput> }) =>
     api.patch<CourseRowOnly>(`/v1/admin/yoga/courses/${id}`, input),
   );
+
+export const useDeleteYogaCourse = () =>
+  useInvalidating((id: string) => api.del<void>(`/v1/admin/yoga/courses/${id}`));
 
 export const useResendToAureva = () =>
   useInvalidating(({ id, body }: { id: string; body: { name?: string; email?: string; phone?: string } }) =>
