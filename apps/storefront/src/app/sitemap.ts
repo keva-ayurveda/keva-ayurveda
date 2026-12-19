@@ -5,6 +5,7 @@ import { diseaseLinks, diseasePath } from "@/content/disease-links";
 import { additionalSeo, diseasesSeo } from "@/content/diseases-index";
 import { doctors } from "@/content/home";
 import { insuranceSeo } from "@/content/insurance";
+import { retreatSeo } from "@/content/retreat";
 import { getYogaEnabled, getYogaSlugs } from "@/lib/yoga";
 import { bookingHref, site } from "@/content/site";
 import { treatmentHubs, treatmentPath } from "@/content/treatments";
@@ -36,6 +37,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       ...hub.items.map((t) => ({ url: `${base}${treatmentPath(t.id)}`, lastModified: hub.modifiedAt })),
     ]),
     { url: `${base}${insuranceSeo.path}`, lastModified: insuranceSeo.modifiedAt },
+    { url: `${base}${retreatSeo.path}` },
     // The two disease lists and every disease's own page.
     { url: `${base}${diseasesSeo.path}`, lastModified: diseasesSeo.modifiedAt },
     { url: `${base}${additionalSeo.path}`, lastModified: additionalSeo.modifiedAt },
