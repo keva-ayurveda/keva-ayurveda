@@ -77,6 +77,18 @@
       "bodyExamples": ["Keva Ayurveda", "15 Dec 2026, 11:30 am"]
     },
     {
+      "name": "consultation_booking_received",
+      "category": "utility",
+      "body": "Namaste {{1}}, we have received your booking with Keva Ayurveda at {{2}} for {{3}}. Our assistant will contact you shortly to confirm the time. Thank you for choosing us.",
+      "bodyExamples": ["Asha", "BTM Layout", "22 Dec 2026"]
+    },
+    {
+      "name": "consultation_payment_received",
+      "category": "utility",
+      "body": "Namaste {{1}}, we have received your payment of {{2}} for your consultation with Keva Ayurveda at {{3}} on {{4}}. Our assistant will contact you shortly to confirm the time. Thank you for choosing us.",
+      "bodyExamples": ["Asha", "₹400", "BTM Layout", "22 Dec 2026"]
+    },
+    {
       "name": "login_code",
       "language": "en",
       "category": "authentication",
