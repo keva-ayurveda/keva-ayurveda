@@ -860,7 +860,7 @@ export const teamDoctors = panelDoctors.filter((d) => d !== founderDoctor);
  */
 export const doctorsBanner: FeatureBannerContent = {
   title: "Talk to an Ayurveda doctor.",
-  subtitle: "Consult Keva’s panel of experienced doctors at any of our 12+ branches.",
+  subtitle: "Consult Keva Ayurveda’s panel of experienced doctors at any of our 12+ branches.",
   cta: { label: "Book a consultation", href: `${bookingHref}?from=doctors-banner` },
   image: { src: "/banners/doctors-panel.webp", width: 1536, height: 1024 },
   background: {

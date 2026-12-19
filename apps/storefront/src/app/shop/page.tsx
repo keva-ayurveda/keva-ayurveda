@@ -23,7 +23,7 @@ export const metadata: Metadata = STORE_ENABLED
       description: DESCRIPTION,
       // Filtered and sorted views are the same catalogue; collections have their own pages.
       alternates: { canonical: "/shop" },
-      openGraph: { title: "Keva Store: Shop Authentic Ayurveda", description: DESCRIPTION, url: "/shop", type: "website" },
+      openGraph: { title: "Keva Ayurveda Store: Shop Authentic Ayurveda", description: DESCRIPTION, url: "/shop", type: "website" },
     }
   : {};
 
@@ -154,7 +154,7 @@ async function ShopShelves() {
               picks.curated ? (
                 <p className="mb-2 flex items-center gap-2 text-sm font-medium text-gold-700">
                   <Stethoscope aria-hidden className="size-4" strokeWidth={1.8} />
-                  Chosen by Keva’s doctors
+                  Chosen by Keva Ayurveda’s doctors
                 </p>
               ) : undefined
             }
@@ -225,7 +225,7 @@ export default function ShopPage() {
             </div>
 
             <div className="relative flex flex-col justify-center px-6 pb-8 pt-2 sm:px-10 sm:pb-12 lg:col-span-6 lg:py-16 lg:pl-14 lg:pr-4 xl:pl-16">
-              <p className="load-rise text-sm font-medium text-sage">The Keva pharmacy</p>
+              <p className="load-rise text-sm font-medium text-sage">The Keva Ayurveda pharmacy</p>
               <h1
                 id="shop-title"
                 className="load-rise load-d1 mt-3 max-w-xl text-balance text-[2.5rem] font-medium leading-[1.02] text-ivory sm:text-5xl lg:text-[3.6rem]"

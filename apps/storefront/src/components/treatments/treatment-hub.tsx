@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Check, ChevronDown, Clock, Leaf, MapPin, Phone } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, Leaf, MapPin, Phone } from "lucide-react";
 import { JumpLinks } from "@/components/treatments/jump-links";
 import { Container } from "@/components/ui/container";
 import { CtaLink } from "@/components/ui/cta-link";
@@ -80,23 +80,7 @@ function TreatmentCard({ treatment: t }: { treatment: Treatment }) {
             <h2 id={`${t.id}-title`} className="text-balance font-display text-2xl font-semibold leading-tight text-forest-900 sm:text-3xl">
               {t.title}
             </h2>
-            {(t.tagline || t.duration || t.price) && (
-              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-                {t.tagline && <p className="text-sm font-medium leading-snug text-gold-700 first-letter:uppercase sm:text-base">{t.tagline}</p>}
-                {(t.duration || t.price) && (
-                  <ul className="flex flex-wrap gap-2 text-sm font-medium text-forest-900">
-                    {t.duration && (
-                      <li className="inline-flex items-center gap-1.5 rounded-full bg-sage-100 px-3 py-1">
-                        <Clock aria-hidden className="size-4" strokeWidth={1.75} />
-                        <span className="sr-only">Duration: </span>
-                        {t.duration}
-                      </li>
-                    )}
-                    {t.price && <li className="inline-flex items-center rounded-full bg-sage-100 px-3 py-1">MRP {t.price}</li>}
-                  </ul>
-                )}
-              </div>
-            )}
+            {t.tagline && <p className="text-sm font-medium leading-snug text-gold-700 first-letter:uppercase sm:text-base">{t.tagline}</p>}
           </div>
         </header>
 

@@ -2,11 +2,16 @@
 
 import { useCallback, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { cn } from "@/lib/cn";
 import type { Doctor } from "@/types";
+import { DoctorMiniCard } from "./doctor-mini-card";
 import { DoctorPopCard } from "./doctor-pop-card";
 
-/** One horizontal row of team cards: swipe, trackpad / shift-wheel, or the arrows. Cards snap into place. */
-export function DoctorsRow({ doctors }: { doctors: Doctor[] }) {
+/**
+ * One horizontal row of team cards: swipe, trackpad / shift-wheel, or the arrows. Cards snap into place.
+ * `compact` uses the small card (inner pages); the home page keeps the full one.
+ */
+export function DoctorsRow({ doctors, compact = false }: { doctors: Doctor[]; compact?: boolean }) {
   const track = useRef<HTMLUListElement | null>(null);
   const [edge, setEdge] = useState({ start: true, end: false });
 
@@ -52,11 +57,15 @@ export function DoctorsRow({ doctors }: { doctors: Doctor[] }) {
         onScroll={measure}
         tabIndex={0}
         aria-label="Doctors, scroll horizontally"
-        className="scrollbar-none -mx-4 flex scroll-px-4 snap-x snap-mandatory gap-3 overflow-x-auto scroll-smooth px-4 pb-6 pt-11 sm:gap-4 sm:pb-14 sm:pt-20 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-1 [mask-image:linear-gradient(to_right,transparent,#000_4rem,#000_calc(100%-4rem),transparent)]"
+        className={cn(
+          "scrollbar-none -mx-4 flex scroll-px-4 snap-x snap-mandatory gap-3 overflow-x-auto scroll-smooth px-4 sm:gap-4 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-1 [mask-image:linear-gradient(to_right,transparent,#000_4rem,#000_calc(100%-4rem),transparent)]",
+          // the full card's head rises above it, so it needs room on top; the small card does not
+          compact ? "pb-6 pt-3 sm:pb-8" : "pb-6 pt-11 sm:pb-14 sm:pt-20",
+        )}
       >
         {doctors.map((d) => (
-          <li key={d.slug} className="flex w-[calc(50%-0.375rem)] shrink-0 snap-start flex-col sm:w-[15.5rem]">
-            <DoctorPopCard doctor={d} />
+          <li key={d.slug} className={cn("flex w-[calc(50%-0.375rem)] shrink-0 snap-start flex-col", compact ? "sm:w-[12.5rem]" : "sm:w-[15.5rem]")}>
+            {compact ? <DoctorMiniCard doctor={d} /> : <DoctorPopCard doctor={d} />}
           </li>
         ))}
       </ul>

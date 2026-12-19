@@ -66,7 +66,7 @@ export const therapist: {
 /** Four steps, each with its picture in `stepIcons` (components/yoga/yoga-icons.ts). */
 export const howItWorks = [
   { title: "Choose a course", text: "Browse by health concern and pick the course that fits you." },
-  { title: "Pay on Keva", text: "One secure payment on this site. The price on the course page is the whole price." },
+  { title: "Pay on Keva Ayurveda", text: "One secure payment on this site. The price on the course page is the whole price." },
   {
     title: "Get your login link by email from Aureva Yoga",
     text: "Aureva Yoga, who deliver the course, send it to the email address you give when you enrol.",
@@ -76,7 +76,7 @@ export const howItWorks = [
 
 /** The "How access works" lines on a course page, each with its picture in `accessIcons`. */
 export const courseAccessSteps = [
-  "Pay once, here on Keva. There is nothing more to pay for the course.",
+  "Pay once, here on Keva Ayurveda. There is nothing more to pay for the course.",
   "Aureva Yoga email you a link to log in, at the email address you give when you enrol.",
   "You practise on Aureva Yoga's site, day by day, at home.",
 ];
@@ -129,7 +129,7 @@ export const yogaFaqs: { q: string; a: string }[] = [
   },
   {
     q: "Where do I follow the course?",
-    a: "On Aureva Yoga, who deliver the courses. After you pay once on Keva, Aureva Yoga email you a link to log in.",
+    a: "On Aureva Yoga, who deliver the courses. After you pay once on Keva Ayurveda, Aureva Yoga email you a link to log in.",
   },
 ];
 

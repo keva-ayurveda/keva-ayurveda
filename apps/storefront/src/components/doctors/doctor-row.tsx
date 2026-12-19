@@ -60,7 +60,7 @@ export function DoctorRow({ doctor: d, flip = false }: { doctor: Doctor; flip?: 
           )}
           <li className="flex items-center gap-1.5">
             <Users aria-hidden className="size-4 text-gold-700" strokeWidth={1.6} />
-            {d.patients ? `${d.patients} patients served` : `Part of Keva’s ${clinicPatients} patients served`}
+            {d.patients ? `${d.patients} patients served` : `Part of Keva Ayurveda’s ${clinicPatients} patients served`}
           </li>
         </ul>
 

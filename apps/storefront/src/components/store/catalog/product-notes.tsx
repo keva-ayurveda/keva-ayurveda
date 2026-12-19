@@ -14,7 +14,7 @@ export function RxNote() {
           We may ask for a valid prescription from a registered doctor before this item is dispatched. Don&rsquo;t have
           one?{" "}
           <a href={tel(site.phone.consult)} className="font-medium text-gold-700 underline underline-offset-4 hover:text-forest-900">
-            Consult a Keva doctor
+            Consult a Keva Ayurveda doctor
           </a>
           .
         </p>

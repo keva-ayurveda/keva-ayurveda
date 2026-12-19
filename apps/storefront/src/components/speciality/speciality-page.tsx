@@ -1,17 +1,20 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Activity, Bandage, CircleDot, Smile, Sprout, ArrowUpRight, Baby, Bone, Brain, CalendarCheck, Check, ClipboardList, Droplets, Dumbbell, FlaskConical, Flame, Flower2, HeartPulse, Leaf, Moon, PersonStanding, Pill, Plus, Salad, Scale, ShieldCheck, Sparkles, Stethoscope, Waves, Zap, type LucideIcon } from "lucide-react";
+import { Activity, Bandage, CircleDot, Smile, Sprout, ArrowUpRight, Baby, Bone, Brain, CalendarCheck, ClipboardList, Droplets, Dumbbell, FlaskConical, Flame, Flower2, HeartPulse, Leaf, Moon, PersonStanding, Pill, Salad, Scale, ShieldCheck, Sparkles, Stethoscope, Waves, Zap, type LucideIcon } from "lucide-react";
 import { BookConsultationCard } from "@/components/consultation/book-consultation-card";
+import { DoctorsRow } from "@/components/doctors/doctors-row";
 import { BmiCalculator } from "@/components/speciality/bmi-calculator";
 import { VideoTestimonials } from "@/components/sections/home/video-testimonials";
 import { Container } from "@/components/ui/container";
 import { CtaLink } from "@/components/ui/cta-link";
 import { Reveal, Stagger, StaggerItem } from "@/components/ui/reveal";
+import { SpecialityConditions } from "@/components/speciality/speciality-conditions";
 import { SPEC_ICON } from "@/components/speciality/speciality-icons";
 import { CountUp } from "@/components/ui/count-up";
 import { doctors, specialities, trustStats } from "@/content/home";
 import { bookingHref, site, tel } from "@/content/site";
-import type { SpecialityPage } from "@/content/specialityPages";
+import { specialityConditions } from "@/content/speciality-conditions";
+import type { SpecialityPage, SpecialitySection } from "@/content/specialityPages";
 import { cn } from "@/lib/cn";
 import type { Doctor } from "@/types";
 
@@ -31,41 +34,12 @@ const DOCTOR_MATCH: Record<string, RegExp> = {
   "piles-ayurveda-treatment": /piles|fissure|fistula|digestive|anorectal/i,
 };
 
-/** Doctors whose specialties match this speciality; falls back to the first doctors with photos. */
+/** Every doctor with a photo, in panel order, the ones whose specialties match this speciality first. */
 function treatingDoctors(slug: string): Doctor[] {
   const re = DOCTOR_MATCH[slug];
   const withPhoto = doctors.filter((d) => d.cutout);
-  const matched = re ? withPhoto.filter((d) => re.test([...(d.specialties ?? []), ...(d.areas ?? [])].join(" "))) : [];
-  return (matched.length ? matched : withPhoto).slice(0, 3);
-}
-
-/** Compact doctor card: same height for every doctor (short fixed photo area, two speciality tags, View profile pinned to the bottom). */
-function TeamCard({ doctor: d }: { doctor: Doctor }) {
-  const tags = (d.specialties ?? d.areas ?? []).slice(0, 2);
-  return (
-    <Link href={`/doctors/${d.slug}`} aria-label={`${d.name}, view profile`} className="group flex h-full w-full cursor-pointer flex-col rounded-3xl border border-forest-900/10 bg-gradient-to-b from-sage-100/60 via-ivory to-ivory px-4 pb-4 pt-3 shadow-soft transition-[translate,box-shadow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 hover:shadow-lift">
-      {/* the doctor stands on the card and rises above its top edge */}
-      <div aria-hidden className="relative -mt-14 flex h-28 justify-center">
-        {d.cutout && <Image src={d.cutout} alt="" width={1122} height={1402} sizes="112px" className="absolute bottom-0 h-40 w-auto object-contain object-bottom [filter:drop-shadow(0_8px_10px_rgb(13_31_23/0.2))]" />}
-      </div>
-      <div className="mt-3">
-      <p className="font-display text-base font-semibold leading-tight text-forest-900">{d.name}</p>
-      <p className="mt-0.5 truncate text-xs font-medium text-gold-700">{d.role}</p>
-      {d.experience && (
-        <span className="mt-3 inline-flex w-fit items-center gap-1 rounded-full bg-sage px-2.5 py-0.5 text-[11px] font-semibold text-forest-950">{d.experience} experience</span>
-      )}
-      <div className="mt-3 flex min-h-[3.25rem] flex-wrap content-start gap-1.5">
-        {tags.map((t) => (
-          <span key={t} className="max-w-full truncate rounded-full border border-forest-900/15 bg-white/60 px-2 py-px text-[11px] text-forest-900">{t}</span>
-        ))}
-      </div>
-      </div>
-      <span className="mt-auto flex items-center gap-1 pt-3 text-[13px] font-semibold text-forest-900">
-        View profile
-        <ArrowUpRight aria-hidden className="size-4 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-      </span>
-    </Link>
-  );
+  const treats = (d: Doctor) => !!re && re.test([...(d.specialties ?? []), ...(d.areas ?? [])].join(" "));
+  return [...withPhoto.filter(treats), ...withPhoto.filter((d) => !treats(d))];
 }
 
 /** Bolds the first `budget` words across the body paragraphs (about 20% of the text), leaving the rest regular. */
@@ -88,11 +62,6 @@ function emphasise(t: string) {
   return parts.map((part, i) =>
     /^Dr\.? /.test(part) ? <strong key={i} className="font-semibold text-forest-900">{part}</strong> : part,
   );
-}
-
-/** Short list items read as tags; longer ones as cards. */
-function isTag(t: string) {
-  return t.length <= 48;
 }
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
@@ -171,22 +140,25 @@ function highlightParts(raw: string) {
 function Steps({ items }: { items: string[] }) {
   const icons = assignIcons(items, HIGHLIGHT_ICONS, POOL);
   return (
-    <ol className="mt-2 grid gap-x-10 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+    <ol className="mt-2 grid gap-x-10 gap-y-7 sm:grid-cols-2 sm:gap-y-10 lg:grid-cols-3">
       {items.map((t, i) => {
         const Icon = icons[i];
         return (
           <li key={t}>
             <Reveal delay={i * 60}>
-              <Icon aria-hidden className="size-10 text-gold-500" strokeWidth={1.4} />
-              {(() => {
-                const { title, desc } = highlightParts(t);
-                return (
-                  <>
-                    <p className="mt-4 text-[15px] font-semibold leading-snug text-forest-900 sm:text-base">{title}</p>
-                    {desc && <p className="mt-1 line-clamp-2 text-[15px] leading-relaxed text-forest-900/80 sm:text-base">{desc}</p>}
-                  </>
-                );
-              })()}
+              {/* phones: the icon sits beside the text; from tablets up it sits above it */}
+              <div className="flex items-start gap-4 sm:block">
+                <Icon aria-hidden className="size-10 shrink-0 text-gold-500" strokeWidth={1.4} />
+                {(() => {
+                  const { title, desc } = highlightParts(t);
+                  return (
+                    <div className="min-w-0">
+                      <p className="text-[15px] font-semibold leading-snug text-forest-900 sm:mt-4 sm:text-base">{title}</p>
+                      {desc && <p className="mt-1 line-clamp-2 text-[15px] leading-relaxed text-forest-900/80 sm:text-base">{desc}</p>}
+                    </div>
+                  );
+                })()}
+              </div>
             </Reveal>
           </li>
         );
@@ -233,7 +205,6 @@ function Featured({ heading, items, paragraphs, image }: { heading: string; item
       <Container>
         <Reveal>
           <h2 className="text-balance text-center font-display text-3xl font-semibold leading-tight text-forest-900 sm:text-4xl">{heading}</h2>
-          <span aria-hidden className="mx-auto mt-4 block h-1 w-16 rounded-full bg-gold-500" />
         </Reveal>
         <div className="mt-12 sm:mt-16">
           {isHighlightsHeading(heading) ? <Steps items={items} /> : <Benefits items={items} />}
@@ -250,48 +221,57 @@ function Featured({ heading, items, paragraphs, image }: { heading: string; item
   );
 }
 
-/** Answer body for the other sections: short items as tags, longer ones as check cards, then the paragraphs. */
-function Detail({ paragraphs, items }: { paragraphs: string[]; items: string[] }) {
-  const tags = items.filter(isTag);
-  const cards = items.filter((t) => !isTag(t));
+/** A small table under an answer: a header row, then striped rows. It scrolls sideways if a phone is too narrow for it. */
+function DataTable({ table }: { table: NonNullable<SpecialitySection["table"]> }) {
   return (
-    <div>
-      {tags.length > 0 && (
-        <ul className="flex flex-wrap gap-2.5">
-          {tags.map((t) => (
-            <li key={t} className="rounded-full border border-forest-900/15 bg-white/70 px-4 py-2 text-sm text-forest-900">{t}</li>
+    <div className="mt-5 max-w-3xl overflow-x-auto rounded-xl border border-forest-900/15 bg-white">
+      <table className="w-full table-fixed border-collapse text-left text-[15px] text-forest-900 sm:text-base">
+        <thead>
+          <tr className="bg-sage-100">
+            {table.head.map((h) => (
+              <th key={h} scope="col" className="border-b border-forest-900/15 px-4 py-3 font-semibold [&:not(:first-child)]:border-l sm:px-5">
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {table.rows.map((row, r) => (
+            <tr key={r} className="odd:bg-ivory/60">
+              {row.map((cell, c) => (
+                <td key={c} className="border-forest-900/10 px-4 py-3 align-top leading-relaxed [&:not(:first-child)]:border-l sm:px-5 [tr:not(:last-child)>&]:border-b">
+                  {cell}
+                </td>
+              ))}
+            </tr>
           ))}
-        </ul>
-      )}
-      {cards.length > 0 && (
-        <ul className={cn("grid gap-3 sm:grid-cols-2", tags.length > 0 && "mt-5")}>
-          {cards.map((t) => (
-            <li key={t} className="flex gap-3 rounded-2xl border border-forest-900/10 bg-white/70 p-4 text-[15px] leading-relaxed text-forest-900/90">
-              <span aria-hidden className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-sage text-forest-950"><Check className="size-3.5" strokeWidth={2.2} /></span>
-              <span>{t}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {paragraphs.map((p) => (
-        <p key={p.slice(0, 40)} className="mt-6 text-[15px] leading-relaxed text-forest-900/90 sm:text-base">{p}</p>
-      ))}
+        </tbody>
+      </table>
     </div>
   );
 }
 
-/** A question & answer panel: the heading is the question, the answer opens beneath it. */
-function QA({ heading, open, children }: { heading: string; open: boolean; children: React.ReactNode }) {
+/** A bullet list under an answer: a green dot per line, and a bold label when the line starts with "Label:". */
+function Bullets({ items }: { items: string[] }) {
   return (
-    <details name="qa" open={open} className="group overflow-hidden rounded-3xl border border-forest-900/10 bg-ivory shadow-soft open:shadow-lift">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-6 px-6 py-5 font-display text-lg font-medium leading-snug text-forest-900 sm:px-8 sm:py-6 sm:text-xl [&::-webkit-details-marker]:hidden">
-        {heading}
-        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-sage/60 text-forest-900 transition-transform duration-500 group-open:rotate-45">
-          <Plus aria-hidden className="size-5" />
-        </span>
-      </summary>
-      <div className="px-6 pb-8 sm:px-8">{children}</div>
-    </details>
+    <ul className="mt-5 space-y-3">
+      {items.map((t) => {
+        const i = t.indexOf(":");
+        // a label is a short lead-in, not a sentence that happens to hold a colon
+        const label = i > 0 && i < 60 && i < t.length - 1 ? t.slice(0, i) : null;
+        const body = label ? t.slice(i + 1).trim() : t;
+        return (
+          <li key={t} className="flex gap-3 text-[15px] leading-relaxed text-forest-900/90 sm:text-base">
+            <span aria-hidden className="mt-2.5 size-2 shrink-0 rounded-full bg-gold-500" />
+            <span>
+              {label && <strong className="font-semibold text-forest-900">{label}:</strong>}
+              {label ? " " : ""}
+              {body}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -325,7 +305,7 @@ export function SpecialityPageView({ page: p }: { page: SpecialityPage }) {
   ) : null;
   return (
     <>
-      {/* banner: photo with the title on the left and the booking card on the right (desktop); the card sits below on phones */}
+      {/* banner: photo with the title and the two buttons; on phones a booking card sits below it */}
       <section className="relative isolate overflow-hidden bg-ivory lg:bg-forest-950">
         <div aria-hidden className="absolute inset-0 -z-20 overflow-hidden">
           {/* the photos keep their subject in the upper half, so the crop is anchored above the middle */}
@@ -333,7 +313,7 @@ export function SpecialityPageView({ page: p }: { page: SpecialityPage }) {
         </div>
         <span aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-b from-ivory/20 via-ivory/90 to-ivory lg:hidden" />
         <span aria-hidden className="absolute inset-0 -z-10 hidden bg-gradient-to-r from-forest-950/95 via-forest-950/75 via-50% to-forest-950/30 lg:block" />
-        <Container className="grid gap-6 pb-20 pt-16 sm:pt-20 lg:min-h-[24rem] lg:grid-cols-[1fr_24rem] lg:items-center lg:gap-12 lg:pb-24 lg:pt-20">
+        <Container className="grid gap-6 pb-20 pt-16 sm:pt-20 lg:min-h-[24rem] lg:items-center lg:pb-24 lg:pt-20">
           <div className="flex max-w-xl flex-col gap-5">
             <nav aria-label="Breadcrumb" className="text-xs font-medium uppercase tracking-[0.16em] text-forest-900/70 lg:text-white/75">
               <Link href="/" className="hover:text-gold-700">Home</Link> <span aria-hidden>/</span> <span className="text-forest-900 lg:text-white">{p.title}</span>
@@ -344,9 +324,6 @@ export function SpecialityPageView({ page: p }: { page: SpecialityPage }) {
               <CtaLink href={`${bookingHref}?from=speciality`}>Book an appointment</CtaLink>
               <CtaLink href={tel(site.phone.consult)} variant="outline" className="lg:border-white/40 lg:text-white lg:hover:bg-white lg:hover:text-forest-950">Call {site.phone.consult}</CtaLink>
             </div>
-          </div>
-          <div className="hidden lg:block">
-            <BookConsultationCard variant="glass" from="speciality" />
           </div>
         </Container>
       </section>
@@ -389,25 +366,7 @@ export function SpecialityPageView({ page: p }: { page: SpecialityPage }) {
                       {segs[j].bold && <strong className="font-semibold text-forest-900">{emphasise(segs[j].bold)} </strong>}
                       {emphasise(segs[j].rest)}
                     </p>
-                    {j === at && sec.items.length > 0 && (
-                      <ul className="mt-5 space-y-3">
-                        {sec.items.map((t) => {
-                          const i = t.indexOf(":");
-                          const label = i > 0 ? t.slice(0, i) : null;
-                          const body = i > 0 ? t.slice(i + 1).trim() : t;
-                          return (
-                            <li key={t} className="flex gap-3 text-[15px] leading-relaxed text-forest-900/90 sm:text-base">
-                              <span aria-hidden className="mt-2.5 size-2 shrink-0 rounded-full bg-gold-500" />
-                              <span>
-                                {label && <strong className="font-semibold text-forest-900">{label}:</strong>}
-                                {label ? " " : ""}
-                                {body}
-                              </span>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    )}
+                    {j === at && sec.items.length > 0 && <Bullets items={sec.items} />}
                   </Reveal>
                 ))}
               </div>
@@ -416,71 +375,59 @@ export function SpecialityPageView({ page: p }: { page: SpecialityPage }) {
         );
       })}
 
-      {/* the other sections as question and answer panels (only when there are any) */}
+      {/* the other sections as plain questions and answers too: the heading, then its text and bullet points */}
       {p.sections.some((sec) => !(sec.heading === "" && sec.questions) && !isFeatured(sec.heading)) && (
-      <section className="py-4">
-        <Container className="max-w-4xl">
-          <div className="space-y-4">
-            {p.sections.flatMap((sec, i) => {
-              const isIntro = sec.heading === "";
-              if (isIntro && sec.questions) return [];
-              if (isFeatured(sec.heading)) return [];
-              const budget = Math.round(sec.paragraphs.join(" ").split(" ").length * 0.2);
-              const segs = isIntro ? boldBudget(sec.paragraphs, budget) : sec.paragraphs.map((t) => ({ bold: "", rest: t }));
-              // overview: one question and answer per paragraph; the bullet list goes with its paragraph
-              if (isIntro && sec.questions) {
-                const at = sec.itemsAt ?? sec.paragraphs.length - 1;
-                return sec.paragraphs.map((_, j) => (
-                  <Reveal key={`${j}-${sec.questions![j]}`} delay={j * 60}>
-                    <QA heading={sec.questions![j]} open={i === 0 && j === 0}>
-                      <p className="text-[15px] leading-[1.85] text-forest-900/85 sm:text-base">
-                        {segs[j].bold && <strong className="font-semibold text-forest-900">{emphasise(segs[j].bold)} </strong>}
-                        {emphasise(segs[j].rest)}
-                      </p>
-                      {j === at && sec.items.length > 0 && (
-                      <ul className="mt-5 space-y-3">
-                        {sec.items.map((t) => {
-                          const i = t.indexOf(":");
-                          const label = i > 0 ? t.slice(0, i) : null;
-                          const body = i > 0 ? t.slice(i + 1).trim() : t;
-                          return (
-                            <li key={t} className="flex gap-3 text-[15px] leading-relaxed text-forest-900/90 sm:text-base">
-                              <span aria-hidden className="mt-2.5 size-2 shrink-0 rounded-full bg-gold-500" />
-                              <span>
-                                {label && <strong className="font-semibold text-forest-900">{label}:</strong>}
-                                {label ? " " : ""}
-                                {body}
-                              </span>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    )}
-                    </QA>
+        <section className="py-4">
+          <Container>
+            <div className="space-y-12 pt-8">
+              {p.sections.map((sec, i) => {
+                const isIntro = sec.heading === "";
+                if ((isIntro && sec.questions) || isFeatured(sec.heading)) return null;
+                const question = isIntro ? `What is ${p.title}?` : sec.heading;
+                const paragraphs = sec.paragraphs.filter((t) => !CLOSING.test(t));
+                // a section that is only a run of short lines (a table from the original page) reads as a list
+                const asList = sec.items.length === 0 && paragraphs.length > 2 && paragraphs.every((t) => t.length < 80);
+                const bullets = asList ? paragraphs : sec.items;
+                // a line that introduces the list ("...includes:") stays above it; the rest follows the list
+                const lead = asList ? [] : paragraphs.filter((t) => /:\s*$/.test(t));
+                const rest = asList ? [] : paragraphs.filter((t) => !/:\s*$/.test(t));
+                return (
+                  <Reveal key={question + i}>
+                    <h3 className="font-display text-xl font-medium leading-tight text-forest-900 sm:text-2xl">{question}</h3>
+                    {lead.map((t) => (
+                      <p key={t.slice(0, 40)} className="mt-4 text-[15px] leading-[1.85] text-forest-900/85 sm:text-base">{emphasise(t)}</p>
+                    ))}
+                    {bullets.length > 0 && <Bullets items={bullets} />}
+                    {sec.table && <DataTable table={sec.table} />}
+                    {rest.map((t) => (
+                      <p key={t.slice(0, 40)} className="mt-4 text-[15px] leading-[1.85] text-forest-900/85 sm:text-base">{emphasise(t)}</p>
+                    ))}
                   </Reveal>
-                ));
-              }
-              const question = isIntro ? `What is ${p.title}?` : sec.heading;
-              return [
-                <Reveal key={question + i} delay={i * 60}>
-                  <QA heading={question} open={i === 0}>
-                    <Detail paragraphs={[]} items={sec.items} />
-                    <div className="mt-6 space-y-4">
-                      {sec.paragraphs.filter((t) => !CLOSING.test(t)).map((t) => ({ bold: "", rest: t })).map((seg, j) => (
-                        <p key={j} className="text-[15px] leading-[1.85] text-forest-900/85 sm:text-base">
-                          {seg.bold && <strong className="font-semibold text-forest-900">{emphasise(seg.bold)} </strong>}
-                          {emphasise(seg.rest)}
-                        </p>
-                      ))}
-                    </div>
-                  </QA>
-                </Reveal>,
-              ];
-            })}
-          </div>
-        </Container>
-      </section>
+                );
+              })}
+            </div>
+          </Container>
+        </section>
       )}
+
+      {/* picture cards after the questions (piles: the three treatments) */}
+      {p.cards && p.cards.length > 0 && (
+        <section className="pb-4 pt-8">
+          <Container>
+            <ul className="grid gap-4 sm:grid-cols-3 sm:gap-6">
+              {p.cards.map((c) => (
+                <li key={c.title} className="flex flex-col items-center gap-4 rounded-xl border border-forest-900/15 bg-white p-5 text-center">
+                  <Image src={c.image} alt="" width={250} height={208} sizes="250px" className="h-auto w-full max-w-[250px] rounded-xl" />
+                  <span className="font-display text-xl font-semibold text-forest-900 sm:text-2xl">{c.title}</span>
+                </li>
+              ))}
+            </ul>
+          </Container>
+        </section>
+      )}
+
+      {/* the conditions treated under this speciality, as small icon cards */}
+      <SpecialityConditions slug={p.slug} title={p.title} groups={specialityConditions[p.slug] ?? []} />
 
       {(() => {
         const featured = p.sections.filter((sec) => isFeatured(sec.heading));
@@ -501,28 +448,23 @@ export function SpecialityPageView({ page: p }: { page: SpecialityPage }) {
 
       {/* the doctors who treat it */}
       {team.length > 0 && (
-        <section className="relative isolate overflow-hidden bg-sage/25 py-14 sm:py-20">
+        <section className="relative isolate overflow-hidden bg-sage/25 pb-8 pt-14 sm:pb-12 sm:pt-20">
           <Container>
             <Reveal>
               <SectionTitle>Doctors who treat {p.title.toLowerCase()}</SectionTitle>
             </Reveal>
-            <ul className="mx-auto mt-20 grid items-stretch gap-5 pt-20 sm:grid-cols-2 md:grid-cols-3">
-              {team.map((d) => (
-                <li key={d.slug} className="relative flex">
-                  <TeamCard doctor={d} />
-                </li>
-              ))}
-            </ul>
+            {/* the whole panel in one row that scrolls, small cards */}
+            <div className="mt-4">
+              <DoctorsRow doctors={team} compact />
+            </div>
           </Container>
         </section>
       )}
 
       {isWeight && (
-        <section className="py-4">
+        <section className="pt-10 sm:pt-14">
           <Container>
-            <div className="mx-auto max-w-2xl">
-              <BmiCalculator />
-            </div>
+            <BmiCalculator />
           </Container>
         </section>
       )}

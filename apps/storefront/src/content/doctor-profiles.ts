@@ -218,7 +218,7 @@ export const doctorProfiles: Record<string, DoctorProfile> = {
       faq("Can I consult Dr. Deepika for arthritis, sciatica and back pain?", "Yes. Her clinical areas include arthritis, cervical and lumbar spondylitis, sciatica and other musculoskeletal conditions. Suitable Ayurvedic treatments and therapies are recommended following clinical evaluation."),
       faq("Does she provide Panchakarma treatment?", "Yes. Dr. Deepika guides the selection of appropriate Panchakarma and other classical Ayurvedic therapies based on the patient’s health condition and individual treatment requirements."),
       faq("Can I consult Dr. Deepika for psoriasis and other skin conditions?", "Yes. Her clinical interests include psoriasis, acne, eczema, skin allergies and other chronic skin concerns. Treatment is planned according to the patient’s individual condition."),
-      faq("How can I book an appointment with Dr. Deepika?", "You can book an appointment through the Keva Ayurveda website, contact the Keva team through WhatsApp or call the central appointment helpline."),
+      faq("How can I book an appointment with Dr. Deepika?", "You can book an appointment through the Keva Ayurveda website, contact the Keva Ayurveda team through WhatsApp or call the central appointment helpline."),
     ],
     cta: {
       title: "Begin Your Journey Towards Better Health",
