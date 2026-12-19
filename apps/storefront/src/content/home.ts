@@ -338,14 +338,14 @@ export type WhyItem = {
 
 /**
  * "What Makes Keva Ayurveda Different" — the five points and tagline supplied by the client (Dec 2026 revamp).
- * Points 2–5 use the client's own headings; point 1 came without one, so its heading is taken from its first words.
+ * Points 1 and 5 were reworded by the client on 19 Dec 2026.
  */
 export const whyTagline = "Wellness that begins before illness";
 
 export const whyChoose: WhyItem[] = [
   {
-    title: "Authentic Ayurveda Within Everyone’s Reach",
-    text: "Bringing Authentic Ayurveda within everyone’s reach through traditional treatments, personalised care and affordable healthcare solutions.",
+    title: "Authentic, Affordable & Accessible Ayurveda",
+    text: "Rooted in traditional Ayurvedic principles, delivered with personalised care. Our treatments focus on holistic healing, improved wellbeing and long-term health.",
     image: "/images/affordable-v2.webp",
     alt: "A three-generation family being welcomed at the clinic reception desk",
     cta: { label: "Make an appointment", href: "appointment" },
@@ -372,8 +372,8 @@ export const whyChoose: WhyItem[] = [
     cta: { label: "Avail Insurance!", href: "/medical-insurance" },
   },
   {
-    title: "Care That Continues Beyond Treatment",
-    text: "Your healing journey doesn’t end when your treatment is complete. We stay connected through regular follow-ups, personalised wellness guidance and continued support to help you maintain your health.",
+    title: "Customised & Personalised Care",
+    text: "Our personalised approach combines individual health assessments, customised Ayurvedic treatments, diet and lifestyle guidance to address your specific needs and support long-term wellness.",
     image: "/images/support-v2.webp",
     alt: "A patient at home on a video call with her Ayurveda doctor",
     cta: { label: "Make an appointment", href: "appointment" },
