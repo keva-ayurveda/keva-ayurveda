@@ -98,20 +98,22 @@ export function parseConsultation(body: unknown, now: Date = new Date()): Consul
 
 export const CONSULTATION_SETTINGS_KEY = 'consultation';
 const MAX_FEE_PAISE = 10_000_000;
+/** Razorpay refuses an order under 100 paise (₹1), so a smaller online fee could never be paid. */
+const MIN_ONLINE_FEE_PAISE = 100;
 
 export interface ConsultationFees {
   clinicFee: number;
   onlineFee: number;
 }
 
-/** Null unless both fees are integers and 0 < onlineFee <= clinicFee <= 10_000_000. */
+/** Null unless both fees are integers and 100 <= onlineFee <= clinicFee <= 10_000_000. */
 export function parseConsultationFees(value: unknown): ConsultationFees | null {
   if (!value || typeof value !== 'object') return null;
   const { clinicFee, onlineFee } = value as Record<string, unknown>;
   if (!Number.isInteger(clinicFee) || !Number.isInteger(onlineFee)) return null;
   const clinic = clinicFee as number;
   const online = onlineFee as number;
-  if (online <= 0 || online > clinic || clinic > MAX_FEE_PAISE) return null;
+  if (online < MIN_ONLINE_FEE_PAISE || online > clinic || clinic > MAX_FEE_PAISE) return null;
   return { clinicFee: clinic, onlineFee: online };
 }
 
@@ -171,8 +173,12 @@ export function paymentReceivedText(v: { amount: string; location: string; date:
 
 export type SendKind = 'booking_received' | 'payment_received';
 
+/** `refunded`: the whole payment was refunded (Razorpay dashboard); `amount` stays as it was paid. */
+export type PaymentState = 'pending' | 'paid' | 'unpaid' | 'refunded';
+const PAYMENT_STATES: readonly string[] = ['pending', 'paid', 'unpaid', 'refunded'];
+
 export interface ConsultationState {
-  payment: 'pending' | 'paid' | 'unpaid';
+  payment: PaymentState;
   amount?: number;
   sent: SendKind[];
 }
@@ -185,9 +191,9 @@ export function stateOf(answers: unknown): ConsultationState | null {
   const raw = (answers as Record<string, unknown>)._consultation;
   if (!raw || typeof raw !== 'object') return null;
   const { payment, amount, sent } = raw as Record<string, unknown>;
-  if (payment !== 'pending' && payment !== 'paid' && payment !== 'unpaid') return null;
+  if (typeof payment !== 'string' || !PAYMENT_STATES.includes(payment)) return null;
   const state: ConsultationState = {
-    payment,
+    payment: payment as PaymentState,
     sent: Array.isArray(sent) ? (sent.filter((k) => SEND_KINDS.includes(k)) as SendKind[]) : [],
   };
   if (typeof amount === 'number' && Number.isInteger(amount)) state.amount = amount;

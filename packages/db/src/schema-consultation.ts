@@ -5,7 +5,7 @@
  * A booking is a row in `appointments`; this table holds the Razorpay order for it. Money is integer paise.
  * Status is text, not a pg enum: 'created' | 'captured' | 'failed' | 'refunded'.
  */
-import { pgTable, uuid, text, integer, timestamp, index, uniqueIndex } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, text, integer, timestamp, index, uniqueIndex, check } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 
 export const consultationPayments = pgTable(
@@ -33,9 +33,15 @@ export const consultationPayments = pgTable(
   },
   (t) => ({
     byAppointment: index('consultation_payments_appointment_idx').on(t.appointmentId),
+    /** refund.processed looks the row up by the payment id (shop refunds too, so it must be cheap). */
+    byPaymentId: index('consultation_payments_provider_payment_idx').on(t.providerPaymentId),
     /** At most one captured payment per booking. */
     oneCaptured: uniqueIndex('consultation_payments_one_captured')
       .on(t.appointmentId)
       .where(sql`${t.status} = 'captured'`),
+    statusKnown: check(
+      'consultation_payments_status_check',
+      sql`${t.status} IN ('created', 'captured', 'failed', 'refunded')`,
+    ),
   }),
 );

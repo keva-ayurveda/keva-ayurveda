@@ -28,7 +28,7 @@ import {
  *   POST /v1/consultation/book         booking form -> { ok: true }
  *   POST /v1/consultation/pay          booking form [+ appointmentId, token] ->
  *                                        { status: 'pay', appointmentId, token, orderId, amount, currency, keyId }
- *                                        | { status: 'paid' }
+ *                                        | { status: 'paid' }   (409 `refunded` for a refunded booking)
  *   POST /v1/consultation/pay/verify   { razorpay_order_id, razorpay_payment_id, razorpay_signature } -> { ok: true }
  *   POST /v1/consultation/pay/release  { appointmentId, token } -> { ok: true }
  *
@@ -148,26 +148,25 @@ export async function consultationRoutes(app: FastifyInstance) {
     const { appointmentId, token } = retry.data;
     const prior = await latestPayment(appointmentId);
     if (!prior || !tokenOpens(prior, token)) return notFound(reply);
-    if (prior.status === 'captured' || (await bookingPaymentState(appointmentId)) === 'paid') {
-      return { status: 'paid' as const };
-    }
+    const state = await bookingPaymentState(appointmentId);
+    // Refunded in the Razorpay dashboard: this booking is closed; the page asks the patient to book again.
+    if (prior.status === 'refunded' || state === 'refunded') return reply.code(409).send({ error: 'refunded' });
+    if (prior.status === 'captured' || state === 'paid') return { status: 'paid' as const };
 
     // Ask the gateway about a waiting order before anything else: paid but never confirmed is confirmed, not charged
-    // again. A failed lookup counts as "not captured".
+    // again. A lookup that fails makes no new order (the first one may be paid): 502, and the page offers "Book
+    // without paying".
     let payments: OrderPayment[] | null = null;
     if (prior.status === 'created' || prior.status === 'failed') {
       try {
         payments = await fetchOrderPayments(prior.providerOrderId);
       } catch (err) {
         req.log.error({ consultationPayment: prior.id, err: safeError(err) }, 'consultation: order lookup failed');
+        return reply.code(502).send({ error: 'payment_unavailable' });
       }
     }
     const captured = payments?.find((p) => p.status === 'captured');
-    const gateway = payments
-      ? { captured: !!captured, authorized: payments.some((p) => p.status === 'authorized') }
-      : null;
-
-    const decision = decidePay(prior, gateway, fee, new Date());
+    const decision = decidePay(prior, payments, fee, new Date());
     if (decision === 'confirm_prior') {
       const result = await confirmConsultationPayment(prior.providerOrderId, {
         providerPaymentId: captured?.id,
@@ -219,7 +218,11 @@ export async function consultationRoutes(app: FastifyInstance) {
       req.log.error({ err: safeError(err) }, 'consultation: payment lookup failed');
       return reply.code(502).send({ error: 'payment_unavailable' });
     }
-    if (gateway.order_id !== orderId) return reply.code(409).send({ error: 'mismatch' });
+    if (gateway.order_id !== orderId) {
+      // Order ids only: the signed one and the one Razorpay holds for this payment. No row is looked up for a log.
+      req.log.error({ orderId, gatewayOrderId: gateway.order_id ?? null }, 'consultation: verify order id mismatch');
+      return reply.code(409).send({ error: 'mismatch' });
+    }
     // Authorized but not yet captured: the payment.captured webhook confirms it.
     if (gateway.status !== 'captured') return reply.code(409).send({ error: 'not_captured' });
 

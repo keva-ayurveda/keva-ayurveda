@@ -10,7 +10,11 @@ function toPaise(text: string): number | null {
   return paise > 0 ? paise : null;
 }
 
-const toRupees = (paise: number | null | undefined) => (paise == null ? '' : String(paise / 100));
+/** The API's limits (apps/api/src/lib/consultation.ts): Razorpay's ₹1 minimum, and ₹1,00,000 at most. */
+const MIN_ONLINE_FEE_PAISE = 100;
+const MAX_FEE_PAISE = 10_000_000;
+
+const toRupees =(paise: number | null | undefined) => (paise == null ? '' : String(paise / 100));
 
 /**
  * Settings → Consultation fees. Typed in rupees, stored in paise. Everyone who can open Settings sees
@@ -39,6 +43,14 @@ export function ConsultationFees({ canEdit }: { canEdit: boolean }) {
     const onlineFee = toPaise(online);
     if (clinicFee === null || onlineFee === null) {
       setErr('Enter both fees in rupees, more than zero, with at most two decimals.');
+      return;
+    }
+    if (onlineFee < MIN_ONLINE_FEE_PAISE) {
+      setErr('The online fee must be at least ₹1: Razorpay does not take smaller payments.');
+      return;
+    }
+    if (clinicFee > MAX_FEE_PAISE) {
+      setErr('A fee cannot be more than ₹1,00,000.');
       return;
     }
     if (onlineFee > clinicFee) {

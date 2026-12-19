@@ -5,6 +5,7 @@ import {
   ORDER_REUSE_MS,
   decideConfirm,
   decidePay,
+  decideRefund,
   isMissingTable,
   reconcileScope,
   toDbPayment,
@@ -24,46 +25,56 @@ const createdRow = (over: Partial<{ status: string; amount: number; createdAt: D
   ...over,
 });
 
-// ---- decidePay (Review Focus 1 and 4) ----
+// ---- decidePay (Review Focus 1 and 4; final review F2) ----
+// The gateway argument is the list of payments Razorpay has on the earlier order (null: not asked).
+
+const paid = [{ status: 'captured' }];
+const none: { status: string }[] = [];
+const failedOnly = [{ status: 'failed' }];
 
 test('decidePay: a payment captured at the gateway on the earlier order is confirmed, never charged again', () => {
-  assert.equal(decidePay(createdRow(), { captured: true }, FEE, NOW), 'confirm_prior');
-  // even when the order is old or at an old fee
-  assert.equal(decidePay(createdRow({ createdAt: minutesAgo(60), amount: 50000 }), { captured: true }, FEE, NOW), 'confirm_prior');
+  assert.equal(decidePay(createdRow(), paid, FEE, NOW), 'confirm_prior');
+  // even when the order is old or at an old fee, and beside a failed attempt
+  assert.equal(
+    decidePay(createdRow({ createdAt: minutesAgo(60), amount: 50000 }), [{ status: 'failed' }, ...paid], FEE, NOW),
+    'confirm_prior',
+  );
 });
 test('decidePay: created, same amount, 5 minutes old is reused', () => {
-  assert.equal(decidePay(createdRow(), { captured: false }, FEE, NOW), 'reuse');
+  assert.equal(decidePay(createdRow(), none, FEE, NOW), 'reuse');
 });
-test('decidePay: created, same amount, 16 minutes old gets a new order', () => {
-  assert.equal(decidePay(createdRow({ createdAt: minutesAgo(16) }), { captured: false }, FEE, NOW), 'new_order');
+test('decidePay: created, same amount, 16 minutes old, no payment on it, gets a new order', () => {
+  assert.equal(decidePay(createdRow({ createdAt: minutesAgo(16) }), none, FEE, NOW), 'new_order');
 });
-test('decidePay: created at another amount (fee changed) gets a new order at the current fee', () => {
-  assert.equal(decidePay(createdRow({ amount: 50000 }), { captured: false }, FEE, NOW), 'new_order');
+test('decidePay: created at another amount (fee changed), no payment on it, gets a new order at the current fee', () => {
+  assert.equal(decidePay(createdRow({ amount: 50000 }), none, FEE, NOW), 'new_order');
 });
-test('decidePay: a failed earlier order gets a new order', () => {
-  assert.equal(decidePay(createdRow({ status: 'failed' }), { captured: false }, FEE, NOW), 'new_order');
+test('decidePay: a failed earlier order whose payments all failed gets a new order', () => {
+  assert.equal(decidePay(createdRow({ status: 'failed' }), failedOnly, FEE, NOW), 'new_order');
+  assert.equal(decidePay(createdRow({ createdAt: minutesAgo(60) }), failedOnly, FEE, NOW), 'new_order');
 });
 test('decidePay: no earlier order gets a new order', () => {
   assert.equal(decidePay(null, null, FEE, NOW), 'new_order');
 });
-test('decidePay: a gateway lookup that failed (null) still reuses a young order and never confirms', () => {
+test('decidePay: not asked (null) reuses a young order and never confirms', () => {
   assert.equal(decidePay(createdRow(), null, FEE, NOW), 'reuse');
   assert.equal(decidePay(createdRow({ createdAt: minutesAgo(16) }), null, FEE, NOW), 'new_order');
 });
 test('decidePay: the reuse window ends exactly at ORDER_REUSE_MS', () => {
   const edge = new Date(NOW.getTime() - ORDER_REUSE_MS);
-  assert.equal(decidePay(createdRow({ createdAt: edge }), { captured: false }, FEE, NOW), 'new_order');
+  assert.equal(decidePay(createdRow({ createdAt: edge }), none, FEE, NOW), 'new_order');
   const inside = new Date(NOW.getTime() - ORDER_REUSE_MS + 1000);
-  assert.equal(decidePay(createdRow({ createdAt: inside }), { captured: false }, FEE, NOW), 'reuse');
+  assert.equal(decidePay(createdRow({ createdAt: inside }), none, FEE, NOW), 'reuse');
 });
 test('decidePay: an order dated in the future (clock skew) is not reused', () => {
-  assert.equal(decidePay(createdRow({ createdAt: new Date(NOW.getTime() + 60_000) }), { captured: false }, FEE, NOW), 'new_order');
+  assert.equal(decidePay(createdRow({ createdAt: new Date(NOW.getTime() + 60_000) }), none, FEE, NOW), 'new_order');
 });
-test('decidePay: an authorized payment on the earlier order reuses that order, so it cannot be charged twice', () => {
-  assert.equal(
-    decidePay(createdRow({ createdAt: minutesAgo(60), amount: 50000 }), { captured: false, authorized: true }, FEE, NOW),
-    'reuse',
-  );
+test('decidePay: any payment on the earlier order that is not failed reuses that order, whatever its age or fee', () => {
+  const old = createdRow({ createdAt: minutesAgo(60), amount: 50000 });
+  for (const status of ['authorized', 'created', 'refunded', 'something_new']) {
+    assert.equal(decidePay(old, [{ status }], FEE, NOW), 'reuse', status);
+    assert.equal(decidePay({ ...old, status: 'failed' }, [{ status: 'failed' }, { status }], FEE, NOW), 'reuse', status);
+  }
 });
 
 // ---- decideConfirm (Review Focus 2) ----
@@ -92,6 +103,25 @@ test('decideConfirm: an order made at the old fee confirms at its own amount (Re
 test('decideConfirm: a failed attempt that is later paid is confirmed; a refunded row stays refunded (no-op)', () => {
   assert.equal(decideConfirm({ ...row, status: 'failed' }, { amount: FEE, currency: 'INR' }), 'confirm');
   assert.equal(decideConfirm({ ...row, status: 'refunded' }, { amount: FEE, currency: 'INR' }), 'noop');
+});
+
+// ---- decideRefund (final review F1) ----
+
+test('decideRefund: a refund of the whole amount (or more) is full', () => {
+  assert.equal(decideRefund(FEE, FEE), 'full');
+  assert.equal(decideRefund(FEE, FEE + 1), 'full');
+});
+test('decideRefund: a refund of less than the row amount is partial', () => {
+  assert.equal(decideRefund(FEE, FEE - 1), 'partial');
+  assert.equal(decideRefund(FEE, 100), 'partial');
+});
+test('decideRefund: an unknown or unusable amount counts as full (the row is marked refunded, as before)', () => {
+  assert.equal(decideRefund(FEE, undefined), 'full');
+  assert.equal(decideRefund(FEE, null), 'full');
+  assert.equal(decideRefund(FEE, '40000'), 'full');
+  assert.equal(decideRefund(FEE, Number.NaN), 'full');
+  assert.equal(decideRefund(FEE, 0), 'full');
+  assert.equal(decideRefund(FEE, -5), 'full');
 });
 
 // ---- retry token ----

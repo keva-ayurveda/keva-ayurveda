@@ -21,6 +21,7 @@ import {
   withState,
   type ConsultationFees,
   type ConsultationInput,
+  type PaymentState,
 } from './consultation';
 import { notifyConsultation } from './consultation-notify';
 
@@ -34,25 +35,25 @@ const silentLog: Log = { info: () => {}, warn: () => {}, error: () => {} };
 // ---- Pure decisions ----
 
 /**
- * What a `pay` call does about the booking's latest payment row, given what the gateway says about that row's order
- * (`null` when there is no prior row, it is not waiting, or the lookup failed).
+ * What a `pay` call does about the booking's latest payment row, given the payments Razorpay has on that row's order
+ * (`null` when there is no prior row or it was not asked; a lookup that fails never gets here, the route answers 502).
  *
  * - A payment captured on the earlier order (tab closed before verify) is confirmed, never charged again.
- * - A payment authorized on it will be captured shortly: the same order is handed out again, and Razorpay accepts a
- *   single captured payment per order, so a second attempt cannot become a second charge.
+ * - Any other payment on it that has not failed (`created`: a UPI payment still in flight; `authorized`: about to be
+ *   captured; or any status we do not know) hands out the same order again. Razorpay accepts a single captured payment
+ *   per order, so a second attempt cannot become a second charge.
  * - An unpaid (`created`) order at the current fee, made in the last 15 minutes, is handed out again.
- * - Anything else (older, another fee, failed, none) gets a new order at the current fee.
+ * - Anything else (older, another fee, only failed payments, none) gets a new order at the current fee.
  */
 export function decidePay(
   prior: { status: string; amount: number; createdAt: Date } | null,
-  gateway: { captured: boolean; authorized?: boolean } | null,
+  gateway: readonly { status: string }[] | null,
   fee: number,
   now: Date,
 ): 'new_order' | 'reuse' | 'confirm_prior' {
-  if (gateway?.captured) return 'confirm_prior';
+  if (gateway?.some((p) => p.status === 'captured')) return 'confirm_prior';
   if (!prior) return 'new_order';
-  const waiting = prior.status === 'created' || prior.status === 'failed';
-  if (waiting && gateway?.authorized) return 'reuse';
+  if (gateway?.some((p) => p.status !== 'failed')) return 'reuse';
   const age = now.getTime() - prior.createdAt.getTime();
   if (prior.status === 'created' && prior.amount === fee && age >= 0 && age < ORDER_REUSE_MS) return 'reuse';
   return 'new_order';
@@ -71,6 +72,16 @@ export function decideConfirm(
   if (paid.amount != null && paid.amount !== row.amount) return 'mismatch';
   if (paid.currency != null && paid.currency.toUpperCase() !== row.currency.toUpperCase()) return 'mismatch';
   return 'confirm';
+}
+
+/**
+ * What a `refund.processed` event does to a captured row. `full` (the refund covers the row's amount, or the amount is
+ * unknown, which keeps the old behaviour): the row becomes `refunded` and the booking `refunded`. `partial`: the row
+ * stays `captured`, the booking stays paid, and the refund is logged for a human.
+ */
+export function decideRefund(rowAmount: number, refundAmount: unknown): 'full' | 'partial' {
+  if (typeof refundAmount !== 'number' || !Number.isInteger(refundAmount) || refundAmount <= 0) return 'full';
+  return refundAmount >= rowAmount ? 'full' : 'partial';
 }
 
 /** Does the token a guest presents open this payment row? A missing row answers like a wrong token. */
@@ -196,29 +207,34 @@ export interface PaymentRow {
   createdAt: Date;
 }
 
-/** The booking's newest payment row, or null. */
+/** The booking's newest payment row, or null (also when the table does not exist: the route then answers 404). */
 export async function latestPayment(appointmentId: string): Promise<PaymentRow | null> {
-  if (!db) return null;
-  const [row] = await db
-    .select({
-      id: cp.id,
-      appointmentId: cp.appointmentId,
-      providerOrderId: cp.providerOrderId,
-      amount: cp.amount,
-      currency: cp.currency,
-      status: cp.status,
-      tokenHash: cp.tokenHash,
-      createdAt: cp.createdAt,
-    })
-    .from(cp)
-    .where(eq(cp.appointmentId, appointmentId))
-    .orderBy(desc(cp.createdAt))
-    .limit(1);
+  const conn = db;
+  if (!conn) return null;
+  const [row] = await unlessMissing(
+    () =>
+      conn
+        .select({
+          id: cp.id,
+          appointmentId: cp.appointmentId,
+          providerOrderId: cp.providerOrderId,
+          amount: cp.amount,
+          currency: cp.currency,
+          status: cp.status,
+          tokenHash: cp.tokenHash,
+          createdAt: cp.createdAt,
+        })
+        .from(cp)
+        .where(eq(cp.appointmentId, appointmentId))
+        .orderBy(desc(cp.createdAt))
+        .limit(1),
+    [],
+  );
   return row ?? null;
 }
 
 /** The booking's payment state (`answers._consultation.payment`), or null when it has none. */
-export async function bookingPaymentState(appointmentId: string): Promise<'pending' | 'paid' | 'unpaid' | null> {
+export async function bookingPaymentState(appointmentId: string): Promise<PaymentState | null> {
   if (!db) return null;
   const [row] = await db
     .select({ answers: schema.appointments.answers })
@@ -381,14 +397,47 @@ export async function markConsultationPaymentFailed(providerOrderId: string): Pr
   }, undefined);
 }
 
-/** refund.processed: a captured row becomes `refunded`. Quiet on a missing table or a payment that is not ours. */
-export async function markConsultationRefunded(providerPaymentId: string): Promise<void> {
+/**
+ * refund.processed for one of our payments (see `decideRefund`). A full refund (or one of unknown amount) locks the
+ * payment row, then the appointment row, marks the row `refunded` and the booking `refunded`, keeping `amount` and
+ * `sent`. A partial refund changes nothing and is logged with the payment row id and the two amounts. Quiet on a
+ * missing table or a payment that is not ours; a row already refunded is left alone.
+ */
+export async function markConsultationRefunded(
+  providerPaymentId: string,
+  refundAmount: unknown,
+  log: Log = silentLog,
+): Promise<void> {
   const conn = db;
   if (!conn || !providerPaymentId) return;
-  await unlessMissing(async () => {
-    await conn
-      .update(cp)
-      .set({ status: 'refunded', updatedAt: new Date() })
-      .where(and(eq(cp.providerPaymentId, providerPaymentId), eq(cp.status, 'captured')));
-  }, undefined);
+  await unlessMissing(
+    () =>
+      conn.transaction(async (tx) => {
+        const [pay] = await tx
+          .select({ id: cp.id, appointmentId: cp.appointmentId, amount: cp.amount })
+          .from(cp)
+          .where(and(eq(cp.providerPaymentId, providerPaymentId), eq(cp.status, 'captured')))
+          .for('update')
+          .limit(1);
+        if (!pay) return;
+        if (decideRefund(pay.amount, refundAmount) === 'partial') {
+          log.info(
+            { consultationPayment: pay.id, amount: pay.amount, refunded: refundAmount },
+            'consultation: partial refund, booking stays paid',
+          );
+          return;
+        }
+        const a = schema.appointments;
+        const [appt] = await tx.select({ answers: a.answers }).from(a).where(eq(a.id, pay.appointmentId)).for('update');
+        const now = new Date();
+        await tx.update(cp).set({ status: 'refunded', updatedAt: now }).where(eq(cp.id, pay.id));
+        if (!appt) return;
+        const state = stateOf(appt.answers) ?? { payment: 'refunded' as const, amount: pay.amount, sent: [] };
+        await tx
+          .update(a)
+          .set({ answers: withState(appt.answers, { ...state, payment: 'refunded' }), updatedAt: now })
+          .where(eq(a.id, pay.appointmentId));
+      }),
+    undefined,
+  );
 }

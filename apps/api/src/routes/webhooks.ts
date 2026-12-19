@@ -225,7 +225,7 @@ export async function webhookRoutes(app: FastifyInstance) {
         }
       } else if (event === 'refund.processed' || event === 'refund.created' || event === 'refund.failed') {
         await applyRefundEvent(db, event, payload?.payload?.refund?.entity);
-        if (event === 'refund.processed') await markConsultationRefunded(String(payload?.payload?.refund?.entity?.payment_id ?? '')).catch((e) => req.log.error(e)); // consultation (client module, see CONSULTATION.md)
+        if (event === 'refund.processed') await markConsultationRefunded(String(payload?.payload?.refund?.entity?.payment_id ?? ''), payload?.payload?.refund?.entity?.amount, req.log).catch((e) => req.log.error(e)); // consultation (client module, see CONSULTATION.md)
       }
 
       await db

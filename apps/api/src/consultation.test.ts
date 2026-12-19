@@ -108,6 +108,13 @@ test('fees', () => {
   assert.equal(parseConsultationFees({ clinicFee: 50000 }), null);
 });
 
+test('fees: the online fee is at least 100 paise (Razorpay refuses smaller orders)', () => {
+  assert.equal(parseConsultationFees({ clinicFee: 50000, onlineFee: 99 }), null);
+  assert.equal(parseConsultationFees({ clinicFee: 50000, onlineFee: 1 }), null);
+  assert.deepEqual(parseConsultationFees({ clinicFee: 50000, onlineFee: 100 }), { clinicFee: 50000, onlineFee: 100 });
+  assert.equal(parseFeesBody({ clinicFee: 50000, onlineFee: 50 }), null);
+});
+
 test('token round trip and mismatch', () => {
   const a = newToken();
   assert.match(a.token, /^[A-Za-z0-9_-]{43}$/);
@@ -155,6 +162,14 @@ test('state: read, write, keep other keys', () => {
     sent: ['payment_received'],
   });
   assert.deepEqual(withState(null, { payment: 'unpaid', sent: [] }), { _consultation: { payment: 'unpaid', sent: [] } });
+});
+
+test('state: refunded is a payment state and keeps amount and sent', () => {
+  assert.deepEqual(stateOf({ _consultation: { payment: 'refunded', amount: 40000, sent: ['payment_received'] } }), {
+    payment: 'refunded',
+    amount: 40000,
+    sent: ['payment_received'],
+  });
 });
 
 // ---- Messages: sent once, and no health data in the email ----

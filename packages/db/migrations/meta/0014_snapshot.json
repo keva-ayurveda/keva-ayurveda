@@ -5871,6 +5871,21 @@
           "method": "btree",
           "with": {}
         },
+        "consultation_payments_provider_payment_idx": {
+          "name": "consultation_payments_provider_payment_idx",
+          "columns": [
+            {
+              "expression": "provider_payment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "consultation_payments_one_captured": {
           "name": "consultation_payments_one_captured",
           "columns": [
@@ -5900,7 +5915,12 @@
         }
       },
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "consultation_payments_status_check": {
+          "name": "consultation_payments_status_check",
+          "value": "\"consultation_payments\".\"status\" IN ('created', 'captured', 'failed', 'refunded')"
+        }
+      },
       "isRLSEnabled": false
     }
   },
