@@ -1,0 +1,167 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import type { ConsultationInput, ConsultationState } from './lib/consultation';
+import {
+  isLinkExpired,
+  linkDetails,
+  linkUpdateValues,
+  offeredAnswers,
+  offerSaving,
+  payAtCentreDecision,
+  payLinkToken,
+  payLinkTokenOpens,
+  payLinkUrl,
+} from './lib/consultation-offer';
+
+/** Pure rules for paying a chat booking (client module, see CONSULTATION.md): the link, the offer, pay at centre. */
+
+const ID = '11111111-2222-4333-8444-555555555555';
+const OTHER_ID = '99999999-2222-4333-8444-555555555555';
+const SECRET = 's3cret';
+
+test('payLinkToken: stable, base64url, tied to the booking and the secret', () => {
+  const token = payLinkToken(ID, SECRET);
+  assert.equal(token, payLinkToken(ID, SECRET));
+  assert.match(token, /^[A-Za-z0-9_-]{43}$/);
+  assert.notEqual(token, payLinkToken(OTHER_ID, SECRET));
+  assert.notEqual(token, payLinkToken(ID, 'another'));
+});
+
+test('payLinkTokenOpens: only the exact token for this booking', () => {
+  const token = payLinkToken(ID, SECRET);
+  assert.equal(payLinkTokenOpens(ID, token, SECRET), true);
+  const last = token.at(-1) === 'A' ? 'B' : 'A';
+  assert.equal(payLinkTokenOpens(ID, token.slice(0, -1) + last, SECRET), false);
+  assert.equal(payLinkTokenOpens(ID, '', SECRET), false);
+  assert.equal(payLinkTokenOpens(OTHER_ID, token, SECRET), false);
+  assert.equal(payLinkTokenOpens(ID, token + 'x', SECRET), false);
+});
+
+test('payLinkUrl: the booking page with the link after "#", never in the query', () => {
+  const token = payLinkToken(ID, SECRET);
+  assert.equal(
+    payLinkUrl('https://kevaayurveda.com', ID, token),
+    `https://kevaayurveda.com/book-consultation#pay=${ID}.${token}`,
+  );
+});
+
+test('isLinkExpired: after the preferred date (India time), unless paid', () => {
+  const now = new Date('2026-12-20T06:00:00Z');
+  assert.equal(isLinkExpired('2026-12-19', 'offered', now), true);
+  assert.equal(isLinkExpired('2026-12-20', 'offered', now), false);
+  assert.equal(isLinkExpired('2026-12-19', 'paid', now), false);
+  assert.equal(isLinkExpired(null, 'offered', now), false);
+  // 01:30 on the 20th in India, still the 19th in UTC.
+  assert.equal(isLinkExpired('2026-12-19', 'unpaid', new Date('2026-12-19T20:00:00Z')), true);
+});
+
+const row = {
+  name: 'Asha Rao',
+  phone: '919876543210',
+  email: null,
+  topic: 'Skin Care',
+  location: 'BTM Layout',
+  preferredDate: '2026-12-23',
+  source: 'whatsapp',
+  answers: { visitType: 'new', concern: { id: 'skin', title: 'Skin Care' } },
+};
+
+test('linkDetails: a WhatsApp booking with a proven Indian mobile locks the phone', () => {
+  assert.deepEqual(linkDetails(row), {
+    details: {
+      name: 'Asha Rao',
+      phone: '9876543210',
+      email: '',
+      visitType: 'new',
+      concern: 'Skin Care',
+      location: 'BTM Layout',
+      preferredDate: '2026-12-23',
+    },
+    phoneLocked: true,
+  });
+});
+
+test('linkDetails: no phone, a phone that is not an Indian mobile, or a typed one is not locked', () => {
+  const hidden = linkDetails({ ...row, phone: null });
+  assert.equal(hidden.details.phone, '');
+  assert.equal(hidden.phoneLocked, false);
+  assert.equal(linkDetails({ ...row, phone: '12345' }).phoneLocked, false);
+  assert.equal(linkDetails({ ...row, phone: '445555123456' }).phoneLocked, false);
+  const chat = linkDetails({ ...row, source: 'chatbot' });
+  assert.equal(chat.details.phone, '9876543210');
+  assert.equal(chat.phoneLocked, false);
+});
+
+test('linkDetails: an unknown visit type and missing values come back empty', () => {
+  const d = linkDetails({
+    ...row,
+    name: null,
+    topic: null,
+    location: null,
+    preferredDate: null,
+    answers: { visitType: 'other' },
+  }).details;
+  assert.equal(d.visitType, '');
+  assert.equal(d.name, '');
+  assert.equal(d.concern, '');
+  assert.equal(d.location, '');
+  assert.equal(d.preferredDate, '');
+});
+
+test('offeredAnswers: keeps the answers, adds the visit type and the offered state', () => {
+  const answers = { concern: { id: 'skin', title: 'Skin Care' } };
+  assert.deepEqual(offeredAnswers(answers, 'followup'), {
+    concern: { id: 'skin', title: 'Skin Care' },
+    visitType: 'followup',
+    _consultation: { payment: 'offered', sent: [] },
+  });
+  assert.equal('visitType' in offeredAnswers(answers, undefined), false);
+});
+
+const input: ConsultationInput = {
+  name: 'Asha R',
+  phone: '919000000001',
+  email: 'asha@example.com',
+  visitType: 'followup',
+  concern: 'Hair Care',
+  location: 'Bangalore - HSR Layout',
+  preferredDate: '2026-12-24',
+};
+const offered: ConsultationState = { payment: 'offered', sent: [] };
+
+test('linkUpdateValues: the form replaces the details, never a locked phone', () => {
+  const locked = linkUpdateValues(input, { phoneLocked: true, answers: row.answers, state: offered });
+  assert.equal('phone' in locked, false);
+  assert.equal(locked.name, 'Asha R');
+  assert.equal(locked.email, 'asha@example.com');
+  assert.equal(locked.topic, 'Hair Care');
+  assert.equal(locked.location, 'Bangalore - HSR Layout');
+  assert.equal(locked.preferredDate, '2026-12-24');
+  assert.equal(locked.answers.visitType, 'followup');
+  assert.deepEqual(locked.answers.concern, { id: 'skin', title: 'Skin Care' });
+  const open = linkUpdateValues(input, { phoneLocked: false, answers: row.answers, state: offered });
+  assert.equal(open.phone, '919000000001');
+});
+
+test('linkUpdateValues: the WhatsApp tick and the signed-in customer land in the state', () => {
+  const v = linkUpdateValues(
+    { ...input, email: undefined, whatsappUpdates: false, userId: 'user-1' },
+    { phoneLocked: false, answers: {}, state: offered },
+  );
+  assert.equal(v.email, null);
+  assert.deepEqual(v.answers._consultation, { payment: 'offered', sent: [], whatsapp: false, userId: 'user-1' });
+});
+
+test('payAtCentreDecision: one change per booking, the right answer afterwards', () => {
+  assert.equal(payAtCentreDecision('offered'), 'mark');
+  assert.equal(payAtCentreDecision('pending'), 'mark');
+  assert.equal(payAtCentreDecision('unpaid'), 'already');
+  assert.equal(payAtCentreDecision('paid'), 'paid');
+  assert.equal(payAtCentreDecision('refunded'), 'ignore');
+  assert.equal(payAtCentreDecision(null), 'ignore');
+});
+
+test('offerSaving: clinic fee minus online fee, nothing when they are equal', () => {
+  assert.equal(offerSaving({ clinicFee: 50000, onlineFee: 40000 }), 10000);
+  assert.equal(offerSaving({ clinicFee: 40000, onlineFee: 40000 }), 0);
+});

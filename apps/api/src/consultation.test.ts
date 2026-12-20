@@ -332,3 +332,12 @@ test('parseFeesBody rejects extra keys (an amount cannot ride along) and non-obj
   assert.equal(parseFeesBody(null), null);
   assert.equal(parseFeesBody([]), null);
 });
+
+test('stateOf: a chat booking offered payment, and the WhatsApp reminder flag', () => {
+  assert.equal(stateOf({ _consultation: { payment: 'offered', sent: [] } })?.payment, 'offered');
+  assert.equal(stateOf({ _consultation: { payment: 'offered', sent: [], reminded: true } })?.reminded, true);
+  assert.equal(stateOf({ _consultation: { payment: 'offered', sent: [], reminded: 'yes' } })?.reminded, undefined);
+  // withState writes back only what stateOf returned, so the flag must survive a round trip.
+  const state = stateOf({ _consultation: { payment: 'offered', sent: [], reminded: true } })!;
+  assert.equal(stateOf(withState({}, state))?.reminded, true);
+});
