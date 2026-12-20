@@ -54,7 +54,7 @@ export function RetreatPage() {
               </li>
             </ol>
           </nav>
-          <div className="mt-6 grid items-center gap-10 lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-16">
+          <div className="mt-6 grid items-center gap-10 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-16">
             <div>
               <h1 className="text-balance font-display text-4xl font-semibold leading-[1.05] text-white sm:text-5xl lg:text-6xl">{hero.title}</h1>
               <p className="mt-5 max-w-xl text-lg leading-relaxed text-white/90">{hero.lead}</p>
@@ -80,11 +80,11 @@ export function RetreatPage() {
                 </CtaLink>
               </div>
             </div>
-            <div aria-labelledby="enquire-top-title" className="rounded-3xl bg-ivory p-6 text-forest-950 shadow-xl sm:p-8">
-              <h2 id="enquire-top-title" className="font-display text-2xl font-semibold leading-tight">
+            <div aria-labelledby="enquire-top-title" className="rounded-3xl bg-ivory p-5 text-forest-950 shadow-xl sm:p-6">
+              <h2 id="enquire-top-title" className="font-display text-xl font-semibold leading-tight">
                 Enquire Now
               </h2>
-              <RetreatEnquiryForm className="mt-5" />
+              <RetreatEnquiryForm className="mt-4" />
             </div>
           </div>
         </Container>
@@ -257,7 +257,7 @@ export function RetreatPage() {
 
       {/* the enquiry form again, with the phone numbers and hours */}
       <section id="enquire-now" aria-labelledby="enquire-title" className="scroll-mt-16 bg-sage/25 py-12 sm:py-16">
-        <Container className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_32rem] lg:gap-16">
+        <Container className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-16">
           <div className="max-w-xl">
             <h2 id="enquire-title" className={h2}>
               Authentic, Affordable, Accessible Ayurveda For All!
@@ -277,7 +277,7 @@ export function RetreatPage() {
             </ul>
             <p className={`${body} mt-4`}>We are open on: {site.hours}</p>
           </div>
-          <div className="rounded-3xl bg-ivory p-6 sm:p-8">
+          <div className="rounded-3xl bg-ivory p-5 sm:p-6">
             <RetreatEnquiryForm />
           </div>
         </Container>
@@ -298,7 +298,7 @@ export function RetreatPage() {
                   width={logo.width}
                   height={logo.height}
                   sizes="(min-width: 640px) 220px, 45vw"
-                  className="size-full object-contain"
+                  className="mx-auto h-full w-auto rounded-2xl object-contain"
                 />
               </li>
             ))}

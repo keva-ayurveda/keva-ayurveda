@@ -90,7 +90,7 @@ export function RetreatEnquiryForm({ className }: { className?: string }) {
         started.current = true;
         engagement.appointmentFormStarted({ form: FORM });
       }}
-      className={`grid gap-4 sm:grid-cols-2 sm:gap-x-5 ${className ?? ""}`}
+      className={`grid gap-3 sm:grid-cols-2 sm:gap-x-4 ${className ?? ""}`}
     >
       {/* Honeypot: hidden from people; bots fill it and the API quietly drops the request. */}
       <input
@@ -104,6 +104,7 @@ export function RetreatEnquiryForm({ className }: { className?: string }) {
         className="absolute -left-[9999px] h-px w-px opacity-0"
       />
       <TextField
+        compact
         label={`${f.name} *`}
         name="name"
         aria-required
@@ -115,6 +116,7 @@ export function RetreatEnquiryForm({ className }: { className?: string }) {
         className="sm:col-span-2"
       />
       <TextField
+        compact
         label={`${f.email} *`}
         name="email"
         type="email"
@@ -128,6 +130,7 @@ export function RetreatEnquiryForm({ className }: { className?: string }) {
       />
       {/* Its own row: beside another field, the fixed +91 prefix left room for only 8 of the 10 digits. */}
       <TextField
+        compact
         label={`${f.phone} *`}
         prefix="+91"
         name="phone"
@@ -140,7 +143,7 @@ export function RetreatEnquiryForm({ className }: { className?: string }) {
         error={errors.phone}
         className="sm:col-span-2"
       />
-      <SelectField label={f.month} required={false} name="month" value={values.month} onChange={(e) => set("month")(e.target.value)}>
+      <SelectField compact label={f.month} required={false} name="month" value={values.month} onChange={(e) => set("month")(e.target.value)}>
         <option value="">{copy.placeholders.month}</option>
         {copy.months.map((m) => (
           <option key={m} value={m}>
@@ -148,7 +151,7 @@ export function RetreatEnquiryForm({ className }: { className?: string }) {
           </option>
         ))}
       </SelectField>
-      <SelectField label={f.days} required={false} name="days" value={values.days} onChange={(e) => set("days")(e.target.value)}>
+      <SelectField compact label={f.days} required={false} name="days" value={values.days} onChange={(e) => set("days")(e.target.value)}>
         <option value="">{copy.placeholders.days}</option>
         {copy.days.map((d) => (
           <option key={d} value={d}>
@@ -157,6 +160,7 @@ export function RetreatEnquiryForm({ className }: { className?: string }) {
         ))}
       </SelectField>
       <SelectField
+        compact
         label={f.package}
         required={false}
         name="package"
@@ -173,7 +177,7 @@ export function RetreatEnquiryForm({ className }: { className?: string }) {
       </SelectField>
 
       <div className="sm:col-span-2">
-        <label className="flex cursor-pointer items-start gap-3 text-sm leading-snug text-ink-soft">
+        <label className="flex cursor-pointer items-start gap-2.5 text-xs leading-snug text-ink-soft">
           <input
             type="checkbox"
             name="consent"
@@ -181,7 +185,7 @@ export function RetreatEnquiryForm({ className }: { className?: string }) {
             aria-invalid={!!errors.consent || undefined}
             checked={values.consent}
             onChange={(e) => set("consent")(e.target.checked)}
-            className="mt-0.5 size-5 shrink-0 cursor-pointer accent-gold-700"
+            className="mt-px size-4 shrink-0 cursor-pointer accent-gold-700"
           />
           <span>{copy.consent} *</span>
         </label>
@@ -196,7 +200,7 @@ export function RetreatEnquiryForm({ className }: { className?: string }) {
       <button
         type="submit"
         disabled={status === "sending"}
-        className="inline-flex min-h-12 w-full cursor-pointer items-center justify-center rounded-full bg-sage px-6 text-base font-semibold text-forest-950 shadow-[0_10px_24px_-10px_rgb(60_140_70/0.55)] transition-colors duration-200 hover:bg-mint focus-visible:ring-3 focus-visible:ring-gold-500/40 focus-visible:outline-none disabled:cursor-wait disabled:opacity-70 sm:col-span-2"
+        className="mt-1 inline-flex min-h-11 w-full cursor-pointer items-center justify-center rounded-full bg-sage px-6 text-sm font-semibold text-forest-950 shadow-[0_10px_24px_-10px_rgb(60_140_70/0.55)] transition-colors duration-200 hover:bg-mint focus-visible:ring-3 focus-visible:ring-gold-500/40 focus-visible:outline-none disabled:cursor-wait disabled:opacity-70 sm:col-span-2"
       >
         {status === "sending" ? copy.sending : copy.submit}
       </button>
