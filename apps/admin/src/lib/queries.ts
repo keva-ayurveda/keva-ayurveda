@@ -4,6 +4,7 @@
  * that data is shown (the products list, a second tab, etc.) — no page has to know about any other.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { AdminTabId } from '@store/core';
 import {
   api,
   type ActivityType,
@@ -370,7 +371,13 @@ export function useStaff() {
 export function useInviteStaff() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: { email: string; password?: string; role: StaffRole; promoteExisting?: boolean }) =>
+    mutationFn: (input: {
+      email: string;
+      password?: string;
+      role: StaffRole;
+      tabs?: AdminTabId[] | null;
+      promoteExisting?: boolean;
+    }) =>
       api.post('/v1/admin/staff', input),
     onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.staff }),
   });
@@ -381,6 +388,16 @@ export function useChangeStaffRole() {
   return useMutation({
     mutationFn: ({ userId, role }: { userId: string; role: StaffRole }) =>
       api.patch(`/v1/admin/staff/${userId}`, { role }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.staff }),
+  });
+}
+
+/** Set a member's tabs (and, from a quick pick, their role) in one audited change. Owner only. */
+export function useSetStaffAccess() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, role, tabs }: { userId: string; role?: StaffRole; tabs: AdminTabId[] | null }) =>
+      api.patch(`/v1/admin/staff/${userId}`, role ? { role, tabs } : { tabs }),
     onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.staff }),
   });
 }

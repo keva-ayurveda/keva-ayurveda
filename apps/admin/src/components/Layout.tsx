@@ -32,6 +32,7 @@ import GlobalSearch from './GlobalSearch';
 import ChangePasswordModal from './ChangePasswordModal';
 import NotificationBell from './NotificationBell';
 import { BRAND_LOGO, BRAND_NAME } from '../lib/brand';
+import type { AdminTabId } from '@store/core';
 
 /** The store emblem: `public/brand-logo.svg`, replaced per client. */
 function BrandMark() {
@@ -42,8 +43,11 @@ interface NavEntry {
   to: string;
   label: string;
   icon: LucideIcon;
-  /** Owner and manager only. */
-  managers?: boolean;
+  /**
+   * The admin tab this entry belongs to (ADMIN_TABS in @store/core). Shown only when the member has
+   * it in /v1/admin/me's `tabs`, which already accounts for their role. Children use their parent's.
+   */
+  tab: AdminTabId;
   /** Shown only while one of these feature flags is on (`feature_flags` table). */
   flags?: readonly string[];
   /** Pages under this one, listed beneath it while you are in that section. */
@@ -60,41 +64,45 @@ const NAV: NavEntry[][] = [
       to: '/dashboard',
       label: 'Dashboard',
       icon: LayoutDashboard,
-      managers: true,
-      children: [{ to: '/reconciliation', label: 'Reconciliation', icon: Scale, managers: true }],
+      tab: 'dashboard',
+      children: [{ to: '/reconciliation', label: 'Reconciliation', icon: Scale, tab: 'dashboard' }],
     },
   ],
   [
-    { to: '/', label: 'Products', icon: Package },
-    { to: '/collections', label: 'Collections', icon: LibraryBig },
+    { to: '/', label: 'Products', icon: Package, tab: 'products' },
+    { to: '/collections', label: 'Collections', icon: LibraryBig, tab: 'collections' },
     {
       to: '/inventory',
       label: 'Inventory',
       icon: Warehouse,
+      tab: 'inventory',
       children: [
-        { to: '/inventory/receive', label: 'Receive stock', icon: PackagePlus },
-        { to: '/inventory/batches', label: 'Batches', icon: Layers },
-        { to: '/inventory/locations', label: 'Locations', icon: MapPin },
+        { to: '/inventory/receive', label: 'Receive stock', icon: PackagePlus, tab: 'inventory' },
+        { to: '/inventory/batches', label: 'Batches', icon: Layers, tab: 'inventory' },
+        { to: '/inventory/locations', label: 'Locations', icon: MapPin, tab: 'inventory' },
       ],
     },
   ],
   [
-    { to: '/orders', label: 'Orders', icon: Receipt },
-    { to: '/returns', label: 'Returns', icon: Undo2 },
-    { to: '/appointments', label: 'Appointments', icon: CalendarCheck, flags: APPOINTMENT_FLAGS },
-    { to: '/prescriptions', label: 'Prescriptions', icon: FileHeart, managers: true },
+    { to: '/orders', label: 'Orders', icon: Receipt, tab: 'orders' },
+    { to: '/returns', label: 'Returns', icon: Undo2, tab: 'returns' },
+    { to: '/appointments', label: 'Appointments', icon: CalendarCheck, tab: 'appointments', flags: APPOINTMENT_FLAGS },
+    { to: '/prescriptions', label: 'Prescriptions', icon: FileHeart, tab: 'prescriptions' },
   ],
   [
-    { to: '/customers', label: 'Customers', icon: Users },
-    { to: '/reviews', label: 'Reviews', icon: Star },
-    { to: '/discounts', label: 'Discounts', icon: BadgePercent },
+    { to: '/customers', label: 'Customers', icon: Users, tab: 'customers' },
+    { to: '/reviews', label: 'Reviews', icon: Star, tab: 'reviews' },
+    { to: '/discounts', label: 'Discounts', icon: BadgePercent, tab: 'discounts' },
   ],
   [
-    { to: '/content', label: 'Content', icon: FileText },
-    { to: '/staff', label: 'Staff', icon: UserCog, managers: true },
-    { to: '/settings', label: 'Settings', icon: Settings, managers: true },
+    { to: '/content', label: 'Content', icon: FileText, tab: 'content' },
+    { to: '/staff', label: 'Staff', icon: UserCog, tab: 'staff' },
+    { to: '/settings', label: 'Settings', icon: Settings, tab: 'settings' },
   ],
 ];
+
+/** ⌘K search covers these tabs; it is shown only to members with at least one of them. */
+const SEARCH_TABS: readonly AdminTabId[] = ['products', 'collections', 'orders', 'customers'];
 
 /** Is `path` this entry's own page, or a page beneath it? Products lives at `/` and `/products/*`. */
 function inSection(entry: NavEntry, path: string): boolean {
@@ -103,7 +111,7 @@ function inSection(entry: NavEntry, path: string): boolean {
 }
 
 export default function Layout({ children }: { children: ReactNode }) {
-  const { session, role, signOut } = useAuth();
+  const { session, tabs, signOut } = useAuth();
   const location = useLocation();
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   // Below the tablet breakpoint the sidebar becomes a drawer behind a menu button.
@@ -112,7 +120,6 @@ export default function Layout({ children }: { children: ReactNode }) {
   // constant. Surface it as a hairline rather than tearing the table down to
   // skeletons every time the window regains focus.
   const fetching = useIsFetching();
-  const isManager = role === 'owner' || role === 'manager';
   const path = location.pathname;
   const email = session?.user.email ?? '';
 
@@ -130,7 +137,8 @@ export default function Layout({ children }: { children: ReactNode }) {
   // Flag-gated entries stay hidden until the flags have loaded, and if they can't be read.
   const { data: flags } = useFeatureFlags();
   const flagOn = (keys: readonly string[]) => !!flags?.some((f) => keys.includes(f.key) && f.enabled);
-  const visible = (e: NavEntry) => (!e.managers || isManager) && (!e.flags || flagOn(e.flags));
+  // Entries stay hidden until /v1/admin/me has said which tabs this member has.
+  const visible = (e: NavEntry) => !!tabs?.includes(e.tab) && (!e.flags || flagOn(e.flags));
 
   function renderEntry(entry: NavEntry) {
     const Icon = entry.icon;
@@ -190,7 +198,7 @@ export default function Layout({ children }: { children: ReactNode }) {
             <X size={18} aria-hidden="true" />
           </button>
         </div>
-        <GlobalSearch />
+        {tabs?.some((t) => SEARCH_TABS.includes(t)) && <GlobalSearch />}
         <nav className="side-nav" aria-label="Main">
           {NAV.map((group, gi) => {
             const entries = group.filter(visible);
