@@ -134,6 +134,7 @@ export const consultationCopy = {
     paidPlain: "Paid",
     refunded: "Refunded",
     payAtClinic: "Pay at the clinic",
+    notPaidYet: "Not paid yet",
     status: {
       new: "Requested",
       confirmed: "Confirmed",

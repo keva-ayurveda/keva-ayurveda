@@ -29,6 +29,7 @@ function paymentText(a: MyConsultation): string {
   if (a.payment === null) return "";
   if (a.payment === "paid") return a.amount !== undefined ? copy.paid(formatInr(a.amount)) : copy.paidPlain;
   if (a.payment === "refunded") return copy.refunded;
+  if (a.payment === "offered") return copy.notPaidYet;
   return copy.payAtClinic;
 }
 
