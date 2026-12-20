@@ -159,7 +159,9 @@ export const retreat = {
       {
         id: "insomnia-stress",
         title: "Insomnia and Stress Management",
-        image: photo("wm5.jpg", "Insomnia and stress management treatment"),
+        // The site's own Shirodhara photo (the Shirodhara treatment page's), not the live page's: the classic Ayurveda
+        // therapy for sleep and stress, where the live page's bedroom photo read as a couple's problem.
+        image: { src: "/treatments/hero/shirodhara.webp", alt: "Shirodhara: warm herbal oil poured on the forehead to calm the mind" },
         text: "Calming therapies, rest and a daily routine help the mind settle and bring back deep, natural sleep.",
         duration: "10-15 days",
       },
