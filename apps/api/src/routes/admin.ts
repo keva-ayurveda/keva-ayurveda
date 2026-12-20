@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { and, asc, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
 import { db, schema } from '@store/db';
 import { requirePermission, requireRoutePermission, requireStaff, type StaffContext } from '../lib/auth';
-import { isPermission, type Permission } from '../lib/permissions';
+import { effectiveTabs, isPermission, type Permission } from '../lib/permissions';
 import { auditAfter, auditInTx } from '../lib/audit';
 import {
   buildActivityFeed,
@@ -47,6 +47,7 @@ import { supabaseAdmin } from '../lib/supabase';
 import { brand } from '../lib/brand';
 import { catalogProfile } from '../lib/catalog-profile';
 import { perm, staffOf } from '../lib/admin-route';
+import { activityTypesFor, feedTypes, searchSectionsFor } from '../lib/activity-access';
 import { inventoryAdminRoutes } from './admin-inventory';
 import { reportAdminRoutes } from './admin-reports';
 import { prescriptionAdminRoutes } from './admin-prescriptions';
@@ -432,7 +433,7 @@ export async function adminRoutes(app: FastifyInstance) {
   // Current staff member's identity + role — lets the admin UI gate owner/manager-only actions.
   app.get('/v1/admin/me', perm('self.use'), async (req) => {
     const staff = staffOf(req);
-    if (!db) return staff;
+    if (!db) return { ...staff, tabs: effectiveTabs(staff) };
     const [profile] = await db
       .select({ email: schema.profiles.email, fullName: schema.profiles.fullName })
       .from(schema.profiles)
@@ -443,19 +444,24 @@ export async function adminRoutes(app: FastifyInstance) {
       role: staff.role,
       email: profile?.email ?? null,
       name: profile?.fullName ?? null,
+      /** The tabs this member sees, resolved (owner and "every tab" included), in sidebar order. */
+      tabs: effectiveTabs(staff),
     };
   });
 
-  // Global search — products, collections, orders, customers (for the ⌘K palette).
-  app.get<{ Querystring: { q?: string } }>('/v1/admin/search', perm('order.read'), async (req, reply) => {
+  // Global search — products, collections, orders, customers (for the ⌘K palette). Open to every
+  // member; each section runs only when their role and tabs allow it (lib/activity-access.ts).
+  app.get<{ Querystring: { q?: string } }>('/v1/admin/search', perm('self.use'), async (req, reply) => {
     const empty = { products: [], collections: [], orders: [], customers: [] };
     const q = (req.query.q ?? '').trim();
     if (q.length > SEARCH_MAX) return reply.code(400).send({ error: 'query too long', max: SEARCH_MAX });
     if (!db || q.length < 1) return empty;
     const like = `%${q}%`;
+    const allowed = searchSectionsFor(staffOf(req));
+    const none = Promise.resolve([] as never[]);
 
     const [products, collections, orders, customers] = await Promise.all([
-      db
+      !allowed.products ? none : db
         .select({
           id: schema.products.id,
           title: schema.products.title,
@@ -465,7 +471,7 @@ export async function adminRoutes(app: FastifyInstance) {
         .from(schema.products)
         .where(or(ilike(schema.products.title, like), ilike(schema.products.handle, like)))
         .limit(6),
-      db
+      !allowed.collections ? none : db
         .select({
           id: schema.collections.id,
           title: schema.collections.title,
@@ -474,7 +480,7 @@ export async function adminRoutes(app: FastifyInstance) {
         .from(schema.collections)
         .where(or(ilike(schema.collections.title, like), ilike(schema.collections.handle, like)))
         .limit(6),
-      db
+      !allowed.orders ? none : db
         .select({
           id: schema.orders.id,
           orderNumber: schema.orders.orderNumber,
@@ -493,7 +499,7 @@ export async function adminRoutes(app: FastifyInstance) {
         )
         .orderBy(desc(schema.orders.createdAt))
         .limit(6),
-      db
+      !allowed.customers ? none : db
         .select({
           id: schema.profiles.id,
           fullName: schema.profiles.fullName,
@@ -2754,10 +2760,12 @@ export async function adminRoutes(app: FastifyInstance) {
         .map((t) => t.trim())
         .filter((t): t is ActivityType => (ACTIVITY_TYPES as readonly string[]).includes(t));
 
-      return buildActivityFeed(staffOf(req).userId, {
-        limit: q.data.limit,
-        types: requested,
-      });
+      // Only the event types whose tab this member has. buildActivityFeed reads [] as "every
+      // type", so an empty list is answered here.
+      const staff = staffOf(req);
+      const types = feedTypes(activityTypesFor(staff), requested);
+      if (!types.length) return { items: [], unread: 0, seenAt: null };
+      return buildActivityFeed(staff.userId, { limit: q.data.limit, types });
     },
   );
 
