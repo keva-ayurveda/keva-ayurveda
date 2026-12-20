@@ -44,8 +44,8 @@ import {
  *   GET /v1/blog/categories/:slug?page=&perPage=   one category and a page of its posts
  *   GET /v1/blog/tags/:slug             where an old WordPress tag URL redirects to
  *
- * Admin (/v1/admin/blog/…): posts, categories and tags. content.read to look, content.publish to
- * write, content.delete to delete (and to merge tags, which deletes one). Every write is audited.
+ * Admin (/v1/admin/blog/…): posts, categories and tags. blog.read to look, blog.publish to
+ * write, blog.delete to delete (and to merge tags, which deletes one). Every write is audited.
  *
  * The posts live in their own tables (packages/db/src/schema-blog.ts), not the engine's `pages`.
  */
@@ -491,7 +491,7 @@ export async function blogAdminRoutes(app: FastifyInstance) {
 
   // ---------------- Posts ----------------
 
-  app.get('/v1/admin/blog/posts', perm('content.read'), async (req, reply) => {
+  app.get('/v1/admin/blog/posts', perm('blog.read'), async (req, reply) => {
     if (!db) return reply.code(503).send(NO_DB);
     const query = adminListQuery.safeParse(req.query ?? {});
     if (!query.success) return invalid(reply, query.error);
@@ -562,14 +562,14 @@ export async function blogAdminRoutes(app: FastifyInstance) {
     };
   });
 
-  app.get<{ Params: { id: string } }>('/v1/admin/blog/posts/:id', perm('content.read'), async (req, reply) => {
+  app.get<{ Params: { id: string } }>('/v1/admin/blog/posts/:id', perm('blog.read'), async (req, reply) => {
     if (!db) return reply.code(503).send(NO_DB);
     const post = await adminPost(req.params.id);
     if (!post) return reply.code(404).send({ error: 'not found' });
     return post;
   });
 
-  app.post('/v1/admin/blog/posts', perm('content.publish'), async (req, reply) => {
+  app.post('/v1/admin/blog/posts', perm('blog.publish'), async (req, reply) => {
     if (!db) return reply.code(503).send(NO_DB);
     const parsed = postCreateInput.safeParse(req.body);
     if (!parsed.success) return invalid(reply, parsed.error);
@@ -626,7 +626,7 @@ export async function blogAdminRoutes(app: FastifyInstance) {
     return reply.code(201).send(await adminPost(id));
   });
 
-  app.patch<{ Params: { id: string } }>('/v1/admin/blog/posts/:id', perm('content.publish'), async (req, reply) => {
+  app.patch<{ Params: { id: string } }>('/v1/admin/blog/posts/:id', perm('blog.publish'), async (req, reply) => {
     if (!db) return reply.code(503).send(NO_DB);
     const parsed = postPatchInput.safeParse(req.body);
     if (!parsed.success) return invalid(reply, parsed.error);
@@ -721,7 +721,7 @@ export async function blogAdminRoutes(app: FastifyInstance) {
     return adminPost(id);
   });
 
-  app.delete<{ Params: { id: string } }>('/v1/admin/blog/posts/:id', perm('content.delete'), async (req, reply) => {
+  app.delete<{ Params: { id: string } }>('/v1/admin/blog/posts/:id', perm('blog.delete'), async (req, reply) => {
     if (!db) return reply.code(503).send(NO_DB);
     // Join rows go with the post (on delete cascade).
     const [gone] = await db
@@ -740,7 +740,7 @@ export async function blogAdminRoutes(app: FastifyInstance) {
 
   // ---------------- Categories ----------------
 
-  app.get('/v1/admin/blog/categories', perm('content.read'), async (_req, reply) => {
+  app.get('/v1/admin/blog/categories', perm('blog.read'), async (_req, reply) => {
     if (!db) return reply.code(503).send(NO_DB);
     return db
       .select({ ...categoryColumns, postCount: sql<number>`count(${postCategories.postId})::int` })
@@ -750,7 +750,7 @@ export async function blogAdminRoutes(app: FastifyInstance) {
       .orderBy(asc(categories.position), asc(categories.name));
   });
 
-  app.post('/v1/admin/blog/categories', perm('content.publish'), async (req, reply) => {
+  app.post('/v1/admin/blog/categories', perm('blog.publish'), async (req, reply) => {
     if (!db) return reply.code(503).send(NO_DB);
     const parsed = categoryCreateInput.safeParse(req.body);
     if (!parsed.success) return invalid(reply, parsed.error);
@@ -775,7 +775,7 @@ export async function blogAdminRoutes(app: FastifyInstance) {
     }
   });
 
-  app.patch<{ Params: { id: string } }>('/v1/admin/blog/categories/:id', perm('content.publish'), async (req, reply) => {
+  app.patch<{ Params: { id: string } }>('/v1/admin/blog/categories/:id', perm('blog.publish'), async (req, reply) => {
     if (!db) return reply.code(503).send(NO_DB);
     const parsed = categoryPatchInput.safeParse(req.body);
     if (!parsed.success) return invalid(reply, parsed.error);
@@ -819,7 +819,7 @@ export async function blogAdminRoutes(app: FastifyInstance) {
    */
   app.delete<{ Params: { id: string }; Querystring: { reassignTo?: string } }>(
     '/v1/admin/blog/categories/:id',
-    perm('content.delete'),
+    perm('blog.delete'),
     async (req, reply) => {
       if (!db) return reply.code(503).send(NO_DB);
       const { id } = req.params;
@@ -886,7 +886,7 @@ export async function blogAdminRoutes(app: FastifyInstance) {
 
   // ---------------- Tags ----------------
 
-  app.get<{ Querystring: { q?: string } }>('/v1/admin/blog/tags', perm('content.read'), async (req, reply) => {
+  app.get<{ Querystring: { q?: string } }>('/v1/admin/blog/tags', perm('blog.read'), async (req, reply) => {
     if (!db) return reply.code(503).send(NO_DB);
     const q = typeof req.query?.q === 'string' ? req.query.q.trim().slice(0, 100) : '';
     return db
@@ -902,7 +902,7 @@ export async function blogAdminRoutes(app: FastifyInstance) {
    * Creating a tag whose slug exists returns that tag (200) instead of failing: the post editor
    * creates tags as they are typed, and "it is already there" is what the editor wanted anyway.
    */
-  app.post('/v1/admin/blog/tags', perm('content.publish'), async (req, reply) => {
+  app.post('/v1/admin/blog/tags', perm('blog.publish'), async (req, reply) => {
     if (!db) return reply.code(503).send(NO_DB);
     const parsed = tagCreateInput.safeParse(req.body);
     if (!parsed.success) return invalid(reply, parsed.error);
@@ -926,7 +926,7 @@ export async function blogAdminRoutes(app: FastifyInstance) {
     return reply.code(201).send(row);
   });
 
-  app.patch<{ Params: { id: string } }>('/v1/admin/blog/tags/:id', perm('content.publish'), async (req, reply) => {
+  app.patch<{ Params: { id: string } }>('/v1/admin/blog/tags/:id', perm('blog.publish'), async (req, reply) => {
     if (!db) return reply.code(503).send(NO_DB);
     const parsed = tagPatchInput.safeParse(req.body);
     if (!parsed.success) return invalid(reply, parsed.error);
@@ -961,7 +961,7 @@ export async function blogAdminRoutes(app: FastifyInstance) {
     }
   });
 
-  app.delete<{ Params: { id: string } }>('/v1/admin/blog/tags/:id', perm('content.delete'), async (req, reply) => {
+  app.delete<{ Params: { id: string } }>('/v1/admin/blog/tags/:id', perm('blog.delete'), async (req, reply) => {
     if (!db) return reply.code(503).send(NO_DB);
     const { id } = req.params;
     const gone = await db.transaction(async (tx) => {
@@ -992,7 +992,7 @@ export async function blogAdminRoutes(app: FastifyInstance) {
   });
 
   /** Merge tag `:id` into `intoId`: its posts get `intoId` (once), then `:id` is deleted. */
-  app.post<{ Params: { id: string } }>('/v1/admin/blog/tags/:id/merge', perm('content.delete'), async (req, reply) => {
+  app.post<{ Params: { id: string } }>('/v1/admin/blog/tags/:id/merge', perm('blog.delete'), async (req, reply) => {
     if (!db) return reply.code(503).send(NO_DB);
     const parsed = tagMergeInput.safeParse(req.body);
     if (!parsed.success) return invalid(reply, parsed.error);

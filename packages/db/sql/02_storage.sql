@@ -38,7 +38,8 @@ drop policy if exists "brand staff update" on storage.objects;
 create policy "brand staff update" on storage.objects
   for update using (bucket_id = 'brand' and public.is_staff());
 
--- product-media: public read, staff write.
+-- product-media: public read, staff write. Uploads stay open to any staff member (product images,
+-- content images and client covers share the bucket); deleting needs a tab that manages media.
 drop policy if exists "product-media public read" on storage.objects;
 create policy "product-media public read" on storage.objects
   for select using (bucket_id = 'product-media');
@@ -50,16 +51,16 @@ create policy "product-media staff update" on storage.objects
   for update using (bucket_id = 'product-media' and public.is_staff());
 drop policy if exists "product-media staff delete" on storage.objects;
 create policy "product-media staff delete" on storage.objects
-  for delete using (bucket_id = 'product-media' and public.is_staff());
+  for delete using (bucket_id = 'product-media' and public.staff_can_any('{products,collections,content}'));
 
 -- invoices / labels: staff only. No anon policy at all: the API writes with the service-role key
 -- (bypasses RLS) and every read goes through a signed URL it mints.
 drop policy if exists "private buckets staff read" on storage.objects;
 create policy "private buckets staff read" on storage.objects
-  for select using (bucket_id in ('invoices', 'labels') and public.is_staff());
+  for select using (bucket_id in ('invoices', 'labels') and public.staff_can('orders'));
 drop policy if exists "private buckets staff write" on storage.objects;
 create policy "private buckets staff write" on storage.objects
-  for insert with check (bucket_id in ('invoices', 'labels') and public.is_staff());
+  for insert with check (bucket_id in ('invoices', 'labels') and public.staff_can('orders'));
 
 -- prescriptions / return-photos: customer uploads, private. Deliberately NO policy of any kind on
 -- these buckets, so neither anon, customers nor staff can list, read or write them through the

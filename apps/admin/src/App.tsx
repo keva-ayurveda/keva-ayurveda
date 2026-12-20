@@ -34,6 +34,8 @@ import Batches from './pages/Batches';
 import Prescriptions from './pages/Prescriptions';
 import Reconciliation from './pages/Reconciliation';
 import { BRAND_NAME } from './lib/brand';
+import NoAccess from './pages/NoAccess';
+import { ADMIN_TABS, type AdminTabId } from '@store/core';
 
 /** Branded boot state — the auth check runs before any shell exists to skeleton. */
 function BootSplash() {
@@ -45,15 +47,38 @@ function BootSplash() {
   );
 }
 
-function Protected({ children }: { children: ReactNode }) {
-  const { session, loading, configured, mfaPending } = useAuth();
+/**
+ * A page that belongs to an admin tab renders only for members who have it (`tabs` from
+ * /v1/admin/me); anyone else gets the no-access page. Pages without a tab (notifications) are open
+ * to every member.
+ */
+function Protected({ children, tab }: { children: ReactNode; tab?: AdminTabId }) {
+  const { session, loading, configured, mfaPending, tabs } = useAuth();
   if (!configured)
     return <div className="center">Set VITE_SUPABASE_* in apps/admin/.env.local, then reload.</div>;
   if (loading) return <BootSplash />;
   if (!session) return <Navigate to="/login" replace />;
   // A password alone does not open the shell: the TOTP step must be done for this session.
   if (mfaPending) return <Navigate to="/mfa" replace />;
+  // Wait for /v1/admin/me before deciding, so a page never flashes "no access" (or fires calls the
+  // API would refuse) while the member's tabs are loading.
+  if (tab && tabs === null) return <Layout>{null}</Layout>;
+  if (tab && !tabs?.includes(tab))
+    return (
+      <Layout>
+        <NoAccess />
+      </Layout>
+    );
   return <Layout>{children}</Layout>;
+}
+
+/** `/` is Products; a member without Products lands on their first tab instead. */
+function Home() {
+  const { tabs } = useAuth();
+  if (tabs === null) return null;
+  if (tabs.includes('products')) return <Products />;
+  const first = ADMIN_TABS.find((t) => tabs.includes(t.id));
+  return first ? <Navigate to={first.path} replace /> : <NoAccess />;
 }
 
 // staleTime: 0 (the default) so every remount and every window refocus always revalidates —
@@ -74,14 +99,14 @@ export default function App() {
               path="/"
               element={
                 <Protected>
-                  <Products />
+                  <Home />
                 </Protected>
               }
             />
             <Route
               path="/products/new"
               element={
-                <Protected>
+                <Protected tab="products">
                   <ProductForm />
                 </Protected>
               }
@@ -89,7 +114,7 @@ export default function App() {
             <Route
               path="/products/:id"
               element={
-                <Protected>
+                <Protected tab="products">
                   <ProductForm />
                 </Protected>
               }
@@ -97,7 +122,7 @@ export default function App() {
             <Route
               path="/dashboard"
               element={
-                <Protected>
+                <Protected tab="dashboard">
                   <Dashboard />
                 </Protected>
               }
@@ -105,7 +130,7 @@ export default function App() {
             <Route
               path="/reconciliation"
               element={
-                <Protected>
+                <Protected tab="dashboard">
                   <Reconciliation />
                 </Protected>
               }
@@ -113,7 +138,7 @@ export default function App() {
             <Route
               path="/inventory"
               element={
-                <Protected>
+                <Protected tab="inventory">
                   <Inventory />
                 </Protected>
               }
@@ -121,7 +146,7 @@ export default function App() {
             <Route
               path="/inventory/receive"
               element={
-                <Protected>
+                <Protected tab="inventory">
                   <ReceiveStock />
                 </Protected>
               }
@@ -129,7 +154,7 @@ export default function App() {
             <Route
               path="/inventory/batches"
               element={
-                <Protected>
+                <Protected tab="inventory">
                   <Batches />
                 </Protected>
               }
@@ -137,7 +162,7 @@ export default function App() {
             <Route
               path="/inventory/locations"
               element={
-                <Protected>
+                <Protected tab="inventory">
                   <Locations />
                 </Protected>
               }
@@ -145,7 +170,7 @@ export default function App() {
             <Route
               path="/inventory/:variantId"
               element={
-                <Protected>
+                <Protected tab="inventory">
                   <InventoryItem />
                 </Protected>
               }
@@ -153,7 +178,7 @@ export default function App() {
             <Route
               path="/prescriptions"
               element={
-                <Protected>
+                <Protected tab="prescriptions">
                   <Prescriptions />
                 </Protected>
               }
@@ -161,7 +186,7 @@ export default function App() {
             <Route
               path="/collections"
               element={
-                <Protected>
+                <Protected tab="collections">
                   <Collections />
                 </Protected>
               }
@@ -169,7 +194,7 @@ export default function App() {
             <Route
               path="/collections/new"
               element={
-                <Protected>
+                <Protected tab="collections">
                   <CollectionForm />
                 </Protected>
               }
@@ -177,7 +202,7 @@ export default function App() {
             <Route
               path="/collections/:id"
               element={
-                <Protected>
+                <Protected tab="collections">
                   <CollectionForm />
                 </Protected>
               }
@@ -185,7 +210,7 @@ export default function App() {
             <Route
               path="/orders"
               element={
-                <Protected>
+                <Protected tab="orders">
                   <Orders />
                 </Protected>
               }
@@ -193,7 +218,7 @@ export default function App() {
             <Route
               path="/orders/:id"
               element={
-                <Protected>
+                <Protected tab="orders">
                   <OrderDetail />
                 </Protected>
               }
@@ -201,7 +226,7 @@ export default function App() {
             <Route
               path="/appointments"
               element={
-                <Protected>
+                <Protected tab="appointments">
                   <Appointments />
                 </Protected>
               }
@@ -209,7 +234,7 @@ export default function App() {
             <Route
               path="/returns"
               element={
-                <Protected>
+                <Protected tab="returns">
                   <Returns />
                 </Protected>
               }
@@ -217,7 +242,7 @@ export default function App() {
             <Route
               path="/returns/:id"
               element={
-                <Protected>
+                <Protected tab="returns">
                   <ReturnDetail />
                 </Protected>
               }
@@ -225,7 +250,7 @@ export default function App() {
             <Route
               path="/reviews"
               element={
-                <Protected>
+                <Protected tab="reviews">
                   <Reviews />
                 </Protected>
               }
@@ -233,7 +258,7 @@ export default function App() {
             <Route
               path="/customers"
               element={
-                <Protected>
+                <Protected tab="customers">
                   <Customers />
                 </Protected>
               }
@@ -241,7 +266,7 @@ export default function App() {
             <Route
               path="/customers/:id"
               element={
-                <Protected>
+                <Protected tab="customers">
                   <CustomerDetail />
                 </Protected>
               }
@@ -249,7 +274,7 @@ export default function App() {
             <Route
               path="/discounts"
               element={
-                <Protected>
+                <Protected tab="discounts">
                   <Discounts />
                 </Protected>
               }
@@ -257,7 +282,7 @@ export default function App() {
             <Route
               path="/content"
               element={
-                <Protected>
+                <Protected tab="content">
                   <Content />
                 </Protected>
               }
@@ -265,7 +290,7 @@ export default function App() {
             <Route
               path="/content/pages/new"
               element={
-                <Protected>
+                <Protected tab="content">
                   <PageForm />
                 </Protected>
               }
@@ -273,14 +298,14 @@ export default function App() {
             <Route
               path="/content/pages/:id"
               element={
-                <Protected>
+                <Protected tab="content">
                   <PageForm />
                 </Protected>
               }
             />
-            {blogRoutes((page) => <Protected>{page}</Protected>)}
+            {blogRoutes((page) => <Protected tab="blog">{page}</Protected>)}
             {/* yoga (client module, see YOGA.md) */}
-            {yogaRoutes((page) => <Protected>{page}</Protected>)}
+            {yogaRoutes((page) => <Protected tab="yoga">{page}</Protected>)}
             <Route
               path="/notifications"
               element={
@@ -292,7 +317,7 @@ export default function App() {
             <Route
               path="/staff"
               element={
-                <Protected>
+                <Protected tab="staff">
                   <Staff />
                 </Protected>
               }
@@ -300,7 +325,7 @@ export default function App() {
             <Route
               path="/settings"
               element={
-                <Protected>
+                <Protected tab="settings">
                   <Settings />
                 </Protected>
               }

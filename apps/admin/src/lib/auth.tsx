@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
+import type { AdminTabId } from '@store/core';
 import { supabase } from './supabase';
 import { api } from './api';
 
@@ -36,6 +37,11 @@ interface AuthState {
   configured: boolean;
   /** Current staff member's role (Backend §access) — null until resolved after sign-in. */
   role: StaffRole | null;
+  /**
+   * The admin tabs this member may open, resolved by the API (owners and unrestricted members get
+   * every tab), in sidebar order. null until /v1/admin/me has answered.
+   */
+  tabs: AdminTabId[] | null;
   /** Signed in with a password but has not completed the TOTP step for this session yet. */
   mfaPending: boolean;
   signIn: (email: string, password: string) => Promise<void>;
@@ -48,6 +54,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const [role, setRole] = useState<StaffRole | null>(null);
+  const [tabs, setTabs] = useState<AdminTabId[] | null>(null);
 
   const mfaPending = useMemo(() => MFA_REQUIRED && !!session && sessionAal(session) !== 'aal2', [session]);
 
@@ -68,12 +75,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Until MFA is done the API answers 403 MFA_REQUIRED, so there is no role to ask for yet.
     if (!session || mfaPending) {
       setRole(null);
+      setTabs(null);
       return;
     }
     api
-      .get<{ role: StaffRole }>('/v1/admin/me')
-      .then((me) => setRole(me.role))
-      .catch(() => setRole(null));
+      .get<{ role: StaffRole; tabs?: AdminTabId[] }>('/v1/admin/me')
+      .then((me) => {
+        setRole(me.role);
+        setTabs(me.tabs ?? []);
+      })
+      .catch(() => {
+        // Not (or no longer) an active team member, or the API is unreachable: show the
+        // no-access page rather than a shell that waits forever.
+        setRole(null);
+        setTabs([]);
+      });
   }, [session, mfaPending]);
 
   const signIn = async (email: string, password: string) => {
@@ -86,7 +102,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <Ctx.Provider value={{ session, loading, configured: !!supabase, role, mfaPending, signIn, signOut }}>
+    <Ctx.Provider value={{ session, loading, configured: !!supabase, role, tabs, mfaPending, signIn, signOut }}>
       {children}
     </Ctx.Provider>
   );

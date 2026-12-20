@@ -50,7 +50,7 @@ type BlogPostDetail = {
 Related posts score: shared primary category 3, each other shared category 2, each shared tag 1;
 highest first, then newest; fill with latest posts if fewer than 4 score above 0.
 
-## Admin API (permissions `content.read` / `content.publish` / `content.delete`, audited)
+## Admin API (permissions `blog.read` / `blog.publish` / `blog.delete`, tab `blog`, audited; see docs/staff-access.md)
 
 ```
 GET    /v1/admin/blog/posts?page=&perPage=&q=&status=&category=&tag=
