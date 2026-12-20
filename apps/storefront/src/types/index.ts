@@ -43,6 +43,9 @@ export type Faq = { q: string; a: FaqBlock[] };
 
 export type Clinic = { name: string; area: string };
 
+/** A branch listed in the footer; mapsUrl opens its own Google Maps listing. */
+export type MapLink = { name: string; mapsUrl: string };
+
 export type Doctor = {
   slug: string;
   name: string;

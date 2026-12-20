@@ -4,7 +4,7 @@ import { ArrowUpRight, Clock, Mail, MapPin, Phone } from "lucide-react";
 import { Container } from "@/components/ui/container";
 import { FacebookIcon, InstagramIcon, XIcon, YoutubeIcon } from "@/components/ui/social-icons";
 import { Logo } from "@/components/ui/logo";
-import { bookingHref, clinics, footerNav, site, tel } from "@/content/site";
+import { bookingHref, footerBranches, footerNav, site, tel } from "@/content/site";
 
 const socials = [
   { name: "Facebook", href: site.social.facebook, Icon: FacebookIcon },
@@ -115,16 +115,38 @@ export function Footer() {
         <div className="grid gap-x-10 gap-y-10 border-t border-ivory/10 py-12 sm:grid-cols-12 lg:py-14">
           <div className="sm:col-span-5 lg:col-span-4 lg:pr-8">
             <h3 className={heading}>Head office</h3>
-            <p className="mt-4 flex max-w-xs gap-3 text-[15px] leading-relaxed text-ivory/70">
-              <MapPin aria-hidden className="mt-1 size-4 shrink-0 text-ivory/45" strokeWidth={1.6} />
-              <span>{site.address}</span>
-            </p>
+            <a
+              href={footerBranches[0].mapsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="group mt-4 flex max-w-xs gap-3 text-[15px] leading-relaxed text-ivory/70 transition-colors duration-200 hover:text-ivory"
+            >
+              <MapPin aria-hidden className="mt-1 size-4 shrink-0 text-ivory/45 transition-colors group-hover:text-sage" strokeWidth={1.6} />
+              <span className="underline-offset-4 group-hover:underline">
+                {site.address}
+                <span className="sr-only"> (opens Google Maps in a new tab)</span>
+              </span>
+            </a>
           </div>
           <div className="sm:col-span-7 lg:col-span-8">
-            <h3 className={heading}>Our centres</h3>
-            <ul className="mt-4 grid grid-cols-1 gap-x-8 gap-y-2.5 text-[15px] text-ivory/70 min-[420px]:grid-cols-2 lg:grid-cols-3">
-              {clinics.map((c) => (
-                <li key={c.name}>{c.name}</li>
+            <h3 className={heading}>Our branches</h3>
+            {/* each centre opens its own Google Maps listing in a new tab */}
+            <ul className="mt-4 grid grid-cols-1 gap-x-8 gap-y-2.5 text-[15px] min-[420px]:grid-cols-2 lg:grid-cols-3">
+              {footerBranches.map((c) => (
+                <li key={c.name}>
+                  <a
+                    href={c.mapsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="group inline-flex items-start gap-2 text-ivory/70 transition-colors duration-200 hover:text-ivory"
+                  >
+                    <MapPin aria-hidden className="mt-[3px] size-3.5 shrink-0 text-ivory/40 transition-colors group-hover:text-sage" strokeWidth={1.6} />
+                    <span className="underline-offset-4 group-hover:underline">
+                      {c.name}
+                      <span className="sr-only"> (opens Google Maps in a new tab)</span>
+                    </span>
+                  </a>
+                </li>
               ))}
             </ul>
           </div>
