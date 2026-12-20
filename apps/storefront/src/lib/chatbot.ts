@@ -38,7 +38,10 @@ export interface ChatTurn {
   reply: ChatReply;
   /** A consultation booking this turn saved, offered for payment: "Pay now" or "Pay at centre". */
   offer?: ChatOffer;
-  /** A booking this turn saved with no offer: ask "How did you hear about us?" for it. */
+  /**
+   * A booking this turn saved with no offer, whose menu asks "How did you hear about us?" after it. The website
+   * chat ignores it: that question is asked only on the booking page's success screen.
+   */
   ask?: { appointmentId: string; token: string };
 }
 
@@ -81,18 +84,13 @@ export interface ChatState {
   saved: boolean;
   /** The last booking offered for payment, until the visitor chooses how to pay (or starts again). */
   offer: ChatOffer | null;
-  /** After Pay at centre: the booking whose "How did you hear about us?" is asked, until answered (or restarted). */
-  heardFor: { appointmentId: string; token: string } | null;
 }
 
 export type ChatAction =
   /** A request went out. `label` is the visitor's bubble (none when the chat starts). */
   | { type: "send"; request: ChatRequest; label?: string; choice?: string }
-  /**
-   * `contactPrompt`: the site's own line, added before the details form when the menu asks for them. `heardQuestion`:
-   * added last when the turn carries `ask`.
-   */
-  | { type: "received"; turn: ChatTurn; contactPrompt?: string; heardQuestion?: string }
+  /** `contactPrompt`: the site's own line, added before the details form when the menu asks for them. */
+  | { type: "received"; turn: ChatTurn; contactPrompt?: string }
   /** `fields`: contact fields the API refused, when that was the reason. */
   | { type: "failed"; fields?: string[] | null }
   | { type: "retry" }
@@ -100,11 +98,9 @@ export type ChatAction =
   | { type: "settle"; id: number }
   /**
    * The visitor chose to pay at the centre: `text` is the site's own confirmation, added as a bot message, then the
-   * menu's thank-you, then `question` ("How did you hear about us?") when given.
+   * menu's thank-you. "How did you hear about us?" is never asked in the chat, only on the booking success screen.
    */
-  | { type: "offerChosen"; text: string; question?: string }
-  /** The visitor answered that question: their bubble, then the site's `text`. */
-  | { type: "heardChosen"; choice: string; text: string }
+  | { type: "offerChosen"; text: string }
   | { type: "restart" };
 
 export function initialChatState(): ChatState {
@@ -118,7 +114,6 @@ export function initialChatState(): ChatState {
     refused: [],
     saved: false,
     offer: null,
-    heardFor: null,
   };
 }
 
@@ -153,8 +148,6 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
       if (action.turn.reply.kind === "contact" && action.contactPrompt) {
         messages.push({ type: "text", text: action.contactPrompt, id: nextId(messages), from: "bot", settled: false });
       }
-      const ask = action.turn.ask && action.heardQuestion ? action.turn.ask : null;
-      if (ask) messages.push({ type: "text", text: action.heardQuestion!, id: nextId(messages), from: "bot", settled: false });
       return {
         ...state,
         status: "ready",
@@ -165,7 +158,6 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
         pending: null,
         // A turn without an offer (back to the menu, say) keeps the one still waiting for a choice.
         offer: action.turn.offer ?? state.offer,
-        heardFor: ask ?? state.heardFor,
       };
     }
 
@@ -197,18 +189,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
         { type: "text", text: action.text, id: nextId(state.messages), from: "bot", settled: false },
       ];
       for (const m of state.offer.thanks ?? []) messages.push({ ...m, id: nextId(messages), from: "bot", settled: false });
-      if (action.question) {
-        messages.push({ type: "text", text: action.question, id: nextId(messages), from: "bot", settled: false });
-      }
-      const { appointmentId, token } = state.offer;
-      return { ...state, messages, offer: null, heardFor: action.question ? { appointmentId, token } : null };
-    }
-
-    case "heardChosen": {
-      if (!state.heardFor) return state;
-      const messages: ChatEntry[] = [...state.messages, { id: nextId(state.messages), from: "user", text: action.choice }];
-      messages.push({ type: "text", text: action.text, id: nextId(messages), from: "bot", settled: false });
-      return { ...state, messages, heardFor: null };
+      return { ...state, messages, offer: null };
     }
 
     case "restart":
