@@ -1170,3 +1170,17 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
 .image-field-drop:disabled{cursor:progress;opacity:.8}
 .image-field-sub{font-weight:500;font-size:12px;color:var(--muted)}
 .image-field-actions{display:flex;gap:8px;flex-wrap:wrap}
+
+/* Staff page: per-person tab access (components/TabAccessPicker.tsx) */
+.tab-picker{display:grid;gap:10px}
+.tab-picker .check-row{margin-bottom:0}
+.tab-picker-picks{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:var(--fs-sm)}
+.tab-picker-groups{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+.tab-picker-group{border:1px solid var(--line);border-radius:var(--r-md);padding:8px 12px 10px;margin:0;display:grid;gap:6px}
+.tab-picker-group legend{padding:0 4px;font-size:var(--fs-xs);font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.tab-picker-tab{display:flex;align-items:center;gap:8px;font-size:var(--fs-base)}
+.tab-picker-tab input{width:15px;height:15px;margin:0}
+.tab-picker-note{margin:0;font-size:var(--fs-sm)}
+.tab-chips{display:flex;flex-wrap:wrap;gap:4px;max-width:340px}
+.access-editor td{background:color-mix(in srgb,var(--ink) 3%,transparent)}
+.access-editor-actions{display:flex;gap:8px;margin-top:12px}

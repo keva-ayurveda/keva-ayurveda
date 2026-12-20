@@ -12,3 +12,12 @@ condition = "AND"
 paths = ['''(^|/)render\.yaml$''']
 regexTarget = "line"
 regexes = ['''^\s*-\s*key:\s*[A-Z][A-Z0-9_]*\s*$''']
+
+# consultation.test.ts uses a made-up pay-link token ("abcDEF123_-xyz") as a fixture; generic-api-key
+# reads `const LINK_TOKEN = "…"` as a secret. Only that exact fixture value in that test file is allowed.
+[[allowlists]]
+description = "consultation pay-link test fixture"
+condition = "AND"
+paths = ['''(^|/)apps/storefront/src/lib/consultation\.test\.ts$''']
+regexTarget = "match"
+regexes = ['''abcDEF123_-xyz''']

@@ -32,12 +32,12 @@ begin
 
   drop policy if exists yoga_enrolments_own_read on public.yoga_enrolments;
   create policy yoga_enrolments_own_read on public.yoga_enrolments
-    for select to authenticated using (customer_id = auth.uid() or public.is_staff());
+    for select to authenticated using (customer_id = auth.uid() or public.staff_can('yoga'));
 
   drop policy if exists yoga_payments_own_read on public.yoga_payments;
   create policy yoga_payments_own_read on public.yoga_payments
     for select to authenticated using (
-      public.is_staff()
+      public.staff_can('yoga')
       or exists (select 1 from public.yoga_enrolments e where e.id = enrolment_id and e.customer_id = auth.uid())
     );
 

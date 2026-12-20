@@ -5,12 +5,14 @@ import { db, schema } from '@store/db';
 import type { User } from '@supabase/supabase-js';
 import { supabaseAdmin } from './supabase';
 import { customerRouteAllowed, readCustomerAssertion } from './mcp';
-import { can, isPermission, type Permission } from './permissions';
+import { can, cleanTabs, isPermission, type Permission } from './permissions';
 import { auditActor, writeAudit } from './audit';
 
 export interface StaffContext {
   userId: string;
   role: string;
+  /** Admin tabs they may open; null = every tab (docs/staff-access.md). Owners ignore it. */
+  tabs: string[] | null;
   /** From the verified Supabase user; null when the caller came through the MCP assertion. */
   email: string | null;
 }
@@ -190,6 +192,7 @@ export async function requireStaff(req: FastifyRequest, reply: FastifyReply) {
   (req as FastifyRequest & { staff?: StaffContext }).staff = {
     userId: member.userId,
     role: member.role,
+    tabs: cleanTabs(member.tabs),
     email,
   };
 }
@@ -207,7 +210,7 @@ export async function requirePermission(
   permission: Permission,
 ): Promise<boolean> {
   const staff = (req as FastifyRequest & { staff?: StaffContext }).staff;
-  if (staff && can(staff.role, permission)) return true;
+  if (staff && can(staff, permission)) return true;
   if (db) {
     try {
       const params = (req.params ?? {}) as Record<string, string | undefined>;

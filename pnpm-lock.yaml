@@ -25,6 +25,9 @@ importers:
 
   apps/admin:
     dependencies:
+      '@store/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@store/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk

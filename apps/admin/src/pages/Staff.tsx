@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
+import type { AdminTabId, TabTemplate } from '@store/core';
 import { Plus, X } from 'lucide-react';
 import { type AdminStaffMember, type StaffRole } from '../lib/api';
 import {
@@ -6,11 +7,13 @@ import {
   useInviteStaff,
   useRemoveStaff,
   useResetStaffPassword,
+  useSetStaffAccess,
   useStaff,
   useToggleStaffActive,
 } from '../lib/queries';
 import { useAuth } from '../lib/auth';
 import { TableCardSkeleton } from '../components/Skeleton';
+import TabAccessPicker, { TabChips } from '../components/TabAccessPicker';
 
 const ROLES: StaffRole[] = ['owner', 'manager', 'staff'];
 
@@ -24,6 +27,7 @@ export default function Staff() {
   const toggleStaffActive = useToggleStaffActive();
   const resetStaffPassword = useResetStaffPassword();
   const removeStaff = useRemoveStaff();
+  const setStaffAccess = useSetStaffAccess();
 
   const [err, setErr] = useState('');
   const [busyId, setBusyId] = useState('');
@@ -32,6 +36,37 @@ export default function Staff() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<StaffRole>('staff');
+  const [inviteTabs, setInviteTabs] = useState<AdminTabId[] | null>(null);
+
+  // The access editor open under one member's row: their pending role and tabs.
+  const [editing, setEditing] = useState<{
+    userId: string;
+    role: StaffRole;
+    tabs: AdminTabId[] | null;
+  } | null>(null);
+
+  function applyInviteTemplate(t: TabTemplate) {
+    setRole(t.role);
+    setInviteTabs([...t.tabs]);
+  }
+
+  async function saveAccess(m: AdminStaffMember) {
+    if (!editing) return;
+    setBusyId(m.userId);
+    setErr('');
+    try {
+      await setStaffAccess.mutateAsync({
+        userId: m.userId,
+        role: editing.role !== m.role ? editing.role : undefined,
+        tabs: editing.tabs,
+      });
+      setEditing(null);
+    } catch (e) {
+      setErr(String(e));
+    } finally {
+      setBusyId('');
+    }
+  }
 
   async function invite(e: React.FormEvent) {
     e.preventDefault();
@@ -41,9 +76,12 @@ export default function Staff() {
       setEmail('');
       setPassword('');
       setRole('staff');
+      setInviteTabs(null);
     };
+    // Owners always have every tab.
+    const tabs = role === 'owner' ? null : inviteTabs;
     try {
-      await inviteStaff.mutateAsync({ email, password, role });
+      await inviteStaff.mutateAsync({ email, password, role, tabs });
       done();
     } catch (e2) {
       const msg = String(e2);
@@ -57,7 +95,12 @@ export default function Staff() {
       );
       if (!promote) return;
       try {
-        await inviteStaff.mutateAsync({ email, role, promoteExisting: true });
+        await inviteStaff.mutateAsync({
+          email,
+          role,
+          tabs,
+          promoteExisting: true,
+        });
         done();
       } catch (e3) {
         setErr(String(e3));
@@ -66,6 +109,8 @@ export default function Staff() {
   }
 
   async function changeRole(m: AdminStaffMember, next: StaffRole) {
+    // An open access editor holds the old role; saving it afterwards would undo this change.
+    if (editing?.userId === m.userId) setEditing(null);
     setBusyId(m.userId);
     setErr('');
     try {
@@ -192,6 +237,20 @@ export default function Staff() {
               </select>
             </div>
           </div>
+          <div className="field">
+            <label>Tabs they can open</label>
+            {role === 'owner' ? (
+              <p className="muted" style={{ margin: 0 }}>
+                Owners always have every tab.
+              </p>
+            ) : (
+              <TabAccessPicker
+                value={inviteTabs}
+                onChange={setInviteTabs}
+                onTemplate={applyInviteTemplate}
+              />
+            )}
+          </div>
           <p className="muted" style={{ marginTop: 0 }}>
             Share the email + password with them directly — they can sign in immediately and change
             it later.
@@ -203,7 +262,7 @@ export default function Staff() {
       )}
 
       {loading ? (
-        <TableCardSkeleton headers={['Name', 'Role', 'Status', 'Joined']} rows={4} />
+        <TableCardSkeleton headers={['Name', 'Role', 'Access', 'Status', 'Joined']} rows={4} />
       ) : (
         <div className="card table-scroll">
           <table>
@@ -211,6 +270,7 @@ export default function Staff() {
               <tr>
                 <th>Name</th>
                 <th>Role</th>
+                <th>Access</th>
                 <th>Status</th>
                 <th>Joined</th>
                 {isOwner && <th />}
@@ -220,72 +280,139 @@ export default function Staff() {
               {items.map((m) => {
                 const isMe = m.userId === session?.user.id;
                 const busy = busyId === m.userId;
+                const isEditing = editing?.userId === m.userId;
+                const canEditAccess = isOwner && !isMe && m.role !== 'owner';
                 return (
-                  <tr key={m.userId}>
-                    <td>
-                      <b>{m.name}</b>
-                      {isMe && <span className="muted"> (you)</span>}
-                      {m.email && <div className="muted">{m.email}</div>}
-                    </td>
-                    <td>
-                      {isOwner && !isMe ? (
-                        <select
-                          value={m.role}
-                          disabled={busy}
-                          onChange={(e) => changeRole(m, e.target.value as StaffRole)}
-                        >
-                          {ROLES.map((r) => (
-                            <option key={r} value={r}>
-                              {r}
-                            </option>
-                          ))}
-                        </select>
-                      ) : (
-                        <span className="badge draft">{m.role}</span>
-                      )}
-                    </td>
-                    <td>
-                      <span className={`badge ${m.isActive ? 'active' : 'archived'}`}>
-                        {m.isActive ? 'active' : 'inactive'}
-                      </span>
-                    </td>
-                    <td className="muted">
-                      {new Date(m.createdAt).toLocaleDateString('en-IN', {
-                        day: 'numeric',
-                        month: 'short',
-                        year: 'numeric',
-                      })}
-                    </td>
-                    {isOwner && (
+                  <Fragment key={m.userId}>
+                    <tr>
                       <td>
-                        {!isMe && (
-                          <div className="row-actions">
+                        <b>{m.name}</b>
+                        {isMe && <span className="muted"> (you)</span>}
+                        {m.email && <div className="muted">{m.email}</div>}
+                      </td>
+                      <td>
+                        {isOwner && !isMe ? (
+                          <select
+                            value={m.role}
+                            disabled={busy}
+                            onChange={(e) => changeRole(m, e.target.value as StaffRole)}
+                          >
+                            {ROLES.map((r) => (
+                              <option key={r} value={r}>
+                                {r}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <span className="badge draft">{m.role}</span>
+                        )}
+                      </td>
+                      <td>
+                        <TabChips tabs={m.tabs} owner={m.role === 'owner'} />
+                        {canEditAccess && !isEditing && (
+                          <div>
                             <button
+                              type="button"
                               className="btn btn-ghost btn-sm"
                               disabled={busy}
-                              onClick={() => resetPassword(m)}
+                              onClick={() =>
+                                setEditing({
+                                  userId: m.userId,
+                                  role: m.role,
+                                  tabs: m.tabs,
+                                })
+                              }
                             >
-                              Reset password
-                            </button>
-                            <button
-                              className="btn btn-ghost btn-sm"
-                              disabled={busy}
-                              onClick={() => toggleActive(m)}
-                            >
-                              {m.isActive ? 'Deactivate' : 'Reactivate'}
-                            </button>
-                            <button
-                              className="btn btn-danger btn-sm"
-                              disabled={busy}
-                              onClick={() => remove(m)}
-                            >
-                              Remove
+                              Edit access
                             </button>
                           </div>
                         )}
                       </td>
+                      <td>
+                        <span className={`badge ${m.isActive ? 'active' : 'archived'}`}>
+                          {m.isActive ? 'active' : 'inactive'}
+                        </span>
+                      </td>
+                      <td className="muted">
+                        {new Date(m.createdAt).toLocaleDateString('en-IN', {
+                          day: 'numeric',
+                          month: 'short',
+                          year: 'numeric',
+                        })}
+                      </td>
+                      {isOwner && (
+                        <td>
+                          {!isMe && (
+                            <div className="row-actions">
+                              <button
+                                className="btn btn-ghost btn-sm"
+                                disabled={busy}
+                                onClick={() => resetPassword(m)}
+                              >
+                                Reset password
+                              </button>
+                              <button
+                                className="btn btn-ghost btn-sm"
+                                disabled={busy}
+                                onClick={() => toggleActive(m)}
+                              >
+                                {m.isActive ? 'Deactivate' : 'Reactivate'}
+                              </button>
+                              <button
+                                className="btn btn-danger btn-sm"
+                                disabled={busy}
+                                onClick={() => remove(m)}
+                              >
+                                Remove
+                              </button>
+                            </div>
+                          )}
+                        </td>
+                      )}
+                    </tr>
+                    {isEditing && editing && (
+                      <tr className="access-editor">
+                        <td colSpan={isOwner ? 6 : 5}>
+                          <h3 style={{ margin: '4px 0 12px' }}>Access for {m.name}</h3>
+                          {editing.role !== m.role && (
+                            <p className="muted" style={{ marginTop: 0 }}>
+                              Role will change to <b>{editing.role}</b> when you save.
+                            </p>
+                          )}
+                          <TabAccessPicker
+                            value={editing.tabs}
+                            disabled={busy}
+                            onChange={(tabs) => setEditing({ ...editing, tabs })}
+                            onTemplate={(t) =>
+                              setEditing({
+                                ...editing,
+                                role: t.role,
+                                tabs: [...t.tabs],
+                              })
+                            }
+                          />
+                          <div className="access-editor-actions">
+                            <button
+                              type="button"
+                              className="btn btn-primary btn-sm"
+                              disabled={busy}
+                              onClick={() => saveAccess(m)}
+                            >
+                              {busy ? 'Saving…' : 'Save access'}
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-sm"
+                              disabled={busy}
+                              onClick={() => setEditing(null)}
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
                     )}
-                  </tr>
+                  </Fragment>
                 );
               })}
             </tbody>

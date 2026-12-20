@@ -3,7 +3,18 @@ import assert from 'node:assert/strict';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { schema } from '@store/db';
 import { adminRoutes } from './routes/admin';
-import { PERMISSIONS, STAFF_ROLES, can, isPermission, type Permission } from './lib/permissions';
+import {
+  PERMISSIONS,
+  PERMISSION_TABS,
+  STAFF_ROLES,
+  can,
+  cleanTabs,
+  effectiveTabs,
+  isPermission,
+  roleCan,
+  type Permission,
+} from './lib/permissions';
+import { isAdminTabId } from '@store/core';
 
 /**
  * Runs without a database or Supabase: the admin plugin only touches them inside handlers, so it
@@ -96,7 +107,7 @@ test('the role list matches the staff_role enum in the schema', () => {
 });
 
 test('owner can do everything', () => {
-  for (const p of Object.keys(PERMISSIONS) as Permission[]) assert.equal(can('owner', p), true, p);
+  for (const p of Object.keys(PERMISSIONS) as Permission[]) assert.equal(roleCan('owner', p), true, p);
 });
 
 const STAFF_DENIED: Permission[] = [
@@ -129,7 +140,7 @@ const STAFF_DENIED: Permission[] = [
 ];
 
 for (const p of STAFF_DENIED) {
-  test(`staff cannot ${p}`, () => assert.equal(can('staff', p), false));
+  test(`staff cannot ${p}`, () => assert.equal(roleCan('staff', p), false));
 }
 
 const STAFF_ALLOWED: Permission[] = [
@@ -151,20 +162,146 @@ const STAFF_ALLOWED: Permission[] = [
 ];
 
 for (const p of STAFF_ALLOWED) {
-  test(`staff can ${p}`, () => assert.equal(can('staff', p), true));
+  test(`staff can ${p}`, () => assert.equal(roleCan('staff', p), true));
 }
 
 test('manager cannot manage staff or payment/delivery settings, can do the rest', () => {
-  assert.equal(can('manager', 'staff.manage'), false);
-  assert.equal(can('manager', 'settings.payment'), false);
+  assert.equal(roleCan('manager', 'staff.manage'), false);
+  assert.equal(roleCan('manager', 'settings.payment'), false);
   for (const p of Object.keys(PERMISSIONS) as Permission[]) {
     if (p === 'staff.manage' || p === 'settings.payment') continue;
-    assert.equal(can('manager', p), true, p);
+    assert.equal(roleCan('manager', p), true, p);
   }
 });
 
 test('unknown or missing roles are denied', () => {
-  assert.equal(can(null, 'self.use'), false);
-  assert.equal(can('', 'self.use'), false);
-  assert.equal(can('admin', 'order.read'), false);
+  assert.equal(roleCan(null, 'self.use'), false);
+  assert.equal(roleCan('', 'self.use'), false);
+  assert.equal(roleCan('admin', 'order.read'), false);
+});
+
+// ---- Tab access (docs/staff-access.md) ----
+
+test('every permission has a tab list, and every listed tab exists', () => {
+  for (const p of Object.keys(PERMISSIONS) as Permission[]) {
+    const tabs = PERMISSION_TABS[p];
+    assert.ok(Array.isArray(tabs), `${p} has no tab list`);
+    for (const t of tabs) assert.ok(isAdminTabId(t), `${p}: unknown tab ${t}`);
+  }
+  // Only the member's own session is tab-free.
+  const tabFree = (Object.keys(PERMISSIONS) as Permission[]).filter((p) => PERMISSION_TABS[p].length === 0);
+  assert.deepEqual(tabFree, ['self.use']);
+});
+
+test('can: role and tab must both allow it', () => {
+  const m = { role: 'manager', tabs: ['content'] };
+  assert.equal(can(m, 'content.publish'), true);
+  assert.equal(can(m, 'order.refund'), false);
+  assert.equal(can(m, 'order.read'), false);
+  // Tab on, role too low.
+  assert.equal(can({ role: 'staff', tabs: ['content'] }, 'content.publish'), false);
+});
+
+test('can: owners ignore tabs', () => {
+  assert.equal(can({ role: 'owner', tabs: [] }, 'order.refund'), true);
+  assert.equal(can({ role: 'owner', tabs: ['content'] }, 'staff.manage'), true);
+});
+
+test('can: null tabs behaves exactly as the role alone', () => {
+  for (const role of STAFF_ROLES) {
+    for (const p of Object.keys(PERMISSIONS) as Permission[]) {
+      assert.equal(can({ role, tabs: null }, p), roleCan(role, p), `${role} ${p}`);
+    }
+  }
+});
+
+test('can: own session needs no tab; no tabs means nothing else', () => {
+  const none = { role: 'manager', tabs: [] };
+  assert.equal(can(none, 'self.use'), true);
+  assert.equal(can(none, 'catalog.read'), false);
+});
+
+test('can: unknown roles stay denied whatever the tabs', () => {
+  assert.equal(can({ role: null, tabs: null }, 'self.use'), false);
+  assert.equal(can({ role: 'admin', tabs: null }, 'order.read'), false);
+});
+
+test('effectiveTabs: what the sidebar shows', () => {
+  const staffAll = effectiveTabs({ role: 'staff', tabs: null });
+  for (const hidden of ['dashboard', 'prescriptions', 'staff', 'settings']) {
+    assert.ok(!staffAll.includes(hidden as never), `staff should not see ${hidden}`);
+  }
+  assert.ok(staffAll.includes('orders'));
+  assert.deepEqual(effectiveTabs({ role: 'manager', tabs: ['orders'] }), ['orders']);
+  assert.deepEqual(effectiveTabs({ role: 'manager', tabs: [] }), []);
+  // Sidebar order, not the order stored.
+  assert.deepEqual(effectiveTabs({ role: 'manager', tabs: ['content', 'orders'] }), ['orders', 'content']);
+  assert.equal(effectiveTabs({ role: 'owner', tabs: [] }).includes('staff'), true);
+});
+
+test('cleanTabs drops unknown ids and keeps null', () => {
+  assert.deepEqual(cleanTabs(['orders', 'nope']), ['orders']);
+  assert.equal(cleanTabs(null), null);
+});
+
+test('feature flags are readable by every member (the sidebar needs them)', async () => {
+  const routes = await collectAdminRoutes();
+  const r = routes.find((x) => x.method === 'GET' && x.url === '/v1/admin/feature-flags');
+  assert.equal(r?.permission, 'self.use');
+});
+
+// ---- Keva: the blog team (Role: Manager, Tabs: Blog) ----
+
+test('blog team runs the whole blog and nothing else', () => {
+  const team = { role: 'manager', tabs: ['blog'] };
+  for (const p of ['blog.read', 'blog.publish', 'blog.delete'] as const) assert.equal(can(team, p), true, p);
+  for (const p of ['order.read', 'customer.read', 'content.publish', 'settings.read', 'catalog.read'] as const) {
+    assert.equal(can(team, p), false, p);
+  }
+  assert.deepEqual(effectiveTabs(team), ['blog']);
+});
+
+test('blog permissions belong to the blog tab only', () => {
+  for (const p of ['blog.read', 'blog.publish', 'blog.delete'] as const) assert.deepEqual(PERMISSION_TABS[p], ['blog']);
+});
+
+test('blog admin routes declare blog.* permissions', async () => {
+  const app = Fastify();
+  const perms = new Set<unknown>();
+  app.addHook('onRoute', (r) => {
+    if (r.url.startsWith('/v1/admin/blog')) perms.add((r.config as { permission?: unknown } | undefined)?.permission);
+  });
+  const { blogAdminRoutes } = await import('./routes/blog');
+  await app.register(blogAdminRoutes);
+  await app.ready();
+  await app.close();
+  assert.deepEqual([...perms].sort(), ['blog.delete', 'blog.publish', 'blog.read']);
+});
+
+// ---- Review fixes: a permission shared by two tabs opens every route that declares it, so each
+// cross-screen need gets its own permission instead. ----
+
+test('one tab never reaches another tab\'s routes through a shared permission', async () => {
+  const routes = await collectAdminRoutes();
+  const permissionOf = (method: string, url: string) =>
+    routes.find((r) => r.method === method && r.url === url)?.permission as Permission;
+  const inventory = { role: 'manager', tabs: ['inventory'] };
+  const returns = { role: 'manager', tabs: ['returns'] };
+  const products = { role: 'manager', tabs: ['products'] };
+
+  // Inventory: its recall list and its own settings, but no orders and no store settings.
+  assert.equal(can(inventory, permissionOf('GET', '/v1/admin/inventory/batches/:id/orders')), true);
+  assert.equal(can(inventory, permissionOf('PUT', '/v1/admin/inventory/settings')), true);
+  assert.equal(can(inventory, permissionOf('GET', '/v1/admin/orders')), false);
+  assert.equal(can(inventory, permissionOf('GET', '/v1/admin/orders/:id')), false);
+  assert.equal(can(inventory, permissionOf('PATCH', '/v1/admin/settings')), false);
+  assert.equal(can(inventory, permissionOf('PUT', '/v1/admin/whatsapp-bot/flow')), false);
+
+  // Returns: settle a return, never refund an arbitrary order.
+  assert.equal(can(returns, permissionOf('POST', '/v1/admin/returns/:id/refund')), true);
+  assert.equal(can(returns, permissionOf('POST', '/v1/admin/orders/:id/refund')), false);
+
+  // Products: create a collection from the product editor, not edit existing ones.
+  assert.equal(can(products, permissionOf('POST', '/v1/admin/collections')), true);
+  assert.equal(can(products, permissionOf('PATCH', '/v1/admin/collections/:id')), false);
 });
