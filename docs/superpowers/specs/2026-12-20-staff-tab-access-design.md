@@ -77,7 +77,7 @@ Role: Staff with Tabs: Blog would be read-only on the blog.
 ## Constraints
 
 - **Engine first.** `apps/api`, `apps/admin`, `packages/*` are engine folders: build here, then merge into
-  Keva. Keva's own tabs (Blog, Yoga, Consultation settings) are added in Keva's copy during the merge, in
+  Keva. Keva's own tabs (Blog, Yoga) are added in Keva's copy during the merge, in
   the same "client module" style as the yoga lines already there.
 - **Not a feature flag.** It is core access control, and its default (no restriction) changes nothing, so
   there is nothing to switch on.
@@ -103,8 +103,9 @@ Role: Staff with Tabs: Blog would be read-only on the blog.
   on write and ignored on read.
 - **Tab registry:** `ADMIN_TABS` in `@store/core` holds the id, label and sidebar group of each tab. The
   engine's tabs are dashboard, products, collections, inventory, orders, returns, appointments,
-  prescriptions, customers, reviews, discounts, content, staff and settings. Keva adds blog, yoga and
-  consultation.
+  prescriptions, customers, reviews, discounts, content, staff and settings. Keva adds blog and yoga.
+  (Builder's call, 2026-12-21: no consultation tab. Consultation fees stay inside Settings and follow the
+  settings tab, since Keva has no separate Consultation page.)
 - **Permission → tabs:** each permission in `apps/api/src/lib/permissions.ts` lists the tabs that need it.
   `self.use` needs no tab. A permission shared by several screens lists all of them; for example
   `catalog.read` lists products, collections, inventory, discounts and orders, because their pickers read
@@ -153,7 +154,7 @@ Role: Staff with Tabs: Blog would be read-only on the blog.
 2. Keva: merge into a Keva branch.
    - Keep Keva's `packages/db/migrations` (`--ours`): Keva already has its own 0011–0014. Then run
      `pnpm db:generate` to produce Keva's `0015` from the merged schema.
-   - Add the Blog, Yoga and Consultation tabs, plus the blog permissions and policies.
+   - Add the Blog and Yoga tabs, plus the blog permissions and policies.
 3. Apply the migration and SQL to Keva's Supabase, but only after the user says yes.
 
 ## Left to the builder
