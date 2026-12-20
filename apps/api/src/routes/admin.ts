@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { and, asc, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
 import { db, schema } from '@store/db';
 import { requirePermission, requireRoutePermission, requireStaff, type StaffContext } from '../lib/auth';
-import { effectiveTabs, isPermission, type Permission } from '../lib/permissions';
+import { cleanTabs, effectiveTabs, isPermission, type Permission } from '../lib/permissions';
 import { auditAfter, auditInTx } from '../lib/audit';
 import {
   buildActivityFeed,
@@ -48,6 +48,7 @@ import { brand } from '../lib/brand';
 import { catalogProfile } from '../lib/catalog-profile';
 import { perm, staffOf } from '../lib/admin-route';
 import { activityTypesFor, feedTypes, searchSectionsFor } from '../lib/activity-access';
+import { checkTabsChange, tabsInput } from '../lib/staff-access';
 import { inventoryAdminRoutes } from './admin-inventory';
 import { reportAdminRoutes } from './admin-reports';
 import { prescriptionAdminRoutes } from './admin-prescriptions';
@@ -2114,6 +2115,7 @@ export async function adminRoutes(app: FastifyInstance) {
         userId: schema.staffMembers.userId,
         role: schema.staffMembers.role,
         isActive: schema.staffMembers.isActive,
+        tabs: schema.staffMembers.tabs,
         createdAt: schema.staffMembers.createdAt,
         email: schema.profiles.email,
         fullName: schema.profiles.fullName,
@@ -2121,7 +2123,12 @@ export async function adminRoutes(app: FastifyInstance) {
       .from(schema.staffMembers)
       .leftJoin(schema.profiles, eq(schema.profiles.id, schema.staffMembers.userId))
       .orderBy(desc(schema.staffMembers.createdAt));
-    return rows.map((r) => ({ ...r, name: r.fullName?.trim() || r.email || 'Unknown' }));
+    // Owners always have every tab, whatever is stored.
+    return rows.map((r) => ({
+      ...r,
+      tabs: r.role === 'owner' ? null : cleanTabs(r.tabs),
+      name: r.fullName?.trim() || r.email || 'Unknown',
+    }));
   });
 
   /**
@@ -2141,12 +2148,16 @@ export async function adminRoutes(app: FastifyInstance) {
         email: z.string().trim().toLowerCase().email().max(254),
         password: STAFF_PASSWORD.optional(),
         role: z.enum(schema.staffRole.enumValues).default('staff'),
+        tabs: tabsInput,
         promoteExisting: z.boolean().optional(),
       })
       .refine((b) => b.promoteExisting || !!b.password, { message: 'password required', path: ['password'] })
       .safeParse(req.body);
     if (!body.success) return reply.code(400).send({ error: 'invalid', details: body.error.flatten() });
     const { email, role, promoteExisting } = body.data;
+    const tabsCheck = checkTabsChange({ role, tabs: body.data.tabs });
+    if (!tabsCheck.ok) return reply.code(400).send(tabsCheck);
+    const tabs = tabsCheck.tabs ?? null;
 
     let userId: string | null = null;
     let promoted = false;
@@ -2182,23 +2193,27 @@ export async function adminRoutes(app: FastifyInstance) {
 
     const [row] = await db
       .insert(schema.staffMembers)
-      .values({ userId, role, isActive: true })
+      .values({ userId, role, tabs, isActive: true })
       .returning();
     await auditAfter(req, {
       action: promoted ? 'staff.promote_existing' : 'staff.create',
       entityType: 'staff',
       entityId: userId,
-      changes: { after: { email, role } },
+      changes: { after: { email, role, tabs } },
     });
     return reply.code(201).send(row);
   });
 
-  // Update a staff member's role / active flag — blocked from self-lockout and orphaning access.
+  // Update a staff member's role / active flag / tabs — blocked from self-lockout and orphaning access.
   app.patch<{ Params: { userId: string } }>('/v1/admin/staff/:userId', perm('staff.manage'), async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
     const staff = staffOf(req);
     const body = z
-      .object({ role: z.enum(schema.staffRole.enumValues).optional(), isActive: z.boolean().optional() })
+      .object({
+        role: z.enum(schema.staffRole.enumValues).optional(),
+        isActive: z.boolean().optional(),
+        tabs: tabsInput,
+      })
       .safeParse(req.body);
     if (!body.success) return reply.code(400).send({ error: 'invalid' });
     const targetId = req.params.userId;
@@ -2218,18 +2233,38 @@ export async function adminRoutes(app: FastifyInstance) {
     if (losesOwner && current.role === 'owner' && (await activeOwnerCount(targetId)) === 0) {
       return reply.code(400).send({ error: 'at least one active owner is required' });
     }
-    await db.update(schema.staffMembers).set(body.data).where(eq(schema.staffMembers.userId, targetId));
+    const nextRole = body.data.role ?? current.role;
+    const tabsCheck = checkTabsChange({
+      role: nextRole,
+      tabs: body.data.tabs,
+      promoting: nextRole === 'owner' && current.role !== 'owner',
+    });
+    if (!tabsCheck.ok) return reply.code(400).send(tabsCheck);
+    const set = {
+      ...(body.data.role !== undefined && { role: body.data.role }),
+      ...(body.data.isActive !== undefined && { isActive: body.data.isActive }),
+      ...(tabsCheck.tabs !== undefined && { tabs: tabsCheck.tabs }),
+    };
+    if (!Object.keys(set).length) return { ok: true };
+    await db.update(schema.staffMembers).set(set).where(eq(schema.staffMembers.userId, targetId));
+    const tabsChanged =
+      set.tabs !== undefined && JSON.stringify(set.tabs) !== JSON.stringify(cleanTabs(current.tabs));
     const action =
       body.data.isActive === false
         ? 'staff.deactivate'
         : body.data.role && body.data.role !== current.role
           ? 'staff.role_change'
-          : 'staff.update';
+          : tabsChanged
+            ? 'staff.tabs_change'
+            : 'staff.update';
     await auditAfter(req, {
       action,
       entityType: 'staff',
       entityId: targetId,
-      changes: { before: { role: current.role, isActive: current.isActive }, after: body.data },
+      changes: {
+        before: { role: current.role, isActive: current.isActive, tabs: cleanTabs(current.tabs) },
+        after: set,
+      },
     });
     return { ok: true };
   });
@@ -2278,7 +2313,7 @@ export async function adminRoutes(app: FastifyInstance) {
       action: 'staff.remove',
       entityType: 'staff',
       entityId: current.userId,
-      changes: { before: { role: current.role, isActive: current.isActive } },
+      changes: { before: { role: current.role, isActive: current.isActive, tabs: cleanTabs(current.tabs) } },
     });
     return reply.code(204).send();
   });
