@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import type { AdminTabId } from '@store/core';
+import { ADMIN_TABS, type AdminTabId } from '@store/core';
 import { supabase } from './supabase';
 import { api } from './api';
 
@@ -78,18 +78,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setTabs(null);
       return;
     }
-    api
-      .get<{ role: StaffRole; tabs?: AdminTabId[] }>('/v1/admin/me')
-      .then((me) => {
-        setRole(me.role);
-        setTabs(me.tabs ?? []);
-      })
-      .catch(() => {
-        // Not (or no longer) an active team member, or the API is unreachable: show the
-        // no-access page rather than a shell that waits forever.
-        setRole(null);
-        setTabs([]);
-      });
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const load = (attempt: number) => {
+      api
+        .get<{ role: StaffRole; tabs?: AdminTabId[] }>('/v1/admin/me')
+        .then((me) => {
+          if (cancelled) return;
+          setRole(me.role);
+          // An API from before tab access sends no list: show every tab and let the API decide.
+          setTabs(me.tabs ?? ADMIN_TABS.map((t) => t.id));
+        })
+        .catch((err: unknown) => {
+          if (cancelled) return;
+          // 401/403: not (or no longer) an active team member, so nothing to open. Anything else
+          // (a cold start, a network blip) is retried with backoff, keeping the shell waiting
+          // rather than telling an owner they have no access.
+          if (/^40[13]:/.test(String((err as Error)?.message ?? err))) {
+            setRole(null);
+            setTabs([]);
+            return;
+          }
+          timer = setTimeout(() => load(attempt + 1), Math.min(30_000, 1_000 * 2 ** attempt));
+        });
+    };
+    load(0);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [session, mfaPending]);
 
   const signIn = async (email: string, password: string) => {

@@ -109,6 +109,8 @@ export default function Staff() {
   }
 
   async function changeRole(m: AdminStaffMember, next: StaffRole) {
+    // An open access editor holds the old role; saving it afterwards would undo this change.
+    if (editing?.userId === m.userId) setEditing(null);
     setBusyId(m.userId);
     setErr('');
     try {
