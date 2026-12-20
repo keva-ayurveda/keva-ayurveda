@@ -57,6 +57,8 @@ export interface WebSave extends AppointmentDraft {
   contact: Contact;
   /** The menu offers payment for this booking (consultation module, see CONSULTATION.md). */
   payment?: WebPaymentOffer;
+  /** The question to ask once this booking is confirmed ("How did you hear about us?"). */
+  ask?: string;
 }
 
 /** A save's payment offer as the site gets it: the held thank-you already in the site's message shape. */
@@ -232,48 +234,6 @@ export function toWebMessages(outgoing: readonly WhatsAppMessageBody[]): WebMess
   return out;
 }
 
-const webFlows = new WeakMap<WhatsappBotFlow, WhatsappBotFlow>();
-
-/**
- * The menu as the website chat runs it: every way into a `skipOnWeb` question leads to the step after it instead. The
- * question itself stays, so a chat sealed on it before a menu change can still answer it. Worked out once per menu.
- */
-export function webFlow(flow: WhatsappBotFlow): WhatsappBotFlow {
-  const cached = webFlows.get(flow);
-  if (cached) return cached;
-  const past = (name: string): string => {
-    const seen = new Set<string>();
-    let at = name;
-    while (flow.nodes[at]?.skipOnWeb && !seen.has(at)) {
-      seen.add(at);
-      at = flow.nodes[at]!.prompt?.options[0]?.next ?? at;
-    }
-    return at;
-  };
-  const nodes = Object.fromEntries(
-    Object.entries(flow.nodes).map(([name, n]) => [
-      name,
-      {
-        ...n,
-        ...(n.prompt ? { prompt: { ...n.prompt, options: n.prompt.options.map((o) => ({ ...o, next: past(o.next) })) } } : {}),
-        ...(n.dynamic ? { dynamic: { ...n.dynamic, next: past(n.dynamic.next) } } : {}),
-        ...(n.input
-          ? {
-              input: {
-                ...n.input,
-                next: past(n.input.next),
-                ...(n.input.routes ? { routes: n.input.routes.map((r) => ({ ...r, next: past(r.next) })) } : {}),
-              },
-            }
-          : {}),
-      },
-    ]),
-  );
-  const web: WhatsappBotFlow = { ...flow, start: past(flow.start), nodes };
-  webFlows.set(flow, web);
-  return web;
-}
-
 /** What the step the visitor is on waits for, as the site should offer it. */
 export function replyFor(flow: WhatsappBotFlow, state: WebState): WebReply {
   if (state.pending) return { kind: 'contact' };
@@ -304,7 +264,13 @@ export interface WebTurn {
 }
 
 function toSaves(effects: readonly SaveEffect[], contact: Contact): WebSave[] {
-  return effects.map((e) => ({ ...draftFromSave(e), answers: e.answers, contact, ...(e.payment ? { payment: webPayment(e.payment) } : {}) }));
+  return effects.map((e) => ({
+    ...draftFromSave(e),
+    answers: e.answers,
+    contact,
+    ...(e.payment ? { payment: webPayment(e.payment) } : {}),
+    ...(e.ask ? { ask: e.ask } : {}),
+  }));
 }
 
 /** A state sealed before the thank-you was held has no `node` or `thanks`: its thank-you is in the held messages. */
@@ -347,13 +313,12 @@ export function thanksTexts(flow: WhatsappBotFlow | null, node: string | undefin
  * `contact` must already be valid (parseContact).
  */
 export function webChatTurn(
-  menu: WhatsappBotFlow,
+  flow: WhatsappBotFlow,
   prev: WebState | null,
   input: BotInput | undefined,
   contact: Contact | undefined,
   now: Date,
 ): WebTurn {
-  const flow = webFlow(menu);
   if (prev?.pending && contact) {
     const state: WebState = { node: prev.node, answers: prev.answers, updatedAt: now.getTime(), contact };
     return {

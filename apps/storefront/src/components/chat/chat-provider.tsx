@@ -91,7 +91,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     try {
       const turn = await postChat(API_URL, request);
       if (mine !== seq.current) return;
-      commit({ type: "received", turn, contactPrompt: chatbot.messages.contact });
+      commit({ type: "received", turn, contactPrompt: chatbot.messages.contact, heardQuestion: chatbot.offer.heard });
       if (request.contact) engagement.appointmentRequested({ via: "website", form: FORM });
     } catch (err) {
       if (mine !== seq.current) return;

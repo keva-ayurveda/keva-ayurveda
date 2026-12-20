@@ -79,8 +79,10 @@ the turn that saved a consultation booking with `offer` (`appointmentId`, `token
 
 After Pay at centre (not when the booking turns out paid already) the chat asks "One last thing 🙂 How did you hear
 about us?" with the four answers as buttons, above the usual end buttons. It is optional: a tap adds the visitor's
-answer and "Thanks for letting us know.", and saves it (`POST /v1/consultation/heard`) in the background. The website
-chat skips that question before the booking (`skipOnWeb`, see `brand/whatsapp/README.md`); Treatments still ask it.
+answer and "Thanks for letting us know.", and saves it (`POST /v1/consultation/heard`) in the background. A booking saved
+with no offer (an online consultation, payment off) asks the same question straight after the thank-you: the chat
+answer carries `ask` (`appointmentId`, `token`). Neither channel asks it before the booking (`askAfterBooking`, see
+`brand/whatsapp/README.md`); Treatments still ask it in place.
 
 After Pay now, the booking page shows the same thank-you on its done screen once the payment goes through (or after
 "Book now, pay at the clinic" there). A save the menu offers payment for but that gets no offer (online payment off, a

@@ -101,10 +101,12 @@ const node = z.object({
   action: action.optional(),
   end: z.boolean().optional(),
   /**
-   * The website chat leaves this question out and goes straight to the step its options lead to (consultation module:
-   * the site asks it after the booking instead). WhatsApp still asks it.
+   * Asked after the booking instead (consultation module): WhatsApp and the website chat go straight to the step its
+   * options lead to, and ask it once the booking is confirmed. Its answer goes to the booking's source.
    */
-  skipOnWeb: z.boolean().optional(),
+  askAfterBooking: z.boolean().optional(),
+  /** Not written in flow.json: `bookingFlow` (runner.ts) sets it on the save step an after-booking question leads to. */
+  askAfter: z.string().optional(),
 });
 
 export const whatsappBotFlowSchema = z
@@ -184,11 +186,11 @@ export const whatsappBotFlowSchema = z
         });
       }
 
-      if (n.skipOnWeb) {
+      if (n.askAfterBooking) {
         const nexts = new Set(n.prompt?.options.map((o) => o.next));
-        if (!n.prompt) issue(at('skipOnWeb'), 'only a question with options can be skipped on the website');
-        else if (nexts.size !== 1) issue(at('skipOnWeb'), 'every option of a skipped question must lead to the same next step');
-        if (name === flow.start) issue(at('skipOnWeb'), 'the start node cannot be skipped on the website');
+        if (!n.prompt) issue(at('askAfterBooking'), 'only a question with options can be asked after the booking');
+        else if (nexts.size !== 1) issue(at('askAfterBooking'), 'every option of an after-booking question must lead to the same next step');
+        if (name === flow.start) issue(at('askAfterBooking'), 'the start node cannot be asked after the booking');
       }
 
       if (n.footerButtons?.includes('human') && !flow.handoff) {

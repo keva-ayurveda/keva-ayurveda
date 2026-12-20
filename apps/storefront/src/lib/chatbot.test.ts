@@ -301,3 +301,26 @@ test("pay at centre on a booking already paid says so, instead of asking for the
   // An API from before this answer existed: the booked message, as before.
   assert.equal(payAtCentreReply(offer, undefined), booked);
 });
+
+test("a booking saved with no payment offer asks how the visitor heard of us after the thank-you", () => {
+  let s = chatReducer(started(), { type: "send", request: { contact: { name: "Asha", phone: "9876543210" } }, label: "Asha" });
+  const ask = { appointmentId: offer.appointmentId, token: offer.token };
+  s = chatReducer(s, {
+    type: "received",
+    turn: { state: "t2", messages: [{ type: "text", text: "Thank you 🙏" }], reply: { kind: "none" }, ask },
+    heardQuestion: "How did you hear about us?",
+  });
+  const texts = s.messages.filter((m) => m.from === "bot").map((m) => (m.type === "text" ? m.text : ""));
+  assert.deepEqual(texts.slice(-2), ["Thank you 🙏", "How did you hear about us?"]);
+  assert.deepEqual(s.heardFor, ask);
+});
+
+test("postChat keeps a well-formed ask and drops a malformed one", async (t) => {
+  const reply = (body: unknown) =>
+    t.mock.method(globalThis, "fetch", async () => new Response(JSON.stringify(body), { status: 200 }));
+  const turn = { state: "t2", messages: [], reply: { kind: "none" } };
+  reply({ ...turn, ask: { appointmentId: "a1", token: "t1" } });
+  assert.deepEqual((await postChat("http://api.test", {})).ask, { appointmentId: "a1", token: "t1" });
+  reply({ ...turn, ask: { appointmentId: 5 } });
+  assert.equal("ask" in (await postChat("http://api.test", {})), false);
+});

@@ -578,17 +578,17 @@ test('a save with a payment offer carries it, unless an answer is in skipIf', ()
   assert.equal(effect.payment, undefined);
 });
 
-test('skipOnWeb: only on a question whose options all lead to the same step, never the start', () => {
-  const skip = (f: RawFlow, node: string) => ((f.nodes as Record<string, Record<string, unknown>>)[node]!.skipOnWeb = true);
+test('askAfterBooking: only on a question whose options all lead to the same step, never the start', () => {
+  const skip = (f: RawFlow, node: string) => ((f.nodes as Record<string, Record<string, unknown>>)[node]!.askAfterBooking = true);
   // Every branch answer goes on to `date`: the website chat may skip the question.
   assert.ok(parseWhatsappBotFlow(withChange((f) => skip(f, 'location'))).ok);
-  rejects(withChange((f) => skip(f, 'main')), /nodes\.main\.skipOnWeb: .*same next step/);
-  rejects(withChange((f) => skip(f, 'date')), /nodes\.date\.skipOnWeb: .*question with options/);
+  rejects(withChange((f) => skip(f, 'main')), /nodes\.main\.askAfterBooking: .*same next step/);
+  rejects(withChange((f) => skip(f, 'date')), /nodes\.date\.askAfterBooking: .*question with options/);
   rejects(
     withChange((f) => {
       f.start = 'location';
       skip(f, 'location');
     }),
-    /nodes\.location\.skipOnWeb: the start node/,
+    /nodes\.location\.askAfterBooking: the start node/,
   );
 });

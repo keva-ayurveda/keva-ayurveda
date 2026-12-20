@@ -362,7 +362,7 @@
     "consult_heard": {
       "send": [],
       "answerKey": "heard",
-      "skipOnWeb": true,
+      "askAfterBooking": true,
       "prompt": {
         "kind": "list",
         "body": "One last thing 🙂 How did you hear about us?",

@@ -8,6 +8,9 @@ import {
   linkAnswer,
   offerMessages,
   parseHeard,
+  heardFromReplyId,
+  heardQuestion,
+  heardReplyId,
   payAtCentreReplyId,
   payAtCentreText,
   reminderDue,
@@ -363,4 +366,41 @@ test('parseHeard: the booking, its token and a short answer; anything else is re
 test('linkAnswer: says when the source is already known, so the page does not ask it again', () => {
   assert.equal(linkAnswer({ ...row, heardFrom: 'Google' }, offered).heard, true);
   assert.equal('heard' in linkAnswer({ ...row, heardFrom: null }, offered), false);
+});
+
+test('heard reply ids: the booking and the option round trip; anything else is not one', () => {
+  const id = heardReplyId(ID, 'google');
+  assert.ok(id.length <= 200, 'WhatsApp keeps row ids under 200 characters');
+  assert.deepEqual(heardFromReplyId(id), { appointmentId: ID, optionId: 'google' });
+  assert.equal(heardFromReplyId('google'), null);
+  assert.equal(heardFromReplyId('__heard:nope:google'), null);
+  assert.equal(heardFromReplyId(`__heard:${ID}:`), null);
+  assert.equal(heardFromReplyId(undefined), null);
+});
+
+test('heardQuestion: the menu question as a list whose rows answer for this booking', () => {
+  const msg = heardQuestion(
+    {
+      body: 'One last thing 🙂 How did you hear about us?',
+      button: 'Choose',
+      options: [
+        { id: 'google', title: 'Google' },
+        { id: 'social', title: 'FB / Insta' },
+      ],
+    },
+    ID,
+  );
+  assert.equal(msg.type, 'interactive');
+  const i = (msg as { interactive: { type: string; body: { text: string }; action: { sections: { rows: { id: string; title: string }[] }[] } } }).interactive;
+  assert.equal(i.type, 'list');
+  assert.equal(i.body.text, 'One last thing 🙂 How did you hear about us?');
+  assert.deepEqual(i.action.sections[0]!.rows.map((r) => [r.id, r.title]), [
+    [heardReplyId(ID, 'google'), 'Google'],
+    [heardReplyId(ID, 'social'), 'FB / Insta'],
+  ]);
+});
+
+test('stateOf: keeps the after-booking question to ask', () => {
+  const state: ConsultationState = { payment: 'offered', sent: [], node: 'consult_booked', ask: 'consult_heard' };
+  assert.deepEqual(stateOf(withState({}, state)), state);
 });

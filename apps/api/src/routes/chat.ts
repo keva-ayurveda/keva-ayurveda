@@ -31,6 +31,8 @@ import {
  *   offers payment for, while online payment is on: the booking's id, its payment link token, the two fees and
  *   `thanks`, the menu's thank-you for that booking. It is held out of `messages` and shown once the visitor chooses
  *   how to pay; a payable booking saved without an offer gets its thank-you in `messages` as usual.
+ *   `ask` { appointmentId, token } comes with a booking saved without an offer whose menu asks "How did you hear
+ *   about us?" after it: the chat asks it and sends the answer to POST /v1/consultation/heard.
  *
  * Behind the `appointments` feature flag, like the booking form (404 while it is off), and needs a stored
  * menu (404 { error: 'no_menu' } without one). The WhatsApp Cloud API itself is not needed.
@@ -60,13 +62,19 @@ export async function chatRoutes(app: FastifyInstance) {
 
     const turn = webChatTurn(flow, prev, input, contact, now);
     const saved: { save: WebSave; offer: ChatOffer | null }[] = [];
+    // A booking saved with no offer whose menu asks "How did you hear about us?" after it: the chat asks it now.
+    let ask: { appointmentId: string; token: string } | null = null;
     if (website) {
       // The honeypot saves nothing, so nothing waits for a choice: the thank-you shows as usual.
       for (const save of turn.saves) saved.push({ save, offer: null });
     } else {
       // Fees are read once, and only when a save may be paid for.
       const fees = turn.saves.some((s) => s.payment) ? await offerFees() : null;
-      for (const save of turn.saves) saved.push({ save, offer: await saveWebBooking(save, fees, now, req.log) });
+      for (const save of turn.saves) {
+        const { id, offer } = await saveWebBooking(save, fees, now, req.log);
+        saved.push({ save, offer });
+        if (id && !offer && save.ask) ask = { appointmentId: id, token: payLinkToken(id, secret) };
+      }
     }
     const { messages, offer } = releaseThanks(turn.messages, saved);
     return {
@@ -74,6 +82,7 @@ export async function chatRoutes(app: FastifyInstance) {
       messages,
       reply: turn.reply,
       ...(offer ? { offer } : {}),
+      ...(ask && !offer ? { ask } : {}),
     };
   });
 }
@@ -87,10 +96,10 @@ async function saveWebBooking(
   fees: ConsultationFees | null,
   now: Date,
   log: { info: (o: object, m: string) => void },
-): Promise<ChatOffer | null> {
-  if (!db) return null;
+): Promise<{ id: string | null; offer: ChatOffer | null }> {
+  if (!db) return { id: null, offer: null };
   const a = schema.appointments;
-  const { contact, answers, payment, ...draft } = save;
+  const { contact, answers, payment, ask: _ask, ...draft } = save;
   const recent = await db
     .select({
       kind: a.kind,
@@ -107,7 +116,7 @@ async function saveWebBooking(
     );
   if (isDuplicateSave(draft, recent, now, SAVE_DEDUPE_MS, answers)) {
     log.info({ kind: draft.kind }, 'website chat: repeated booking not saved again');
-    return null;
+    return { id: null, offer: null };
   }
   const offered = payment && fees ? fees : null;
   const [row] = await db
@@ -119,12 +128,12 @@ async function saveWebBooking(
       name: contact.name,
       phone: contact.phone,
       email: contact.email ?? null,
-      answers: offered ? offeredAnswers(answers, payment?.visitType, payment?.node) : answers,
+      answers: offered ? offeredAnswers(answers, payment?.visitType, payment?.node, save.ask) : answers,
     })
     .returning({ id: a.id });
   log.info({ kind: draft.kind, offered: !!offered }, 'website chat: booking saved');
-  if (!row || !offered) return null;
-  return {
+  if (!row || !offered) return { id: row?.id ?? null, offer: null };
+  const offer: ChatOffer = {
     appointmentId: row.id,
     token: payLinkToken(row.id, webChatSecret()),
     clinicFee: offered.clinicFee,
@@ -133,4 +142,5 @@ async function saveWebBooking(
     preferredDate: draft.preferredDate ?? '',
     concern: draft.topic ?? '',
   };
+  return { id: row.id, offer };
 }

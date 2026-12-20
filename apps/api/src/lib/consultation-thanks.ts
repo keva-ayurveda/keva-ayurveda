@@ -15,23 +15,72 @@ import { isFeatureEnabled } from './feature-flags';
 import { isPhoneOptedOut } from './notifications';
 import { normalizePhone } from './phone';
 import { stateOf, withState } from './consultation';
-import { inHumanMode, thanksDue, withinReplyWindow } from './consultation-offer';
-import { loadWhatsappBotFlow } from './whatsapp-bot/flow';
+import { heardQuestion, inHumanMode, thanksDue, withinReplyWindow } from './consultation-offer';
+import { loadWhatsappBotFlow, type WhatsappBotFlow } from './whatsapp-bot/flow';
+import type { WhatsAppMessageBody } from './whatsapp-messages';
 import { safeError } from './whatsapp-bot/inbound';
 import { enqueueOutbox, type BotLog } from './whatsapp-bot/outbox';
 import { messagesOf } from './whatsapp-bot/runner';
 
+/** What a confirmed chat booking is owed: the saving step's messages, then the question asked after the booking. */
+export interface OwedThanks {
+  node: string;
+  ask?: string;
+}
+
 /**
- * Under the booking's row lock, inside the caller's transaction: the step whose messages are owed, now marked as
- * sent (`thanked`), or null when none is owed (not confirmed, already thanked, or saved before steps were recorded).
+ * Under the booking's row lock, inside the caller's transaction: what is owed, now marked as sent (`thanked`), or
+ * null when nothing is (not confirmed, already thanked, or saved before steps were recorded).
  */
-export async function claimThanks(tx: DbTx, appointmentId: string): Promise<string | null> {
+export async function claimThanks(tx: DbTx, appointmentId: string): Promise<OwedThanks | null> {
   const a = schema.appointments;
   const [row] = await tx.select({ answers: a.answers }).from(a).where(eq(a.id, appointmentId)).for('update');
   const state = stateOf(row?.answers);
   if (!row || !state?.node || !thanksDue(state)) return null;
   await tx.update(a).set({ answers: withState(row.answers, { ...state, thanked: true }) }).where(eq(a.id, appointmentId));
-  return state.node;
+  return { node: state.node, ...(state.ask ? { ask: state.ask } : {}) };
+}
+
+/**
+ * The messages for a booking once it is confirmed: the menu's thank-you, then "How did you hear about us?" (when the
+ * save named one) as a list that answers for this booking. Nothing for steps the menu no longer has.
+ */
+export function confirmedMessages(flow: WhatsappBotFlow, owed: OwedThanks, appointmentId: string): WhatsAppMessageBody[] {
+  return [...messagesOf(flow, owed.node), ...askAfterMessages(flow, owed.ask, appointmentId)];
+}
+
+/** "How did you hear about us?" for one booking, or nothing when there is no such question. */
+export function askAfterMessages(flow: WhatsappBotFlow, ask: string | undefined, appointmentId: string): WhatsAppMessageBody[] {
+  const prompt = ask ? flow.nodes[ask]?.prompt : undefined;
+  return prompt?.options.length ? [heardQuestion(prompt, appointmentId)] : [];
+}
+
+/**
+ * An answer to an after-booking question, tapped on WhatsApp: kept as the booking's source when the booking is this
+ * sender's and has none yet. `saved`, `already` (a source was there), or `ignore` (not this sender's booking, or an
+ * option no after-booking question has). Inside the caller's transaction.
+ */
+export async function saveHeardTap(
+  tx: DbTx,
+  flow: WhatsappBotFlow,
+  tap: { appointmentId: string; optionId: string },
+  waUserId: string,
+): Promise<'saved' | 'already' | 'ignore'> {
+  const title = Object.values(flow.nodes)
+    .filter((n) => n.askAfterBooking)
+    .flatMap((n) => n.prompt?.options ?? [])
+    .find((o) => o.id === tap.optionId)?.title;
+  if (!title) return 'ignore';
+  const a = schema.appointments;
+  const [row] = await tx
+    .select({ waUserId: a.waUserId, heardFrom: a.heardFrom })
+    .from(a)
+    .where(eq(a.id, tap.appointmentId))
+    .for('update');
+  if (!row || row.waUserId !== waUserId) return 'ignore';
+  if (row.heardFrom) return 'already';
+  await tx.update(a).set({ heardFrom: title, updatedAt: new Date() }).where(eq(a.id, tap.appointmentId));
+  return 'saved';
 }
 
 /**
@@ -68,8 +117,8 @@ export async function queueBotThanks(appointmentId: string, log: BotLog): Promis
       if (!chat || inHumanMode(chat, now) || !withinReplyWindow(chat.lastInboundAt, now)) return 0;
       const phone = normalizePhone(chat.phone ?? row.phone);
       if (!phone || (await isPhoneOptedOut(phone).catch(() => true))) return 0;
-      const node = await claimThanks(tx, appointmentId);
-      const messages = node ? messagesOf(flow, node) : [];
+      const owed = await claimThanks(tx, appointmentId);
+      const messages = owed ? confirmedMessages(flow, owed, appointmentId) : [];
       await enqueueOutbox(tx, waUserId, messages);
       return messages.length;
     });

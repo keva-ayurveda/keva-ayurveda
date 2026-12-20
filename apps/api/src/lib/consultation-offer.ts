@@ -10,7 +10,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { istDate } from './appointments';
 import { normalizePhone } from './phone';
-import { buildButtons, buildCtaUrl, type WhatsAppMessageBody } from './whatsapp-messages';
+import { buildButtons, buildCtaUrl, buildList, type WhatsAppMessageBody } from './whatsapp-messages';
 import { formatRupees, type ConsultationFees, type ConsultationInput, type ConsultationState, type PaymentState } from './consultation';
 
 /** The storefront's booking page (apps/storefront/src/app/book-consultation). */
@@ -159,8 +159,9 @@ export function offeredAnswers(
   answers: Record<string, unknown>,
   visitType: string | undefined,
   node?: string,
+  ask?: string,
 ): Record<string, unknown> {
-  const state: ConsultationState = { payment: 'offered', sent: [], ...(node ? { node } : {}) };
+  const state: ConsultationState = { payment: 'offered', sent: [], ...(node ? { node } : {}), ...(ask ? { ask } : {}) };
   return { ...answers, ...(visitType ? { visitType } : {}), _consultation: state };
 }
 
@@ -306,6 +307,48 @@ export function payAtCentreText(o: { location: string; preferredDate: string }, 
 }
 
 export const ALREADY_PAID_TEXT = 'Your payment is already received ✅';
+
+// ---- How did you hear about us? (asked after the booking) ----
+
+/** Reply ids starting with this answer an after-booking question for one booking: `__heard:<appointmentId>:<optionId>`. */
+export const HEARD_ID_PREFIX = '__heard:';
+
+export function heardReplyId(appointmentId: string, optionId: string): string {
+  return `${HEARD_ID_PREFIX}${appointmentId}:${optionId}`;
+}
+
+/** The booking and option an after-booking answer is for, or null for any other reply. */
+export function heardFromReplyId(replyId: string | undefined): { appointmentId: string; optionId: string } | null {
+  if (!replyId?.startsWith(HEARD_ID_PREFIX)) return null;
+  const rest = replyId.slice(HEARD_ID_PREFIX.length);
+  const appointmentId = rest.slice(0, 36);
+  const optionId = rest.slice(37);
+  return UUID_RE.test(appointmentId) && rest[36] === ':' && optionId ? { appointmentId, optionId } : null;
+}
+
+/** The menu's after-booking question as a list whose rows answer it for this booking. */
+export function heardQuestion(
+  prompt: { body: string; header?: string; button?: string; options: { id: string; title: string; description?: string }[] },
+  appointmentId: string,
+): WhatsAppMessageBody {
+  return buildList({
+    ...(prompt.header ? { header: prompt.header } : {}),
+    body: prompt.body,
+    button: prompt.button || 'Choose',
+    sections: [
+      {
+        rows: prompt.options.map((o) => ({
+          id: heardReplyId(appointmentId, o.id),
+          title: o.title,
+          ...(o.description ? { description: o.description } : {}),
+        })),
+      },
+    ],
+  });
+}
+
+/** The reply once the question is answered. */
+export const HEARD_THANKS_TEXT = 'Thank you for letting us know 🙏';
 
 export function reminderText(o: { location: string; preferredDate: string }): string {
   return `Just a reminder: your appointment at ${o.location} on ${shortDate(o.preferredDate)} is not confirmed yet.`;

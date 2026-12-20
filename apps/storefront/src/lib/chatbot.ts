@@ -38,6 +38,8 @@ export interface ChatTurn {
   reply: ChatReply;
   /** A consultation booking this turn saved, offered for payment: "Pay now" or "Pay at centre". */
   offer?: ChatOffer;
+  /** A booking this turn saved with no offer: ask "How did you hear about us?" for it. */
+  ask?: { appointmentId: string; token: string };
 }
 
 export interface ContactDetails {
@@ -86,8 +88,11 @@ export interface ChatState {
 export type ChatAction =
   /** A request went out. `label` is the visitor's bubble (none when the chat starts). */
   | { type: "send"; request: ChatRequest; label?: string; choice?: string }
-  /** `contactPrompt`: the site's own line, added before the details form when the menu asks for them. */
-  | { type: "received"; turn: ChatTurn; contactPrompt?: string }
+  /**
+   * `contactPrompt`: the site's own line, added before the details form when the menu asks for them. `heardQuestion`:
+   * added last when the turn carries `ask`.
+   */
+  | { type: "received"; turn: ChatTurn; contactPrompt?: string; heardQuestion?: string }
   /** `fields`: contact fields the API refused, when that was the reason. */
   | { type: "failed"; fields?: string[] | null }
   | { type: "retry" }
@@ -148,6 +153,8 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
       if (action.turn.reply.kind === "contact" && action.contactPrompt) {
         messages.push({ type: "text", text: action.contactPrompt, id: nextId(messages), from: "bot", settled: false });
       }
+      const ask = action.turn.ask && action.heardQuestion ? action.turn.ask : null;
+      if (ask) messages.push({ type: "text", text: action.heardQuestion!, id: nextId(messages), from: "bot", settled: false });
       return {
         ...state,
         status: "ready",
@@ -158,6 +165,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
         pending: null,
         // A turn without an offer (back to the menu, say) keeps the one still waiting for a choice.
         offer: action.turn.offer ?? state.offer,
+        heardFor: ask ?? state.heardFor,
       };
     }
 
@@ -244,11 +252,13 @@ export async function postChat(apiUrl: string, request: ChatRequest, signal?: Ab
     throw new ChatRequestError(res.status, res.status === 400 && fields?.length ? fields : null);
   }
   const offer = offerOf(body.offer);
+  const ask = askOf(body.ask);
   return {
     state: body.state,
     messages: Array.isArray(body.messages) ? body.messages : [],
     reply: body.reply,
     ...(offer ? { offer } : {}),
+    ...(ask ? { ask } : {}),
   };
 }
 
@@ -264,6 +274,14 @@ function offerOf(raw: unknown): ChatOffer | null {
   if (!strings || !fees) return null;
   const shown = Array.isArray(thanks) ? thanks.filter(isServerMessage) : [];
   return { ...(o as Omit<ChatOffer, "thanks">), ...(shown.length ? { thanks: shown } : {}) };
+}
+
+function askOf(raw: unknown): { appointmentId: string; token: string } | null {
+  if (!raw || typeof raw !== "object") return null;
+  const { appointmentId, token } = raw as Record<string, unknown>;
+  return typeof appointmentId === "string" && typeof token === "string" && appointmentId && token
+    ? { appointmentId, token }
+    : null;
 }
 
 function isServerMessage(m: unknown): m is ServerMessage {

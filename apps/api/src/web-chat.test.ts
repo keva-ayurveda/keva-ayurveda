@@ -3,14 +3,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parseWhatsappBotFlow, type WhatsappBotFlow } from './lib/whatsapp-bot/flow';
 import { draftFromSave } from './lib/whatsapp-bot/inbound';
-import { MENU_ID, nextDays, step, type BotInput, type BotSession, type Effect } from './lib/whatsapp-bot/runner';
+import { bookingFlow, MENU_ID, nextDays, step, type BotInput, type BotSession, type Effect } from './lib/whatsapp-bot/runner';
 import {
   openState,
   parseContact,
   sealState,
   releaseThanks,
   thanksTexts,
-  webFlow,
   toWebMessages,
   webChatTurn,
   type Contact,
@@ -31,18 +30,17 @@ const later = (min: number) => new Date(NOW.getTime() + min * 60_000);
 const CONTACT: Contact = { name: 'Asha Rao', phone: '919876543210' };
 const firstDay = nextDays(NOW, 5)[0]!.id;
 
-/** Taps for a consultation at Nagarbhavi: main → Consultation → New → Back pain → Nagarbhavi → first day → Google. */
+/** Taps for a consultation at Nagarbhavi: main → Consultation → New → Back pain → Nagarbhavi → first day. */
 const CONSULT_TAPS: BotInput[] = [
   { replyId: 'consult' },
   { replyId: 'new' },
   { replyId: 'spine' },
   { replyId: 'nagarbhavi' },
   { replyId: firstDay },
-  { replyId: 'google' },
 ];
 
-/** The same booking on the website, which skips "How did you hear about us?" (asked after the booking instead). */
-const WEB_CONSULT_TAPS: BotInput[] = CONSULT_TAPS.slice(0, -1);
+/** The same taps on the website ("How did you hear about us?" is asked after the booking on both). */
+const WEB_CONSULT_TAPS: BotInput[] = CONSULT_TAPS;
 
 /** Play taps through the WhatsApp runner directly, as the webhook does; returns the save effects. */
 function whatsappSaves(taps: BotInput[]): Extract<Effect, { type: 'save' }>[] {
@@ -95,11 +93,10 @@ test('website and WhatsApp save the same booking for the same taps', () => {
 
   const done = webChatTurn(flow, held.state, undefined, CONTACT, later(10));
   assert.equal(done.saves.length, 1);
-  const { contact, answers, payment, ...draft } = done.saves[0]!;
-  // The same booking, less the source: the website asks it after the booking.
-  const { heard: _heard, ...waAnswers } = wa.answers;
-  assert.deepEqual(draft, { ...draftFromSave(wa), heardFrom: null });
-  assert.deepEqual(answers, waAnswers);
+  const { contact, answers, payment, ask, ...draft } = done.saves[0]!;
+  assert.equal(ask, wa.ask);
+  assert.deepEqual(draft, draftFromSave(wa));
+  assert.deepEqual(answers, wa.answers);
   assert.deepEqual(payment, { visitType: 'new', node: 'consult_booked', thanks: toWebMessages(wa.payment!.thanks) });
   assert.deepEqual(contact, CONTACT);
   assert.equal(draft.kind, 'appointment');
@@ -297,30 +294,47 @@ test('website chat: a booking held in a state sealed before the thank-you was he
   assert.deepEqual(released.saves[0]?.payment?.thanks, []);
 });
 
-test('website chat skips "How did you hear about us?" on a consultation; WhatsApp still asks it', () => {
-  // After the date the website goes straight to the visitor's details.
+test('consultation: "How did you hear about us?" waits until after the booking, on WhatsApp and the website', () => {
+  // After the date both save straight away; the save names the question to ask once the booking is confirmed.
+  const [wa] = whatsappSaves(CONSULT_TAPS);
+  assert.equal(wa?.ask, 'consult_heard');
+  assert.equal(wa?.fields.source, undefined);
+  assert.equal(lastStep(CONSULT_TAPS).texts.some((t) => /How did you hear/.test(t)), false);
+
   const held = webPlay(WEB_CONSULT_TAPS);
   assert.deepEqual(held.reply, { kind: 'contact' });
   const saved = webChatTurn(flow, held.state, undefined, CONTACT, later(10)).saves[0]!;
   assert.equal(saved.heardFrom, null);
-  assert.equal('heard' in saved.answers, false);
+  assert.equal(saved.ask, 'consult_heard');
 
-  // WhatsApp asks it after the date and keeps the answer.
-  const [wa] = whatsappSaves(CONSULT_TAPS);
-  assert.equal(wa?.fields.source, 'Google');
-  assert.equal(flow.nodes.consult_heard?.skipOnWeb, true);
-
-  // Treatments still ask it on the website.
+  // Treatments still ask it in place.
   const treatment = webPlay([{ replyId: 'treatments' }, { replyId: 'spine' }, { replyId: 'btm' }, { replyId: firstDay }]);
   assert.equal(treatment.reply.kind, 'options');
 });
 
-test('webFlow: every way into a skipped step leads past it; the step itself stays for chats already on it', () => {
-  const web = webFlow(flow);
-  const intoHeard = Object.entries(web.nodes).filter(([, n]) =>
+test('bookingFlow: every way into an after-booking question leads past it, to a save that names it', () => {
+  const run = bookingFlow(flow);
+  const intoHeard = Object.entries(run.nodes).filter(([, n]) =>
     [n.dynamic?.next, n.input?.next, ...(n.prompt?.options.map((o) => o.next) ?? [])].includes('consult_heard'),
   );
   assert.deepEqual(intoHeard, []);
-  assert.ok(web.nodes.consult_heard, 'a chat sealed on that step can still answer it');
-  assert.equal(webFlow(flow), web, 'worked out once per menu');
+  assert.equal(run.nodes.consult_booked?.askAfter, 'consult_heard');
+  assert.equal(run.nodes.treatment_booked?.askAfter, undefined);
+  assert.ok(run.nodes.consult_heard, 'a chat sealed on that step can still answer it');
+  assert.equal(bookingFlow(flow), run, 'worked out once per menu');
+});
+
+test('confirmedMessages: the thank-you, then "How did you hear about us?" answering for this booking', async () => {
+  const { confirmedMessages, askAfterMessages } = await import('./lib/consultation-thanks');
+  const { heardReplyId } = await import('./lib/consultation-offer');
+  const id = '11111111-2222-4333-8444-555555555555';
+  const out = confirmedMessages(flow, { node: 'consult_booked', ask: 'consult_heard' }, id);
+  assert.deepEqual(out.map((m) => m.type), ['text', 'text', 'interactive']);
+  const list = (out[2] as { interactive: { body: { text: string }; action: { sections: { rows: { id: string }[] }[] } } })
+    .interactive;
+  assert.match(list.body.text, /How did you hear about us/);
+  assert.equal(list.action.sections[0]!.rows[0]!.id, heardReplyId(id, 'google'));
+  // No question named, or one the menu no longer has: the thank-you alone.
+  assert.equal(confirmedMessages(flow, { node: 'consult_booked' }, id).length, 2);
+  assert.deepEqual(askAfterMessages(flow, 'gone', id), []);
 });

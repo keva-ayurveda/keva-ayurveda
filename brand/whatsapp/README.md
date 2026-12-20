@@ -41,14 +41,19 @@ wording here, in the step's `send`, as usual. Without an offer they go straight 
 - Loading checks that both name answer keys some node sets. A save without `payment` (Treatments, enquiries) never
   makes an offer.
 
-## Questions the website chat skips (20 Dec 2026)
+## Questions asked after the booking (20 Dec 2026)
 
-`"skipOnWeb": true` on a question makes the website chat go straight to the step its options lead to; WhatsApp still
-asks it. It is allowed only on a question whose options all lead to the same step, and never on the start step.
-`consult_heard` ("How did you hear about us?") carries it: on the website that question is asked after the booking
-instead, on the booking page's done screen and in the chat after "Pay at centre". The site's four answers are in
-`apps/storefront/src/content/consultation.ts` (`heard`); a test checks they match this step's options, so change both
-together.
+`"askAfterBooking": true` on a question makes both WhatsApp and the website chat go straight to the step its options
+lead to (the save), and ask it once the booking is confirmed, as the last message after the thank-you. It is allowed
+only on a question whose options all lead to the same step, and never on the start step. `consult_heard` ("How did you
+hear about us?") carries it; Treatments still ask theirs in place.
+
+- **WhatsApp**: the question goes as a list whose rows answer for that booking (`__heard:<appointmentId>:<optionId>`):
+  after "Pay at centre", once the payment is received, or straight after the thank-you when no payment is offered. The
+  answer is kept as the booking's source and the bot replies "Thank you for letting us know 🙏".
+- **Website**: the chat asks it after "Pay at centre", or after the thank-you when no payment is offered; the booking
+  page's done screen asks it after paying. The site's four answers are in `apps/storefront/src/content/consultation.ts`
+  (`heard`); a test checks they match this step's options, so change both together.
 
 These changes take effect only once the menu is reloaded (command above).
 

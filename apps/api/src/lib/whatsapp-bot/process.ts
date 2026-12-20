@@ -41,10 +41,12 @@ import { buildText, type WhatsAppMessageBody } from '../whatsapp-messages';
 import type { ConsultationFees } from '../consultation';
 import { loadConsultationFees } from '../consultation-payments';
 import { choosePayAtCentre, offerFees } from '../consultation-link';
-import { claimThanks } from '../consultation-thanks';
+import { askAfterMessages, claimThanks, confirmedMessages, saveHeardTap } from '../consultation-thanks';
 import {
   ALREADY_PAID_TEXT,
   appointmentIdFromReplyId,
+  HEARD_THANKS_TEXT,
+  heardFromReplyId,
   inHumanMode,
   offeredAnswers,
   offerMessages,
@@ -197,6 +199,18 @@ async function handle(
   // "Pay at centre" under a consultation offer (consultation module, see CONSULTATION.md): answered on its own, before
   // the menu, and even while a person has the chat, since it answers a button the bot sent. The menu does not move.
   // A tap that is not for one of this sender's chat bookings goes on to the runner as any other message.
+  // "How did you hear about us?", asked after a booking: the same rules, its answer kept as the booking's source.
+  const heardTap = mapped.kind === 'step' ? heardFromReplyId(mapped.input.replyId) : null;
+  if (heardTap) {
+    const heard = await saveHeardTap(tx, flow, heardTap, userId);
+    if (heard !== 'ignore') {
+      const replies = heard === 'saved' ? [buildText(HEARD_THANKS_TEXT)] : [];
+      await enqueueOutbox(tx, userId, replies);
+      log.info({ user: maskId(userId), heard }, 'whatsapp bot: heard about us');
+      return { userId, queued: replies.length };
+    }
+  }
+
   const clinicFor = mapped.kind === 'step' ? appointmentIdFromReplyId(mapped.input.replyId) : null;
   if (clinicFor) {
     const choice = await choosePayAtCentre(tx, clinicFor, { waUserId: userId });
@@ -210,9 +224,9 @@ async function handle(
         const fees = await loadConsultationFees().catch(() => null);
         text = payAtCentreText({ location: booking?.location ?? '', preferredDate: booking?.preferredDate ?? '' }, fees);
       }
-      // The menu's thank-you, held back when the offer was made, follows the first confirmation only.
-      const node = choice === 'marked' ? await claimThanks(tx, clinicFor) : null;
-      const replies = [buildText(text), ...(node ? messagesOf(flow, node) : [])];
+      // The menu's thank-you, held back when the offer was made, then "How did you hear about us?": first time only.
+      const owed = choice === 'marked' ? await claimThanks(tx, clinicFor) : null;
+      const replies = [buildText(text), ...(owed ? confirmedMessages(flow, owed, clinicFor) : [])];
       await enqueueOutbox(tx, userId, replies);
       log.info({ user: maskId(userId), choice }, 'whatsapp bot: pay at centre');
       return { userId, queued: replies.length };
@@ -254,7 +268,9 @@ async function handle(
       if (effect.payment && fees === undefined) fees = await offerFees();
       const offered = effect.payment && fees ? fees : null;
       const draft = draftFromSave(effect);
-      const stored = offered ? offeredAnswers(effect.answers, effect.payment?.visitType, effect.payment?.node) : effect.answers;
+      const stored = offered
+        ? offeredAnswers(effect.answers, effect.payment?.visitType, effect.payment?.node, effect.ask)
+        : effect.answers;
       const id = await saveAppointment(tx, draft, effect.answers, contact, now, log, stored);
       if (id && offered) {
         const url = payLinkUrl(brand.siteUrl, id, payLinkToken(id, webChatSecret()));
@@ -264,9 +280,11 @@ async function handle(
             offered,
           ),
         );
-      } else if (effect.payment) {
-        // No offer (fees unusable, or a repeat of a booking just saved): the held thank-you goes now, as before.
-        offers.push(...effect.payment.thanks);
+      } else {
+        // No offer (fees unusable, or a repeat of a booking just saved): the held thank-you goes now, as before,
+        // then "How did you hear about us?" for this booking.
+        if (effect.payment) offers.push(...effect.payment.thanks);
+        if (id) offers.push(...askAfterMessages(flow, effect.ask, id));
       }
     } else {
       const callback: AppointmentDraft = { kind: 'callback', preferredDate: null, location: null, topic: null, heardFrom: null };
