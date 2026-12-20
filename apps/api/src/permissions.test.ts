@@ -276,6 +276,8 @@ test('blog admin routes declare blog.* permissions', async () => {
   await app.ready();
   await app.close();
   assert.deepEqual([...perms].sort(), ['blog.delete', 'blog.publish', 'blog.read']);
+});
+
 // ---- Review fixes: a permission shared by two tabs opens every route that declares it, so each
 // cross-screen need gets its own permission instead. ----
 
