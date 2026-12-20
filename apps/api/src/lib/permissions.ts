@@ -47,6 +47,8 @@ export const PERMISSIONS = {
   'product.update': MANAGERS,
   'product.delete': MANAGERS,
   'collection.manage': MANAGERS,
+  /** Create a collection: the Collections page, and the product editor's "new collection". */
+  'collection.create': MANAGERS,
   'collection.delete': MANAGERS,
 
   'customer.read': ALL,
@@ -70,6 +72,8 @@ export const PERMISSIONS = {
   'return.read': ALL,
   /** Approve or reject a return request. */
   'return.decide': MANAGERS,
+  /** Settle a return with a refund (POST /returns/:id/refund). Money, so managers. */
+  'return.refund': MANAGERS,
   /** Goods physically back — restock the sellable units. */
   'return.receive': ALL,
 
@@ -109,6 +113,10 @@ export const PERMISSIONS = {
   'inventory.adjust': MANAGERS,
   /** Create, edit and deactivate stock locations. */
   'location.manage': MANAGERS,
+  /** Which orders a batch went into (the recall dialog). Every role, like the rest of inventory. */
+  'inventory.recall': ALL,
+  /** The inventory settings key (expiry warning, FEFO). */
+  'inventory.settings': MANAGERS,
 
   /** Sales, conversion and stock-value dashboard. Revenue is sensitive business data. */
   'report.read': MANAGERS,
@@ -166,21 +174,21 @@ export const PERMISSION_TABS: Record<Permission, readonly AdminTabId[]> = {
   'product.create': ['products'],
   'product.update': ['products'],
   'product.delete': ['products'],
+  'collection.manage': ['collections'],
   // The product editor can create a collection on the spot.
-  'collection.manage': ['collections', 'products'],
+  'collection.create': ['collections', 'products'],
   'collection.delete': ['collections'],
   'customer.read': ['customers'],
-  // Inventory's recall dialog lists the orders a batch went into.
-  'order.read': ['orders', 'inventory'],
+  'order.read': ['orders'],
   'order.ship': ['orders'],
   'order.deliver': ['orders'],
   'order.notify': ['orders'],
   'order.unship': ['orders'],
   'order.cancel': ['orders'],
-  // Return settlements refund too.
-  'order.refund': ['orders', 'returns'],
+  'order.refund': ['orders'],
   'return.read': ['returns'],
   'return.decide': ['returns'],
+  'return.refund': ['returns'],
   'return.receive': ['returns'],
   'discount.read': ['discounts'],
   'discount.manage': ['discounts'],
@@ -192,7 +200,7 @@ export const PERMISSION_TABS: Record<Permission, readonly AdminTabId[]> = {
   'review.delete': ['reviews'],
   // Inventory, prescriptions and the product editor read their own settings keys.
   'settings.read': ['settings', 'inventory', 'prescriptions', 'products'],
-  'settings.manage': ['settings', 'inventory'],
+  'settings.manage': ['settings'],
   // A product's GST rate / prescription switch, and the store's prescription checks.
   'settings.payment': ['settings', 'products', 'prescriptions'],
   'staff.read': ['staff'],
@@ -203,6 +211,8 @@ export const PERMISSION_TABS: Record<Permission, readonly AdminTabId[]> = {
   'inventory.transfer': ['inventory'],
   'inventory.adjust': ['inventory'],
   'location.manage': ['inventory'],
+  'inventory.recall': ['inventory'],
+  'inventory.settings': ['inventory'],
   'report.read': ['dashboard'],
   'prescription.read': ['prescriptions'],
   'prescription.review': ['prescriptions'],

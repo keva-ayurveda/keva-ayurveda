@@ -38,8 +38,9 @@ drop policy if exists "brand staff update" on storage.objects;
 create policy "brand staff update" on storage.objects
   for update using (bucket_id = 'brand' and public.is_staff());
 
--- product-media: public read, staff write. Uploads stay open to any staff member (product images,
--- content images and client covers share the bucket); deleting needs a tab that manages media.
+-- product-media: public read, staff write. New uploads stay open to any staff member (product
+-- images, content images and client covers share the bucket; the admin never overwrites, it uploads
+-- with upsert: false). Overwriting or deleting an existing file needs a tab that manages media.
 drop policy if exists "product-media public read" on storage.objects;
 create policy "product-media public read" on storage.objects
   for select using (bucket_id = 'product-media');
@@ -48,7 +49,7 @@ create policy "product-media staff insert" on storage.objects
   for insert with check (bucket_id = 'product-media' and public.is_staff());
 drop policy if exists "product-media staff update" on storage.objects;
 create policy "product-media staff update" on storage.objects
-  for update using (bucket_id = 'product-media' and public.is_staff());
+  for update using (bucket_id = 'product-media' and public.staff_can_any('{products,collections,content}'));
 drop policy if exists "product-media staff delete" on storage.objects;
 create policy "product-media staff delete" on storage.objects
   for delete using (bucket_id = 'product-media' and public.staff_can_any('{products,collections,content}'));

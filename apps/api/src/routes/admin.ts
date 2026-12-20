@@ -1016,7 +1016,7 @@ export async function adminRoutes(app: FastifyInstance) {
     return { ...col, products };
   });
 
-  app.post('/v1/admin/collections', perm('collection.manage'), async (req, reply) => {
+  app.post('/v1/admin/collections', perm('collection.create'), async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
     const body = z
       .object({
@@ -2008,7 +2008,7 @@ export async function adminRoutes(app: FastifyInstance) {
   });
 
   // Settle the return. Same money bar as order refunds: owner/manager only.
-  app.post<{ Params: { id: string } }>('/v1/admin/returns/:id/refund', perm('order.refund'), async (req, reply) => {
+  app.post<{ Params: { id: string } }>('/v1/admin/returns/:id/refund', perm('return.refund'), async (req, reply) => {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
     const staff = staffOf(req);
     const body = z

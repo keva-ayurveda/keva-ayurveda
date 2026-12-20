@@ -276,4 +276,30 @@ test('blog admin routes declare blog.* permissions', async () => {
   await app.ready();
   await app.close();
   assert.deepEqual([...perms].sort(), ['blog.delete', 'blog.publish', 'blog.read']);
+// ---- Review fixes: a permission shared by two tabs opens every route that declares it, so each
+// cross-screen need gets its own permission instead. ----
+
+test('one tab never reaches another tab\'s routes through a shared permission', async () => {
+  const routes = await collectAdminRoutes();
+  const permissionOf = (method: string, url: string) =>
+    routes.find((r) => r.method === method && r.url === url)?.permission as Permission;
+  const inventory = { role: 'manager', tabs: ['inventory'] };
+  const returns = { role: 'manager', tabs: ['returns'] };
+  const products = { role: 'manager', tabs: ['products'] };
+
+  // Inventory: its recall list and its own settings, but no orders and no store settings.
+  assert.equal(can(inventory, permissionOf('GET', '/v1/admin/inventory/batches/:id/orders')), true);
+  assert.equal(can(inventory, permissionOf('PUT', '/v1/admin/inventory/settings')), true);
+  assert.equal(can(inventory, permissionOf('GET', '/v1/admin/orders')), false);
+  assert.equal(can(inventory, permissionOf('GET', '/v1/admin/orders/:id')), false);
+  assert.equal(can(inventory, permissionOf('PATCH', '/v1/admin/settings')), false);
+  assert.equal(can(inventory, permissionOf('PUT', '/v1/admin/whatsapp-bot/flow')), false);
+
+  // Returns: settle a return, never refund an arbitrary order.
+  assert.equal(can(returns, permissionOf('POST', '/v1/admin/returns/:id/refund')), true);
+  assert.equal(can(returns, permissionOf('POST', '/v1/admin/orders/:id/refund')), false);
+
+  // Products: create a collection from the product editor, not edit existing ones.
+  assert.equal(can(products, permissionOf('POST', '/v1/admin/collections')), true);
+  assert.equal(can(products, permissionOf('PATCH', '/v1/admin/collections/:id')), false);
 });
