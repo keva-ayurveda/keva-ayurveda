@@ -1,7 +1,7 @@
-import type { ConsultationConfig, ConsultationInput } from "@store/storefront-kit";
+import type { ConsultationConfig, ConsultationInput, ConsultationLink, LinkDetails } from "@store/storefront-kit";
 import { MOBILE_RE } from "../components/store/checkout/india";
 import { formatInr } from "../components/store/cart/money";
-import { consultationCopy } from "../content/consultation";
+import { CONCERNS, consultationCopy } from "../content/consultation";
 
 /*
  * Book your consultation page: pure rules (client module, see CONSULTATION.md). Mirrors the API's parser
@@ -270,4 +270,50 @@ export function verifyFailure({ status, body }: ApiFailure): "check" | "confirmi
 /** The done screen's "a copy is on its way" line: only with an email and a booking the server confirmed. */
 export function emailCopyShown(v: { email: string; confirmed: boolean }): boolean {
   return v.confirmed && v.email.trim() !== "";
+}
+
+// ---- A chat booking's payment link ----
+
+const PAY_LINK_RE = /^#pay=([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.([A-Za-z0-9_-]{1,128})$/i;
+
+/** `#pay=<appointmentId>.<token>` from the address, or null. The page removes it from the address once read. */
+export function parsePayLink(hash: string): ConsultationLink | null {
+  const m = PAY_LINK_RE.exec(hash);
+  return m ? { appointmentId: m[1]!, token: m[2]! } : null;
+}
+
+/**
+ * The page's clinic for a centre named in the chat ("BTM Layout" → "Bangalore - BTM Layout"): an exact name, then
+ * one ending in " - <name>", then one containing it. A centre the page does not list is kept as it is (`extra`), so
+ * the form can still offer it.
+ */
+export function matchClinic(location: string, names: readonly string[]): { value: string; extra: boolean } {
+  const want = location.trim().toLowerCase();
+  if (!want) return { value: "", extra: false };
+  const lower = names.map((n) => n.toLowerCase());
+  const at =
+    [lower.indexOf(want), lower.findIndex((n) => n.endsWith(` - ${want}`)), lower.findIndex((n) => n.includes(want))].find(
+      (i) => i >= 0,
+    ) ?? -1;
+  return at >= 0 ? { value: names[at]!, extra: false } : { value: location.trim(), extra: true };
+}
+
+/** The form's values from a chat booking. A concern the page does not list is left for the patient to choose. */
+export function valuesFromLink(
+  d: LinkDetails,
+  names: readonly string[],
+): { values: ConsultationValues; extraClinic: string | null } {
+  const clinic = matchClinic(d.location, names);
+  return {
+    values: {
+      name: d.name,
+      phone: d.phone,
+      email: d.email,
+      visitType: d.visitType,
+      concern: (CONCERNS as readonly string[]).includes(d.concern) ? d.concern : "",
+      location: clinic.value,
+      preferredDate: d.preferredDate,
+    },
+    extraClinic: clinic.extra ? clinic.value : null,
+  };
 }

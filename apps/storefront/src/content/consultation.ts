@@ -104,6 +104,14 @@ export const consultationCopy = {
     somethingWrong: "Something went wrong. Please try again, or call us.",
   },
 
+  /** A chat booking's payment link (#pay=…), from the website chat or WhatsApp. */
+  link: {
+    loading: "Loading your booking…",
+    expired: "This payment link has expired. Please book again below.",
+    invalid: "We couldn't open that payment link. Please book below.",
+    phoneLocked: "From your WhatsApp number",
+  },
+
   done: {
     title: (name: string) => `Thank you, ${name}. Your booking request is received.`,
     where: "Where",

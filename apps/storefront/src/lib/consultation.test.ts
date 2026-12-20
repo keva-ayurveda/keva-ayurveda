@@ -3,7 +3,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { test } from "node:test";
 import { consultationCopy } from "../content/consultation";
-import { bookingHref } from "../content/site";
+import { bookingHref, clinics } from "../content/site";
+import { ONLINE_LOCATION } from "../content/consultation";
 import {
   CONFIG_TIMEOUT_MS,
   configMode,
@@ -12,6 +13,9 @@ import {
   feeViewFor,
   formatBookingDate,
   loadConfig,
+  matchClinic,
+  parsePayLink,
+  valuesFromLink,
   payFailure,
   placementFrom,
   primaryLabel,
@@ -267,4 +271,57 @@ test("nothing opens the old enquiry form: no BookForm import, no useBooking().op
     .filter(([, text]) => /from\s+["'][^"']*\/book-form["']/.test(text) || /useBooking\(\)\.open|\{[^}]*\bopen\b[^}]*\}\s*=\s*useBooking\(\)/.test(text))
     .map(([path]) => path);
   assert.deepEqual(offenders, []);
+});
+
+// ---- A chat booking's payment link (#pay=<id>.<token>) ----
+
+const LINK_ID = "11111111-2222-4333-8444-555555555555";
+const LINK_TOKEN = "abcDEF123_-xyz";
+const PAGE_CLINICS = clinics.filter((c) => c.name !== ONLINE_LOCATION).map((c) => c.name);
+
+test("parsePayLink: the booking id and token after #pay=, nothing else", () => {
+  assert.deepEqual(parsePayLink(`#pay=${LINK_ID}.${LINK_TOKEN}`), { appointmentId: LINK_ID, token: LINK_TOKEN });
+  assert.equal(parsePayLink(""), null);
+  assert.equal(parsePayLink("#pay=abc"), null);
+  assert.equal(parsePayLink(`#pay=${LINK_ID}`), null);
+  assert.equal(parsePayLink(`#pay=${LINK_ID}.`), null);
+  assert.equal(parsePayLink("#other=1"), null);
+  assert.equal(parsePayLink(`#pay=${LINK_ID}.${"a".repeat(129)}`), null);
+});
+
+test("matchClinic: the chat's centre names find the page's clinic, an unknown one is kept", () => {
+  assert.deepEqual(matchClinic("Bangalore - BTM Layout", PAGE_CLINICS), { value: "Bangalore - BTM Layout", extra: false });
+  assert.deepEqual(matchClinic("BTM Layout", PAGE_CLINICS), { value: "Bangalore - BTM Layout", extra: false });
+  assert.deepEqual(matchClinic("Whitefield", PAGE_CLINICS), { value: "Bangalore - Whitefield / ITPL", extra: false });
+  assert.deepEqual(matchClinic("Mysore", PAGE_CLINICS), { value: "Mysore", extra: false });
+  assert.deepEqual(matchClinic("Hesarghatta", PAGE_CLINICS), { value: "Hesarghatta", extra: true });
+  assert.deepEqual(matchClinic("", PAGE_CLINICS), { value: "", extra: false });
+});
+
+test("valuesFromLink: fills the form; a concern the page does not list is left to choose", () => {
+  const details = {
+    name: "Asha Rao",
+    phone: "9876543210",
+    email: "",
+    visitType: "new" as const,
+    concern: "Skin Care",
+    location: "Hesarghatta",
+    preferredDate: "2026-12-23",
+  };
+  assert.deepEqual(valuesFromLink(details, PAGE_CLINICS), {
+    values: {
+      name: "Asha Rao",
+      phone: "9876543210",
+      email: "",
+      visitType: "new",
+      concern: "Skin Care",
+      location: "Hesarghatta",
+      preferredDate: "2026-12-23",
+    },
+    extraClinic: "Hesarghatta",
+  });
+  const other = valuesFromLink({ ...details, concern: "Migraine", location: "BTM Layout" }, PAGE_CLINICS);
+  assert.equal(other.values.concern, "");
+  assert.equal(other.values.location, "Bangalore - BTM Layout");
+  assert.equal(other.extraClinic, null);
 });
