@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ChatOffer } from "@store/storefront-kit";
+import { formatInr } from "../components/store/cart/money";
 import { chatbot } from "../content/chatbot";
 import {
   chatReducer,
@@ -10,6 +11,7 @@ import {
   MENU_ID,
   normalisePhone,
   offerView,
+  payAtCentreReply,
   payLinkHref,
   postChat,
   shortDate,
@@ -214,4 +216,13 @@ test("postChat keeps a well-formed offer and drops anything else", async (t) => 
 
   reply(turn);
   assert.equal("offer" in (await postChat("http://api.test", {})), false);
+});
+
+test("pay at centre on a booking already paid says so, instead of asking for the clinic fee", () => {
+  const booked = chatbot.offer.booked("BTM Layout", "Wed, 23 Dec", formatInr(50000));
+  assert.equal(payAtCentreReply(offer, "paid"), chatbot.offer.alreadyPaid);
+  assert.equal(payAtCentreReply(offer, "marked"), booked);
+  assert.equal(payAtCentreReply(offer, "already"), booked);
+  // An API from before this answer existed: the booked message, as before.
+  assert.equal(payAtCentreReply(offer, undefined), booked);
 });

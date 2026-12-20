@@ -3,15 +3,14 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { engagement } from "@store/analytics";
-import { formatInr } from "@/components/store/cart/money";
 import { chatbot } from "@/content/chatbot";
 import {
   ChatRequestError,
   chatReducer,
   initialChatState,
   MENU_ID,
+  payAtCentreReply,
   postChat,
-  shortDate,
   type ChatAction,
   type ChatOption,
   type ChatRequest,
@@ -154,15 +153,15 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
   const onPayAtCentre = useCallback(async () => {
     const offer = latest.current.offer;
     if (!offer) return true;
+    let result;
     try {
-      await storeApi.consultation.linkClinic({ appointmentId: offer.appointmentId, token: offer.token });
+      ({ result } = await storeApi.consultation.linkClinic({ appointmentId: offer.appointmentId, token: offer.token }));
     } catch {
       return false;
     }
     // Restarted (or another booking offered) while the call was out: that card is gone, nothing to add.
     if (latest.current.offer?.appointmentId !== offer.appointmentId) return true;
-    const text = chatbot.offer.booked(offer.location, shortDate(offer.preferredDate), formatInr(offer.clinicFee));
-    commit({ type: "offerChosen", text });
+    commit({ type: "offerChosen", text: payAtCentreReply(offer, result) });
     return true;
   }, [commit]);
 

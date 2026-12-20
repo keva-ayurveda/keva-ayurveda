@@ -17,6 +17,8 @@ import {
   dateBounds,
   failureOf,
   feeViewFor,
+  LINK_TIMEOUT_MS,
+  linkFailure,
   FIELD_ORDER,
   loadConfig,
   parsePayLink,
@@ -82,8 +84,11 @@ const TYPING_PAUSE_MS = 700;
 const WHATSAPP_FIELDS: readonly ConsultationField[] = ["name", "phone", "location", "preferredDate"];
 
 type Config = { kind: "loading" } | { kind: "whatsapp" } | ({ kind: "ready" } & ConsultationConfig);
-/** A chat booking's payment link: `none` without one, `closed` once it turned out expired, refunded or invalid. */
-type LinkStatus = "none" | "loading" | "ready" | "closed";
+/**
+ * A chat booking's payment link: `none` without one, `closed` once it turned out expired, refunded or invalid,
+ * `failed` when the API did not answer (the link is kept: "Try again", and any submission still goes to that booking).
+ */
+type LinkStatus = "none" | "loading" | "ready" | "failed" | "closed";
 type Busy = null | "pay" | "verify" | "book" | "release";
 /** A saved booking whose payment is not finished: retry and release need its id and token (memory only). */
 type Session = PaySession;
@@ -135,6 +140,8 @@ export function ConsultationForm() {
   const [linkStatus, setLinkStatus] = useState<LinkStatus>("none");
   const [phoneLocked, setPhoneLocked] = useState(false);
   const [extraClinic, setExtraClinic] = useState<string | null>(null);
+  /** Bumped by "Try again" to open the link once more. */
+  const [linkAttempt, setLinkAttempt] = useState(0);
 
   const valuesRef = useRef<ConsultationValues>(EMPTY);
   const timers = useRef<Partial<Record<ConsultationField, ReturnType<typeof setTimeout>>>>({});
@@ -165,9 +172,14 @@ export function ConsultationForm() {
     if (!found || !BOOKINGS_ENABLED) return;
     setLink(found);
     setLinkStatus("loading");
+    setNotice("");
     let live = true;
-    storeApi.consultation
-      .link(found)
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject({ status: 0 }), LINK_TIMEOUT_MS);
+    });
+    Promise.race([storeApi.consultation.link(found), timeout])
+      .finally(() => clearTimeout(timer))
       .then((booking) => {
         if (!live) return;
         const d = booking.details;
@@ -201,14 +213,20 @@ export function ConsultationForm() {
       })
       .catch((err) => {
         if (!live) return;
+        const kind = linkFailure(failureOf(err).status);
+        if (kind === "retry") {
+          setLinkStatus("failed");
+          setNotice(copy.link.failed);
+          return;
+        }
         setLink(null);
         setLinkStatus("closed");
-        setNotice(failureOf(err).status === 410 ? copy.link.expired : copy.link.invalid);
+        setNotice(kind === "expired" ? copy.link.expired : copy.link.invalid);
       });
     return () => {
       live = false;
     };
-  }, []);
+  }, [linkAttempt]);
 
   // `?from=` read once, for the "form opened" event only. It is a page-area name, never health data.
   useEffect(() => {
@@ -836,6 +854,18 @@ export function ConsultationForm() {
 
         <p role="status" aria-live="polite" className="mt-4 min-h-6 text-sm leading-relaxed text-forest-950">
           {statusText}
+          {linkStatus === "failed" && (
+            <>
+              {" "}
+              <button
+                type="button"
+                onClick={() => setLinkAttempt((n) => n + 1)}
+                className="inline-flex min-h-11 cursor-pointer items-center font-semibold text-gold-700 underline underline-offset-2"
+              >
+                {copy.link.retry}
+              </button>
+            </>
+          )}
           {fallbackHref && (
             <>
               {" "}

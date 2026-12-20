@@ -195,6 +195,20 @@ export interface ApiFailure {
 
 export const failureOf = (err: unknown): ApiFailure => (err && typeof err === "object" ? (err as ApiFailure) : {});
 
+/** How long the page waits for a chat booking's link to open before offering to try again. */
+export const LINK_TIMEOUT_MS = 15000;
+
+/**
+ * What a failed `link` call means. `invalid` only when the API does not know the link (404, or a malformed one); an
+ * outage, a timeout or a rate limit is `retry`: the chat booking still exists, so the page keeps the link (and every
+ * later submission goes to that booking) rather than sending the patient to book a second time.
+ */
+export function linkFailure(status: number | undefined): "expired" | "invalid" | "retry" {
+  if (status === 410) return "expired";
+  if (status === 404 || status === 400) return "invalid";
+  return "retry";
+}
+
 /** How long the page waits for `config` (the API may be waking up) before offering "Book now" anyway. */
 export const CONFIG_TIMEOUT_MS = 8000;
 

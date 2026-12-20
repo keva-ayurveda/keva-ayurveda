@@ -12,6 +12,7 @@ import {
   emailCopyShown,
   feeViewFor,
   formatBookingDate,
+  linkFailure,
   loadConfig,
   matchClinic,
   parsePayLink,
@@ -324,4 +325,12 @@ test("valuesFromLink: fills the form; a concern the page does not list is left t
   assert.equal(other.values.concern, "");
   assert.equal(other.values.location, "Bangalore - BTM Layout");
   assert.equal(other.extraClinic, null);
+});
+
+test("linkFailure: only a link the API does not know is invalid; an outage keeps the booking to try again", () => {
+  assert.equal(linkFailure(410), "expired");
+  assert.equal(linkFailure(404), "invalid");
+  assert.equal(linkFailure(400), "invalid");
+  // Offline, timed out, rate-limited or the API down: the chat booking still exists, so no second one.
+  for (const status of [undefined, 0, 429, 500, 502, 503, 504]) assert.equal(linkFailure(status), "retry");
 });

@@ -87,6 +87,12 @@ export interface LinkBooking {
   amount?: number;
 }
 
+/**
+ * What "pay at the centre" did: `marked` now, `already` chosen before, `paid` already paid online (nothing to pay at
+ * the centre). Missing from an older API.
+ */
+export type PayAtCentreResult = 'marked' | 'already' | 'paid';
+
 /** What the website chat (`POST /v1/chat`) hands back with the turn that saved an offered consultation. Paise. */
 export interface ChatOffer {
   appointmentId: string;
@@ -165,7 +171,7 @@ export function createConsultationApi(request: Request) {
      * replace the booking's). Pass the link's `appointmentId` and `token` to `pay` to pay online instead.
      */
     linkClinic: (body: ConsultationLink & { details?: WithHoneypot }, bearer?: string) =>
-      request<{ ok: true }>('/v1/consultation/link/clinic', {
+      request<{ ok: true; result?: PayAtCentreResult }>('/v1/consultation/link/clinic', {
         body: {
           appointmentId: body.appointmentId,
           token: body.token,

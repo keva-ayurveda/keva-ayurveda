@@ -6,7 +6,9 @@
  * Tested in chatbot.test.ts.
  */
 
-import type { ChatOffer } from "@store/storefront-kit";
+import type { ChatOffer, PayAtCentreResult } from "@store/storefront-kit";
+import { formatInr } from "../components/store/cart/money";
+import { chatbot } from "../content/chatbot";
 
 /* ------------------------------------------------------- what the API sends */
 
@@ -248,6 +250,12 @@ export function payLinkHref(o: ChatOffer): string {
 /** The card's amounts, in paise. No saving when the online fee is not lower. */
 export function offerView(o: ChatOffer): { online: number; clinic: number; saving: number } {
   return { online: o.onlineFee, clinic: o.clinicFee, saving: Math.max(0, o.clinicFee - o.onlineFee) };
+}
+
+/** The chat's own message after "Pay at centre": booked, or already paid online when it was (nothing to pay there). */
+export function payAtCentreReply(o: ChatOffer, result: PayAtCentreResult | undefined): string {
+  if (result === "paid") return chatbot.offer.alreadyPaid;
+  return chatbot.offer.booked(o.location, shortDate(o.preferredDate), formatInr(o.clinicFee));
 }
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];

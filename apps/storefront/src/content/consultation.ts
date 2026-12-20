@@ -109,6 +109,9 @@ export const consultationCopy = {
     loading: "Loading your booking…",
     expired: "This payment link has expired. Please book again below.",
     invalid: "We couldn't open that payment link. Please book below.",
+    /** The API did not answer (outage, timeout): the booking still exists, so no second booking. */
+    failed: "We couldn't load your booking just now.",
+    retry: "Try again",
     phoneLocked: "From your WhatsApp number",
   },
 

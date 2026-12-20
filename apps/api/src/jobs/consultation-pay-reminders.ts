@@ -4,7 +4,10 @@ import { brand } from '../lib/brand';
 import { isFeatureEnabled } from '../lib/feature-flags';
 import { stateOf, withState } from '../lib/consultation';
 import { offerFees } from '../lib/consultation-link';
+import { isPhoneOptedOut } from '../lib/notifications';
+import { normalizePhone } from '../lib/phone';
 import {
+  inHumanMode,
   offerMessages,
   payLinkToken,
   payLinkUrl,
@@ -25,8 +28,11 @@ const PER_RUN = 20;
 /**
  * One WhatsApp reminder for a consultation offer nobody answered (consultation module, see CONSULTATION.md): every
  * 5 minutes, on one instance at a time. Idle unless `whatsapp_bot` is on and payment offers are (`offerFees`). A
- * booking still `offered`, made 2 to 22 hours ago, whose sender wrote within the last 23 hours, is claimed under its
- * row lock (`reminded: true`, so it is reminded once) and gets the reminder plus the same two offer messages.
+ * booking still `offered`, made 2 to 22 hours ago, whose sender wrote within the last 23 hours, during clinic hours
+ * and before its date has passed (`reminderDue`), is claimed under its row lock (`reminded: true`, so it is reminded
+ * once) and gets the reminder plus the same two offer messages. Never while a person has the chat, and never to a
+ * phone that sent STOP (or whose opt-out cannot be checked, or that has no phone to check). The customer's chat row is
+ * locked first, then the booking (the order process.ts uses), so the queued messages cannot interleave with the bot's.
  * They are only queued here: the WhatsApp bot job sends queued replies every 5 seconds, in order.
  */
 export function startConsultationPayReminders(log: JobLogger): void {
@@ -51,6 +57,7 @@ export function startConsultationPayReminders(log: JobLogger): void {
           topic: a.topic,
           location: a.location,
           preferredDate: a.preferredDate,
+          phone: a.phone,
           waUserId: a.waUserId,
           lastInboundAt: s.lastInboundAt,
         })
@@ -70,7 +77,18 @@ export function startConsultationPayReminders(log: JobLogger): void {
       let reminded = 0;
       for (const r of rows) {
         const state = stateOf(r.answers);
-        if (!state || !r.waUserId || !reminderDue({ createdAt: r.createdAt, state }, r.lastInboundAt, now)) continue;
+        if (!state || !r.waUserId) continue;
+        if (!reminderDue({ createdAt: r.createdAt, state, preferredDate: r.preferredDate }, r.lastInboundAt, now)) continue;
+        // The chat first: enqueueOutbox numbers messages under its lock, and a person may have taken it over.
+        const [chat] = await tx
+          .select({ mode: s.mode, humanUntil: s.humanUntil, phone: s.phone })
+          .from(s)
+          .where(eq(s.userId, r.waUserId))
+          .for('update');
+        if (!chat || inHumanMode(chat, now)) continue;
+        // STOP is recorded by the webhook, outside the bot. No phone to check, or a check that fails: no message.
+        const phone = normalizePhone(chat.phone ?? r.phone);
+        if (!phone || (await isPhoneOptedOut(phone).catch(() => true))) continue;
         // Claim under the row lock: a choice made meanwhile, or another run, wins.
         const [locked] = await tx.select({ answers: a.answers }).from(a).where(eq(a.id, r.id)).for('update');
         const current = stateOf(locked?.answers);

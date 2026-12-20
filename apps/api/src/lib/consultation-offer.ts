@@ -98,6 +98,26 @@ export function linkDetails(row: {
   };
 }
 
+/**
+ * What `POST /v1/consultation/link` answers. A paid link never expires, so it answers only what the "paid" screen
+ * shows (name, centre, date, amount), never the phone, email or concern.
+ */
+export function linkAnswer(
+  row: Parameters<typeof linkDetails>[0],
+  state: ConsultationState,
+): { details: LinkDetails; phoneLocked: boolean; payment: PaymentState; amount?: number } {
+  const amount = state.amount !== undefined ? { amount: state.amount } : {};
+  const open = linkDetails(row);
+  if (state.payment !== 'paid') return { ...open, payment: state.payment, ...amount };
+  const { name, location, preferredDate } = open.details;
+  return {
+    details: { name, phone: '', email: '', visitType: '', concern: '', location, preferredDate },
+    phoneLocked: false,
+    payment: state.payment,
+    ...amount,
+  };
+}
+
 // ---- Writing a chat booking ----
 
 /** A chat booking's answers once the payment buttons are shown: every answer kept, plus the visit type and state. */
@@ -248,14 +268,31 @@ export const REMINDER_LAST_MS = 22 * HOUR_MS;
 /** Free-form WhatsApp messages are allowed within 24 hours of the customer's last message; kept an hour short. */
 const WINDOW_MS = 23 * HOUR_MS;
 
-/** One reminder, 2 to 22 hours after an offer nobody answered, while a free-form message is still allowed. */
+/** Reminders go out only while the clinics are open (8 am to 8 pm, India time): a booking made late waits till morning. */
+const REMINDER_OPEN_HOUR = 8;
+const REMINDER_CLOSE_HOUR = 20;
+const IST_OFFSET_MS = 330 * 60_000;
+
+/**
+ * One reminder, 2 to 22 hours after an offer nobody answered, while a free-form message is still allowed, during
+ * clinic hours, and only while the booking's link still opens (its date not yet past).
+ */
 export function reminderDue(
-  b: { createdAt: Date; state: ConsultationState },
+  b: { createdAt: Date; state: ConsultationState; preferredDate?: string | null },
   lastInboundAt: Date | null,
   now: Date,
 ): boolean {
   if (b.state.payment !== 'offered' || b.state.reminded) return false;
   const age = now.getTime() - b.createdAt.getTime();
   if (age < REMINDER_AFTER_MS || age > REMINDER_LAST_MS) return false;
+  const hour = new Date(now.getTime() + IST_OFFSET_MS).getUTCHours();
+  if (hour < REMINDER_OPEN_HOUR || hour >= REMINDER_CLOSE_HOUR) return false;
+  if (isLinkExpired(b.preferredDate ?? null, b.state.payment, now)) return false;
   return !!lastInboundAt && now.getTime() - lastInboundAt.getTime() < WINDOW_MS;
 }
+
+/** True while a person has the customer's WhatsApp chat (`wa_sessions.mode`): the bot sends nothing of its own. */
+export function inHumanMode(s: { mode: string; humanUntil: Date | null }, now: Date): boolean {
+  return s.mode === 'human' && !!s.humanUntil && s.humanUntil.getTime() > now.getTime();
+}
+

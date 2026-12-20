@@ -44,6 +44,7 @@ import { choosePayAtCentre, offerFees } from '../consultation-link';
 import {
   ALREADY_PAID_TEXT,
   appointmentIdFromReplyId,
+  inHumanMode,
   offeredAnswers,
   offerMessages,
   payAtCentreText,
@@ -214,7 +215,7 @@ async function handle(
     }
   }
 
-  if (row.mode === 'human' && row.humanUntil && row.humanUntil.getTime() > now.getTime()) {
+  if (inHumanMode(row, now)) {
     log.info({ user: maskId(userId) }, 'whatsapp bot: chat is with a person, bot stays quiet');
     return null;
   }

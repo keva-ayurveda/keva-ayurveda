@@ -8,7 +8,7 @@ import { isFeatureEnabled } from '../lib/feature-flags';
 import { fetchPayment, razorpay, razorpayConfigured, razorpayKeyId, verifyPaymentSignature } from '../lib/razorpay';
 import { safeError } from '../lib/whatsapp-bot/inbound';
 import { hashToken, newToken, parseConsultation, phoneTail, toMyConsultation, type ConsultationInput } from '../lib/consultation';
-import { isLinkExpired, linkDetails, payLinkTokenOpens } from '../lib/consultation-offer';
+import { isLinkExpired, linkAnswer, payLinkTokenOpens } from '../lib/consultation-offer';
 import { choosePayAtCentre, loadLinkBooking, startLinkOrder } from '../lib/consultation-link';
 import { webChatSecret } from '../lib/whatsapp-bot/web';
 import { notifyConsultation } from '../lib/consultation-notify';
@@ -38,15 +38,17 @@ import {
  *   POST /v1/consultation/pay/release  { appointmentId, token } -> { ok: true }
  *   POST /v1/consultation/link         { appointmentId, token } -> { details, phoneLocked, payment, amount? }
  *                                        (a chat booking's payment link; 410 `expired` after its date)
- *   POST /v1/consultation/link/clinic  { appointmentId, token, details? } -> { ok: true }   (pay at the centre)
+ *   POST /v1/consultation/link/clinic  { appointmentId, token, details? }
+ *                                        -> { ok: true, result: 'marked' | 'already' | 'paid' }   (pay at the centre)
  *
  * `pay` with `appointmentId` + `token` and no payment row yet is the first order for a chat booking made through its
  * link (lib/consultation-link.ts): the form's details replace the booking's, then the order and payment row follow.
  *
  * Every route needs the `appointments` flag (404 `not_found` when off) and a database (503). `pay` and the fees in
  * `config` also need `consultation_payments`; `verify` does not, so money already taken always confirms. The amount
- * is the online fee from the `consultation` settings row, read here; no request field carries an amount. Answers
- * never echo stored booking data. Logs carry ids and error codes only: no phone, no health data.
+ * is the online fee from the `consultation` settings row, read here; no request field carries an amount. Only `link`
+ * echoes stored booking data, to the holder of its link (a paid booking: name, centre, date and amount only). Logs
+ * carry ids and error codes only: no phone, no health data.
  */
 
 // Per IP. book and pay: 5/min, as POST /v1/appointments (a person books once; the brake on junk). config is a
@@ -340,11 +342,7 @@ export async function consultationRoutes(app: FastifyInstance) {
       return reply.code(410).send({ error: 'expired' });
     }
     reply.header('cache-control', 'no-store');
-    return {
-      ...linkDetails(booking.row),
-      payment: booking.state.payment,
-      ...(booking.state.amount !== undefined ? { amount: booking.state.amount } : {}),
-    };
+    return linkAnswer(booking.row, booking.state);
   });
 
   // Pay at the centre, from the website chat's button (no details) or the page's "pay at the clinic" (the form).
@@ -366,7 +364,8 @@ export async function consultationRoutes(app: FastifyInstance) {
     const result = await conn.transaction((tx) => choosePayAtCentre(tx, appointmentId, { input }));
     if (result === 'ignore') return notFound(reply);
     if (result === 'marked') void notifyConsultation(appointmentId, 'booking_received', req.log);
-    return { ok: true };
+    // The chat says "pay at the centre" only when the booking is not already paid.
+    return { ok: true, result };
   });
 }
 

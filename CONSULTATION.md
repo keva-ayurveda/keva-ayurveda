@@ -128,7 +128,10 @@ saving shown) or **Pay at centre** (the clinic fee). Design: `docs/superpowers/s
   `apps/storefront/src/app/layout.tsx`, or the token lands in PostHog.
 - **Opening it.** `POST /v1/consultation/link` (`Cache-Control: no-store`): 404 for a wrong token or a booking that did
   not come from the chat or WhatsApp; 410 `expired` once the preferred date is past (India time) unless it is paid. The
-  page then says "This payment link has expired" and shows the empty form.
+  page then says "This payment link has expired" and shows the empty form. A paid booking's link never expires, so it
+  answers only name, centre, date and amount (no phone, email or concern). Any other failure (API down, a timeout after
+  15 s, a rate limit) keeps the link: "We couldn't load your booking just now. Try again", and anything the patient
+  submits meanwhile still goes to that booking, never a second one.
 - **The page.** The form is filled from the booking. The phone is read-only for a WhatsApp booking whose number is an
   Indian mobile (WhatsApp proved it); a phone typed into the website chat stays editable. A centre the page does not
   list ("Hesarghatta") is added as an option. With online payment on and the details complete, the Razorpay window
@@ -138,9 +141,13 @@ saving shown) or **Pay at centre** (the clinic fee). Design: `docs/superpowers/s
   inserts the payment row with the token's hash. From then on the usual retry, verify, release and webhook paths apply.
   Answers: `{ status: 'paid' }` if already paid, 409 `refunded`, 409 `not_open` (no longer `offered` or `unpaid`), 502
   if the order fails, 404 and 410 as above.
-- **Pay at centre.** The chat card, the WhatsApp button, or "Book now" on the page opened from a link:
-  `POST /v1/consultation/link/clinic` (the page sends the form's details too) marks the booking `unpaid` and sends
-  "booking received" once. Tapping it again, after paying or on a refunded booking changes nothing and sends nothing.
+- **Pay at centre.** On the website (the chat card, or "Book now" on the page opened from a link):
+  `POST /v1/consultation/link/clinic` (the page sends the form's details too) marks the booking `unpaid`, sends
+  "booking received" once and answers `result: 'marked' | 'already' | 'paid'`; the chat then says "is booked, please
+  pay ₹500 at the centre", or "Your payment is already received" for `paid`. On WhatsApp the button is handled by the
+  bot (`process.ts`): it marks the booking `unpaid` and replies itself ("is booked … please pay ₹500 at the centre", or
+  the already-paid line); **no "booking received" template is sent for a WhatsApp tap**. Tapping again, after paying or
+  on a refunded booking changes nothing and sends nothing new.
 - **Website chat.** An offer card in place of the usual end buttons (see `CHATBOT.md`). No reminder: the visitor has no
   open conversation to write to.
 - **WhatsApp.** After the menu's thank-you, two messages: a link button "Pay ₹400 now" whose text carries the booking
@@ -151,7 +158,10 @@ saving shown) or **Pay at centre** (the clinic fee). Design: `docs/superpowers/s
 - **The reminder.** `apps/api/src/jobs/consultation-pay-reminders.ts`, every 5 minutes: a WhatsApp booking still
   `offered`, made 2 to 22 hours ago, whose sender wrote within the last 23 hours (WhatsApp allows free-form messages for
   24 hours after the customer's last one), gets "Just a reminder: your appointment … is not confirmed yet." and the same
-  two messages, once (`reminded: true`). It only queues them; the bot job sends queued replies every 5 seconds.
+  two messages, once (`reminded: true`). Only between 8 am and 8 pm India time (a late-evening booking is reminded the
+  next morning), and only while the booking's date has not passed. Never while a person has the chat (human mode), and
+  never to a phone that sent STOP, whose opt-out cannot be checked or that has no phone to check. It locks the
+  customer's chat row first, then the booking, and only queues the messages; the bot job sends them every 5 seconds.
 - **Two things to know before launch.** `BRAND_SITE_URL` on the API points at the staging storefront today: set it to
   the live site, or every link opens staging. Render's free plan sleeps after 15 minutes without traffic and the job
   does not run while it sleeps, so reminders come late or not at all until the API is on a paid plan.
@@ -223,7 +233,8 @@ templates are worded for Meta's approval. Do not "fix" one to match the other; a
 
 - **"Payment not chosen"** on a booking from the website chat or WhatsApp: the patient has tapped neither Pay now nor
   Pay at centre. Treat it as a booking request and call to confirm, as before. Only the chat's own thank-you has gone
-  to them; "booking received" goes when they choose Pay at centre, "payment received" when they pay.
+  to them. "Payment received" goes when they pay; "booking received" goes when a website-chat patient chooses Pay at
+  centre (a WhatsApp patient gets the bot's own reply instead, no template).
 - **"Pay at clinic"**: the patient chose to pay at the centre (or "Book without paying" on the page). Collect the clinic
   fee at the visit.
 - **"Payment not completed"** on a booking: the patient opened payment and did not finish. Staff call them. If
@@ -307,9 +318,11 @@ Before chat payment offers are relied on (20 Dec 2026):
     clinic", "booking received" goes once. An Online consultation shows no card.
 17. On WhatsApp, on an Android phone and an iPhone, inside WhatsApp's own browser: book, tap the link button; the page
     opens filled in with the phone read-only and the payment window open; pay by UPI and by card. Tap "Pay at centre"
-    twice on another booking (one confirmation, one "booking received").
-18. With the API awake (paid Render plan), leave a WhatsApp offer unanswered for 2 hours: one reminder arrives, none
-    after.
+    twice on another booking: the bot's confirmation each time, the badge "Pay at clinic", and no "booking received"
+    template (WhatsApp taps never send one).
+18. With the API awake (paid Render plan), leave a WhatsApp offer made during the day unanswered for 2 hours: one
+    reminder arrives, none after. One made after 6 pm is reminded after 8 am the next day. Send STOP after booking:
+    no reminder.
 19. Open a link after its booking date: "This payment link has expired" and the empty form.
 
 ## Timed enquiry popup

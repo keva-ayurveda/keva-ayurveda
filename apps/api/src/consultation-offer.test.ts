@@ -4,6 +4,8 @@ import type { ConsultationInput, ConsultationState } from './lib/consultation';
 import {
   ALREADY_PAID_TEXT,
   appointmentIdFromReplyId,
+  inHumanMode,
+  linkAnswer,
   offerMessages,
   payAtCentreReplyId,
   payAtCentreText,
@@ -250,4 +252,49 @@ test('payAtCentreText: without a usable fees row it leaves the amount out', () =
     payAtCentreText({ location: 'BTM Layout', preferredDate: '2026-12-23' }, null),
     'Your appointment at BTM Layout on Wed, 23 Dec is booked. Please pay at the centre 🙏',
   );
+});
+
+test('reminderDue: only during clinic hours in India, and never once the booking date has passed', () => {
+  const state: ConsultationState = { payment: 'offered', sent: [] };
+  // Booked at 23:00 in India (17:30 UTC) on the 20th, for the 23rd.
+  const night = { createdAt: new Date('2026-12-20T17:30:00Z'), state, preferredDate: '2026-12-23' };
+  assert.equal(reminderDue(night, night.createdAt, new Date('2026-12-20T19:35:00Z')), false, '01:05 in India');
+  assert.equal(reminderDue(night, night.createdAt, new Date('2026-12-21T02:29:00Z')), false, '07:59 in India');
+  assert.equal(reminderDue(night, night.createdAt, new Date('2026-12-21T02:31:00Z')), true, '08:01 in India');
+  // Booked at 17:30 in India: 19:31 is still open, 20:01 is not.
+  const evening = { createdAt: new Date('2026-12-21T12:00:00Z'), state, preferredDate: '2026-12-23' };
+  assert.equal(reminderDue(evening, evening.createdAt, new Date('2026-12-21T14:01:00Z')), true);
+  assert.equal(reminderDue(evening, evening.createdAt, new Date('2026-12-21T14:31:00Z')), false);
+  // Booked at 18:30 for the same day: by the next morning its date has passed and the link no longer opens.
+  const sameDay = { createdAt: new Date('2026-12-20T13:00:00Z'), state, preferredDate: '2026-12-20' };
+  assert.equal(reminderDue(sameDay, sameDay.createdAt, new Date('2026-12-21T02:35:00Z')), false);
+});
+
+test('inHumanMode: a person has the chat until humanUntil, and the bot stays quiet', () => {
+  const now = new Date('2026-12-21T06:00:00Z');
+  const later = new Date(now.getTime() + 60_000);
+  const earlier = new Date(now.getTime() - 60_000);
+  assert.equal(inHumanMode({ mode: 'human', humanUntil: later }, now), true);
+  assert.equal(inHumanMode({ mode: 'human', humanUntil: earlier }, now), false);
+  assert.equal(inHumanMode({ mode: 'human', humanUntil: null }, now), false);
+  assert.equal(inHumanMode({ mode: 'bot', humanUntil: later }, now), false);
+});
+
+test('linkAnswer: an open booking gets its details for the form; a paid one only what its done screen shows', () => {
+  assert.deepEqual(linkAnswer(row, { payment: 'offered', sent: [] }), { ...linkDetails(row), payment: 'offered' });
+  // A paid link never expires, so it must not keep handing out the phone, email and concern.
+  assert.deepEqual(linkAnswer({ ...row, email: 'asha@example.com' }, { payment: 'paid', sent: [], amount: 40000 }), {
+    details: {
+      name: 'Asha Rao',
+      phone: '',
+      email: '',
+      visitType: '',
+      concern: '',
+      location: 'BTM Layout',
+      preferredDate: '2026-12-23',
+    },
+    phoneLocked: false,
+    payment: 'paid',
+    amount: 40000,
+  });
 });

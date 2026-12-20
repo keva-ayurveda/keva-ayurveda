@@ -72,8 +72,9 @@ card in place of the usual end buttons (`PayOffer` in `src/components/chat/chat-
 - **Pay now ₹400 ~~₹500~~**: a full page load of `/book-consultation#pay=<id>.<token>`, so the booking page starts
   fresh, filled in, with the payment window opening. On the booking page already, it reloads;
 - **Pay at centre ₹500**: `POST /v1/consultation/link/clinic`, then the chat's own message "Your appointment at
-  {centre} on {date} is booked. Please pay {fee} at the centre." and the usual end buttons. If the call fails, an
-  error line shows and the buttons stay.
+  {centre} on {date} is booked. Please pay {fee} at the centre." (or "Your payment is already received ✅" when the
+  booking was paid meanwhile, in another tab) and the usual end buttons. If the call fails, an error line shows and the
+  buttons stay.
 
 Going back to the menu without choosing keeps the offer; it shows again at the next end of the chat. Restarting the
 chat forgets it (the booking stays "Payment not chosen" in the admin). The card's words are under `offer` in
