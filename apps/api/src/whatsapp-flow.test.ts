@@ -540,3 +540,39 @@ test('text prompt: sends its body as plain text and takes a typed letter, number
   assert.equal(r.session.node, 'concern');
   assert.equal(r.outgoing.length, 2);
 });
+
+/** The fixture with a payment offer on the booking save (consultation module, see CONSULTATION.md). */
+function withPayment(payment: unknown) {
+  const copy = structuredClone(raw) as typeof raw & { nodes: { booked: { action: Record<string, unknown> } } };
+  copy.nodes.booked.action = { ...copy.nodes.booked.action, payment };
+  return copy;
+}
+
+test('a save action may offer payment; its answer keys must exist', () => {
+  const badVisit = parseWhatsappBotFlow(withPayment({ visitType: 'nope' }));
+  assert.equal(badVisit.ok, false);
+  assert.match(badVisit.ok ? '' : badVisit.error, /visitType/);
+  const badSkip = parseWhatsappBotFlow(withPayment({ skipIf: { nope: ['x'] } }));
+  assert.equal(badSkip.ok, false);
+  assert.match(badSkip.ok ? '' : badSkip.error, /skipIf/);
+  assert.ok(parseWhatsappBotFlow(withPayment({ visitType: 'concern', skipIf: { location: ['south'] } })).ok);
+});
+
+test('a save with a payment offer carries it, unless an answer is in skipIf', () => {
+  const paying = load(withPayment({ visitType: 'concern', skipIf: { location: ['south'] } }));
+  const save = (branch: string) => {
+    const answers = { concern: { id: 'back', title: 'Back pain' }, location: { id: branch, title: branch } };
+    const day = nextDays(NOW, 5)[0]!;
+    const r = step(paying, at('date', answers), { replyId: day.id }, later(1));
+    const effect = r.effects.find((e) => e.type === 'save');
+    assert.ok(effect && effect.type === 'save');
+    return effect;
+  };
+  assert.deepEqual(save('north').payment, { visitType: 'back' });
+  assert.equal(save('south').payment, undefined);
+  // A save without a payment block carries none.
+  const plain = step(flow, at('date', { concern: { id: 'back', title: 'Back pain' } }), { replyId: nextDays(NOW, 5)[0]!.id }, later(1));
+  const effect = plain.effects.find((e) => e.type === 'save');
+  assert.ok(effect && effect.type === 'save');
+  assert.equal(effect.payment, undefined);
+});

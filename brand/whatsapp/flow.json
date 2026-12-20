@@ -410,6 +410,14 @@
           "location": "centre",
           "preferredDate": "date",
           "source": "heard"
+        },
+        "payment": {
+          "visitType": "consultType",
+          "skipIf": {
+            "centre": [
+              "online"
+            ]
+          }
         }
       },
       "end": true

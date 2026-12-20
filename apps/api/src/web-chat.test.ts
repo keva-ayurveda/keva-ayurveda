@@ -170,3 +170,20 @@ test('placeholder media is left out with its caption, and a placeholder WhatsApp
     { type: 'link', text: 'Chat with us', label: 'Chat', url: 'https://wa.me/919071208079' },
   ]);
 });
+
+test('Keva menu: a clinic consultation offers payment with the visit type; online and treatments do not', () => {
+  assert.deepEqual(whatsappSaves(CONSULT_TAPS)[0]?.payment, { visitType: 'new' });
+  const online = CONSULT_TAPS.map((t) => (t.replyId === 'nagarbhavi' ? { replyId: 'online' } : t));
+  const onlineSave = whatsappSaves(online)[0];
+  assert.ok(onlineSave);
+  assert.equal(onlineSave.payment, undefined);
+  const treatment = whatsappSaves([
+    { replyId: 'treatments' },
+    { replyId: 'spine' },
+    { replyId: 'btm' },
+    { replyId: firstDay },
+    { replyId: 'google' },
+  ])[0];
+  assert.ok(treatment, 'the treatment path saves a booking');
+  assert.equal(treatment.payment, undefined);
+});

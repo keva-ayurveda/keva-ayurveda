@@ -70,8 +70,24 @@ const saveFields = z.object({
   source: text.optional(),
 });
 
+/**
+ * A booking that may be paid for (consultation module, see CONSULTATION.md): after it is saved, the chat offers
+ * "Pay now" and "Pay at centre". `visitType` names the answer whose option id is the visit type (`new` /
+ * `followup`); `skipIf` lists answers that make no offer (for example the online consultation centre).
+ */
+const savePayment = z.object({
+  visitType: text.optional(),
+  skipIf: z.record(text, z.array(text)).optional(),
+});
+export type SavePayment = z.infer<typeof savePayment>;
+
 const action = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('save'), kind: z.enum(['appointment', 'enquiry', 'callback']), fields: saveFields }),
+  z.object({
+    type: z.literal('save'),
+    kind: z.enum(['appointment', 'enquiry', 'callback']),
+    fields: saveFields,
+    payment: savePayment.optional(),
+  }),
   z.object({ type: z.literal('handoff') }),
 ]);
 
@@ -180,6 +196,13 @@ export const whatsappBotFlowSchema = z
           if (key && !answerKeys.has(key)) {
             issue(at('action', 'fields', field), `no node sets answerKey "${key}"`);
           }
+        }
+        const payment = n.action.payment;
+        if (payment?.visitType && !answerKeys.has(payment.visitType)) {
+          issue(at('action', 'payment', 'visitType'), `no node sets answerKey "${payment.visitType}"`);
+        }
+        for (const key of Object.keys(payment?.skipIf ?? {})) {
+          if (!answerKeys.has(key)) issue(at('action', 'payment', 'skipIf', key), `no node sets answerKey "${key}"`);
         }
       }
     }

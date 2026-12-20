@@ -14,7 +14,7 @@ import {
   buildVideo,
   type WhatsAppMessageBody,
 } from '../whatsapp-messages';
-import { MAX_TYPED_ANSWER, type FlowNode, type WhatsappBotFlow } from './flow';
+import { MAX_TYPED_ANSWER, type FlowNode, type SavePayment, type WhatsappBotFlow } from './flow';
 import { TYPED_ID } from './inbound';
 
 export { TYPED_ID };
@@ -38,8 +38,18 @@ export interface SaveFields {
   topic?: string;
   source?: string;
 }
+/** On a save that may be paid for: the visit type answer's option id, when the flow names one. */
+export interface SavePaymentOffer {
+  visitType?: string;
+}
 export type Effect =
-  | { type: 'save'; kind: 'appointment' | 'enquiry' | 'callback'; fields: SaveFields; answers: Record<string, Answer> }
+  | {
+      type: 'save';
+      kind: 'appointment' | 'enquiry' | 'callback';
+      fields: SaveFields;
+      answers: Record<string, Answer>;
+      payment?: SavePaymentOffer;
+    }
   | { type: 'handoff' };
 export interface StepResult {
   session: BotSession;
@@ -186,6 +196,23 @@ function resolveFields(fields: SaveFields, answers: Record<string, Answer>): Sav
   return out;
 }
 
+/**
+ * The payment offer a save carries (consultation module, see CONSULTATION.md): none without a `payment` block, or
+ * when an answer's option id is listed in `skipIf`; otherwise the visit type answer's id, when there is one.
+ */
+export function paymentOfSave(
+  config: SavePayment | undefined,
+  answers: Record<string, Answer>,
+): SavePaymentOffer | undefined {
+  if (!config) return undefined;
+  for (const [key, ids] of Object.entries(config.skipIf ?? {})) {
+    const id = answers[key]?.id;
+    if (id !== undefined && ids.includes(id)) return undefined;
+  }
+  const visitType = config.visitType ? answers[config.visitType]?.id : undefined;
+  return visitType ? { visitType } : {};
+}
+
 function handoff(flow: WhatsappBotFlow, out: Out): void {
   out.effects.push({ type: 'handoff' });
   const h = flow.handoff;
@@ -201,7 +228,14 @@ function enter(flow: WhatsappBotFlow, name: string, answers: Record<string, Answ
   for (const item of node.send) out.outgoing.push(sendOf(item));
   if (node.action?.type === 'save') {
     const { kind, fields } = node.action;
-    out.effects.push({ type: 'save', kind, fields: resolveFields(fields, answers), answers: { ...answers } });
+    const payment = paymentOfSave(node.action.payment, answers);
+    out.effects.push({
+      type: 'save',
+      kind,
+      fields: resolveFields(fields, answers),
+      answers: { ...answers },
+      ...(payment ? { payment } : {}),
+    });
   } else if (node.action?.type === 'handoff') {
     handoff(flow, out);
   }
