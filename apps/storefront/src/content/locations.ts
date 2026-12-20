@@ -1,4 +1,5 @@
 import type { SeoPage } from "@/lib/page-seo";
+import { retreatPath } from "@/content/retreat";
 import { site } from "@/content/site";
 
 /*
@@ -25,6 +26,8 @@ export interface ClinicLocation {
   /** Display form; `tel:` links are built from the digits. */
   phones: string[];
   headOffice?: boolean;
+  /** The place's own page on this site, linked from its card (e.g. the Balkatmane retreat). */
+  page?: { label: string; href: string };
 }
 
 export interface LocationGroup {
@@ -118,6 +121,7 @@ export const locationGroups: LocationGroup[] = [
         state: "Karnataka",
         pin: "576221",
         phones: ["+91 80500 80058"],
+        page: { label: "View the retreat", href: retreatPath },
       },
     ],
   },

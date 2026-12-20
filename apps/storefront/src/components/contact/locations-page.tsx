@@ -1,4 +1,5 @@
-import { Clock, Mail, MapPin, Navigation, Phone } from "lucide-react";
+import Link from "next/link";
+import { ArrowUpRight, Clock, Mail, MapPin, Navigation, Phone } from "lucide-react";
 import { Container } from "@/components/ui/container";
 import { CtaLink } from "@/components/ui/cta-link";
 import {
@@ -113,16 +114,27 @@ function LocationCard({ location: l }: { location: ClinicLocation }) {
               <span className="font-semibold text-forest-900">{copy.landmark}:</span> {l.landmark}
             </p>
           )}
-          <a
-            href={directionsHref(l)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-3 inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-gold-700 underline-offset-4 hover:underline"
-          >
-            <Navigation aria-hidden className="size-4" />
-            {copy.directions}
-            <span className="sr-only"> to {l.name} (opens Google Maps)</span>
-          </a>
+          <div className="mt-3 flex flex-wrap gap-x-5">
+            <a
+              href={directionsHref(l)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-gold-700 underline-offset-4 hover:underline"
+            >
+              <Navigation aria-hidden className="size-4" />
+              {copy.directions}
+              <span className="sr-only"> to {l.name} (opens Google Maps)</span>
+            </a>
+            {l.page && (
+              <Link
+                href={l.page.href}
+                className="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-gold-700 underline-offset-4 hover:underline"
+              >
+                <ArrowUpRight aria-hidden className="size-4" />
+                {l.page.label}
+              </Link>
+            )}
+          </div>
         </div>
       </div>
 

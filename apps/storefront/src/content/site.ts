@@ -143,6 +143,7 @@ export const footerNav: { title: string; links: NavLink[] }[] = [
       { label: "Healing Stories", href: "/testimonials" },
       { label: "Blogs", href: "/blog" },
       { label: "Home Care", href: "/home-care-services" },
+      { label: "Balkatmane Retreat", href: "/keva-ayurveda-balkatmane-ayurveda-retreat-udupi" },
       { label: "Disclaimer", href: "/disclaimer" },
       { label: "Terms & Privacy Policy", href: "/terms-privacy-policy" },
     ],
