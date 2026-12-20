@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@store/core": "workspace:*",
     "@store/sdk": "workspace:*",
     "@store/ui": "workspace:*",
     "@supabase/supabase-js": "^2.47.10",

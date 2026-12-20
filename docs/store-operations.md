@@ -143,11 +143,11 @@ All in `routes/admin-inventory.ts`.
 | POST `/v1/admin/inventory/transfer` | inventory.transfer | Between locations |
 | GET `/v1/admin/inventory/batches` | inventory.read | Batches, by expiry state |
 | PATCH `/v1/admin/inventory/batches/:id` | inventory.adjust | Fix lot number or dates |
-| GET `/v1/admin/inventory/batches/:id/orders` | order.read | Recall: orders that received this lot |
+| GET `/v1/admin/inventory/batches/:id/orders` | inventory.recall | Recall: orders that received this lot |
 | GET `/v1/admin/inventory/export` | inventory.read | CSV |
 | POST `/v1/admin/inventory/import` | inventory.adjust | Bulk count or receive from parsed CSV rows |
 | GET `/v1/admin/inventory/settings` | settings.read | Inventory settings |
-| PUT `/v1/admin/inventory/settings` | settings.manage | Inventory settings |
+| PUT `/v1/admin/inventory/settings` | inventory.settings | Inventory settings |
 | GET `/v1/admin/locations` | inventory.read | Locations with stock totals |
 | POST `/v1/admin/locations` | location.manage | Create |
 | PATCH `/v1/admin/locations/:id` | location.manage | Edit, set default, deactivate |

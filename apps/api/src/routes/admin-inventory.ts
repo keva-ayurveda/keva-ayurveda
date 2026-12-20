@@ -916,7 +916,7 @@ export async function inventoryAdminRoutes(app: FastifyInstance) {
   });
 
   // Recall: every order that received units of this lot number (any location it moved to).
-  app.get<{ Params: { id: string } }>('/v1/admin/inventory/batches/:id/orders', perm('order.read'), async (req, reply) => {
+  app.get<{ Params: { id: string } }>('/v1/admin/inventory/batches/:id/orders', perm('inventory.recall'), async (req, reply) => {
     if (!db) return noDb(reply);
     const [row] = await db
       .select({ lot: B, locationName: LOC.name })
@@ -1209,7 +1209,7 @@ export async function inventoryAdminRoutes(app: FastifyInstance) {
     return getInventorySettings(db);
   });
 
-  app.put('/v1/admin/inventory/settings', perm('settings.manage'), async (req, reply) => {
+  app.put('/v1/admin/inventory/settings', perm('inventory.settings'), async (req, reply) => {
     if (!db) return noDb(reply);
     const parsed = settingsInput.safeParse(req.body ?? {});
     if (!parsed.success) return invalid(reply, parsed.error);

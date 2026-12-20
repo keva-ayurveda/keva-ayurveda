@@ -1,3 +1,4 @@
+import type { AdminTabId } from '@store/core';
 import { supabase } from './supabase';
 
 const BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:4000';
@@ -144,6 +145,8 @@ export interface AdminStaffMember {
   userId: string;
   role: StaffRole;
   isActive: boolean;
+  /** Admin tabs they may open; null = every tab (always null for owners). */
+  tabs: AdminTabId[] | null;
   createdAt: string;
   email: string | null;
   name: string;

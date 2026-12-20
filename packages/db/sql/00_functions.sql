@@ -7,6 +7,28 @@ language sql stable security definer set search_path = public as $$
   select exists (select 1 from public.staff_members where user_id = auth.uid() and is_active);
 $$;
 
+-- Per-person tab access (docs/staff-access.md): active staff who may open admin tab `tab`. Owners,
+-- and members with no tab list (tabs is null), may open every tab. Use this, not is_staff(), for
+-- any staff read of store data; is_staff() stays for a member's own rows.
+create or replace function public.staff_can(tab text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from public.staff_members
+    where user_id = auth.uid() and is_active
+      and (role = 'owner' or tabs is null or tab = any(tabs))
+  );
+$$;
+
+-- Same, for data several tabs share (the catalogue): any one of `wanted` is enough.
+create or replace function public.staff_can_any(wanted text[]) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from public.staff_members
+    where user_id = auth.uid() and is_active
+      and (role = 'owner' or tabs is null or tabs && wanted)
+  );
+$$;
+
 -- Auto-create a profile row when a new auth user signs up.
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
