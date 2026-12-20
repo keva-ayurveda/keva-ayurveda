@@ -103,8 +103,60 @@ holds a token; only its hash is stored.
 | `POST /v1/consultation/pay` | 5 |
 | `POST /v1/consultation/pay/verify` | 20 |
 | `POST /v1/consultation/pay/release` | 20 |
+| `POST /v1/consultation/link` | 20 |
+| `POST /v1/consultation/link/clinic` | 20 |
 
 Admin: `GET` and `PUT /v1/admin/consultation/fees` (permissions `settings.read` and `settings.manage`).
+
+## Paying for a chat booking (20 Dec 2026)
+
+A consultation booked in the website chat or on WhatsApp ends with a choice: **Pay now** (the online fee, with the
+saving shown) or **Pay at centre** (the clinic fee). Design: `docs/superpowers/specs/2026-12-20-chat-booking-payment-design.md`.
+
+- **When.** Only when offers are possible: `appointments` and `consultation_payments` on, Razorpay keys set and a valid
+  `consultation` fees row (`offerFees()` in `apps/api/src/lib/consultation-link.ts`). Otherwise the chat and WhatsApp
+  behave exactly as before. Online consultations get no offer (`skipIf` in `brand/whatsapp/flow.json`), and neither do
+  Treatments bookings (only the Consultation branch's save carries `payment`). A repeat of the same website-chat
+  booking within 10 minutes is not saved again and gets no second offer.
+- **The booking.** Saved as before (source `chatbot` or `whatsapp`), with the visit type and
+  `_consultation.payment = 'offered'`. Payment states are now `offered` (chat booking, nothing chosen yet), `pending`,
+  `paid`, `unpaid` and `refunded`. The thank-you text is the menu's own; the payment choice follows it.
+- **The link.** `<BRAND_SITE_URL>/book-consultation#pay=<appointmentId>.<token>`. The token is an HMAC of the
+  appointment id (key derived from the web chat secret), so nothing is stored for it and the reminder rebuilds the same
+  link. It sits after `#`, so it never reaches a server log. The booking page reads it in its first effect and removes it
+  from the address before analytics records the page view: keep `<SiteAnalytics />` after the page in
+  `apps/storefront/src/app/layout.tsx`, or the token lands in PostHog.
+- **Opening it.** `POST /v1/consultation/link` (`Cache-Control: no-store`): 404 for a wrong token or a booking that did
+  not come from the chat or WhatsApp; 410 `expired` once the preferred date is past (India time) unless it is paid. The
+  page then says "This payment link has expired" and shows the empty form.
+- **The page.** The form is filled from the booking. The phone is read-only for a WhatsApp booking whose number is an
+  Indian mobile (WhatsApp proved it); a phone typed into the website chat stays editable. A centre the page does not
+  list ("Hesarghatta") is added as an option. With online payment on and the details complete, the Razorpay window
+  opens at once. A paid booking shows the "paid" screen; a refunded one says "please book again".
+- **The first order.** `pay` with the link's id and token and no earlier payment row: the API makes the Razorpay order,
+  then, in one transaction under the booking's row lock, updates the booking with the form's details (`pending`) and
+  inserts the payment row with the token's hash. From then on the usual retry, verify, release and webhook paths apply.
+  Answers: `{ status: 'paid' }` if already paid, 409 `refunded`, 409 `not_open` (no longer `offered` or `unpaid`), 502
+  if the order fails, 404 and 410 as above.
+- **Pay at centre.** The chat card, the WhatsApp button, or "Book now" on the page opened from a link:
+  `POST /v1/consultation/link/clinic` (the page sends the form's details too) marks the booking `unpaid` and sends
+  "booking received" once. Tapping it again, after paying or on a refunded booking changes nothing and sends nothing.
+- **Website chat.** An offer card in place of the usual end buttons (see `CHATBOT.md`). No reminder: the visitor has no
+  open conversation to write to.
+- **WhatsApp.** After the menu's thank-you, two messages: a link button "Pay ₹400 now" whose text carries the booking
+  (concern · centre, date) and, when the fees differ, "Save ₹100: pay ₹400 online instead of ₹500 at the centre"; then
+  "Prefer to pay at the centre?" with one "Pay at centre" reply button (id `__clinic:<appointmentId>`). A message
+  carries one link button at most and reply buttons cannot open links, hence two messages. The tap is handled before
+  the menu runner and before human mode.
+- **The reminder.** `apps/api/src/jobs/consultation-pay-reminders.ts`, every 5 minutes: a WhatsApp booking still
+  `offered`, made 2 to 22 hours ago, whose sender wrote within the last 23 hours (WhatsApp allows free-form messages for
+  24 hours after the customer's last one), gets "Just a reminder: your appointment … is not confirmed yet." and the same
+  two messages, once (`reminded: true`). It only queues them; the bot job sends queued replies every 5 seconds.
+- **Two things to know before launch.** `BRAND_SITE_URL` on the API points at the staging storefront today: set it to
+  the live site, or every link opens staging. Render's free plan sleeps after 15 minutes without traffic and the job
+  does not run while it sleeps, so reminders come late or not at all until the API is on a paid plan.
+
+Amounts always come from the fees row, in paise; no rupee amount is written in code or copy.
 
 ## Hook lines in engine files
 
@@ -123,6 +175,8 @@ Re-find them with `grep -rn "see CONSULTATION.md" apps packages`.
 | `apps/api/src/routes/webhooks.ts:191` | `payment.captured` / `order.paid`, "no shop payment row" branch, after yoga's statement (lines 191-197; marker comment on 190): `confirmConsultationPayment(...)`, and a log line on `'mismatch'`. Its own statement, does not read yoga's result. A missing table answers `'missing'`; a real database error still fails the event so Razorpay retries |
 | `apps/api/src/routes/webhooks.ts:210` | `payment.failed`: `markConsultationPaymentFailed(providerOrderId)` |
 | `apps/api/src/routes/webhooks.ts:228` | `refund.processed`: `markConsultationRefunded(<refund entity payment_id>, <refund entity amount>, req.log)` |
+| `apps/api/src/jobs/index.ts:8` | import of `startConsultationPayReminders` (chat payment reminder) |
+| `apps/api/src/jobs/index.ts:23` | `startConsultationPayReminders(log);` at the end of `startJobs` |
 | `apps/api/src/jobs/reconcile-payments.ts:26` | import of `consultationPaymentsForReconcile` |
 | `apps/api/src/jobs/reconcile-payments.ts:101` | `paymentRows.push(...(await consultationPaymentsForReconcile(...)))` after yoga's |
 | `apps/api/src/routes/admin.ts:56` | import of `consultationAdminRoutes` |
@@ -142,9 +196,11 @@ Re-find them with `grep -rn "see CONSULTATION.md" apps packages`.
 | Area | Files |
 |---|---|
 | Database | `packages/db/src/schema-consultation.ts`, `packages/db/migrations/0014_consultation.sql` (+ `meta/0014_snapshot.json`), `packages/db/sql/06_consultation.sql` |
-| API lib | `apps/api/src/lib/consultation.ts` (input, token, state rules), `consultation-notify.ts`, `emails/consultation-received.ts`, `consultation-payments.ts`, `consultation-razorpay.ts` |
+| API lib | `apps/api/src/lib/consultation.ts` (input, token, state rules), `consultation-notify.ts`, `emails/consultation-received.ts`, `consultation-payments.ts`, `consultation-razorpay.ts`, `consultation-offer.ts` (chat payment: link token, offer and reminder rules, WhatsApp texts), `consultation-link.ts` (chat payment: database side) |
 | API routes | `apps/api/src/routes/consultation.ts`, `routes/admin-consultation.ts` |
-| API tests | `apps/api/src/consultation.test.ts`, `consultation-payments.test.ts` |
+| API job | `apps/api/src/jobs/consultation-pay-reminders.ts` |
+| API tests | `apps/api/src/consultation.test.ts`, `consultation-payments.test.ts`, `consultation-offer.test.ts` |
+| Chat and WhatsApp (Keva-only bot code, see `CHATBOT.md`) | the save action's `payment` in `lib/whatsapp-bot/{flow,runner,web}.ts`, the offer and the "Pay at centre" tap in `lib/whatsapp-bot/process.ts`, the offer in `routes/chat.ts`; storefront `src/lib/chatbot.ts` and `src/components/chat/chat-step.tsx` (`PayOffer`) |
 | Kit | `packages/storefront-kit/src/consultation.ts` (`createConsultationApi`, `ConsultationInput`, `ConsultationConfig`, `PayResult`) |
 | Admin | `apps/admin/src/lib/consultation-api.ts`, `pages/consultation/ConsultationBadge.tsx`, `pages/consultation/ConsultationFees.tsx` |
 | Storefront (client code, not engine) | `apps/storefront/src/app/book-consultation/page.tsx`, `src/components/consultation/{consultation-form,fee-box,booking-done,book-consultation-card}.tsx`, `src/lib/consultation.ts` (+ `consultation.test.ts`) |
@@ -154,7 +210,7 @@ Re-find them with `grep -rn "see CONSULTATION.md" apps packages`.
 The WhatsApp template wording ("Namaste {{1}}, we have received your booking…") differs from the two texts in the
 design's Messages table on purpose: those texts are the email's (`bookingReceivedText` / `paymentReceivedText`), and the
 templates are worded for Meta's approval. Do not "fix" one to match the other; a template change needs a new approval.
-| Docs | this file, `docs/feature-flags.md`, `docs/plans/2026-12-19-consultation-booking.md` and `-plan.md` |
+| Docs | this file, `docs/feature-flags.md`, `docs/plans/2026-12-19-consultation-booking.md` and `-plan.md`, `docs/superpowers/specs/2026-12-20-chat-booking-payment-design.md` and `docs/superpowers/plans/2026-12-20-chat-booking-payment.md` |
 
 ## What changed for visitors
 
@@ -165,6 +221,11 @@ templates are worded for Meta's approval. Do not "fix" one to match the other; a
 
 ## Operator rules
 
+- **"Payment not chosen"** on a booking from the website chat or WhatsApp: the patient has tapped neither Pay now nor
+  Pay at centre. Treat it as a booking request and call to confirm, as before. Only the chat's own thank-you has gone
+  to them; "booking received" goes when they choose Pay at centre, "payment received" when they pay.
+- **"Pay at clinic"**: the patient chose to pay at the centre (or "Book without paying" on the page). Collect the clinic
+  fee at the visit.
 - **"Payment not completed"** on a booking: the patient opened payment and did not finish. Staff call them. If
   Razorpay shows a captured payment for it, the webhook did not arrive or failed: replay the event from Razorpay
   Dashboard, Webhooks (there is no admin action for it). Reconciliation also lists it as `CONSULT-<id>` with
@@ -235,6 +296,21 @@ Before the WhatsApp messages can be relied on:
 12. Both templates approved in `en_US` on that account, with exactly 3 and 4 body variables.
 13. One booking and one payment to a real handset; one to an opted-out number (no send). Remember a failed send is
     never retried and is not shown in the admin.
+
+Before chat payment offers are relied on (20 Dec 2026):
+14. Reload the WhatsApp menu, since the Consultation save now carries `payment`:
+    `pnpm --filter api whatsapp:flow /abs/path/brand/whatsapp/flow.json`.
+15. Set `BRAND_SITE_URL` on the API to the live storefront.
+16. On staging (test keys, `consultation_payments` on there), website chat: book a consultation; the card shows the
+    saving and both buttons. Pay now opens the page filled in with the payment window open; pay; the badge turns
+    "Paid" and "payment received" goes once. Again with Pay at centre: the chat confirms, the badge reads "Pay at
+    clinic", "booking received" goes once. An Online consultation shows no card.
+17. On WhatsApp, on an Android phone and an iPhone, inside WhatsApp's own browser: book, tap the link button; the page
+    opens filled in with the phone read-only and the payment window open; pay by UPI and by card. Tap "Pay at centre"
+    twice on another booking (one confirmation, one "booking received").
+18. With the API awake (paid Render plan), leave a WhatsApp offer unanswered for 2 hours: one reminder arrives, none
+    after.
+19. Open a link after its booking date: "This payment link has expired" and the empty form.
 
 ## Timed enquiry popup
 

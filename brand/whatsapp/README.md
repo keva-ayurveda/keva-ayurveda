@@ -17,6 +17,28 @@ Both validate with the same schema and clear the 30-second cache. Until then the
 
 Replace every placeholder below before loading it for real customers.
 
+The same command reloads the menu after any change to this file:
+`pnpm --filter api whatsapp:flow /abs/path/brand/whatsapp/flow.json`.
+
+## Payment offer on consultation bookings (20 Dec 2026)
+
+The Consultation branch's save (`consult_booked`) carries a `payment` setting:
+
+```json
+"payment": { "visitType": "consultType", "skipIf": { "centre": ["online"] } }
+```
+
+With it, and when online consultation payment is on (see `CONSULTATION.md`, "Paying for a chat booking"), the booking
+is followed by "Pay ₹400 now" (a link button to the booking page, filled in) and a "Pay at centre" reply button, on
+WhatsApp and in the website chat alike, plus one WhatsApp reminder after 2 hours if neither was tapped.
+
+- `visitType` names the answer whose option id is the visit type (`new` / `followup`).
+- `skipIf` lists answers that make no offer: here, the Online consultation centre.
+- Loading checks that both name answer keys some node sets. A save without `payment` (Treatments, enquiries) never
+  makes an offer.
+
+This change takes effect only once the menu is reloaded (command above).
+
 ## Menu tree
 
 ```
