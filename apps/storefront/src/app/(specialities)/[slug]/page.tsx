@@ -16,7 +16,6 @@ export async function generateMetadata({ params }: PageProps<"/[slug]">): Promis
   return { title: s.title, description: s.subtitle.slice(0, 160) };
 }
 
-/** The slug is read inside Suspense so the page shell renders at once (Next's instant-navigation rule). */
 async function SpecialityContent({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const s = getSpeciality(slug);
@@ -24,7 +23,15 @@ async function SpecialityContent({ params }: { params: Promise<{ slug: string }>
   return <SpecialityPageView page={s} />;
 }
 
-export default function SpecialityPage({ params }: PageProps<"/[slug]">) {
+/*
+ * This route catches every one-segment URL that has no page of its own, so an unknown slug must be rejected
+ * before anything streams. Checked inside Suspense, the shell went out first with status 200, and every missing
+ * URL became a "soft 404" (SEO parity audit, 21 Dec 2026). The known slugs are prerendered by generateStaticParams,
+ * so awaiting params here does not slow them down.
+ */
+export default async function SpecialityPage({ params }: PageProps<"/[slug]">) {
+  const { slug } = await params;
+  if (!getSpeciality(slug)) notFound();
   return (
     <Suspense fallback={<PageFallback />}>
       <SpecialityContent params={params} />

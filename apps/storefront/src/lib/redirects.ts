@@ -1,4 +1,5 @@
 import entries from "../content/redirects.json";
+import { STORE_ENABLED } from "./store";
 
 /*
  * Old WordPress URLs → their new home. Pure, so it can be unit-tested and reused by tooling; the
@@ -90,6 +91,59 @@ const MOVED_PAGES: RedirectEntry[] = [
 ];
 
 /**
+ * WordPress pages the new site has no page of its own for (SEO parity audit, 21 Dec 2026). Each was in the live
+ * sitemap, so each gets one 301 to its closest page instead of a 404. Hand-kept.
+ *
+ * Some targets are stand-ins until Keva decides whether to rebuild the page: franchise (two URLs), Swarnabindu,
+ * case studies, home care, body analysis, medicines and COVID-19. When one is rebuilt at its old address, delete its
+ * line here: this map runs before rendering, so a line left in place hides the new page.
+ *
+ * `storeOpen`: the old medicines page goes to the shop once it is open (/shop is a 404 until then).
+ */
+export function legacyPageRedirects(storeOpen: boolean): RedirectEntry[] {
+  return [
+    // Treatments and services.
+    { from: "/ayurveda-treatments", to: "/treatment" },
+    { from: "/rejuvenative-treatments", to: "/rejuvenative-treatments-details" },
+    { from: "/ayurveda-facials", to: "/skin-care" },
+    { from: "/ayurveda-facials-details", to: "/skin-care" },
+    { from: "/swarnabindu", to: "/treatment" },
+    { from: "/ayurveda-medicines", to: storeOpen ? "/shop" : "/treatment" },
+    { from: "/naturopathy", to: "/holistic-care" },
+    { from: "/ayurveda-treatment-centre-india", to: "/holistic-care" },
+    { from: "/medical-tourism", to: "/holistic-care" },
+    { from: "/covid-19", to: "/holistic-care" },
+    // The live Wellness Tourism page is the Balkatmane retreat.
+    { from: "/wellness-tourism", to: "/keva-ayurveda-balkatmane-ayurveda-retreat-udupi" },
+    // Booking. /landing/ is a Google Ads final URL; the proxy keeps its gclid and UTM tags.
+    { from: "/landing", to: "/book-consultation" },
+    { from: "/online-consultation", to: "/book-consultation" },
+    { from: "/body-analysis", to: "/book-consultation" },
+    { from: "/home-care-services", to: "/book-consultation" },
+    { from: "/thank-you", to: "/" },
+    // Doctors, patient stories, about.
+    { from: "/best-ayurveda-doctor-in-bangalore", to: "/doctors" },
+    { from: "/case-studies", to: "/testimonials" },
+    { from: "/video-testimonials", to: "/testimonials" },
+    { from: "/best-franchisee-in-india", to: "/about-us" },
+    { from: "/franchise-application", to: "/about-us" },
+    // Blog content pages.
+    { from: "/ayurveda-recipes", to: "/category/ayurveda-recipes" },
+    { from: "/home-remedies", to: "/category/general-health" },
+    // A second copy of the home page.
+    { from: "/home-2", to: "/" },
+  ];
+}
+
+/** Old URLs that are gone for good: answered 410, which search engines drop faster than a 404. Hand-kept. */
+const GONE = new Set(["/slide-anything-popup-preview"]);
+
+/** Whether an incoming path is permanently gone (410). Same matching as resolveRedirect. */
+export function isGone(pathname: string): boolean {
+  return GONE.has(normalisePath(pathname).toLowerCase());
+}
+
+/**
  * Where an incoming path should be sent, or null to serve it as it is.
  * `pathname` is the raw request path (may be percent-encoded, may end in `/`), without the query string.
  */
@@ -97,6 +151,7 @@ export const resolveRedirect: (pathname: string) => Redirect | null = createRedi
   ...(entries as unknown as RedirectEntry[]),
   ...PAGE_ALIASES,
   ...MOVED_PAGES,
+  ...legacyPageRedirects(STORE_ENABLED),
 ]);
 
 /**

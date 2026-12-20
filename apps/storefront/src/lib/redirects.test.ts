@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import entries from "../content/redirects.json";
-import { createRedirectResolver, isBadBlogPage, normalisePath, resolveRedirect } from "./redirects";
+import { createRedirectResolver, isBadBlogPage, isGone, legacyPageRedirects, normalisePath, resolveRedirect } from "./redirects";
 
 // Run: node_modules/.bin/tsx --test apps/storefront/src/lib/*.test.ts   (from the repo root)
 
@@ -113,4 +113,52 @@ test("bad ?page values on /blog are caught", () => {
   assert.equal(isBadBlogPage("/blog", "2.5"), true);
   assert.equal(isBadBlogPage("/blog", "-3"), true);
   assert.equal(isBadBlogPage("/shop", "abc"), false);
+});
+
+/*
+ * The 25 WordPress pages the new site has no page for (SEO parity audit, 21 Dec 2026). Each one is in the live
+ * sitemap, so each must answer in one hop: a 301 to its closest page, or 410 for the plugin leftover.
+ */
+const LEGACY_PAGES: Record<string, string> = {
+  "/ayurveda-facials": "/skin-care",
+  "/ayurveda-facials-details": "/skin-care",
+  "/ayurveda-recipes": "/category/ayurveda-recipes",
+  "/ayurveda-treatment-centre-india": "/holistic-care",
+  "/ayurveda-treatments": "/treatment",
+  "/best-ayurveda-doctor-in-bangalore": "/doctors",
+  "/best-franchisee-in-india": "/about-us",
+  "/body-analysis": "/book-consultation",
+  "/case-studies": "/testimonials",
+  "/covid-19": "/holistic-care",
+  "/franchise-application": "/about-us",
+  "/home-2": "/",
+  "/home-care-services": "/book-consultation",
+  "/home-remedies": "/category/general-health",
+  "/landing": "/book-consultation",
+  "/medical-tourism": "/holistic-care",
+  "/naturopathy": "/holistic-care",
+  "/online-consultation": "/book-consultation",
+  "/rejuvenative-treatments": "/rejuvenative-treatments-details",
+  "/swarnabindu": "/treatment",
+  "/thank-you": "/",
+  "/video-testimonials": "/testimonials",
+  "/wellness-tourism": "/keva-ayurveda-balkatmane-ayurveda-retreat-udupi",
+};
+
+test("every old WordPress page without a new page gets one 301 to its closest page", () => {
+  for (const [from, to] of Object.entries(LEGACY_PAGES)) {
+    assert.deepEqual(resolveRedirect(`${from}/`), { to, status: 301 }, from);
+    assert.deepEqual(resolveRedirect(from), { to, status: 301 }, from);
+  }
+});
+
+test("the old medicines page goes to the shop only while the shop is open", () => {
+  assert.deepEqual(createRedirectResolver(legacyPageRedirects(true))("/ayurveda-medicines/"), { to: "/shop", status: 301 });
+  assert.deepEqual(createRedirectResolver(legacyPageRedirects(false))("/ayurveda-medicines/"), { to: "/treatment", status: 301 });
+});
+
+test("the slider plugin's preview page is gone", () => {
+  assert.equal(isGone("/slide-anything-popup-preview/"), true);
+  assert.equal(isGone("/slide-anything-popup-preview"), true);
+  assert.equal(isGone("/weight-management"), false);
 });
