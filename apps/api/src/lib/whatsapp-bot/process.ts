@@ -35,6 +35,21 @@ import {
   type InboundMessage,
 } from './inbound';
 import { enqueueOutbox, sendNextOutbox, type BotLog } from './outbox';
+import { webChatSecret } from './web';
+import { brand } from '../brand';
+import { buildText, type WhatsAppMessageBody } from '../whatsapp-messages';
+import type { ConsultationFees } from '../consultation';
+import { loadConsultationFees } from '../consultation-payments';
+import { choosePayAtCentre, offerFees } from '../consultation-link';
+import {
+  ALREADY_PAID_TEXT,
+  appointmentIdFromReplyId,
+  offeredAnswers,
+  offerMessages,
+  payAtCentreText,
+  payLinkToken,
+  payLinkUrl,
+} from '../consultation-offer';
 
 export const WHATSAPP_PROVIDER = 'whatsapp';
 export const MAX_INBOUND_ATTEMPTS = 3;
@@ -177,6 +192,28 @@ async function handle(
   const mapped = toRunnerInput(message);
   if (mapped.kind === 'ignore') return null;
 
+  // "Pay at centre" under a consultation offer (consultation module, see CONSULTATION.md): answered on its own, before
+  // the menu, and even while a person has the chat, since it answers a button the bot sent. The menu does not move.
+  // A tap that is not for one of this sender's chat bookings goes on to the runner as any other message.
+  const clinicFor = mapped.kind === 'step' ? appointmentIdFromReplyId(mapped.input.replyId) : null;
+  if (clinicFor) {
+    const choice = await choosePayAtCentre(tx, clinicFor, { waUserId: userId });
+    if (choice !== 'ignore') {
+      let text = ALREADY_PAID_TEXT;
+      if (choice !== 'paid') {
+        const [booking] = await tx
+          .select({ location: schema.appointments.location, preferredDate: schema.appointments.preferredDate })
+          .from(schema.appointments)
+          .where(eq(schema.appointments.id, clinicFor));
+        const fees = await loadConsultationFees().catch(() => null);
+        text = payAtCentreText({ location: booking?.location ?? '', preferredDate: booking?.preferredDate ?? '' }, fees);
+      }
+      await enqueueOutbox(tx, userId, [buildText(text)]);
+      log.info({ user: maskId(userId), choice }, 'whatsapp bot: pay at centre');
+      return { userId, queued: 1 };
+    }
+  }
+
   if (row.mode === 'human' && row.humanUntil && row.humanUntil.getTime() > now.getTime()) {
     log.info({ user: maskId(userId) }, 'whatsapp bot: chat is with a person, bot stays quiet');
     return null;
@@ -204,19 +241,40 @@ async function handle(
   await enqueueOutbox(tx, userId, result.outgoing);
 
   const contact = { name: name ?? row.name, phone: phone ?? row.phone ?? (key.kind === 'phone' ? userId : null), waUserId: userId };
+  // Fees for a payment offer, read once and only when a save may be paid for (undefined: not read yet).
+  let fees: ConsultationFees | null | undefined;
+  const offers: WhatsAppMessageBody[] = [];
   for (const effect of result.effects) {
     if (effect.type === 'save') {
-      await saveAppointment(tx, draftFromSave(effect), effect.answers, contact, now, log);
+      if (effect.payment && fees === undefined) fees = await offerFees();
+      const offered = effect.payment && fees ? fees : null;
+      const draft = draftFromSave(effect);
+      const stored = offered ? offeredAnswers(effect.answers, effect.payment?.visitType) : effect.answers;
+      const id = await saveAppointment(tx, draft, effect.answers, contact, now, log, stored);
+      if (id && offered) {
+        const url = payLinkUrl(brand.siteUrl, id, payLinkToken(id, webChatSecret()));
+        offers.push(
+          ...offerMessages(
+            { appointmentId: id, concern: draft.topic ?? '', location: draft.location ?? '', preferredDate: draft.preferredDate ?? '', url },
+            offered,
+          ),
+        );
+      }
     } else {
       const callback: AppointmentDraft = { kind: 'callback', preferredDate: null, location: null, topic: null, heardFrom: null };
       await saveAppointment(tx, callback, callbackAnswers(session?.answers, result.session.answers), contact, now, log);
     }
   }
 
-  return { userId, queued: result.outgoing.length };
+  // After the menu's own thank-you, so the outbox sends them in that order.
+  if (offers.length) await enqueueOutbox(tx, userId, offers);
+  return { userId, queued: result.outgoing.length + offers.length };
 }
 
-/** Insert a booking unless the same customer saved an identical one in the last 10 minutes. */
+/**
+ * Insert a booking unless the same customer saved an identical one in the last 10 minutes. `answers` is what the
+ * repeat check compares; `stored` (default `answers`) is what is saved. Returns the new id, or null for a repeat.
+ */
 async function saveAppointment(
   tx: DbTx,
   draft: AppointmentDraft,
@@ -224,7 +282,8 @@ async function saveAppointment(
   who: { name: string | null; phone: string | null; waUserId: string },
   now: Date,
   log: BotLog,
-): Promise<void> {
+  stored: Record<string, unknown> = answers,
+): Promise<string | null> {
   const a = schema.appointments;
   const recent = await tx
     .select({
@@ -240,10 +299,14 @@ async function saveAppointment(
     .where(and(eq(a.waUserId, who.waUserId), gt(a.createdAt, new Date(now.getTime() - SAVE_DEDUPE_MS))));
   if (isDuplicateSave(draft, recent, now, SAVE_DEDUPE_MS, answers)) {
     log.info({ user: maskId(who.waUserId), kind: draft.kind }, 'whatsapp bot: repeated booking not saved again');
-    return;
+    return null;
   }
-  await tx.insert(a).values({ ...draft, source: 'whatsapp', ...who, answers });
+  const [row] = await tx
+    .insert(a)
+    .values({ ...draft, source: 'whatsapp', ...who, answers: stored })
+    .returning({ id: a.id });
   log.info({ user: maskId(who.waUserId), kind: draft.kind }, 'whatsapp bot: booking saved');
+  return row?.id ?? null;
 }
 
 /**

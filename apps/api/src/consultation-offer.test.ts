@@ -2,6 +2,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { ConsultationInput, ConsultationState } from './lib/consultation';
 import {
+  ALREADY_PAID_TEXT,
+  appointmentIdFromReplyId,
+  offerMessages,
+  payAtCentreReplyId,
+  payAtCentreText,
+  reminderDue,
+  reminderText,
   isLinkExpired,
   linkDetails,
   linkUpdateValues,
@@ -164,4 +171,83 @@ test('payAtCentreDecision: one change per booking, the right answer afterwards',
 test('offerSaving: clinic fee minus online fee, nothing when they are equal', () => {
   assert.equal(offerSaving({ clinicFee: 50000, onlineFee: 40000 }), 10000);
   assert.equal(offerSaving({ clinicFee: 40000, onlineFee: 40000 }), 0);
+});
+
+// ---- WhatsApp ----
+
+const FEES = { clinicFee: 50000, onlineFee: 40000 };
+
+test('pay-at-centre reply id: round trip, and nothing else is taken for one', () => {
+  assert.equal(appointmentIdFromReplyId(payAtCentreReplyId(ID)), ID);
+  assert.equal(appointmentIdFromReplyId('__clinic:abc'), null);
+  assert.equal(appointmentIdFromReplyId('__menu'), null);
+  assert.equal(appointmentIdFromReplyId(ID), null);
+  assert.equal(appointmentIdFromReplyId(undefined), null);
+});
+
+const summary = {
+  appointmentId: ID,
+  concern: 'Skin Care',
+  location: 'BTM Layout',
+  preferredDate: '2026-12-23',
+  url: `https://kevaayurveda.com/book-consultation#pay=${ID}.tok`,
+};
+
+test('offerMessages: a link button to pay online with the saving, then a pay-at-centre button', () => {
+  const [link, centre] = offerMessages(summary, FEES);
+  assert.ok(link && link.type === 'interactive' && link.interactive.type === 'cta_url');
+  assert.equal(link.interactive.action.parameters.display_text, 'Pay ₹400 now');
+  assert.equal(link.interactive.action.parameters.url, summary.url);
+  assert.equal(
+    link.interactive.body.text,
+    'Your appointment\nSkin Care · BTM Layout\nWed, 23 Dec\n\n🏷 Save ₹100: pay ₹400 online instead of ₹500 at the centre',
+  );
+  assert.ok(centre && centre.type === 'interactive' && centre.interactive.type === 'button');
+  assert.equal(centre.interactive.body.text, 'Prefer to pay at the centre?');
+  assert.deepEqual(
+    centre.interactive.action.buttons.map((b) => b.reply),
+    [{ id: payAtCentreReplyId(ID), title: 'Pay at centre' }],
+  );
+});
+
+test('offerMessages: equal fees show no saving', () => {
+  const [link] = offerMessages(summary, { clinicFee: 40000, onlineFee: 40000 });
+  assert.ok(link && link.type === 'interactive' && link.interactive.type === 'cta_url');
+  assert.doesNotMatch(link.interactive.body.text, /Save/);
+  assert.equal(link.interactive.action.parameters.display_text, 'Pay ₹400 now');
+});
+
+test('WhatsApp texts: pay at centre, already paid, reminder', () => {
+  assert.equal(
+    payAtCentreText({ location: 'BTM Layout', preferredDate: '2026-12-23' }, FEES),
+    'Your appointment at BTM Layout on Wed, 23 Dec is booked. Please pay ₹500 at the centre 🙏',
+  );
+  assert.equal(ALREADY_PAID_TEXT, 'Your payment is already received ✅');
+  assert.equal(
+    reminderText({ location: 'BTM Layout', preferredDate: '2026-12-07' }),
+    'Just a reminder: your appointment at BTM Layout on Mon, 07 Dec is not confirmed yet.',
+  );
+});
+
+test('reminderDue: once, 2 to 22 hours after an offer nobody answered, inside the 24-hour window', () => {
+  const createdAt = new Date('2026-12-20T06:00:00Z');
+  const at = (minutes: number) => new Date(createdAt.getTime() + minutes * 60_000);
+  const offeredState: ConsultationState = { payment: 'offered', sent: [] };
+  const b = { createdAt, state: offeredState };
+  const inbound = at(0);
+  assert.equal(reminderDue(b, inbound, at(121)), true);
+  assert.equal(reminderDue(b, inbound, at(119)), false);
+  assert.equal(reminderDue(b, inbound, at(22 * 60 + 1)), false);
+  assert.equal(reminderDue({ createdAt, state: { ...offeredState, reminded: true } }, inbound, at(121)), false);
+  assert.equal(reminderDue({ createdAt, state: { payment: 'unpaid', sent: [] } }, inbound, at(121)), false);
+  // The last message from the customer is too old for a free-form message, or unknown.
+  assert.equal(reminderDue(b, at(-(23 * 60 + 1) + 121), at(121)), false);
+  assert.equal(reminderDue(b, null, at(121)), false);
+});
+
+test('payAtCentreText: without a usable fees row it leaves the amount out', () => {
+  assert.equal(
+    payAtCentreText({ location: 'BTM Layout', preferredDate: '2026-12-23' }, null),
+    'Your appointment at BTM Layout on Wed, 23 Dec is booked. Please pay at the centre 🙏',
+  );
 });

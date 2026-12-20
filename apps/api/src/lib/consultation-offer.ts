@@ -10,7 +10,8 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { istDate } from './appointments';
 import { normalizePhone } from './phone';
-import type { ConsultationFees, ConsultationInput, ConsultationState, PaymentState } from './consultation';
+import { buildButtons, buildCtaUrl, type WhatsAppMessageBody } from './whatsapp-messages';
+import { formatRupees, type ConsultationFees, type ConsultationInput, type ConsultationState, type PaymentState } from './consultation';
 
 /** The storefront's booking page (apps/storefront/src/app/book-consultation). */
 export const CONSULTATION_PAGE_PATH = '/book-consultation';
@@ -173,4 +174,88 @@ export interface ChatOffer {
   location: string;
   preferredDate: string;
   concern: string;
+}
+
+// ---- WhatsApp ----
+
+/** Reply ids starting with this are the "Pay at centre" button, handled before the menu runner. */
+export const PAY_AT_CENTRE_ID_PREFIX = '__clinic:';
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function payAtCentreReplyId(appointmentId: string): string {
+  return `${PAY_AT_CENTRE_ID_PREFIX}${appointmentId}`;
+}
+
+/** The booking a "Pay at centre" tap is for, or null for any other reply. */
+export function appointmentIdFromReplyId(replyId: string | undefined): string | null {
+  if (!replyId?.startsWith(PAY_AT_CENTRE_ID_PREFIX)) return null;
+  const id = replyId.slice(PAY_AT_CENTRE_ID_PREFIX.length);
+  return UUID_RE.test(id) ? id : null;
+}
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "2026-12-23" → "Wed, 23 Dec": the way the menu lists its days. */
+export function shortDate(isoDate: string): string {
+  const d = new Date(`${isoDate}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return isoDate;
+  return `${WEEKDAYS[d.getUTCDay()]}, ${String(d.getUTCDate()).padStart(2, '0')} ${MONTHS[d.getUTCMonth()]}`;
+}
+
+/**
+ * The two messages that follow a WhatsApp consultation booking: a link button to pay online (the saving shown when
+ * there is one), then a reply button to pay at the centre. A message carries one link button at most, and reply
+ * buttons cannot open links, so they are two messages.
+ */
+export function offerMessages(
+  o: { appointmentId: string; concern: string; location: string; preferredDate: string; url: string },
+  fees: ConsultationFees,
+): WhatsAppMessageBody[] {
+  const saving = offerSaving(fees);
+  const online = formatRupees(fees.onlineFee);
+  const lines = ['Your appointment', `${o.concern} · ${o.location}`, shortDate(o.preferredDate)];
+  const body =
+    lines.join('\n') +
+    (saving > 0
+      ? `\n\n🏷 Save ${formatRupees(saving)}: pay ${online} online instead of ${formatRupees(fees.clinicFee)} at the centre`
+      : '');
+  return [
+    buildCtaUrl({ body, displayText: `Pay ${online} now`, url: o.url }),
+    buildButtons({
+      body: 'Prefer to pay at the centre?',
+      buttons: [{ id: payAtCentreReplyId(o.appointmentId), title: 'Pay at centre' }],
+    }),
+  ];
+}
+
+/** `fees` null (the settings row unusable): the amount is left out rather than guessed. */
+export function payAtCentreText(o: { location: string; preferredDate: string }, fees: ConsultationFees | null): string {
+  const amount = fees ? ` ${formatRupees(fees.clinicFee)}` : '';
+  return `Your appointment at ${o.location} on ${shortDate(o.preferredDate)} is booked. Please pay${amount} at the centre 🙏`;
+}
+
+export const ALREADY_PAID_TEXT = 'Your payment is already received ✅';
+
+export function reminderText(o: { location: string; preferredDate: string }): string {
+  return `Just a reminder: your appointment at ${o.location} on ${shortDate(o.preferredDate)} is not confirmed yet.`;
+}
+
+const HOUR_MS = 60 * 60_000;
+/** The reminder goes this long after the offer, and no later than REMINDER_LAST_MS. */
+export const REMINDER_AFTER_MS = 2 * HOUR_MS;
+export const REMINDER_LAST_MS = 22 * HOUR_MS;
+/** Free-form WhatsApp messages are allowed within 24 hours of the customer's last message; kept an hour short. */
+const WINDOW_MS = 23 * HOUR_MS;
+
+/** One reminder, 2 to 22 hours after an offer nobody answered, while a free-form message is still allowed. */
+export function reminderDue(
+  b: { createdAt: Date; state: ConsultationState },
+  lastInboundAt: Date | null,
+  now: Date,
+): boolean {
+  if (b.state.payment !== 'offered' || b.state.reminded) return false;
+  const age = now.getTime() - b.createdAt.getTime();
+  if (age < REMINDER_AFTER_MS || age > REMINDER_LAST_MS) return false;
+  return !!lastInboundAt && now.getTime() - lastInboundAt.getTime() < WINDOW_MS;
 }
