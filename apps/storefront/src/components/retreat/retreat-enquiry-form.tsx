@@ -137,7 +137,7 @@ export function RetreatEnquiryForm({ className }: { className?: string }) {
         onChange={(e) => set("phone")(typedMobile(e.target.value))}
         error={errors.phone}
       />
-      <SelectField label={f.month} optional name="month" value={values.month} onChange={(e) => set("month")(e.target.value)}>
+      <SelectField label={f.month} required={false} name="month" value={values.month} onChange={(e) => set("month")(e.target.value)}>
         <option value="">{copy.placeholders.month}</option>
         {copy.months.map((m) => (
           <option key={m} value={m}>
@@ -145,7 +145,7 @@ export function RetreatEnquiryForm({ className }: { className?: string }) {
           </option>
         ))}
       </SelectField>
-      <SelectField label={f.days} optional name="days" value={values.days} onChange={(e) => set("days")(e.target.value)}>
+      <SelectField label={f.days} required={false} name="days" value={values.days} onChange={(e) => set("days")(e.target.value)}>
         <option value="">{copy.placeholders.days}</option>
         {copy.days.map((d) => (
           <option key={d} value={d}>
@@ -155,7 +155,7 @@ export function RetreatEnquiryForm({ className }: { className?: string }) {
       </SelectField>
       <SelectField
         label={f.package}
-        optional
+        required={false}
         name="package"
         className="sm:col-span-2"
         value={values.package}

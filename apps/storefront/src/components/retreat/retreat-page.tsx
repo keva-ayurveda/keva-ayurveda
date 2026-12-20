@@ -173,7 +173,7 @@ export function RetreatPage() {
                 key={p.id}
                 id={p.id}
                 aria-labelledby={`${p.id}-title`}
-                className="grid scroll-mt-24 items-start gap-6 py-10 sm:gap-8 lg:grid-cols-[22rem_minmax(0,1fr)] lg:gap-14"
+                className={`grid scroll-mt-24 items-start gap-6 py-10 sm:gap-8 lg:gap-14 ${i % 2 ? "lg:grid-cols-[minmax(0,1fr)_22rem]" : "lg:grid-cols-[22rem_minmax(0,1fr)]"}`}
               >
                 <div className={`relative aspect-[4/3] overflow-hidden rounded-2xl bg-forest-900/10 ${i % 2 ? "lg:order-2" : ""}`}>
                   <Image src={p.image.src} alt={p.image.alt} fill sizes="(min-width: 1024px) 352px, 100vw" className="object-cover" />
@@ -291,7 +291,7 @@ export function RetreatPage() {
           </h2>
           <ul className="mt-10 flex flex-wrap justify-center gap-x-8 gap-y-10 sm:gap-x-16">
             {associations.logos.map((logo) => (
-              <li key={logo.src} className="h-16 w-[calc(50%-1rem)] sm:h-20 sm:w-[calc(25%-3rem)]">
+              <li key={logo.src} className="h-16 w-[calc(50%-1rem)] sm:h-20 sm:w-[calc(33.333%-3rem)] lg:w-[calc(16.666%-3.5rem)]">
                 <Image
                   src={logo.src}
                   alt={logo.name}

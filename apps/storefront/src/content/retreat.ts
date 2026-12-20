@@ -5,7 +5,8 @@ import type { SeoPage } from "@/lib/page-seo";
  * Headings, package names, durations, lists and contact details follow the live page; the longer
  * paragraphs are re-worded from it and the client should read them once. Typos on the live page
  * ("Wizdom", "Ayureda", "TripAdvisors") are corrected here.
- * Pictures live in public/retreat/ (the live page's own photos, same file names).
+ * Pictures live in public/retreat/: the live page's own photos, same file names, downloaded 20 Dec 2026. They are small
+ * (Balkatmane photos 640×423, package photos 700×500, logos 149×149), so a larger banner photo from the client would help.
  */
 
 export const retreatPath = "/keva-ayurveda-balkatmane-ayurveda-retreat-udupi";
@@ -15,7 +16,7 @@ export const retreatSeo: SeoPage = {
   title: "Balkatmane Ayurveda Retreat Udupi",
   seoTitle: "Keva Ayurveda | Balkatmane Ayurveda Retreat Udupi - Keva Ayurveda",
   // The live page has no meta description.
-  ogImage: { url: "/retreat/bm-3.jpg", width: 1600, height: 1067 },
+  ogImage: { url: "/retreat/bm-3.jpg", width: 640, height: 423 },
   publishedAt: "2024-06-20T09:00:00+00:00",
 };
 
@@ -78,17 +79,18 @@ export const retreat = {
   gallery: {
     heading: "Explore Balkatmane",
     images: [
-      photo("bm-4.jpg", "Balkatmane retreat grounds"),
-      photo("bm-5.jpg", "Balkatmane retreat view"),
-      photo("bm-6.jpg", "Balkatmane retreat setting"),
-      photo("bm-8.jpg", "Balkatmane retreat building"),
-      photo("bm-9.jpg", "Balkatmane retreat surroundings"),
-      photo("bm-10.jpg", "Balkatmane retreat garden"),
-      photo("bm-11.jpg", "Balkatmane retreat stay"),
-      photo("bm-12.jpg", "Balkatmane retreat walkway"),
-      photo("spa-1.jpg", "Ayurveda spa at Balkatmane"),
-      photo("spa-2.jpg", "Ayurveda treatment room at Balkatmane"),
-      photo("bm24.jpg", "Balkatmane retreat"),
+      photo("bm-3.jpg", "Veranda with carved wooden pillars and tiled floor"),
+      photo("bm-4.jpg", "Lounge under a sloping wooden roof"),
+      photo("bm-5.jpg", "Lawn in front of the retreat building"),
+      photo("bm-6.jpg", "Courtyard lawn inside the two-storey retreat"),
+      photo("bm-8.jpg", "Open pavilion with a wooden roof and red floor"),
+      photo("bm-9.jpg", "Sitting room with bookshelves"),
+      photo("bm-10.jpg", "Dining area with a patterned tiled floor"),
+      photo("bm-11.jpg", "Shirodhara treatment table with its brass vessel"),
+      photo("bm-12.jpg", "Ayurveda treatment room with a wooden table"),
+      photo("spa-1.jpg", "Herbal oils and a brass bowl ready for treatment"),
+      photo("spa-2.jpg", "Treatment room with a traditional wooden massage table"),
+      photo("bm24.jpg", "Traditional tiled-roof building at Balkatmane"),
     ],
   },
 
@@ -215,12 +217,12 @@ export const retreat = {
   associations: {
     heading: "Our Association",
     logos: [
-      { name: "bigbasket", src: "/retreat/bigbasket.jpg", width: 300, height: 150 },
-      { name: "HolidayIQ", src: "/retreat/HolidayIQ.jpg", width: 300, height: 150 },
-      { name: "TripAdvisor", src: "/retreat/tripadvisor2017.jpg", width: 300, height: 150 },
-      { name: "Wander Trails", src: "/retreat/wandertrails.jpg", width: 300, height: 150 },
-      { name: "Yatra", src: "/retreat/Yatra.jpg", width: 300, height: 150 },
-      { name: "Zomato", src: "/retreat/zomato.jpg", width: 300, height: 150 },
+      { name: "bigbasket", src: "/retreat/bigbasket.jpg", width: 149, height: 149 },
+      { name: "HolidayIQ", src: "/retreat/HolidayIQ.jpg", width: 149, height: 149 },
+      { name: "TripAdvisor", src: "/retreat/tripadvisor2017.jpg", width: 149, height: 149 },
+      { name: "Wander Trails", src: "/retreat/wandertrails.jpg", width: 149, height: 149 },
+      { name: "Yatra", src: "/retreat/Yatra.jpg", width: 149, height: 149 },
+      { name: "Zomato", src: "/retreat/zomato.jpg", width: 149, height: 149 },
     ],
   },
 } as const;
