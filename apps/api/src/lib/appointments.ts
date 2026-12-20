@@ -242,10 +242,16 @@ export interface AppointmentNotificationEntry {
   key: string;
   kind: 'confirmation' | 'reminder';
   channel: 'session' | 'template' | 'none';
-  /** `sending` is written before a reminder goes out, so a crash can never send it twice. */
-  outcome: 'queued' | 'sent' | 'skipped' | 'failed' | 'sending';
+  /**
+   * `sending` is written before a reminder goes out, so a crash can never send it twice. A session
+   * message is stored as `queued`; `delivered` (and a later `sent`/`failed`) is read from its outbox
+   * row when the admin loads it (withOutboxOutcomes), never written back here.
+   */
+  outcome: 'queued' | 'sent' | 'delivered' | 'skipped' | 'failed' | 'sending';
   reason?: string;
   messageId?: string;
+  /** A session message's `wa_outbox` row, whose status the delivery receipts keep current. */
+  outboxId?: string;
   at: string;
 }
 
@@ -272,6 +278,32 @@ export function withNotification(answers: unknown, entry: AppointmentNotificatio
   const at = list.map((e) => e.key).lastIndexOf(entry.key);
   const next = at >= 0 ? [...list.slice(0, at), entry, ...list.slice(at + 1)] : [...list, entry];
   return { ...base, _notifications: next.slice(-MAX_NOTIFICATION_ENTRIES) };
+}
+
+/** The outbox rows behind these appointments' session messages, for one status lookup. */
+export function outboxIdsOf(rows: { answers: unknown }[]): string[] {
+  const ids = new Set<string>();
+  for (const row of rows) for (const e of notificationsOf(row.answers)) if (e.outboxId) ids.add(e.outboxId);
+  return [...ids];
+}
+
+const OUTBOX_OUTCOMES = new Set(['queued', 'sent', 'delivered', 'failed']);
+
+/**
+ * `answers` with each session message's outcome taken from its outbox row (`statuses`: outbox id →
+ * `wa_outbox.status`), so the admin sees Sent, Delivered or Failed instead of the Queued logged at
+ * enqueue time. Returns `answers` itself when nothing changes.
+ */
+export function withOutboxOutcomes<T>(answers: T, statuses: ReadonlyMap<string, string>): T {
+  const list = notificationsOf(answers);
+  let changed = false;
+  const next = list.map((e) => {
+    const status = e.outboxId ? statuses.get(e.outboxId) : undefined;
+    if (!status || !OUTBOX_OUTCOMES.has(status) || status === e.outcome) return e;
+    changed = true;
+    return { ...e, outcome: status as AppointmentNotificationEntry['outcome'] };
+  });
+  return changed ? ({ ...(answers as Record<string, unknown>), _notifications: next } as T) : answers;
 }
 
 export function confirmationKey(confirmedFor: Date): string {
