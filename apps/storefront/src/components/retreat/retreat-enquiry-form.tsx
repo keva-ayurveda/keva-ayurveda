@@ -124,7 +124,9 @@ export function RetreatEnquiryForm({ className }: { className?: string }) {
         value={values.email}
         onChange={(e) => set("email")(e.target.value)}
         error={errors.email}
+        className="sm:col-span-2"
       />
+      {/* Its own row: beside another field, the fixed +91 prefix left room for only 8 of the 10 digits. */}
       <TextField
         label={`${f.phone} *`}
         prefix="+91"
@@ -136,6 +138,7 @@ export function RetreatEnquiryForm({ className }: { className?: string }) {
         value={values.phone}
         onChange={(e) => set("phone")(typedMobile(e.target.value))}
         error={errors.phone}
+        className="sm:col-span-2"
       />
       <SelectField label={f.month} required={false} name="month" value={values.month} onChange={(e) => set("month")(e.target.value)}>
         <option value="">{copy.placeholders.month}</option>
