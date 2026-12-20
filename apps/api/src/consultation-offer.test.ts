@@ -7,6 +7,7 @@ import {
   inHumanMode,
   linkAnswer,
   offerMessages,
+  parseHeard,
   payAtCentreReplyId,
   payAtCentreText,
   reminderDue,
@@ -344,4 +345,22 @@ test('linkAnswer: the thank-you texts go with the answer when the menu has them,
   assert.deepEqual(linkAnswer(row, offered, thanks).thanks, thanks);
   assert.deepEqual(linkAnswer(row, { payment: 'paid', sent: [], amount: 40000 }, thanks).thanks, thanks);
   assert.equal('thanks' in linkAnswer(row, offered, []), false);
+});
+
+test('parseHeard: the booking, its token and a short answer; anything else is refused', () => {
+  assert.deepEqual(parseHeard({ appointmentId: ID, token: 'abc', heard: '  Google ' }), {
+    appointmentId: ID,
+    token: 'abc',
+    heard: 'Google',
+  });
+  assert.equal(parseHeard({ appointmentId: 'nope', token: 'abc', heard: 'Google' }), null);
+  assert.equal(parseHeard({ appointmentId: ID, token: '', heard: 'Google' }), null);
+  assert.equal(parseHeard({ appointmentId: ID, token: 'abc', heard: '   ' }), null);
+  assert.equal(parseHeard({ appointmentId: ID, token: 'abc', heard: 'x'.repeat(61) }), null);
+  assert.equal(parseHeard(null), null);
+});
+
+test('linkAnswer: says when the source is already known, so the page does not ask it again', () => {
+  assert.equal(linkAnswer({ ...row, heardFrom: 'Google' }, offered).heard, true);
+  assert.equal('heard' in linkAnswer({ ...row, heardFrom: null }, offered), false);
 });

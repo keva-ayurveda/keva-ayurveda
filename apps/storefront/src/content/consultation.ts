@@ -132,6 +132,16 @@ export const consultationCopy = {
     stay: "Stay on this page",
   },
 
+  /**
+   * "How did you hear about us?", asked after the booking (the done screen, and the chat after Pay at centre). The
+   * answers are WhatsApp's menu's own, in its order (brand/whatsapp/flow.json, `consult_heard`); a test checks it.
+   */
+  heard: {
+    question: "How did you hear about us?",
+    options: ["Google", "FB / Insta", "Patient Referral", "Others"],
+    thanks: "Thanks for letting us know.",
+  },
+
   /** "Your appointments" on the account page. */
   mine: {
     title: "Your appointments",

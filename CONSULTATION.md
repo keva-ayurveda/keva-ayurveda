@@ -165,6 +165,13 @@ saving shown) or **Pay at centre** (the clinic fee). Design: `docs/superpowers/s
   "Prefer to pay at the centre?" with one "Pay at centre" reply button (id `__clinic:<appointmentId>`). A message
   carries one link button at most and reply buttons cannot open links, hence two messages. The tap is handled before
   the menu runner and before human mode.
+- **How did you hear about us?** The website chat no longer asks it before a consultation booking (`skipOnWeb` on
+  `consult_heard`, see `brand/whatsapp/README.md`); WhatsApp still does. It is asked after the booking instead, as one
+  optional tap: on the booking page's done screen for every booking (not for a WhatsApp booking whose source is
+  known, `heard: true` in the link answer), and in the website chat after Pay at centre. `POST /v1/consultation/heard`
+  `{ appointmentId, token, heard }` keeps the first answer in `heard_from` (only while it is empty). The token is the
+  booking's link token (chat bookings, and now also returned by `book` as `{ ok, appointmentId, token }`) or its
+  payment token (`pay`). Same rate limit as the link routes.
 - **WhatsApp thank-you after a confirmation elsewhere.** When a WhatsApp booking is paid online, or booked to pay at
   the clinic on the page its link opens, `notifyConsultation` sends its template and then queues the menu's thank-you
   in the customer's chat (`apps/api/src/lib/consultation-thanks.ts`), once per booking (`thanked: true`, shared with

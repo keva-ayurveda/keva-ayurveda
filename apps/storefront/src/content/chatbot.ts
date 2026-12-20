@@ -139,6 +139,9 @@ export const chatbot = {
       `Your appointment at ${location} on ${date} is booked. Please pay ${amount} at the centre.`,
     /** "Pay at centre" on a booking already paid online (paid in another tab, then back to the chat). */
     alreadyPaid: "Your payment is already received ✅",
+    /** Asked after Pay at centre, in the menu's own words (the website chat skips it before the booking). */
+    heard: "One last thing 🙂 How did you hear about us?",
+    heardGroup: "How did you hear about us?",
     failed: "Sorry, that didn't go through. Please try again or call us.",
   },
 } as const;

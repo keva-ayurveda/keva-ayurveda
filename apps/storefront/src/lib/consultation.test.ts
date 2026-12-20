@@ -342,3 +342,11 @@ test("linkThanks: the menu's thank-you texts from the link's answer; anything el
   assert.deepEqual(linkThanks({}), []);
   assert.deepEqual(linkThanks(null), []);
 });
+
+test("heard: the site offers the same four answers WhatsApp's menu does, in the same order", () => {
+  const menu = JSON.parse(readFileSync(join(process.cwd(), "../../brand/whatsapp/flow.json"), "utf8")) as {
+    nodes: Record<string, { prompt?: { options: { title: string }[] } }>;
+  };
+  const titles = menu.nodes.consult_heard!.prompt!.options.map((o) => o.title);
+  assert.deepEqual([...consultationCopy.heard.options], titles);
+});

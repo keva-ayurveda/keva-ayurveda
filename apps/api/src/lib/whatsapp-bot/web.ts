@@ -232,6 +232,48 @@ export function toWebMessages(outgoing: readonly WhatsAppMessageBody[]): WebMess
   return out;
 }
 
+const webFlows = new WeakMap<WhatsappBotFlow, WhatsappBotFlow>();
+
+/**
+ * The menu as the website chat runs it: every way into a `skipOnWeb` question leads to the step after it instead. The
+ * question itself stays, so a chat sealed on it before a menu change can still answer it. Worked out once per menu.
+ */
+export function webFlow(flow: WhatsappBotFlow): WhatsappBotFlow {
+  const cached = webFlows.get(flow);
+  if (cached) return cached;
+  const past = (name: string): string => {
+    const seen = new Set<string>();
+    let at = name;
+    while (flow.nodes[at]?.skipOnWeb && !seen.has(at)) {
+      seen.add(at);
+      at = flow.nodes[at]!.prompt?.options[0]?.next ?? at;
+    }
+    return at;
+  };
+  const nodes = Object.fromEntries(
+    Object.entries(flow.nodes).map(([name, n]) => [
+      name,
+      {
+        ...n,
+        ...(n.prompt ? { prompt: { ...n.prompt, options: n.prompt.options.map((o) => ({ ...o, next: past(o.next) })) } } : {}),
+        ...(n.dynamic ? { dynamic: { ...n.dynamic, next: past(n.dynamic.next) } } : {}),
+        ...(n.input
+          ? {
+              input: {
+                ...n.input,
+                next: past(n.input.next),
+                ...(n.input.routes ? { routes: n.input.routes.map((r) => ({ ...r, next: past(r.next) })) } : {}),
+              },
+            }
+          : {}),
+      },
+    ]),
+  );
+  const web: WhatsappBotFlow = { ...flow, start: past(flow.start), nodes };
+  webFlows.set(flow, web);
+  return web;
+}
+
 /** What the step the visitor is on waits for, as the site should offer it. */
 export function replyFor(flow: WhatsappBotFlow, state: WebState): WebReply {
   if (state.pending) return { kind: 'contact' };
@@ -305,12 +347,13 @@ export function thanksTexts(flow: WhatsappBotFlow | null, node: string | undefin
  * `contact` must already be valid (parseContact).
  */
 export function webChatTurn(
-  flow: WhatsappBotFlow,
+  menu: WhatsappBotFlow,
   prev: WebState | null,
   input: BotInput | undefined,
   contact: Contact | undefined,
   now: Date,
 ): WebTurn {
+  const flow = webFlow(menu);
   if (prev?.pending && contact) {
     const state: WebState = { node: prev.node, answers: prev.answers, updatedAt: now.getTime(), contact };
     return {

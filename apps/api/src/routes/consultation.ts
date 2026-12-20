@@ -1,14 +1,14 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { and, desc, eq, or, sql } from 'drizzle-orm';
+import { and, desc, eq, isNull, or, sql } from 'drizzle-orm';
 import { db, schema } from '@store/db';
 import { getAuthUser } from '../lib/auth';
 import { isFeatureEnabled } from '../lib/feature-flags';
 import { fetchPayment, razorpay, razorpayConfigured, razorpayKeyId, verifyPaymentSignature } from '../lib/razorpay';
 import { safeError } from '../lib/whatsapp-bot/inbound';
 import { hashToken, newToken, parseConsultation, phoneTail, toMyConsultation, type ConsultationInput } from '../lib/consultation';
-import { isLinkExpired, linkAnswer, payLinkTokenOpens } from '../lib/consultation-offer';
+import { isLinkExpired, linkAnswer, parseHeard, payLinkToken, payLinkTokenOpens } from '../lib/consultation-offer';
 import { choosePayAtCentre, loadLinkBooking, startLinkOrder } from '../lib/consultation-link';
 import { loadWhatsappBotFlow } from '../lib/whatsapp-bot/flow';
 import { thanksTexts, webChatSecret } from '../lib/whatsapp-bot/web';
@@ -31,7 +31,7 @@ import {
  * Book your consultation: public routes (client module, see CONSULTATION.md).
  *
  *   GET  /v1/consultation/config       -> { bookingEnabled: true, paymentEnabled, clinicFee, onlineFee }
- *   POST /v1/consultation/book         booking form -> { ok: true }
+ *   POST /v1/consultation/book         booking form -> { ok: true, appointmentId, token }   (token: for `heard`)
  *   POST /v1/consultation/pay          booking form [+ appointmentId, token] ->
  *                                        { status: 'pay', appointmentId, token, orderId, amount, currency, keyId }
  *                                        | { status: 'paid' }   (409 `refunded` for a refunded booking)
@@ -42,6 +42,10 @@ import {
  *                                        menu's thank-you texts for the done screen)
  *   POST /v1/consultation/link/clinic  { appointmentId, token, details? }
  *                                        -> { ok: true, result: 'marked' | 'already' | 'paid' }   (pay at the centre)
+ *   POST /v1/consultation/heard        { appointmentId, token, heard } -> { ok: true }
+ *                                        ("How did you hear about us?", answered after the booking: kept only when
+ *                                        the booking has no source yet. The token is the booking's link token, or
+ *                                        its payment token)
  *
  * `pay` with `appointmentId` + `token` and no payment row yet is the first order for a chat booking made through its
  * link (lib/consultation-link.ts): the form's details replace the booking's, then the order and payment row follow.
@@ -161,8 +165,10 @@ export async function consultationRoutes(app: FastifyInstance) {
       .insert(schema.appointments)
       .values(bookingValues(await withCustomer(req, parsed.data), 'unpaid'))
       .returning({ id: schema.appointments.id });
-    if (row) void notifyConsultation(row.id, 'booking_received', req.log);
-    return { ok: true };
+    if (!row) return { ok: true };
+    void notifyConsultation(row.id, 'booking_received', req.log);
+    // Lets the done screen send "How did you hear about us?" for this booking only.
+    return { ok: true, appointmentId: row.id, token: payLinkToken(row.id, webChatSecret()) };
   });
 
   app.post('/v1/consultation/pay', BOOK_LIMIT, async (req, reply) => {
@@ -370,6 +376,26 @@ export async function consultationRoutes(app: FastifyInstance) {
     if (result === 'marked') void notifyConsultation(appointmentId, 'booking_received', req.log);
     // The chat says "pay at the centre" only when the booking is not already paid.
     return { ok: true, result };
+  });
+
+  // "How did you hear about us?", after the booking: the done screen, or the website chat after Pay at centre. The
+  // first answer is kept; a booking whose source is known (WhatsApp asks it) is left as it is.
+  app.post('/v1/consultation/heard', FOLLOW_UP_LIMIT, async (req, reply) => {
+    const conn = db;
+    if (!conn) return reply.code(503).send({ error: 'database not configured' });
+    if (!(await isFeatureEnabled('appointments'))) return notFound(reply);
+    const body = parseHeard(req.body);
+    if (!body) return reply.code(400).send({ error: 'invalid' });
+    const { appointmentId, token, heard } = body;
+    const opens =
+      payLinkTokenOpens(appointmentId, token, webChatSecret()) || tokenOpens(await latestPayment(appointmentId), token);
+    if (!opens) return notFound(reply);
+    const a = schema.appointments;
+    await conn
+      .update(a)
+      .set({ heardFrom: heard, updatedAt: new Date() })
+      .where(and(eq(a.id, appointmentId), isNull(a.heardFrom)));
+    return { ok: true };
   });
 }
 

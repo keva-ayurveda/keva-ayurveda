@@ -79,6 +79,8 @@ export interface ChatState {
   saved: boolean;
   /** The last booking offered for payment, until the visitor chooses how to pay (or starts again). */
   offer: ChatOffer | null;
+  /** After Pay at centre: the booking whose "How did you hear about us?" is asked, until answered (or restarted). */
+  heardFor: { appointmentId: string; token: string } | null;
 }
 
 export type ChatAction =
@@ -91,8 +93,13 @@ export type ChatAction =
   | { type: "retry" }
   /** A bot message finished its typing effect. */
   | { type: "settle"; id: number }
-  /** The visitor chose to pay at the centre: `text` is the site's own confirmation, added as a bot message. */
-  | { type: "offerChosen"; text: string }
+  /**
+   * The visitor chose to pay at the centre: `text` is the site's own confirmation, added as a bot message, then the
+   * menu's thank-you, then `question` ("How did you hear about us?") when given.
+   */
+  | { type: "offerChosen"; text: string; question?: string }
+  /** The visitor answered that question: their bubble, then the site's `text`. */
+  | { type: "heardChosen"; choice: string; text: string }
   | { type: "restart" };
 
 export function initialChatState(): ChatState {
@@ -106,6 +113,7 @@ export function initialChatState(): ChatState {
     refused: [],
     saved: false,
     offer: null,
+    heardFor: null,
   };
 }
 
@@ -181,7 +189,18 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
         { type: "text", text: action.text, id: nextId(state.messages), from: "bot", settled: false },
       ];
       for (const m of state.offer.thanks ?? []) messages.push({ ...m, id: nextId(messages), from: "bot", settled: false });
-      return { ...state, messages, offer: null };
+      if (action.question) {
+        messages.push({ type: "text", text: action.question, id: nextId(messages), from: "bot", settled: false });
+      }
+      const { appointmentId, token } = state.offer;
+      return { ...state, messages, offer: null, heardFor: action.question ? { appointmentId, token } : null };
+    }
+
+    case "heardChosen": {
+      if (!state.heardFor) return state;
+      const messages: ChatEntry[] = [...state.messages, { id: nextId(state.messages), from: "user", text: action.choice }];
+      messages.push({ type: "text", text: action.text, id: nextId(messages), from: "bot", settled: false });
+      return { ...state, messages, heardFor: null };
     }
 
     case "restart":

@@ -105,6 +105,8 @@ type Done = {
   confirmed: boolean;
   /** A chat booking's link: the menu's thank-you texts. */
   thanks: string[];
+  /** The booking "How did you hear about us?" is asked for; null when its source is known or there is no booking. */
+  heardRef: ConsultationLink | null;
 };
 
 /** `config` did not answer usefully (slow, offline, 429, 5xx): booking on, payment off. */
@@ -147,6 +149,8 @@ export function ConsultationForm() {
   const [linkAttempt, setLinkAttempt] = useState(0);
   /** The menu's thank-you for the link's booking, shown once it is confirmed. */
   const [thanks, setThanks] = useState<string[]>([]);
+  /** The link's booking already has its source (WhatsApp asked "How did you hear about us?"). */
+  const [heardKnown, setHeardKnown] = useState(false);
 
   const valuesRef = useRef<ConsultationValues>(EMPTY);
   const timers = useRef<Partial<Record<ConsultationField, ReturnType<typeof setTimeout>>>>({});
@@ -198,10 +202,12 @@ export function ConsultationForm() {
             email: d.email,
             confirmed: true,
             thanks: said,
+            heardRef: booking.heard ? null : found,
           });
           return;
         }
         setThanks(said);
+        setHeardKnown(!!booking.heard);
         if (booking.payment === "refunded") {
           setLink(null);
           setLinkStatus("closed");
@@ -406,7 +412,8 @@ export function ConsultationForm() {
     setBusy(null);
   }
 
-  function complete(payment: DonePayment, confirmed: boolean) {
+  /** `ref`: the booking just made or paid for, so the done screen can ask "How did you hear about us?". */
+  function complete(payment: DonePayment, confirmed: boolean, ref: ConsultationLink | null = session ?? link) {
     if (!requested.current) {
       requested.current = true;
       engagement.appointmentRequested({
@@ -426,6 +433,7 @@ export function ConsultationForm() {
       confirmed,
       // Only for the link's own booking: a link that closed books afresh, with no menu behind it.
       thanks: link ? thanks : [],
+      heardRef: ref && !(link && ref.appointmentId === link.appointmentId && heardKnown) ? ref : null,
     });
   }
 
@@ -468,7 +476,7 @@ export function ConsultationForm() {
     if (result.status === "paid") {
       return complete({ kind: "paid", amount: session?.amount ?? fees?.onlineFee ?? 0 }, true);
     }
-    if (result.status !== "pay") return complete({ kind: "later" }, true); // filled honeypot: a silent success
+    if (result.status !== "pay") return complete({ kind: "later" }, true, null); // filled honeypot: a silent success
 
     // The amount shown from here on is this order's own amount, not the fee from config.
     const current: Session = {
@@ -502,10 +510,10 @@ export function ConsultationForm() {
       setBusy("verify");
       try {
         await storeApi.consultation.verify(outcome.payment);
-        complete({ kind: "paid", amount: current.amount }, true);
+        complete({ kind: "paid", amount: current.amount }, true, current);
       } catch (err) {
         // "received, confirming" (the webhook confirms it) or "check" (left for staff): see verifyFailure.
-        complete({ kind: verifyFailure(failureOf(err)) }, false);
+        complete({ kind: verifyFailure(failureOf(err)) }, false, current);
       }
       return;
     }
@@ -547,9 +555,13 @@ export function ConsultationForm() {
     if (!input || !begin("book")) return;
     try {
       // A chat booking already exists: choosing the clinic updates it instead of booking again.
+      let ref: ConsultationLink | null = link;
       if (link) await storeApi.consultation.linkClinic({ ...link, details: input }, accessToken ?? undefined);
-      else await storeApi.consultation.book(input, accessToken ?? undefined);
-      complete({ kind: "later" }, true);
+      else {
+        const saved = await storeApi.consultation.book(input, accessToken ?? undefined);
+        ref = saved.appointmentId && saved.token ? { appointmentId: saved.appointmentId, token: saved.token } : null;
+      }
+      complete({ kind: "later" }, true, ref);
     } catch (err) {
       const { status, body } = failureOf(err);
       if (status === 429) return setNotice(copy.status.rateLimited);

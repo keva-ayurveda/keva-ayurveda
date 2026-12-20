@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import dynamic from "next/dynamic";
 import { engagement } from "@store/analytics";
 import { chatbot } from "@/content/chatbot";
+import { consultationCopy } from "@/content/consultation";
 import {
   ChatRequestError,
   chatReducer,
@@ -161,9 +162,25 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     }
     // Restarted (or another booking offered) while the call was out: that card is gone, nothing to add.
     if (latest.current.offer?.appointmentId !== offer.appointmentId) return true;
-    commit({ type: "offerChosen", text: payAtCentreReply(offer, result) });
+    // Booked to pay at the centre: "How did you hear about us?" comes last (a booking paid already was asked on the page).
+    commit({
+      type: "offerChosen",
+      text: payAtCentreReply(offer, result),
+      ...(result === "paid" ? {} : { question: chatbot.offer.heard }),
+    });
     return true;
   }, [commit]);
+
+  // Optional, so the chat moves on at once; a failed save is not worth an error line.
+  const onHeard = useCallback(
+    (choice: string) => {
+      const ref = latest.current.heardFor;
+      if (!ref) return;
+      commit({ type: "heardChosen", choice, text: consultationCopy.heard.thanks });
+      storeApi.consultation.heard({ ...ref, heard: choice }).catch(() => {});
+    },
+    [commit],
+  );
 
   const restart = useCallback(() => {
     seq.current += 1;
@@ -188,6 +205,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
           onContact={onContact}
           onRetry={onRetry}
           onPayAtCentre={onPayAtCentre}
+          onHeard={onHeard}
         />
       )}
     </ChatContext.Provider>

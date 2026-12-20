@@ -28,6 +28,7 @@ export function ChatPanel({
   onContact,
   onRetry,
   onPayAtCentre,
+  onHeard,
 }: {
   state: ChatState;
   isOpen: boolean;
@@ -39,6 +40,7 @@ export function ChatPanel({
   onContact: (contact: ContactDetails, label: string) => void;
   onRetry: () => void;
   onPayAtCentre: () => Promise<boolean>;
+  onHeard: (choice: string) => void;
 }) {
   const panel = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -290,6 +292,7 @@ export function ChatPanel({
                 onContact={onContact}
                 onRetry={onRetry}
                 onPayAtCentre={onPayAtCentre}
+                onHeard={onHeard}
                 onClose={onClose}
               />
             )}

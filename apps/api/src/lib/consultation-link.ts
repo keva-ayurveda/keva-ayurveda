@@ -30,6 +30,7 @@ const linkColumns = {
   preferredDate: a.preferredDate,
   answers: a.answers,
   waUserId: a.waUserId,
+  heardFrom: a.heardFrom,
 };
 
 export interface LinkRow {
@@ -43,6 +44,7 @@ export interface LinkRow {
   preferredDate: string | null;
   answers: unknown;
   waUserId: string | null;
+  heardFrom: string | null;
 }
 
 export interface LinkBooking {

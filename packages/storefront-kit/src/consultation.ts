@@ -87,6 +87,8 @@ export interface LinkBooking {
   amount?: number;
   /** The menu's thank-you texts (WhatsApp markup), for the done screen once the booking is confirmed. */
   thanks?: string[];
+  /** Present when the booking's source is already known (asked on WhatsApp): don't ask it again. */
+  heard?: true;
 }
 
 /**
@@ -149,9 +151,9 @@ type Request = <T>(path: string, opts?: { body?: unknown; bearer?: string }) => 
 export function createConsultationApi(request: Request) {
   return {
     config: () => request<ConsultationConfig>('/v1/consultation/config'),
-    /** Saves the booking without payment. Always `{ ok: true }` on success. */
+    /** Saves the booking without payment. Its id and token let the done screen send `heard`; missing from an older API. */
     book: (input: WithHoneypot, bearer?: string) =>
-      request<{ ok: true }>('/v1/consultation/book', { body: { website: '', ...input }, bearer }),
+      request<{ ok: true } & Partial<PayRetry>>('/v1/consultation/book', { body: { website: '', ...input }, bearer }),
     /**
      * Saves the booking (first call) and creates the Razorpay order. A retry after an unfinished payment passes
      * the first answer's `appointmentId` and `token`: it never makes a second booking or a second charge.
@@ -188,6 +190,14 @@ export function createConsultationApi(request: Request) {
           ...(body.details ? { details: { website: '', ...body.details } } : {}),
         },
         bearer,
+      }),
+    /**
+     * "How did you hear about us?", answered after the booking. `token`: the booking's link token, the `book` answer's
+     * token, or its payment token. The first answer is kept.
+     */
+    heard: (body: PayRetry & { heard: string }) =>
+      request<{ ok: true }>('/v1/consultation/heard', {
+        body: { appointmentId: body.appointmentId, token: body.token, heard: body.heard },
       }),
     /** "Book without paying" after a `pay`: the booking stays, marked unpaid. */
     release: (body: PayRetry) =>

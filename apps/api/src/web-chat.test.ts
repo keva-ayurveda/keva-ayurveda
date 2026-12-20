@@ -10,6 +10,7 @@ import {
   sealState,
   releaseThanks,
   thanksTexts,
+  webFlow,
   toWebMessages,
   webChatTurn,
   type Contact,
@@ -39,6 +40,9 @@ const CONSULT_TAPS: BotInput[] = [
   { replyId: firstDay },
   { replyId: 'google' },
 ];
+
+/** The same booking on the website, which skips "How did you hear about us?" (asked after the booking instead). */
+const WEB_CONSULT_TAPS: BotInput[] = CONSULT_TAPS.slice(0, -1);
 
 /** Play taps through the WhatsApp runner directly, as the webhook does; returns the save effects. */
 function whatsappSaves(taps: BotInput[]): Extract<Effect, { type: 'save' }>[] {
@@ -84,7 +88,7 @@ test('website and WhatsApp save the same booking for the same taps', () => {
   assert.ok(wa, 'the WhatsApp side saves a booking');
 
   // The website holds the booking and asks who the visitor is first.
-  const held = webPlay(CONSULT_TAPS);
+  const held = webPlay(WEB_CONSULT_TAPS);
   assert.deepEqual(held.reply, { kind: 'contact' });
   assert.equal(held.messages.length, 0);
   assert.equal(held.saves.length, 0);
@@ -92,8 +96,10 @@ test('website and WhatsApp save the same booking for the same taps', () => {
   const done = webChatTurn(flow, held.state, undefined, CONTACT, later(10));
   assert.equal(done.saves.length, 1);
   const { contact, answers, payment, ...draft } = done.saves[0]!;
-  assert.deepEqual(draft, draftFromSave(wa));
-  assert.deepEqual(answers, wa.answers);
+  // The same booking, less the source: the website asks it after the booking.
+  const { heard: _heard, ...waAnswers } = wa.answers;
+  assert.deepEqual(draft, { ...draftFromSave(wa), heardFrom: null });
+  assert.deepEqual(answers, waAnswers);
   assert.deepEqual(payment, { visitType: 'new', node: 'consult_booked', thanks: toWebMessages(wa.payment!.thanks) });
   assert.deepEqual(contact, CONTACT);
   assert.equal(draft.kind, 'appointment');
@@ -106,7 +112,7 @@ test('website and WhatsApp save the same booking for the same taps', () => {
 });
 
 test('a second booking in the same chat reuses the details already given', () => {
-  const first = webChatTurn(flow, webPlay(CONSULT_TAPS).state, undefined, CONTACT, later(10));
+  const first = webChatTurn(flow, webPlay(WEB_CONSULT_TAPS).state, undefined, CONTACT, later(10));
   const again = webChatTurn(flow, first.state, { replyId: MENU_ID }, undefined, later(11));
   const typed = webChatTurn(flow, webChatTurn(flow, again.state, { replyId: 'general' }, undefined, later(12)).state, { text: 'Do you treat migraine?' }, undefined, later(13));
   assert.equal(typed.reply.kind, 'none');
@@ -131,7 +137,7 @@ test('a typed question asks for text, and "book" in it goes to the consultation 
 });
 
 test('going back to the menu instead of giving details drops the held booking', () => {
-  const held = webPlay(CONSULT_TAPS);
+  const held = webPlay(WEB_CONSULT_TAPS);
   const back = webChatTurn(flow, held.state, { replyId: MENU_ID }, undefined, later(10));
   assert.equal(back.state.pending, undefined);
   assert.equal(back.saves.length, 0);
@@ -139,7 +145,7 @@ test('going back to the menu instead of giving details drops the held booking', 
 });
 
 test('the state token cannot be changed by the browser', () => {
-  const state = webPlay(CONSULT_TAPS).state;
+  const state = webPlay(WEB_CONSULT_TAPS).state;
   const token = sealState(state, 'secret');
   assert.deepEqual(openState(token, 'secret', later(10)), state);
   assert.equal(openState(token, 'other-secret', later(10)), null);
@@ -195,7 +201,7 @@ test('Keva menu: a clinic consultation offers payment with the visit type; onlin
 });
 
 test('website chat: the booking released by the visitor details carries the payment offer; online does not', () => {
-  const held = webPlay(CONSULT_TAPS);
+  const held = webPlay(WEB_CONSULT_TAPS);
   assert.equal(held.reply.kind, 'contact');
   const released = webChatTurn(flow, held.state, undefined, CONTACT, later(20));
   assert.equal(released.saves.length, 1);
@@ -203,7 +209,7 @@ test('website chat: the booking released by the visitor details carries the paym
   assert.deepEqual(released.saves[0]?.payment?.thanks.map((m) => m.type), ['text', 'text']);
   assert.equal(released.messages.length, 0);
 
-  const online = webPlay(CONSULT_TAPS.map((t) => (t.replyId === 'nagarbhavi' ? { replyId: 'online' } : t)));
+  const online = webPlay(WEB_CONSULT_TAPS.map((t) => (t.replyId === 'nagarbhavi' ? { replyId: 'online' } : t)));
   const onlineSaved = webChatTurn(flow, online.state, undefined, CONTACT, later(20));
   assert.equal(onlineSaved.saves.length, 1);
   assert.equal(onlineSaved.saves[0]?.payment, undefined);
@@ -246,7 +252,7 @@ test('WhatsApp: a consultation offered for payment holds its thank-you; a treatm
 });
 
 test('website chat: an offer carries the held thank-you; a save with no offer shows it with the turn', () => {
-  const released = webChatTurn(flow, webPlay(CONSULT_TAPS).state, undefined, CONTACT, later(20));
+  const released = webChatTurn(flow, webPlay(WEB_CONSULT_TAPS).state, undefined, CONTACT, later(20));
   const save = released.saves[0]!;
   const offer = { appointmentId: 'a1' };
 
@@ -278,7 +284,7 @@ test('thanksTexts: the text messages of the step that saved the booking; nothing
 });
 
 test('website chat: a booking held in a state sealed before the thank-you was held still saves', () => {
-  const held = webPlay(CONSULT_TAPS);
+  const held = webPlay(WEB_CONSULT_TAPS);
   const old = {
     ...held.state,
     pending: {
@@ -289,4 +295,32 @@ test('website chat: a booking held in a state sealed before the thank-you was he
   const released = webChatTurn(flow, old, undefined, CONTACT, later(20));
   assert.equal(released.saves.length, 1);
   assert.deepEqual(released.saves[0]?.payment?.thanks, []);
+});
+
+test('website chat skips "How did you hear about us?" on a consultation; WhatsApp still asks it', () => {
+  // After the date the website goes straight to the visitor's details.
+  const held = webPlay(WEB_CONSULT_TAPS);
+  assert.deepEqual(held.reply, { kind: 'contact' });
+  const saved = webChatTurn(flow, held.state, undefined, CONTACT, later(10)).saves[0]!;
+  assert.equal(saved.heardFrom, null);
+  assert.equal('heard' in saved.answers, false);
+
+  // WhatsApp asks it after the date and keeps the answer.
+  const [wa] = whatsappSaves(CONSULT_TAPS);
+  assert.equal(wa?.fields.source, 'Google');
+  assert.equal(flow.nodes.consult_heard?.skipOnWeb, true);
+
+  // Treatments still ask it on the website.
+  const treatment = webPlay([{ replyId: 'treatments' }, { replyId: 'spine' }, { replyId: 'btm' }, { replyId: firstDay }]);
+  assert.equal(treatment.reply.kind, 'options');
+});
+
+test('webFlow: every way into a skipped step leads past it; the step itself stays for chats already on it', () => {
+  const web = webFlow(flow);
+  const intoHeard = Object.entries(web.nodes).filter(([, n]) =>
+    [n.dynamic?.next, n.input?.next, ...(n.prompt?.options.map((o) => o.next) ?? [])].includes('consult_heard'),
+  );
+  assert.deepEqual(intoHeard, []);
+  assert.ok(web.nodes.consult_heard, 'a chat sealed on that step can still answer it');
+  assert.equal(webFlow(flow), web, 'worked out once per menu');
 });

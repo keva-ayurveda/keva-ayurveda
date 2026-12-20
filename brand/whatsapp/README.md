@@ -41,7 +41,16 @@ wording here, in the step's `send`, as usual. Without an offer they go straight 
 - Loading checks that both name answer keys some node sets. A save without `payment` (Treatments, enquiries) never
   makes an offer.
 
-This change takes effect only once the menu is reloaded (command above).
+## Questions the website chat skips (20 Dec 2026)
+
+`"skipOnWeb": true` on a question makes the website chat go straight to the step its options lead to; WhatsApp still
+asks it. It is allowed only on a question whose options all lead to the same step, and never on the start step.
+`consult_heard` ("How did you hear about us?") carries it: on the website that question is asked after the booking
+instead, on the booking page's done screen and in the chat after "Pay at centre". The site's four answers are in
+`apps/storefront/src/content/consultation.ts` (`heard`); a test checks they match this step's options, so change both
+together.
+
+These changes take effect only once the menu is reloaded (command above).
 
 ## Menu tree
 

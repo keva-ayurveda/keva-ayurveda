@@ -103,13 +103,21 @@ export function linkDetails(row: {
  * shows (name, centre, date, amount), never the phone, email or concern.
  */
 export function linkAnswer(
-  row: Parameters<typeof linkDetails>[0],
+  row: Parameters<typeof linkDetails>[0] & { heardFrom?: string | null },
   state: ConsultationState,
   thanks: readonly string[] = [],
-): { details: LinkDetails; phoneLocked: boolean; payment: PaymentState; amount?: number; thanks?: string[] } {
+): {
+  details: LinkDetails;
+  phoneLocked: boolean;
+  payment: PaymentState;
+  amount?: number;
+  thanks?: string[];
+  heard?: true;
+} {
   const amount = state.amount !== undefined ? { amount: state.amount } : {};
-  // The menu's thank-you for the page's done screen: the clinic's own words, nothing about the patient.
-  const extra = { ...amount, ...(thanks.length ? { thanks: [...thanks] } : {}) };
+  // The menu's thank-you for the page's done screen: the clinic's own words, nothing about the patient. `heard`: the
+  // source is known (asked on WhatsApp), so the done screen does not ask "How did you hear about us?" again.
+  const extra = { ...amount, ...(thanks.length ? { thanks: [...thanks] } : {}), ...(row.heardFrom ? { heard: true as const } : {}) };
   const open = linkDetails(row);
   if (state.payment !== 'paid') return { ...open, payment: state.payment, ...extra };
   const { name, location, preferredDate } = open.details;
@@ -119,6 +127,26 @@ export function linkAnswer(
     payment: state.payment,
     ...extra,
   };
+}
+
+// ---- How did you hear about us? ----
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** The longest source answer kept: the menu's option titles are a few words. */
+export const HEARD_MAX = 60;
+
+/**
+ * `POST /v1/consultation/heard`: the booking, a token that opens it (its link token, or its payment token) and the
+ * answer, trimmed. Null for anything else.
+ */
+export function parseHeard(body: unknown): { appointmentId: string; token: string; heard: string } | null {
+  if (!body || typeof body !== 'object') return null;
+  const { appointmentId, token, heard } = body as Record<string, unknown>;
+  if (typeof appointmentId !== 'string' || !UUID.test(appointmentId)) return null;
+  if (typeof token !== 'string' || !token || token.length > 200) return null;
+  const answer = typeof heard === 'string' ? heard.trim() : '';
+  if (!answer || answer.length > HEARD_MAX) return null;
+  return { appointmentId, token, heard: answer };
 }
 
 // ---- Writing a chat booking ----
