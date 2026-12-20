@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { blogPageCount } from "@/lib/blog-page-count";
-import { isBadBlogPage, resolveRedirect } from "@/lib/redirects";
+import { isBadBlogPage, isGone, resolveRedirect } from "@/lib/redirects";
 
 /*
  * Next 16's request hook (formerly middleware). It only sends old URLs to their new address:
@@ -10,6 +10,11 @@ import { isBadBlogPage, resolveRedirect } from "@/lib/redirects";
  */
 export async function proxy(request: NextRequest) {
   const { pathname, searchParams } = request.nextUrl;
+
+  // Old URLs removed on purpose: 410 at once, with or without the trailing slash (no redirect first).
+  if (isGone(pathname)) {
+    return new NextResponse("Gone", { status: 410, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+  }
 
   const hit = resolveRedirect(pathname);
   if (hit) {
