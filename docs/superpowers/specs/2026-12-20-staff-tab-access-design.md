@@ -1,7 +1,7 @@
 # Per-person tab access in the admin — design
 
-Date: 2026-12-20, updated 2026-12-21 · Status: approved in conversation (on/off per tab; blog team creates and
-publishes, cannot delete) · First client: Keva Ayurveda
+Date: 2026-12-20, updated 2026-12-21 · Status: approved in conversation (on/off per tab; blog team has full
+control of the whole blog) · First client: Keva Ayurveda
 
 ## Intent
 
@@ -50,9 +50,10 @@ refunds, cancellations, discounts, the catalogue and reports.
   picks: "All tabs" and, per client, named templates. Keva gets "Blog team": Blog only.
 
 An action is allowed only when the member's role allows it **and** the action belongs to one of their
-tabs. Keva's blog team is therefore Role: Manager, Tabs: Blog. They can create posts, edit them, publish them
-live straight away (and take them down again), and add categories and tags. They **cannot delete** posts,
-categories or tags, or merge tags: in Keva, blog deletes are owner-only. They see nothing else in the admin.
+tabs. Keva's blog team is therefore Role: Manager, Tabs: Blog. They control the entire blog: create posts,
+edit or delete **any** post (including those imported from WordPress), publish live straight away or take a
+post down, and manage categories and tags. Posts have no owner; nobody is limited to their own posts
+(decided 2026-12-21). They see nothing else in the admin.
 Role: Staff with Tabs: Blog would be read-only on the blog.
 
 **What a restricted member sees:**
@@ -118,13 +119,11 @@ Role: Staff with Tabs: Blog would be read-only on the blog.
 - **Blog gets its own permissions** (Keva): `blog.read`, `blog.publish` and `blog.delete` on tab blog,
   replacing `content.*` in `routes/blog.ts`, so Blog and Content can be given separately.
   - `blog.read`: all roles. Lists and opens posts, categories, tags.
-  - `blog.publish`: managers. Create and edit posts (draft or published, live immediately), create and edit
-    categories and tags.
-  - `blog.delete`: **owner only**. Delete posts, categories and tags, merge tags. This is what keeps the blog
-    team to creating and publishing. Side effect: Keva's existing managers also lose blog deletes (today
-    `content.delete` lets them); the owner does those. Noted to the user.
-  - The blog editor hides the delete and merge buttons when `me` lacks `blog.delete`, so the team never
-    meets a refused click.
+  - `blog.publish`: managers. Create and edit any post (draft or published, live immediately), create and
+    edit categories and tags.
+  - `blog.delete`: managers. Delete any post, category or tag, merge tags.
+  - Same roles as today's `content.*`, so Keva's existing managers keep exactly what they have. No author
+    column and no ownership check.
 - **Feed and search:** the notification feed drops activity types whose tab the member lacks (order and
   message → orders, return → returns, review → reviews, signup and newsletter → customers, appointment →
   appointments). Search returns only the sections the member's tabs allow.
