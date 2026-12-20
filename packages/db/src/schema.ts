@@ -138,6 +138,12 @@ export const staffMembers = pgTable('staff_members', {
    * there is no per-item row to flag and clearing 200 items must stay a single write.
    */
   notificationsSeenAt: timestamp('notifications_seen_at', { withTimezone: true }),
+  /**
+   * Admin tabs this member may open (ids from ADMIN_TABS in @store/core). null = every tab, which is
+   * every existing row and the default; [] = none, only their own account. Owners ignore it. What
+   * they may do inside a tab is still decided by `role` (apps/api/src/lib/permissions.ts).
+   */
+  tabs: text('tabs').array(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
