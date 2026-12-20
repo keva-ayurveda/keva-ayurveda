@@ -19,6 +19,7 @@ import {
   feeViewFor,
   LINK_TIMEOUT_MS,
   linkFailure,
+  linkThanks,
   FIELD_ORDER,
   loadConfig,
   parsePayLink,
@@ -102,6 +103,8 @@ type Done = {
   preferredDate: string;
   email: string;
   confirmed: boolean;
+  /** A chat booking's link: the menu's thank-you texts. */
+  thanks: string[];
 };
 
 /** `config` did not answer usefully (slow, offline, 429, 5xx): booking on, payment off. */
@@ -142,6 +145,8 @@ export function ConsultationForm() {
   const [extraClinic, setExtraClinic] = useState<string | null>(null);
   /** Bumped by "Try again" to open the link once more. */
   const [linkAttempt, setLinkAttempt] = useState(0);
+  /** The menu's thank-you for the link's booking, shown once it is confirmed. */
+  const [thanks, setThanks] = useState<string[]>([]);
 
   const valuesRef = useRef<ConsultationValues>(EMPTY);
   const timers = useRef<Partial<Record<ConsultationField, ReturnType<typeof setTimeout>>>>({});
@@ -183,6 +188,7 @@ export function ConsultationForm() {
       .then((booking) => {
         if (!live) return;
         const d = booking.details;
+        const said = linkThanks(booking);
         if (booking.payment === "paid") {
           setDone({
             payment: { kind: "paid", amount: booking.amount ?? 0 },
@@ -191,9 +197,11 @@ export function ConsultationForm() {
             preferredDate: d.preferredDate,
             email: d.email,
             confirmed: true,
+            thanks: said,
           });
           return;
         }
+        setThanks(said);
         if (booking.payment === "refunded") {
           setLink(null);
           setLinkStatus("closed");
@@ -416,6 +424,8 @@ export function ConsultationForm() {
       preferredDate: values.preferredDate,
       email: values.email,
       confirmed,
+      // Only for the link's own booking: a link that closed books afresh, with no menu behind it.
+      thanks: link ? thanks : [],
     });
   }
 

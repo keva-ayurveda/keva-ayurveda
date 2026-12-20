@@ -19,7 +19,7 @@ import { db, schema } from '@store/db';
 import { normalizePhone } from '../phone';
 import type { DbTx } from '../inventory';
 import { loadWhatsappBotFlowOrThrow, type WhatsappBotFlow } from './flow';
-import { step, type Answer, type BotSession } from './runner';
+import { messagesOf, step, type Answer, type BotSession } from './runner';
 import {
   callbackAnswers,
   contactFor,
@@ -41,6 +41,7 @@ import { buildText, type WhatsAppMessageBody } from '../whatsapp-messages';
 import type { ConsultationFees } from '../consultation';
 import { loadConsultationFees } from '../consultation-payments';
 import { choosePayAtCentre, offerFees } from '../consultation-link';
+import { claimThanks } from '../consultation-thanks';
 import {
   ALREADY_PAID_TEXT,
   appointmentIdFromReplyId,
@@ -209,9 +210,12 @@ async function handle(
         const fees = await loadConsultationFees().catch(() => null);
         text = payAtCentreText({ location: booking?.location ?? '', preferredDate: booking?.preferredDate ?? '' }, fees);
       }
-      await enqueueOutbox(tx, userId, [buildText(text)]);
+      // The menu's thank-you, held back when the offer was made, follows the first confirmation only.
+      const node = choice === 'marked' ? await claimThanks(tx, clinicFor) : null;
+      const replies = [buildText(text), ...(node ? messagesOf(flow, node) : [])];
+      await enqueueOutbox(tx, userId, replies);
       log.info({ user: maskId(userId), choice }, 'whatsapp bot: pay at centre');
-      return { userId, queued: 1 };
+      return { userId, queued: replies.length };
     }
   }
 
@@ -250,7 +254,7 @@ async function handle(
       if (effect.payment && fees === undefined) fees = await offerFees();
       const offered = effect.payment && fees ? fees : null;
       const draft = draftFromSave(effect);
-      const stored = offered ? offeredAnswers(effect.answers, effect.payment?.visitType) : effect.answers;
+      const stored = offered ? offeredAnswers(effect.answers, effect.payment?.visitType, effect.payment?.node) : effect.answers;
       const id = await saveAppointment(tx, draft, effect.answers, contact, now, log, stored);
       if (id && offered) {
         const url = payLinkUrl(brand.siteUrl, id, payLinkToken(id, webChatSecret()));
@@ -260,6 +264,9 @@ async function handle(
             offered,
           ),
         );
+      } else if (effect.payment) {
+        // No offer (fees unusable, or a repeat of a booking just saved): the held thank-you goes now, as before.
+        offers.push(...effect.payment.thanks);
       }
     } else {
       const callback: AppointmentDraft = { kind: 'callback', preferredDate: null, location: null, topic: null, heardFrom: null };
@@ -267,7 +274,7 @@ async function handle(
     }
   }
 
-  // After the menu's own thank-you, so the outbox sends them in that order.
+  // After the menu's own messages, so the outbox sends them in that order. An offer's thank-you waits for the choice.
   if (offers.length) await enqueueOutbox(tx, userId, offers);
   return { userId, queued: result.outgoing.length + offers.length };
 }

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { ConsultationInput, ConsultationState } from './lib/consultation';
+import { stateOf, withState, type ConsultationInput, type ConsultationState } from './lib/consultation';
 import {
   ALREADY_PAID_TEXT,
   appointmentIdFromReplyId,
@@ -11,6 +11,8 @@ import {
   payAtCentreText,
   reminderDue,
   reminderText,
+  thanksDue,
+  withinReplyWindow,
   isLinkExpired,
   linkDetails,
   linkUpdateValues,
@@ -125,6 +127,44 @@ test('offeredAnswers: keeps the answers, adds the visit type and the offered sta
     _consultation: { payment: 'offered', sent: [] },
   });
   assert.equal('visitType' in offeredAnswers(answers, undefined), false);
+});
+
+test('offeredAnswers: records the menu step that saved the booking, whose messages thank the customer later', () => {
+  const answers = { concern: { id: 'skin', title: 'Skin Care' } };
+  assert.deepEqual(offeredAnswers(answers, 'new', 'consult_booked')._consultation, {
+    payment: 'offered',
+    sent: [],
+    node: 'consult_booked',
+  });
+});
+
+test('stateOf: keeps the saving step and the thanked mark through withState; drops malformed ones', () => {
+  const state: ConsultationState = { payment: 'unpaid', sent: [], node: 'consult_booked', thanked: true };
+  assert.deepEqual(stateOf(withState({}, state)), state);
+  assert.deepEqual(stateOf({ _consultation: { payment: 'paid', sent: [], node: 7, thanked: 'yes' } }), {
+    payment: 'paid',
+    sent: [],
+  });
+  assert.deepEqual(stateOf({ _consultation: { payment: 'paid', sent: [], node: '' } }), { payment: 'paid', sent: [] });
+});
+
+test('thanksDue: once the booking is paid or set to pay at the centre, once, and only with a saving step', () => {
+  const base: ConsultationState = { payment: 'paid', sent: [], node: 'consult_booked' };
+  assert.equal(thanksDue(base), true);
+  assert.equal(thanksDue({ ...base, payment: 'unpaid' }), true);
+  for (const payment of ['offered', 'pending', 'refunded'] as const) assert.equal(thanksDue({ ...base, payment }), false);
+  assert.equal(thanksDue({ ...base, thanked: true }), false);
+  assert.equal(thanksDue({ payment: 'paid', sent: [] }), false);
+  assert.equal(thanksDue(null), false);
+});
+
+test('withinReplyWindow: a free-form WhatsApp message only within 23 hours of the customer last writing', () => {
+  const now = new Date('2026-12-20T10:00:00Z');
+  const hoursAgo = (h: number) => new Date(now.getTime() - h * 3_600_000);
+  assert.equal(withinReplyWindow(hoursAgo(1), now), true);
+  assert.equal(withinReplyWindow(hoursAgo(22.9), now), true);
+  assert.equal(withinReplyWindow(hoursAgo(23), now), false);
+  assert.equal(withinReplyWindow(null, now), false);
 });
 
 const input: ConsultationInput = {
@@ -297,4 +337,11 @@ test('linkAnswer: an open booking gets its details for the form; a paid one only
     payment: 'paid',
     amount: 40000,
   });
+});
+
+test('linkAnswer: the thank-you texts go with the answer when the menu has them, open or paid', () => {
+  const thanks = ['Thank you!', 'See you soon'];
+  assert.deepEqual(linkAnswer(row, offered, thanks).thanks, thanks);
+  assert.deepEqual(linkAnswer(row, { payment: 'paid', sent: [], amount: 40000 }, thanks).thanks, thanks);
+  assert.equal('thanks' in linkAnswer(row, offered, []), false);
 });

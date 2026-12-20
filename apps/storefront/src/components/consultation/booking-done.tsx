@@ -7,6 +7,7 @@ import { consultationCopy } from "@/content/consultation";
 import { formatInr } from "@/components/store/cart/money";
 import { CtaLink } from "@/components/ui/cta-link";
 import { emailCopyShown, formatBookingDate } from "@/lib/consultation";
+import { RichText } from "@/components/chat/chat-message";
 
 const copy = consultationCopy.done;
 
@@ -33,6 +34,7 @@ export function BookingDone({
   payment,
   email,
   confirmed,
+  thanks = [],
 }: {
   name: string;
   location: string;
@@ -42,6 +44,8 @@ export function BookingDone({
   email: string;
   /** The server answered OK for this booking (not "we are confirming it"), so its messages are on their way. */
   confirmed: boolean;
+  /** A chat booking's link: the menu's thank-you texts, shown under the details. */
+  thanks?: readonly string[];
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -49,9 +53,10 @@ export function BookingDone({
   }, []);
 
   // Back to the home page by itself after a short countdown, unless the patient chooses to stay. Not when the
-  // payment still needs reading about ("we are confirming it", "our team will check it").
+  // payment still needs reading about ("we are confirming it", "our team will check it"), nor with the menu's
+  // thank-you to read.
   const router = useRouter();
-  const auto = payment.kind === "paid" || payment.kind === "later";
+  const auto = (payment.kind === "paid" || payment.kind === "later") && thanks.length === 0;
   const [secondsLeft, setSecondsLeft] = useState<number | null>(auto ? REDIRECT_SECONDS : null);
   useEffect(() => {
     if (secondsLeft === null) return;
@@ -101,6 +106,15 @@ export function BookingDone({
         />
         <Detail icon={<CreditCard aria-hidden strokeWidth={1.75} className="size-5" />} term={copy.payment} value={paymentText} />
       </dl>
+      {thanks.length > 0 && (
+        <div className="mt-6 w-full max-w-3xl space-y-3 rounded-2xl border border-forest-900/10 bg-white px-5 py-4 text-left leading-relaxed break-words whitespace-pre-line text-forest-950 sm:px-6">
+          {thanks.map((text, i) => (
+            <p key={i}>
+              <RichText text={text} />
+            </p>
+          ))}
+        </div>
+      )}
       <CtaLink href="/" variant="outline" arrow={false} className="mt-8">
         {copy.home}
       </CtaLink>

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseWhatsappBotFlow, type WhatsappBotFlow } from './lib/whatsapp-bot/flow';
-import { HUMAN_ID, MENU_ID, nextDays, step, type BotSession } from './lib/whatsapp-bot/runner';
+import { HUMAN_ID, MENU_ID, messagesOf, nextDays, step, type BotSession } from './lib/whatsapp-bot/runner';
 import type { WhatsAppMessageBody } from './lib/whatsapp-messages';
 
 /** The WhatsApp menu schema and its pure runner, with a neutral "Demo Clinic" fixture. */
@@ -568,7 +568,8 @@ test('a save with a payment offer carries it, unless an answer is in skipIf', ()
     assert.ok(effect && effect.type === 'save');
     return effect;
   };
-  assert.deepEqual(save('north').payment, { visitType: 'back' });
+  // The offer names the step that saved it and holds that step's messages, which leave `outgoing`.
+  assert.deepEqual(save('north').payment, { visitType: 'back', node: 'booked', thanks: messagesOf(paying, 'booked') });
   assert.equal(save('south').payment, undefined);
   // A save without a payment block carries none.
   const plain = step(flow, at('date', { concern: { id: 'back', title: 'Back pain' } }), { replyId: nextDays(NOW, 5)[0]!.id }, later(1));

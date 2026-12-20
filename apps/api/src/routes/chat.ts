@@ -10,6 +10,7 @@ import type { ConsultationFees } from '../lib/consultation';
 import {
   openState,
   parseContact,
+  releaseThanks,
   sealState,
   webChatBodySchema,
   webChatSecret,
@@ -27,7 +28,9 @@ import {
  *   thank-you messages come back. 400 { error: 'invalid', fields } names refused contact fields.
  *   `website` is the honeypot: when filled the visitor gets the normal answer and nothing is saved.
  *   `offer` (consultation module, see CONSULTATION.md) comes with the turn that saved a consultation the menu
- *   offers payment for, while online payment is on: the booking's id, its payment link token and the two fees.
+ *   offers payment for, while online payment is on: the booking's id, its payment link token, the two fees and
+ *   `thanks`, the menu's thank-you for that booking. It is held out of `messages` and shown once the visitor chooses
+ *   how to pay; a payable booking saved without an offer gets its thank-you in `messages` as usual.
  *
  * Behind the `appointments` feature flag, like the booking form (404 while it is off), and needs a stored
  * menu (404 { error: 'no_menu' } without one). The WhatsApp Cloud API itself is not needed.
@@ -56,15 +59,19 @@ export async function chatRoutes(app: FastifyInstance) {
     }
 
     const turn = webChatTurn(flow, prev, input, contact, now);
-    let offer: ChatOffer | null = null;
-    if (!website) {
+    const saved: { save: WebSave; offer: ChatOffer | null }[] = [];
+    if (website) {
+      // The honeypot saves nothing, so nothing waits for a choice: the thank-you shows as usual.
+      for (const save of turn.saves) saved.push({ save, offer: null });
+    } else {
       // Fees are read once, and only when a save may be paid for.
       const fees = turn.saves.some((s) => s.payment) ? await offerFees() : null;
-      for (const save of turn.saves) offer = (await saveWebBooking(save, fees, now, req.log)) ?? offer;
+      for (const save of turn.saves) saved.push({ save, offer: await saveWebBooking(save, fees, now, req.log) });
     }
+    const { messages, offer } = releaseThanks(turn.messages, saved);
     return {
       state: sealState(turn.state, secret),
-      messages: turn.messages,
+      messages,
       reply: turn.reply,
       ...(offer ? { offer } : {}),
     };
@@ -112,7 +119,7 @@ async function saveWebBooking(
       name: contact.name,
       phone: contact.phone,
       email: contact.email ?? null,
-      answers: offered ? offeredAnswers(answers, payment?.visitType) : answers,
+      answers: offered ? offeredAnswers(answers, payment?.visitType, payment?.node) : answers,
     })
     .returning({ id: a.id });
   log.info({ kind: draft.kind, offered: !!offered }, 'website chat: booking saved');

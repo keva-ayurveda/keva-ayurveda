@@ -10,7 +10,8 @@ import { safeError } from '../lib/whatsapp-bot/inbound';
 import { hashToken, newToken, parseConsultation, phoneTail, toMyConsultation, type ConsultationInput } from '../lib/consultation';
 import { isLinkExpired, linkAnswer, payLinkTokenOpens } from '../lib/consultation-offer';
 import { choosePayAtCentre, loadLinkBooking, startLinkOrder } from '../lib/consultation-link';
-import { webChatSecret } from '../lib/whatsapp-bot/web';
+import { loadWhatsappBotFlow } from '../lib/whatsapp-bot/flow';
+import { thanksTexts, webChatSecret } from '../lib/whatsapp-bot/web';
 import { notifyConsultation } from '../lib/consultation-notify';
 import { fetchOrderPayments, type OrderPayment } from '../lib/consultation-razorpay';
 import {
@@ -36,8 +37,9 @@ import {
  *                                        | { status: 'paid' }   (409 `refunded` for a refunded booking)
  *   POST /v1/consultation/pay/verify   { razorpay_order_id, razorpay_payment_id, razorpay_signature } -> { ok: true }
  *   POST /v1/consultation/pay/release  { appointmentId, token } -> { ok: true }
- *   POST /v1/consultation/link         { appointmentId, token } -> { details, phoneLocked, payment, amount? }
- *                                        (a chat booking's payment link; 410 `expired` after its date)
+ *   POST /v1/consultation/link         { appointmentId, token } -> { details, phoneLocked, payment, amount?, thanks? }
+ *                                        (a chat booking's payment link; 410 `expired` after its date; `thanks`: the
+ *                                        menu's thank-you texts for the done screen)
  *   POST /v1/consultation/link/clinic  { appointmentId, token, details? }
  *                                        -> { ok: true, result: 'marked' | 'already' | 'paid' }   (pay at the centre)
  *
@@ -342,7 +344,9 @@ export async function consultationRoutes(app: FastifyInstance) {
       return reply.code(410).send({ error: 'expired' });
     }
     reply.header('cache-control', 'no-store');
-    return linkAnswer(booking.row, booking.state);
+    // The menu's thank-you for the page's done screen, from the step that saved the booking (none without a menu).
+    const flow = booking.state.node ? await loadWhatsappBotFlow(req.log) : null;
+    return linkAnswer(booking.row, booking.state, thanksTexts(flow, booking.state.node));
   });
 
   // Pay at the centre, from the website chat's button (no details) or the page's "pay at the clinic" (the form).

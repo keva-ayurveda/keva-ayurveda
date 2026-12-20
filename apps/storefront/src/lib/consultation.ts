@@ -209,6 +209,13 @@ export function linkFailure(status: number | undefined): "expired" | "invalid" |
   return "retry";
 }
 
+/** The menu's thank-you texts from the link's answer, for the done screen: non-empty strings only. */
+export function linkThanks(answer: unknown): string[] {
+  const thanks = answer && typeof answer === "object" ? (answer as { thanks?: unknown }).thanks : undefined;
+  if (!Array.isArray(thanks)) return [];
+  return thanks.filter((t): t is string => typeof t === "string" && t.trim() !== "");
+}
+
 /** How long the page waits for `config` (the API may be waking up) before offering "Book now" anyway. */
 export const CONFIG_TIMEOUT_MS = 8000;
 

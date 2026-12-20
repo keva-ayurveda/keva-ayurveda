@@ -182,6 +182,23 @@ test("choosing to pay at the centre adds the confirmation as a bot message", () 
   assert.equal(chatReducer(s, { type: "offerChosen", text: "again" }), s);
 });
 
+test("after pay at centre the menu's thank-you follows the confirmation, as bot messages", () => {
+  const thanks = [
+    { type: "text" as const, text: "🙏 Thank you for sharing the details with Keva Ayurveda!" },
+    { type: "text" as const, text: "Thank you! 🙏 See you soon at *Keva Ayurveda* 🌿" },
+  ];
+  let s = chatReducer(started(), { type: "send", request: { contact: { name: "Asha", phone: "9876543210" } }, label: "Asha" });
+  s = chatReducer(s, { type: "received", turn: { state: "t2", messages: [], reply: { kind: "none" }, offer: { ...offer, thanks } } });
+  const before = s.messages.length;
+  s = chatReducer(s, { type: "offerChosen", text: "Your appointment is booked." });
+  const added = s.messages.slice(before);
+  assert.deepEqual(
+    added.map((m) => (m.from === "bot" && m.type === "text" ? m.text : null)),
+    ["Your appointment is booked.", thanks[0]!.text, thanks[1]!.text],
+  );
+  assert.ok(added.every((m) => m.from === "bot" && !m.settled), "each plays with the typing dots");
+});
+
 test("restart forgets an offer", () => {
   assert.equal(chatReducer(offered(), { type: "restart" }).offer, null);
   assert.equal(initialChatState().offer, null);
@@ -216,6 +233,36 @@ test("postChat keeps a well-formed offer and drops anything else", async (t) => 
 
   reply(turn);
   assert.equal("offer" in (await postChat("http://api.test", {})), false);
+});
+
+test("postChat keeps the offer's thank-you messages it can show and drops malformed ones", async (t) => {
+  const reply = (body: unknown) =>
+    t.mock.method(globalThis, "fetch", async () => new Response(JSON.stringify(body), { status: 200 }));
+  const turn = { state: "t2", messages: [], reply: { kind: "none" } };
+
+  reply({
+    ...turn,
+    offer: {
+      ...offer,
+      thanks: [
+        { type: "text", text: "Thank you!" },
+        { type: "text", text: 5 },
+        "junk",
+        { type: "image", url: "https://cdn.example/x.jpg" },
+        { type: "link", text: "Chat", label: "Open", url: null },
+      ],
+    },
+  });
+  assert.deepEqual((await postChat("http://api.test", {})).offer?.thanks, [
+    { type: "text", text: "Thank you!" },
+    { type: "image", url: "https://cdn.example/x.jpg" },
+    { type: "link", text: "Chat", label: "Open", url: null },
+  ]);
+
+  // Not a list: the offer stands without a thank-you.
+  reply({ ...turn, offer: { ...offer, thanks: "Thank you" } });
+  const kept = (await postChat("http://api.test", {})).offer;
+  assert.deepEqual(kept, offer);
 });
 
 test("pay at centre on a booking already paid says so, instead of asking for the clinic fee", () => {

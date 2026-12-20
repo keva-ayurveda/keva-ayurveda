@@ -64,8 +64,9 @@ saved twice. `web-chat.test.ts` plays the same taps through WhatsApp and the web
 
 When online consultation payment is on (see `CONSULTATION.md`, "Paying for a chat booking"), `POST /v1/chat` answers
 the turn that saved a consultation booking with `offer` (`appointmentId`, `token`, `clinicFee`, `onlineFee`,
-`location`, `preferredDate`, `concern`; amounts in paise). After the menu's own thank-you, the chat shows an offer
-card in place of the usual end buttons (`PayOffer` in `src/components/chat/chat-step.tsx`):
+`location`, `preferredDate`, `concern`, and `thanks`: the menu's thank-you messages; amounts in paise). That turn's
+`messages` leave the thank-you out: the chat shows an offer card in place of the usual end buttons (`PayOffer` in
+`src/components/chat/chat-step.tsx`), and the thank-you follows the visitor's choice:
 
 - what was booked (concern · centre, date as "Wed, 23 Dec");
 - "Save ₹100 when you pay online" when the online fee is lower (hidden when the fees are equal);
@@ -73,8 +74,12 @@ card in place of the usual end buttons (`PayOffer` in `src/components/chat/chat-
   fresh, filled in, with the payment window opening. On the booking page already, it reloads;
 - **Pay at centre ₹500**: `POST /v1/consultation/link/clinic`, then the chat's own message "Your appointment at
   {centre} on {date} is booked. Please pay {fee} at the centre." (or "Your payment is already received ✅" when the
-  booking was paid meanwhile, in another tab) and the usual end buttons. If the call fails, an error line shows and the
-  buttons stay.
+  booking was paid meanwhile, in another tab), then the menu's thank-you, then the usual end buttons. If the call
+  fails, an error line shows and the buttons stay.
+
+After Pay now, the booking page shows the same thank-you on its done screen once the payment goes through (or after
+"Book now, pay at the clinic" there). A save the menu offers payment for but that gets no offer (online payment off, a
+repeat booking) shows its thank-you in `messages` as before.
 
 Going back to the menu without choosing keeps the offer; it shows again at the next end of the chat. Restarting the
 chat forgets it (the booking stays "Payment not chosen" in the admin). The card's words are under `offer` in

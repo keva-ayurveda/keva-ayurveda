@@ -85,6 +85,8 @@ export interface LinkBooking {
   phoneLocked: boolean;
   payment: ConsultationPayment;
   amount?: number;
+  /** The menu's thank-you texts (WhatsApp markup), for the done screen once the booking is confirmed. */
+  thanks?: string[];
 }
 
 /**
@@ -92,6 +94,12 @@ export interface LinkBooking {
  * the centre). Missing from an older API.
  */
 export type PayAtCentreResult = 'marked' | 'already' | 'paid';
+
+/** One website chat message, as `POST /v1/chat` sends them. `url` null on a link: use the site's own WhatsApp link. */
+export type ChatMessage =
+  | { type: 'text'; text: string }
+  | { type: 'image' | 'video'; url: string; caption?: string }
+  | { type: 'link'; text: string; label: string; url: string | null };
 
 /** What the website chat (`POST /v1/chat`) hands back with the turn that saved an offered consultation. Paise. */
 export interface ChatOffer {
@@ -102,6 +110,8 @@ export interface ChatOffer {
   location: string;
   preferredDate: string;
   concern: string;
+  /** The menu's thank-you, held back until the visitor chooses how to pay. Missing from an older API. */
+  thanks?: ChatMessage[];
 }
 
 /** What Razorpay Checkout's success handler receives. */

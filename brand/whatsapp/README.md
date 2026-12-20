@@ -32,6 +32,10 @@ With it, and when online consultation payment is on (see `CONSULTATION.md`, "Pay
 is followed by "Pay ₹400 now" (a link button to the booking page, filled in) and a "Pay at centre" reply button, on
 WhatsApp and in the website chat alike, plus one WhatsApp reminder after 2 hours if neither was tapped.
 
+The step's own messages (its thank-you) are held back while the offer is made: they follow after "Pay at centre" or
+once the payment is received, on WhatsApp, in the website chat and on the booking page's done screen. Edit the
+wording here, in the step's `send`, as usual. Without an offer they go straight after the booking.
+
 - `visitType` names the answer whose option id is the visit type (`new` / `followup`).
 - `skipIf` lists answers that make no offer: here, the Online consultation centre.
 - Loading checks that both name answer keys some node sets. A save without `payment` (Treatments, enquiries) never

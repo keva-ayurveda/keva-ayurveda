@@ -8,6 +8,8 @@ import {
   openState,
   parseContact,
   sealState,
+  releaseThanks,
+  thanksTexts,
   toWebMessages,
   webChatTurn,
   type Contact,
@@ -92,13 +94,14 @@ test('website and WhatsApp save the same booking for the same taps', () => {
   const { contact, answers, payment, ...draft } = done.saves[0]!;
   assert.deepEqual(draft, draftFromSave(wa));
   assert.deepEqual(answers, wa.answers);
-  assert.deepEqual(payment, wa.payment);
+  assert.deepEqual(payment, { visitType: 'new', node: 'consult_booked', thanks: toWebMessages(wa.payment!.thanks) });
   assert.deepEqual(contact, CONTACT);
   assert.equal(draft.kind, 'appointment');
   assert.equal(draft.location, 'Nagarbhavi');
   assert.equal(draft.preferredDate, firstDay);
-  // The thank-you comes after the details, and the chat then offers "back to menu".
-  assert.match((done.messages[0] as { text: string }).text, /Thank you for sharing the details/);
+  // A consultation offered for payment keeps its thank-you for after the choice; the chat then offers "back to menu".
+  assert.equal(done.messages.length, 0);
+  assert.match((payment!.thanks[0] as { text: string }).text, /Thank you for sharing the details/);
   assert.deepEqual(done.reply, { kind: 'none' });
 });
 
@@ -173,7 +176,9 @@ test('placeholder media is left out with its caption, and a placeholder WhatsApp
 });
 
 test('Keva menu: a clinic consultation offers payment with the visit type; online and treatments do not', () => {
-  assert.deepEqual(whatsappSaves(CONSULT_TAPS)[0]?.payment, { visitType: 'new' });
+  const payment = whatsappSaves(CONSULT_TAPS)[0]?.payment;
+  assert.equal(payment?.visitType, 'new');
+  assert.equal(payment?.node, 'consult_booked');
   const online = CONSULT_TAPS.map((t) => (t.replyId === 'nagarbhavi' ? { replyId: 'online' } : t));
   const onlineSave = whatsappSaves(online)[0];
   assert.ok(onlineSave);
@@ -194,10 +199,94 @@ test('website chat: the booking released by the visitor details carries the paym
   assert.equal(held.reply.kind, 'contact');
   const released = webChatTurn(flow, held.state, undefined, CONTACT, later(20));
   assert.equal(released.saves.length, 1);
-  assert.deepEqual(released.saves[0]?.payment, { visitType: 'new' });
+  assert.equal(released.saves[0]?.payment?.visitType, 'new');
+  assert.deepEqual(released.saves[0]?.payment?.thanks.map((m) => m.type), ['text', 'text']);
+  assert.equal(released.messages.length, 0);
 
   const online = webPlay(CONSULT_TAPS.map((t) => (t.replyId === 'nagarbhavi' ? { replyId: 'online' } : t)));
   const onlineSaved = webChatTurn(flow, online.state, undefined, CONTACT, later(20));
   assert.equal(onlineSaved.saves.length, 1);
   assert.equal(onlineSaved.saves[0]?.payment, undefined);
+  // No payment to choose: the thank-you shows straight after the details, as before.
+  assert.match((onlineSaved.messages[0] as { text: string }).text, /Thank you for sharing the details/);
+});
+
+/** The last step's messages and save, played through the WhatsApp runner. */
+function lastStep(taps: BotInput[]) {
+  let session: BotSession | null = step(flow, null, {}, NOW).session;
+  let last!: ReturnType<typeof step>;
+  taps.forEach((tap, i) => {
+    last = step(flow, session, tap, later(i + 1));
+    session = last.session;
+  });
+  const save = last.effects.find((e): e is Extract<Effect, { type: 'save' }> => e.type === 'save');
+  const texts = last.outgoing.map((m) => (m.type === 'text' ? m.text.body : ''));
+  return { save, texts };
+}
+
+test('WhatsApp: a consultation offered for payment holds its thank-you; a treatment booking sends it at once', () => {
+  const consult = lastStep(CONSULT_TAPS);
+  assert.equal(consult.texts.some((t) => /Thank you for sharing/.test(t)), false);
+  assert.equal(consult.save?.payment?.thanks.length, 2);
+  assert.match(
+    (consult.save?.payment?.thanks[0] as { text: { body: string } }).text.body,
+    /Thank you for sharing the details/,
+  );
+  assert.match((consult.save?.payment?.thanks[1] as { text: { body: string } }).text.body, /See you soon/);
+
+  const treatment = lastStep([
+    { replyId: 'treatments' },
+    { replyId: 'spine' },
+    { replyId: 'btm' },
+    { replyId: firstDay },
+    { replyId: 'google' },
+  ]);
+  assert.equal(treatment.save?.payment, undefined);
+  assert.equal(treatment.texts.some((t) => /Thank you for sharing/.test(t)), true);
+});
+
+test('website chat: an offer carries the held thank-you; a save with no offer shows it with the turn', () => {
+  const released = webChatTurn(flow, webPlay(CONSULT_TAPS).state, undefined, CONTACT, later(20));
+  const save = released.saves[0]!;
+  const offer = { appointmentId: 'a1' };
+
+  const offered = releaseThanks(released.messages, [{ save, offer }]);
+  assert.deepEqual(offered.messages, []);
+  assert.deepEqual(offered.offer, { appointmentId: 'a1', thanks: save.payment!.thanks });
+
+  // Fees unusable, or a repeat of a booking just saved: no offer, so nothing waits for a choice.
+  const none = releaseThanks(released.messages, [{ save, offer: null }]);
+  assert.equal(none.offer, null);
+  assert.deepEqual(none.messages, save.payment!.thanks);
+
+  // A save with no payment adds nothing: its thank-you is already in the turn's messages.
+  const { payment: _payment, ...plain } = save;
+  assert.deepEqual(releaseThanks([{ type: 'text', text: 'hi' }], [{ save: plain, offer: null }]), {
+    messages: [{ type: 'text', text: 'hi' }],
+    offer: null,
+  });
+});
+
+test('thanksTexts: the text messages of the step that saved the booking; nothing for an unknown step', () => {
+  const texts = thanksTexts(flow, 'consult_booked');
+  assert.equal(texts.length, 2);
+  assert.match(texts[0]!, /Thank you for sharing the details/);
+  assert.match(texts[1]!, /See you soon at \*Keva Ayurveda\*/);
+  assert.deepEqual(thanksTexts(flow, 'no_such_step'), []);
+  assert.deepEqual(thanksTexts(flow, undefined), []);
+  assert.deepEqual(thanksTexts(null, 'consult_booked'), []);
+});
+
+test('website chat: a booking held in a state sealed before the thank-you was held still saves', () => {
+  const held = webPlay(CONSULT_TAPS);
+  const old = {
+    ...held.state,
+    pending: {
+      ...held.state.pending!,
+      saves: held.state.pending!.saves.map((s) => ({ ...s, payment: { visitType: 'new' } })),
+    },
+  } as unknown as WebState;
+  const released = webChatTurn(flow, old, undefined, CONTACT, later(20));
+  assert.equal(released.saves.length, 1);
+  assert.deepEqual(released.saves[0]?.payment?.thanks, []);
 });

@@ -105,25 +105,44 @@ export function linkDetails(row: {
 export function linkAnswer(
   row: Parameters<typeof linkDetails>[0],
   state: ConsultationState,
-): { details: LinkDetails; phoneLocked: boolean; payment: PaymentState; amount?: number } {
+  thanks: readonly string[] = [],
+): { details: LinkDetails; phoneLocked: boolean; payment: PaymentState; amount?: number; thanks?: string[] } {
   const amount = state.amount !== undefined ? { amount: state.amount } : {};
+  // The menu's thank-you for the page's done screen: the clinic's own words, nothing about the patient.
+  const extra = { ...amount, ...(thanks.length ? { thanks: [...thanks] } : {}) };
   const open = linkDetails(row);
-  if (state.payment !== 'paid') return { ...open, payment: state.payment, ...amount };
+  if (state.payment !== 'paid') return { ...open, payment: state.payment, ...extra };
   const { name, location, preferredDate } = open.details;
   return {
     details: { name, phone: '', email: '', visitType: '', concern: '', location, preferredDate },
     phoneLocked: false,
     payment: state.payment,
-    ...amount,
+    ...extra,
   };
 }
 
 // ---- Writing a chat booking ----
 
-/** A chat booking's answers once the payment buttons are shown: every answer kept, plus the visit type and state. */
-export function offeredAnswers(answers: Record<string, unknown>, visitType: string | undefined): Record<string, unknown> {
-  const state: ConsultationState = { payment: 'offered', sent: [] };
+/**
+ * A chat booking's answers once the payment buttons are shown: every answer kept, plus the visit type and state.
+ * `node`: the menu step that saved it, whose messages thank the customer once the booking is confirmed.
+ */
+export function offeredAnswers(
+  answers: Record<string, unknown>,
+  visitType: string | undefined,
+  node?: string,
+): Record<string, unknown> {
+  const state: ConsultationState = { payment: 'offered', sent: [], ...(node ? { node } : {}) };
   return { ...answers, ...(visitType ? { visitType } : {}), _consultation: state };
+}
+
+/**
+ * The menu's thank-you is owed once a chat booking is confirmed (paid online, or set to pay at the centre), once,
+ * and only when the step that saved it is known.
+ */
+export function thanksDue(state: ConsultationState | null): boolean {
+  if (!state?.node || state.thanked) return false;
+  return state.payment === 'paid' || state.payment === 'unpaid';
 }
 
 /**
@@ -185,7 +204,10 @@ export function offerSaving(fees: ConsultationFees): number {
   return Math.max(0, fees.clinicFee - fees.onlineFee);
 }
 
-/** What the website chat is handed when it saved an offered booking. Amounts in paise. */
+/**
+ * What the website chat is handed when it saved an offered booking. Amounts in paise. The route adds `thanks`, the
+ * menu's thank-you, which the chat shows after the visitor chooses how to pay.
+ */
 export interface ChatOffer {
   appointmentId: string;
   token: string;
@@ -288,6 +310,11 @@ export function reminderDue(
   const hour = new Date(now.getTime() + IST_OFFSET_MS).getUTCHours();
   if (hour < REMINDER_OPEN_HOUR || hour >= REMINDER_CLOSE_HOUR) return false;
   if (isLinkExpired(b.preferredDate ?? null, b.state.payment, now)) return false;
+  return withinReplyWindow(lastInboundAt, now);
+}
+
+/** True while a free-form WhatsApp message may still go to a customer who last wrote at `lastInboundAt`. */
+export function withinReplyWindow(lastInboundAt: Date | null, now: Date): boolean {
   return !!lastInboundAt && now.getTime() - lastInboundAt.getTime() < WINDOW_MS;
 }
 

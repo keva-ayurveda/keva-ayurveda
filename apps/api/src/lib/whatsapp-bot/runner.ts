@@ -38,9 +38,14 @@ export interface SaveFields {
   topic?: string;
   source?: string;
 }
-/** On a save that may be paid for: the visit type answer's option id, when the flow names one. */
+/** On a save that may be paid for (consultation module, see CONSULTATION.md). */
 export interface SavePaymentOffer {
+  /** The visit type answer's option id, when the flow names one. */
   visitType?: string;
+  /** The step that saved the booking, stored with it so its messages can follow a later confirmation. */
+  node: string;
+  /** That step's own messages (the thank-you), held out of `outgoing` until the customer chooses how to pay. */
+  thanks: WhatsAppMessageBody[];
 }
 export type Effect =
   | {
@@ -175,6 +180,11 @@ function match(choices: Choice[], input: BotInput): Choice | null {
 
 type Out = Pick<StepResult, 'outgoing' | 'effects'>;
 
+/** A step's own messages, as entering it sends them; none for a step the menu does not have. */
+export function messagesOf(flow: WhatsappBotFlow, name: string): WhatsAppMessageBody[] {
+  return flow.nodes[name]?.send.map(sendOf) ?? [];
+}
+
 function sendOf(item: FlowNode['send'][number]): WhatsAppMessageBody {
   switch (item.type) {
     case 'text':
@@ -203,7 +213,7 @@ function resolveFields(fields: SaveFields, answers: Record<string, Answer>): Sav
 export function paymentOfSave(
   config: SavePayment | undefined,
   answers: Record<string, Answer>,
-): SavePaymentOffer | undefined {
+): Pick<SavePaymentOffer, 'visitType'> | undefined {
   if (!config) return undefined;
   for (const [key, ids] of Object.entries(config.skipIf ?? {})) {
     const id = answers[key]?.id;
@@ -222,19 +232,23 @@ function handoff(flow: WhatsappBotFlow, out: Out): void {
   );
 }
 
-/** Show a node: its messages, its action, then its question (or footer buttons). */
+/**
+ * Show a node: its messages, its action, then its question (or footer buttons). A save the customer may pay for
+ * holds the node's messages in its effect instead: they thank the customer once the booking is confirmed.
+ */
 function enter(flow: WhatsappBotFlow, name: string, answers: Record<string, Answer>, now: Date, out: Out): BotSession {
   const node = flow.nodes[name]!;
-  for (const item of node.send) out.outgoing.push(sendOf(item));
+  const offer = node.action?.type === 'save' ? paymentOfSave(node.action.payment, answers) : undefined;
+  const messages = messagesOf(flow, name);
+  if (!offer) out.outgoing.push(...messages);
   if (node.action?.type === 'save') {
     const { kind, fields } = node.action;
-    const payment = paymentOfSave(node.action.payment, answers);
     out.effects.push({
       type: 'save',
       kind,
       fields: resolveFields(fields, answers),
       answers: { ...answers },
-      ...(payment ? { payment } : {}),
+      ...(offer ? { payment: { ...offer, node: name, thanks: messages } } : {}),
     });
   } else if (node.action?.type === 'handoff') {
     handoff(flow, out);

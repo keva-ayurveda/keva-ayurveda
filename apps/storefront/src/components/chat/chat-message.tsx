@@ -20,8 +20,8 @@ const SITE_HOSTS = (() => {
   return [host, `www.${host}`];
 })();
 
-/** WhatsApp's *bold* / _italic_ / ~strike~ and links, drawn as elements (never as HTML). */
-function RichText({ text, onNavigate }: { text: string; onNavigate?: () => void }) {
+/** WhatsApp's *bold* / _italic_ / ~strike~ and links, drawn as elements (never as HTML). Also the booking page's. */
+export function RichText({ text, onNavigate }: { text: string; onNavigate?: () => void }) {
   return (
     <>
       {formatWhatsappText(text, SITE_HOSTS).map((part, i) => {

@@ -196,6 +196,10 @@ export interface ConsultationState {
   userId?: string;
   /** Present only as `true`: the WhatsApp payment reminder was sent for this offered booking. */
   reminded?: true;
+  /** A chat booking: the menu step that saved it. Its messages (the thank-you) follow once the booking is confirmed. */
+  node?: string;
+  /** Present only as `true`: that thank-you was queued on WhatsApp, so it is not sent again. */
+  thanked?: true;
 }
 
 const SEND_KINDS: readonly string[] = ['booking_received', 'payment_received'];
@@ -205,7 +209,7 @@ export function stateOf(answers: unknown): ConsultationState | null {
   if (!answers || typeof answers !== 'object') return null;
   const raw = (answers as Record<string, unknown>)._consultation;
   if (!raw || typeof raw !== 'object') return null;
-  const { payment, amount, sent, whatsapp, userId, reminded } = raw as Record<string, unknown>;
+  const { payment, amount, sent, whatsapp, userId, reminded, node, thanked } = raw as Record<string, unknown>;
   if (typeof payment !== 'string' || !PAYMENT_STATES.includes(payment)) return null;
   const state: ConsultationState = {
     payment: payment as PaymentState,
@@ -215,6 +219,8 @@ export function stateOf(answers: unknown): ConsultationState | null {
   if (whatsapp === false) state.whatsapp = false;
   if (typeof userId === 'string' && userId) state.userId = userId;
   if (reminded === true) state.reminded = true;
+  if (typeof node === 'string' && node) state.node = node;
+  if (thanked === true) state.thanked = true;
   return state;
 }
 

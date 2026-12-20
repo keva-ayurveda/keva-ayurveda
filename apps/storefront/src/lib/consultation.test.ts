@@ -13,6 +13,7 @@ import {
   feeViewFor,
   formatBookingDate,
   linkFailure,
+  linkThanks,
   loadConfig,
   matchClinic,
   parsePayLink,
@@ -333,4 +334,11 @@ test("linkFailure: only a link the API does not know is invalid; an outage keeps
   assert.equal(linkFailure(400), "invalid");
   // Offline, timed out, rate-limited or the API down: the chat booking still exists, so no second one.
   for (const status of [undefined, 0, 429, 500, 502, 503, 504]) assert.equal(linkFailure(status), "retry");
+});
+
+test("linkThanks: the menu's thank-you texts from the link's answer; anything else is dropped", () => {
+  assert.deepEqual(linkThanks({ thanks: ["Thank you!", "  ", 5, "See you soon"] }), ["Thank you!", "See you soon"]);
+  assert.deepEqual(linkThanks({ thanks: "Thank you" }), []);
+  assert.deepEqual(linkThanks({}), []);
+  assert.deepEqual(linkThanks(null), []);
 });

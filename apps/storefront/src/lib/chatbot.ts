@@ -175,10 +175,12 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
 
     case "offerChosen": {
       if (!state.offer) return state;
+      // The site's confirmation, then the menu's thank-you the API held back until this choice.
       const messages: ChatEntry[] = [
         ...state.messages,
         { type: "text", text: action.text, id: nextId(state.messages), from: "bot", settled: false },
       ];
+      for (const m of state.offer.thanks ?? []) messages.push({ ...m, id: nextId(messages), from: "bot", settled: false });
       return { ...state, messages, offer: null };
     }
 
@@ -231,13 +233,31 @@ export async function postChat(apiUrl: string, request: ChatRequest, signal?: Ab
   };
 }
 
-/** The API's offer, if it has every field the card needs; anything else shows the usual end of the chat. */
+/**
+ * The API's offer, if it has every field the card needs; anything else shows the usual end of the chat. Its
+ * thank-you keeps only the messages the chat can draw.
+ */
 function offerOf(raw: unknown): ChatOffer | null {
   if (!raw || typeof raw !== "object") return null;
-  const o = raw as Record<keyof ChatOffer, unknown>;
+  const { thanks, ...o } = raw as Record<keyof ChatOffer, unknown>;
   const strings = [o.appointmentId, o.token, o.location, o.preferredDate, o.concern].every((v) => typeof v === "string");
   const fees = [o.clinicFee, o.onlineFee].every((v) => Number.isInteger(v) && (v as number) > 0);
-  return strings && fees ? (o as ChatOffer) : null;
+  if (!strings || !fees) return null;
+  const shown = Array.isArray(thanks) ? thanks.filter(isServerMessage) : [];
+  return { ...(o as Omit<ChatOffer, "thanks">), ...(shown.length ? { thanks: shown } : {}) };
+}
+
+function isServerMessage(m: unknown): m is ServerMessage {
+  if (!m || typeof m !== "object") return false;
+  const v = m as Record<string, unknown>;
+  if (v.type === "text") return typeof v.text === "string";
+  if (v.type === "image" || v.type === "video") {
+    return typeof v.url === "string" && (v.caption === undefined || typeof v.caption === "string");
+  }
+  if (v.type === "link") {
+    return typeof v.text === "string" && typeof v.label === "string" && (v.url === null || typeof v.url === "string");
+  }
+  return false;
 }
 
 /* ------------------------------------------------- paying for a chat booking */
