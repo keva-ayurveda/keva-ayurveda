@@ -4,6 +4,9 @@ import { db, schema } from '@store/db';
 import { isFeatureEnabled } from '../lib/feature-flags';
 import { loadWhatsappBotFlow } from '../lib/whatsapp-bot/flow';
 import { isDuplicateSave, SAVE_DEDUPE_MS } from '../lib/whatsapp-bot/inbound';
+import { offeredAnswers, payLinkToken, type ChatOffer } from '../lib/consultation-offer';
+import { offerFees } from '../lib/consultation-link';
+import type { ConsultationFees } from '../lib/consultation';
 import {
   openState,
   parseContact,
@@ -23,6 +26,8 @@ import {
  *   `contact` answers `reply.kind === 'contact'`: the held booking is saved (source 'chatbot') and the
  *   thank-you messages come back. 400 { error: 'invalid', fields } names refused contact fields.
  *   `website` is the honeypot: when filled the visitor gets the normal answer and nothing is saved.
+ *   `offer` (consultation module, see CONSULTATION.md) comes with the turn that saved a consultation the menu
+ *   offers payment for, while online payment is on: the booking's id, its payment link token and the two fees.
  *
  * Behind the `appointments` feature flag, like the booking form (404 while it is off), and needs a stored
  * menu (404 { error: 'no_menu' } without one). The WhatsApp Cloud API itself is not needed.
@@ -51,18 +56,34 @@ export async function chatRoutes(app: FastifyInstance) {
     }
 
     const turn = webChatTurn(flow, prev, input, contact, now);
+    let offer: ChatOffer | null = null;
     if (!website) {
-      for (const save of turn.saves) await saveWebBooking(save, now, req.log);
+      // Fees are read once, and only when a save may be paid for.
+      const fees = turn.saves.some((s) => s.payment) ? await offerFees() : null;
+      for (const save of turn.saves) offer = (await saveWebBooking(save, fees, now, req.log)) ?? offer;
     }
-    return { state: sealState(turn.state, secret), messages: turn.messages, reply: turn.reply };
+    return {
+      state: sealState(turn.state, secret),
+      messages: turn.messages,
+      reply: turn.reply,
+      ...(offer ? { offer } : {}),
+    };
   });
 }
 
-/** Insert a booking unless the same mobile saved an identical one from the chat in the last 10 minutes. */
-async function saveWebBooking(save: WebSave, now: Date, log: { info: (o: object, m: string) => void }) {
-  if (!db) return;
+/**
+ * Insert a booking unless the same mobile saved an identical one from the chat in the last 10 minutes. A booking the
+ * menu offers payment for, with `fees` known, is saved `offered` and its offer returned; otherwise null.
+ */
+async function saveWebBooking(
+  save: WebSave,
+  fees: ConsultationFees | null,
+  now: Date,
+  log: { info: (o: object, m: string) => void },
+): Promise<ChatOffer | null> {
+  if (!db) return null;
   const a = schema.appointments;
-  const { contact, answers, ...draft } = save;
+  const { contact, answers, payment, ...draft } = save;
   const recent = await db
     .select({
       kind: a.kind,
@@ -79,16 +100,30 @@ async function saveWebBooking(save: WebSave, now: Date, log: { info: (o: object,
     );
   if (isDuplicateSave(draft, recent, now, SAVE_DEDUPE_MS, answers)) {
     log.info({ kind: draft.kind }, 'website chat: repeated booking not saved again');
-    return;
+    return null;
   }
-  await db.insert(a).values({
-    ...draft,
-    source: 'chatbot',
-    status: 'new',
-    name: contact.name,
-    phone: contact.phone,
-    email: contact.email ?? null,
-    answers,
-  });
-  log.info({ kind: draft.kind }, 'website chat: booking saved');
+  const offered = payment && fees ? fees : null;
+  const [row] = await db
+    .insert(a)
+    .values({
+      ...draft,
+      source: 'chatbot',
+      status: 'new',
+      name: contact.name,
+      phone: contact.phone,
+      email: contact.email ?? null,
+      answers: offered ? offeredAnswers(answers, payment?.visitType) : answers,
+    })
+    .returning({ id: a.id });
+  log.info({ kind: draft.kind, offered: !!offered }, 'website chat: booking saved');
+  if (!row || !offered) return null;
+  return {
+    appointmentId: row.id,
+    token: payLinkToken(row.id, webChatSecret()),
+    clinicFee: offered.clinicFee,
+    onlineFee: offered.onlineFee,
+    location: draft.location ?? '',
+    preferredDate: draft.preferredDate ?? '',
+    concern: draft.topic ?? '',
+  };
 }

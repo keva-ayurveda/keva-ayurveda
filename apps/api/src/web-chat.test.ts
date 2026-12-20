@@ -89,9 +89,10 @@ test('website and WhatsApp save the same booking for the same taps', () => {
 
   const done = webChatTurn(flow, held.state, undefined, CONTACT, later(10));
   assert.equal(done.saves.length, 1);
-  const { contact, answers, ...draft } = done.saves[0]!;
+  const { contact, answers, payment, ...draft } = done.saves[0]!;
   assert.deepEqual(draft, draftFromSave(wa));
   assert.deepEqual(answers, wa.answers);
+  assert.deepEqual(payment, wa.payment);
   assert.deepEqual(contact, CONTACT);
   assert.equal(draft.kind, 'appointment');
   assert.equal(draft.location, 'Nagarbhavi');
@@ -186,4 +187,17 @@ test('Keva menu: a clinic consultation offers payment with the visit type; onlin
   ])[0];
   assert.ok(treatment, 'the treatment path saves a booking');
   assert.equal(treatment.payment, undefined);
+});
+
+test('website chat: the booking released by the visitor details carries the payment offer; online does not', () => {
+  const held = webPlay(CONSULT_TAPS);
+  assert.equal(held.reply.kind, 'contact');
+  const released = webChatTurn(flow, held.state, undefined, CONTACT, later(20));
+  assert.equal(released.saves.length, 1);
+  assert.deepEqual(released.saves[0]?.payment, { visitType: 'new' });
+
+  const online = webPlay(CONSULT_TAPS.map((t) => (t.replyId === 'nagarbhavi' ? { replyId: 'online' } : t)));
+  const onlineSaved = webChatTurn(flow, online.state, undefined, CONTACT, later(20));
+  assert.equal(onlineSaved.saves.length, 1);
+  assert.equal(onlineSaved.saves[0]?.payment, undefined);
 });

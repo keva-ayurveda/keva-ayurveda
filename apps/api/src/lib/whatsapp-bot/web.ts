@@ -19,7 +19,7 @@ import { normalizePhone } from '../phone';
 import type { WhatsAppMessageBody } from '../whatsapp-messages';
 import { MAX_TYPED_ANSWER, type WhatsappBotFlow } from './flow';
 import { draftFromSave, type AppointmentDraft } from './inbound';
-import { choicesOf, step, type Answer, type BotInput, type BotSession, type Effect } from './runner';
+import { choicesOf, step, type Answer, type BotInput, type BotSession, type Effect, type SavePaymentOffer } from './runner';
 
 type SaveEffect = Extract<Effect, { type: 'save' }>;
 
@@ -55,6 +55,8 @@ export interface Contact {
 export interface WebSave extends AppointmentDraft {
   answers: Record<string, Answer>;
   contact: Contact;
+  /** The menu offers payment for this booking (consultation module, see CONSULTATION.md). */
+  payment?: SavePaymentOffer;
 }
 
 // ---- The conversation, kept by the browser ----
@@ -253,7 +255,7 @@ export interface WebTurn {
 }
 
 function toSaves(effects: readonly SaveEffect[], contact: Contact): WebSave[] {
-  return effects.map((e) => ({ ...draftFromSave(e), answers: e.answers, contact }));
+  return effects.map((e) => ({ ...draftFromSave(e), answers: e.answers, contact, ...(e.payment ? { payment: e.payment } : {}) }));
 }
 
 /**
