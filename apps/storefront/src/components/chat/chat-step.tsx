@@ -1,14 +1,31 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowUp, ChevronRight, CirclePlay, MessageCircle, Phone, RotateCcw, ShieldCheck, ShoppingBag, Users, type LucideIcon } from "lucide-react";
+import {
+  ArrowUp,
+  BadgePercent,
+  ChevronRight,
+  CirclePlay,
+  MessageCircle,
+  Phone,
+  RotateCcw,
+  ShieldCheck,
+  ShoppingBag,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
+import type { ChatOffer } from "@store/storefront-kit";
+import { formatInr } from "@/components/store/cart/money";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { chatbot, type ChatDoneAction } from "@/content/chatbot";
 import { ctaHref, site, tel } from "@/content/site";
 import {
   MENU_ID,
   normalisePhone,
+  offerView,
+  payLinkHref,
+  shortDate,
   validateEmail,
   validateName,
   validatePhone,
@@ -20,8 +37,9 @@ import { cn } from "@/lib/cn";
 
 /*
  * The controls under the conversation for what the menu is waiting for: its options, a typed answer, the
- * visitor's details before a booking is saved, or the buttons that end the chat. Shown only once the bot's
- * messages have finished. The first control carries `data-chat-focus`; the panel moves focus there.
+ * visitor's details before a booking is saved, the choice of how to pay for a consultation just booked, or the
+ * buttons that end the chat. Shown only once the bot's messages have finished. The first control carries
+ * `data-chat-focus`; the panel moves focus there.
  */
 
 const { options: labels, errors, fields } = chatbot;
@@ -63,13 +81,15 @@ interface StepProps {
   onType: (text: string) => void;
   onContact: (contact: ContactDetails, label: string) => void;
   onRetry: () => void;
+  /** "Pay at centre" on the offer card; false when it did not go through. */
+  onPayAtCentre: () => Promise<boolean>;
   onClose: () => void;
 }
 
-export function ChatStepControls({ state, onChoose, onType, onContact, onRetry, onClose }: StepProps) {
-  const backToMenu = (
+export function ChatStepControls({ state, onChoose, onType, onContact, onRetry, onPayAtCentre, onClose }: StepProps) {
+  const menuButton = (focus: boolean) => (
     <Button
-      data-chat-focus=""
+      data-chat-focus={focus ? "" : undefined}
       onClick={() => onChoose({ id: MENU_ID, title: labels.backToMenu })}
       className={cn(chip, "gap-2")}
     >
@@ -77,6 +97,7 @@ export function ChatStepControls({ state, onChoose, onType, onContact, onRetry, 
       {labels.backToMenu}
     </Button>
   );
+  const backToMenu = menuButton(true);
 
   if (state.status === "failed") {
     return (
@@ -124,6 +145,14 @@ export function ChatStepControls({ state, onChoose, onType, onContact, onRetry, 
       return <ContactForm refused={state.refused} onSend={onContact} />;
 
     case "none":
+      // A consultation just booked, with online payment on: how to pay comes before anything else.
+      if (state.offer)
+        return (
+          <>
+            <PayOffer key={state.offer.appointmentId} offer={state.offer} onPayAtCentre={onPayAtCentre} />
+            <div className="mt-2 flex">{menuButton(false)}</div>
+          </>
+        );
       return state.saved ? (
         <>
           <DoneActions onClose={onClose} />
@@ -335,6 +364,113 @@ function ContactForm({
         {fields.submit}
       </Button>
     </form>
+  );
+}
+
+/**
+ * A full page load, so the booking page starts fresh and reads the link. On that page already, changing only the
+ * part after `#` would not reload it, so it is swapped in place and the page reloaded.
+ */
+function openPayLink(href: string) {
+  const path = href.slice(0, href.indexOf("#"));
+  if (window.location.pathname !== path) return window.location.assign(href);
+  window.history.replaceState(window.history.state, "", href);
+  window.location.reload();
+}
+
+/**
+ * The end of a consultation booking when online payment is on, in place of the usual end buttons: what was booked,
+ * the saving when the online fee is lower, "Pay now" (the booking page, filled in, with the payment window opening)
+ * and "Pay at centre" (booked as it is). Buttons stay focusable while busy (`aria-disabled`), so focus is not lost.
+ */
+function PayOffer({ offer, onPayAtCentre }: { offer: ChatOffer; onPayAtCentre: () => Promise<boolean> }) {
+  const [busy, setBusy] = useState<"pay" | "centre" | null>(null);
+  const [failed, setFailed] = useState(false);
+  const id = useId();
+  const view = offerView(offer);
+  const c = chatbot.offer;
+
+  // Back from the booking page restores this page as it was left: "Opening payment…" must not stay.
+  useEffect(() => {
+    const reset = (event: PageTransitionEvent) => {
+      if (event.persisted) setBusy(null);
+    };
+    window.addEventListener("pageshow", reset);
+    return () => window.removeEventListener("pageshow", reset);
+  }, []);
+
+  const payNow = () => {
+    if (busy) return;
+    setBusy("pay");
+    setFailed(false);
+    openPayLink(payLinkHref(offer));
+  };
+  const payAtCentre = async () => {
+    if (busy) return;
+    setBusy("centre");
+    setFailed(false);
+    if (await onPayAtCentre()) return; // the card goes away with the offer
+    setFailed(true);
+    setBusy(null);
+  };
+  const waiting = busy !== null || undefined;
+
+  return (
+    <div
+      role="group"
+      aria-labelledby={`${id}-title`}
+      className="mt-3 rounded-2xl border border-forest-900/15 bg-white/70 p-3.5"
+    >
+      <p id={`${id}-title`} className="text-xs font-semibold uppercase tracking-[0.18em] text-gold-700">
+        {c.title}
+      </p>
+      <p className="mt-1.5 text-sm font-medium text-forest-950">
+        {[offer.concern, offer.location].filter(Boolean).join(" · ")}
+      </p>
+      <p className="text-sm text-ink-soft">{shortDate(offer.preferredDate)}</p>
+      {view.saving > 0 && (
+        <p className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-forest-900 px-3 py-1 text-xs font-semibold text-sage-100">
+          <BadgePercent aria-hidden className="size-3.5 shrink-0" />
+          {c.save(formatInr(view.saving))}
+        </p>
+      )}
+      <div role="group" aria-label={c.groupLabel} className="mt-3 flex flex-col gap-2">
+        <Button
+          data-chat-focus=""
+          aria-disabled={waiting}
+          onClick={payNow}
+          className={cn(primary, "w-full gap-2 aria-disabled:cursor-wait aria-disabled:opacity-80")}
+        >
+          {busy === "pay" ? (
+            c.opening
+          ) : (
+            <>
+              <span>
+                {c.payNow} {formatInr(view.online)}
+              </span>
+              {view.saving > 0 && (
+                <span className="font-normal text-forest-950/70">
+                  <span className="sr-only">{c.insteadOf} </span>
+                  <s>{formatInr(view.clinic)}</s>
+                </span>
+              )}
+            </>
+          )}
+        </Button>
+        <Button
+          aria-disabled={waiting}
+          onClick={payAtCentre}
+          className={cn(chip, "w-full aria-disabled:cursor-wait aria-disabled:opacity-80")}
+        >
+          {busy === "centre" ? c.sending : `${c.payAtCentre} ${formatInr(view.clinic)}`}
+        </Button>
+      </div>
+      {failed && (
+        <p role="alert" className={cn(errorText, "mt-2")}>
+          {c.failed}
+        </p>
+      )}
+    </div>
   );
 }
 

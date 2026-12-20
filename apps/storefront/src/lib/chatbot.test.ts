@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import type { ChatOffer } from "@store/storefront-kit";
 import { chatbot } from "../content/chatbot";
 import {
   chatReducer,
@@ -8,6 +9,10 @@ import {
   isSettled,
   MENU_ID,
   normalisePhone,
+  offerView,
+  payLinkHref,
+  postChat,
+  shortDate,
   typingDelayMs,
   validateEmail,
   validateName,
@@ -127,4 +132,86 @@ test("WhatsApp markup and links become parts; links to the store's site become p
 test("typing dots last 400 to 900 ms", () => {
   assert.equal(typingDelayMs(""), 400);
   assert.equal(typingDelayMs("x".repeat(500)), 900);
+});
+
+/* ------------------------------------------------- paying for a chat booking */
+
+const offer: ChatOffer = {
+  appointmentId: "6f1c2d3e-4b5a-4c6d-8e9f-0a1b2c3d4e5f",
+  token: "abc_DEF-123",
+  clinicFee: 50000,
+  onlineFee: 40000,
+  location: "BTM Layout",
+  preferredDate: "2026-12-23",
+  concern: "Back pain",
+};
+
+/** A started chat whose details were just accepted, with the booking offered for payment. */
+function offered(): ChatState {
+  let s = chatReducer(started(), { type: "send", request: { contact: { name: "Asha", phone: "9876543210" } }, label: "Asha" });
+  s = chatReducer(s, {
+    type: "received",
+    turn: { state: "t2", messages: [{ type: "text", text: "Thank you 🙏" }], reply: { kind: "none" }, offer },
+  });
+  return s;
+}
+
+test("an offer comes with the turn that saved the booking and stays until the visitor chooses", () => {
+  let s = offered();
+  assert.deepEqual(s.offer, offer);
+  // Back to the menu without choosing: the offer is still there for the next end of the chat.
+  s = chatReducer(s, { type: "send", request: { input: { replyId: MENU_ID } }, label: "Back to menu" });
+  s = chatReducer(s, { type: "received", turn: menuTurn });
+  assert.deepEqual(s.offer, offer);
+  s = chatReducer(s, { type: "offerChosen", text: "Booked." });
+  assert.equal(s.offer, null);
+});
+
+test("choosing to pay at the centre adds the confirmation as a bot message", () => {
+  const before = offered();
+  const s = chatReducer(before, { type: "offerChosen", text: "Your appointment is booked." });
+  const last = s.messages[s.messages.length - 1]!;
+  assert.equal(s.offer, null);
+  assert.equal(last.from, "bot");
+  assert.equal(last.from === "bot" && last.type === "text" && last.text, "Your appointment is booked.");
+  assert.equal(isSettled(s), false, "the confirmation plays like any other bot message");
+  assert.equal(s.saved, true, "the usual end buttons follow");
+  // Nothing to choose any more: a second tap changes nothing.
+  assert.equal(chatReducer(s, { type: "offerChosen", text: "again" }), s);
+});
+
+test("restart forgets an offer", () => {
+  assert.equal(chatReducer(offered(), { type: "restart" }).offer, null);
+  assert.equal(initialChatState().offer, null);
+});
+
+test("the payment link opens the booking page with the booking's id and token after #", () => {
+  assert.equal(payLinkHref(offer), "/book-consultation#pay=6f1c2d3e-4b5a-4c6d-8e9f-0a1b2c3d4e5f.abc_DEF-123");
+});
+
+test("the offer card's amounts: the saving is the difference, never below zero", () => {
+  assert.deepEqual(offerView(offer), { online: 40000, clinic: 50000, saving: 10000 });
+  assert.deepEqual(offerView({ ...offer, onlineFee: 50000 }), { online: 50000, clinic: 50000, saving: 0 });
+  assert.deepEqual(offerView({ ...offer, onlineFee: 60000 }), { online: 60000, clinic: 50000, saving: 0 });
+});
+
+test("the booking's date reads the way the menu lists its days", () => {
+  assert.equal(shortDate("2026-12-23"), "Wed, 23 Dec");
+  assert.equal(shortDate("2027-01-04"), "Mon, 04 Jan");
+  assert.equal(shortDate("not a date"), "not a date");
+});
+
+test("postChat keeps a well-formed offer and drops anything else", async (t) => {
+  const reply = (body: unknown) =>
+    t.mock.method(globalThis, "fetch", async () => new Response(JSON.stringify(body), { status: 200 }));
+  const turn = { state: "t2", messages: [], reply: { kind: "none" } };
+
+  reply({ ...turn, offer });
+  assert.deepEqual((await postChat("http://api.test", {})).offer, offer);
+
+  reply({ ...turn, offer: { ...offer, onlineFee: "400" } });
+  assert.equal((await postChat("http://api.test", {})).offer, undefined);
+
+  reply(turn);
+  assert.equal("offer" in (await postChat("http://api.test", {})), false);
 });

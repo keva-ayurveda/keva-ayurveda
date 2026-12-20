@@ -6,6 +6,8 @@
  * Tested in chatbot.test.ts.
  */
 
+import type { ChatOffer } from "@store/storefront-kit";
+
 /* ------------------------------------------------------- what the API sends */
 
 export type ServerMessage =
@@ -32,6 +34,8 @@ export interface ChatTurn {
   state: string;
   messages: ServerMessage[];
   reply: ChatReply;
+  /** A consultation booking this turn saved, offered for payment: "Pay now" or "Pay at centre". */
+  offer?: ChatOffer;
 }
 
 export interface ContactDetails {
@@ -71,6 +75,8 @@ export interface ChatState {
   refused: string[];
   /** True right after the visitor's details were accepted: the thank-you actions show. */
   saved: boolean;
+  /** The last booking offered for payment, until the visitor chooses how to pay (or starts again). */
+  offer: ChatOffer | null;
 }
 
 export type ChatAction =
@@ -83,10 +89,22 @@ export type ChatAction =
   | { type: "retry" }
   /** A bot message finished its typing effect. */
   | { type: "settle"; id: number }
+  /** The visitor chose to pay at the centre: `text` is the site's own confirmation, added as a bot message. */
+  | { type: "offerChosen"; text: string }
   | { type: "restart" };
 
 export function initialChatState(): ChatState {
-  return { status: "idle", token: null, reply: null, messages: [], pending: null, lastChoice: null, refused: [], saved: false };
+  return {
+    status: "idle",
+    token: null,
+    reply: null,
+    messages: [],
+    pending: null,
+    lastChoice: null,
+    refused: [],
+    saved: false,
+    offer: null,
+  };
 }
 
 function nextId(messages: ChatEntry[]): number {
@@ -128,6 +146,8 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
         messages,
         saved: !!state.pending?.contact,
         pending: null,
+        // A turn without an offer (back to the menu, say) keeps the one still waiting for a choice.
+        offer: action.turn.offer ?? state.offer,
       };
     }
 
@@ -149,6 +169,15 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
         ...state,
         messages: state.messages.map((m) => (m.id === action.id && m.from === "bot" ? { ...m, settled: true } : m)),
       };
+    }
+
+    case "offerChosen": {
+      if (!state.offer) return state;
+      const messages: ChatEntry[] = [
+        ...state.messages,
+        { type: "text", text: action.text, id: nextId(state.messages), from: "bot", settled: false },
+      ];
+      return { ...state, messages, offer: null };
     }
 
     case "restart":
@@ -191,7 +220,44 @@ export async function postChat(apiUrl: string, request: ChatRequest, signal?: Ab
     const fields = Array.isArray(body?.fields) ? body.fields.filter((f): f is string => typeof f === "string") : null;
     throw new ChatRequestError(res.status, res.status === 400 && fields?.length ? fields : null);
   }
-  return { state: body.state, messages: Array.isArray(body.messages) ? body.messages : [], reply: body.reply };
+  const offer = offerOf(body.offer);
+  return {
+    state: body.state,
+    messages: Array.isArray(body.messages) ? body.messages : [],
+    reply: body.reply,
+    ...(offer ? { offer } : {}),
+  };
+}
+
+/** The API's offer, if it has every field the card needs; anything else shows the usual end of the chat. */
+function offerOf(raw: unknown): ChatOffer | null {
+  if (!raw || typeof raw !== "object") return null;
+  const o = raw as Record<keyof ChatOffer, unknown>;
+  const strings = [o.appointmentId, o.token, o.location, o.preferredDate, o.concern].every((v) => typeof v === "string");
+  const fees = [o.clinicFee, o.onlineFee].every((v) => Number.isInteger(v) && (v as number) > 0);
+  return strings && fees ? (o as ChatOffer) : null;
+}
+
+/* ------------------------------------------------- paying for a chat booking */
+
+/** The booking page with the booking's id and token after `#`, which the page reads and then removes. */
+export function payLinkHref(o: ChatOffer): string {
+  return `/book-consultation#pay=${o.appointmentId}.${o.token}`;
+}
+
+/** The card's amounts, in paise. No saving when the online fee is not lower. */
+export function offerView(o: ChatOffer): { online: number; clinic: number; saving: number } {
+  return { online: o.onlineFee, clinic: o.clinicFee, saving: Math.max(0, o.clinicFee - o.onlineFee) };
+}
+
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** "2026-12-23" → "Wed, 23 Dec": the way the menu lists its days. Anything else is shown as it came. */
+export function shortDate(isoDate: string): string {
+  const d = new Date(`${isoDate}T00:00:00Z`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate) || Number.isNaN(d.getTime())) return isoDate;
+  return `${WEEKDAYS[d.getUTCDay()]}, ${String(d.getUTCDate()).padStart(2, "0")} ${MONTHS[d.getUTCMonth()]}`;
 }
 
 /* ------------------------------------------------------------- validation */

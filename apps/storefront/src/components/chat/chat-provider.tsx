@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { engagement } from "@store/analytics";
+import { formatInr } from "@/components/store/cart/money";
 import { chatbot } from "@/content/chatbot";
 import {
   ChatRequestError,
@@ -10,6 +11,7 @@ import {
   initialChatState,
   MENU_ID,
   postChat,
+  shortDate,
   type ChatAction,
   type ChatOption,
   type ChatRequest,
@@ -145,6 +147,25 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     if (next !== prev) void flush();
   }, [commit, flush]);
 
+  /**
+   * "Pay at centre" on a booking's offer card: the API marks it so (and sends the usual "booking received"), then
+   * the chat says so itself. False when the call failed, so the card keeps its buttons and shows why.
+   */
+  const onPayAtCentre = useCallback(async () => {
+    const offer = latest.current.offer;
+    if (!offer) return true;
+    try {
+      await storeApi.consultation.linkClinic({ appointmentId: offer.appointmentId, token: offer.token });
+    } catch {
+      return false;
+    }
+    // Restarted (or another booking offered) while the call was out: that card is gone, nothing to add.
+    if (latest.current.offer?.appointmentId !== offer.appointmentId) return true;
+    const text = chatbot.offer.booked(offer.location, shortDate(offer.preferredDate), formatInr(offer.clinicFee));
+    commit({ type: "offerChosen", text });
+    return true;
+  }, [commit]);
+
   const restart = useCallback(() => {
     seq.current += 1;
     commit({ type: "restart" });
@@ -167,6 +188,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
           onType={onType}
           onContact={onContact}
           onRetry={onRetry}
+          onPayAtCentre={onPayAtCentre}
         />
       )}
     </ChatContext.Provider>
