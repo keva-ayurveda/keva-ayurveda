@@ -11,12 +11,14 @@ import {
   formatWhen,
   istDate,
   notificationsOf,
+  outboxIdsOf,
   parseWebsiteAppointment,
   parseWhatsappReminders,
   reminderKey,
   reminderWindow,
   websiteAppointmentSchema,
   withNotification,
+  withOutboxOutcomes,
   type AppointmentNotificationEntry,
 } from './lib/appointments';
 import { appointmentPatchSchema } from './routes/admin-appointments';
@@ -177,6 +179,24 @@ test('withNotification appends, replaces by key, keeps other answers and stays s
   assert.deepEqual(notificationsOf(null), []);
   assert.deepEqual(notificationsOf({ _notifications: 'x' }), []);
   assert.deepEqual(withNotification(null, entry('z'))._notifications, [entry('z')]);
+});
+
+test('a session confirmation shows its outbox row\'s live status; other entries and answers stay as they are', () => {
+  const session: AppointmentNotificationEntry = {
+    key: 'confirm:x', kind: 'confirmation', channel: 'session', outcome: 'queued', outboxId: 'ob-1', at: NOW.toISOString(),
+  };
+  const answers = withNotification(withNotification({ concern: 'skin' }, entry('r1')), session);
+  assert.deepEqual(outboxIdsOf([{ answers }, { answers: null }]), ['ob-1']);
+
+  const delivered = withOutboxOutcomes(answers, new Map([['ob-1', 'delivered']]));
+  assert.deepEqual(notificationsOf(delivered).map((e) => [e.key, e.outcome]), [['r1', 'sent'], ['confirm:x', 'delivered']]);
+  assert.equal((delivered as { concern?: string }).concern, 'skin');
+  assert.equal(notificationsOf(withOutboxOutcomes(answers, new Map([['ob-1', 'failed']]))).at(-1)?.outcome, 'failed');
+
+  // No row, an unknown status, or nothing to look up: unchanged (the same object).
+  assert.equal(withOutboxOutcomes(answers, new Map()), answers);
+  assert.equal(withOutboxOutcomes(answers, new Map([['ob-1', 'weird']])), answers);
+  assert.equal(withOutboxOutcomes(null, new Map([['ob-1', 'sent']])), null);
 });
 
 test('confirmation and reminder keys carry the appointment time', () => {
