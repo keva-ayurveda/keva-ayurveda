@@ -7,7 +7,10 @@ import { getAuthUser } from '../lib/auth';
 import { isFeatureEnabled } from '../lib/feature-flags';
 import { fetchPayment, razorpay, razorpayConfigured, razorpayKeyId, verifyPaymentSignature } from '../lib/razorpay';
 import { safeError } from '../lib/whatsapp-bot/inbound';
-import { newToken, parseConsultation, phoneTail, toMyConsultation, type ConsultationInput } from '../lib/consultation';
+import { hashToken, newToken, parseConsultation, phoneTail, toMyConsultation, type ConsultationInput } from '../lib/consultation';
+import { isLinkExpired, linkDetails, payLinkTokenOpens } from '../lib/consultation-offer';
+import { choosePayAtCentre, loadLinkBooking, startLinkOrder } from '../lib/consultation-link';
+import { webChatSecret } from '../lib/whatsapp-bot/web';
 import { notifyConsultation } from '../lib/consultation-notify';
 import { fetchOrderPayments, type OrderPayment } from '../lib/consultation-razorpay';
 import {
@@ -33,6 +36,12 @@ import {
  *                                        | { status: 'paid' }   (409 `refunded` for a refunded booking)
  *   POST /v1/consultation/pay/verify   { razorpay_order_id, razorpay_payment_id, razorpay_signature } -> { ok: true }
  *   POST /v1/consultation/pay/release  { appointmentId, token } -> { ok: true }
+ *   POST /v1/consultation/link         { appointmentId, token } -> { details, phoneLocked, payment, amount? }
+ *                                        (a chat booking's payment link; 410 `expired` after its date)
+ *   POST /v1/consultation/link/clinic  { appointmentId, token, details? } -> { ok: true }   (pay at the centre)
+ *
+ * `pay` with `appointmentId` + `token` and no payment row yet is the first order for a chat booking made through its
+ * link (lib/consultation-link.ts): the form's details replace the booking's, then the order and payment row follow.
  *
  * Every route needs the `appointments` flag (404 `not_found` when off) and a database (503). `pay` and the fees in
  * `config` also need `consultation_payments`; `verify` does not, so money already taken always confirms. The amount
@@ -63,6 +72,10 @@ const verifyBody = z
   .strict();
 
 const releaseBody = z.object({ appointmentId: z.string().uuid(), token: z.string().min(1).max(128) }).strict();
+const linkBody = releaseBody;
+const clinicBody = z
+  .object({ appointmentId: z.string().uuid(), token: z.string().min(1).max(128), details: z.unknown().optional() })
+  .strict();
 
 const notFound = (reply: FastifyReply) => reply.code(404).send({ error: 'not_found' });
 
@@ -172,12 +185,7 @@ export async function consultationRoutes(app: FastifyInstance) {
       const { token, hash } = newToken();
       let providerOrderId: string;
       try {
-        ({ providerOrderId } = await razorpay.createOrder({
-          amount: fee,
-          currency: 'INR',
-          receipt: `CONSULT-${appointmentId.slice(0, 8)}`,
-          notes: { consultationAppointmentId: appointmentId },
-        }));
+        providerOrderId = await createConsultationOrder(appointmentId, fee);
       } catch (err) {
         // Nothing saved: the page falls back to a plain booking.
         req.log.error({ err: safeError(err) }, 'consultation: Razorpay order not created');
@@ -195,7 +203,33 @@ export async function consultationRoutes(app: FastifyInstance) {
     // ---- Retry: the token must open this booking's payment row. Never a second booking. ----
     const { appointmentId, token } = retry.data;
     const prior = await latestPayment(appointmentId);
-    if (!prior || !tokenOpens(prior, token)) return notFound(reply);
+
+    // ---- A chat booking's first order, through its payment link (no payment row yet). ----
+    if (!prior) {
+      const booking = await loadLinkBooking(appointmentId, token);
+      if (!booking || isLinkExpired(booking.row.preferredDate, booking.state.payment, new Date())) {
+        return notFound(reply);
+      }
+      if (booking.state.payment === 'paid') return { status: 'paid' as const };
+      if (booking.state.payment === 'refunded') return reply.code(409).send({ error: 'refunded' });
+      let providerOrderId: string;
+      try {
+        providerOrderId = await createConsultationOrder(appointmentId, fee);
+      } catch (err) {
+        // Nothing changed: the booking stays as the chat left it.
+        req.log.error({ err: safeError(err) }, 'consultation: Razorpay order not created');
+        return reply.code(502).send({ error: 'payment_unavailable' });
+      }
+      const started = await startLinkOrder(appointmentId, await withCustomer(req, parsed.data), {
+        providerOrderId,
+        amount: fee,
+        currency: 'INR',
+        tokenHash: hashToken(token),
+      });
+      if (started === 'not_open') return reply.code(409).send({ error: 'not_open' });
+      return payAnswer(appointmentId, token, { providerOrderId, amount: fee, currency: 'INR' });
+    }
+    if (!tokenOpens(prior, token)) return notFound(reply);
     const state = await bookingPaymentState(appointmentId);
     // Refunded in the Razorpay dashboard: this booking is closed; the page asks the patient to book again.
     if (prior.status === 'refunded' || state === 'refunded') return reply.code(409).send({ error: 'refunded' });
@@ -230,12 +264,7 @@ export async function consultationRoutes(app: FastifyInstance) {
 
     let providerOrderId: string;
     try {
-      ({ providerOrderId } = await razorpay.createOrder({
-        amount: fee,
-        currency: 'INR',
-        receipt: `CONSULT-${appointmentId.slice(0, 8)}`,
-        notes: { consultationAppointmentId: appointmentId },
-      }));
+      providerOrderId = await createConsultationOrder(appointmentId, fee);
     } catch (err) {
       // The booking already exists; the page can still release it with its token.
       req.log.error({ err: safeError(err) }, 'consultation: Razorpay order not created');
@@ -297,6 +326,59 @@ export async function consultationRoutes(app: FastifyInstance) {
     await releaseBooking(appointmentId, req.log);
     return { ok: true };
   });
+
+  // A chat booking's payment link: the details for the page's form. The answer is the booking's own data, for the
+  // holder of its link only; never cached.
+  app.post('/v1/consultation/link', FOLLOW_UP_LIMIT, async (req, reply) => {
+    if (!db) return reply.code(503).send({ error: 'database not configured' });
+    if (!(await isFeatureEnabled('appointments'))) return notFound(reply);
+    const body = linkBody.safeParse(req.body);
+    if (!body.success) return reply.code(400).send({ error: 'invalid' });
+    const booking = await loadLinkBooking(body.data.appointmentId, body.data.token);
+    if (!booking) return notFound(reply);
+    if (isLinkExpired(booking.row.preferredDate, booking.state.payment, new Date())) {
+      return reply.code(410).send({ error: 'expired' });
+    }
+    reply.header('cache-control', 'no-store');
+    return {
+      ...linkDetails(booking.row),
+      payment: booking.state.payment,
+      ...(booking.state.amount !== undefined ? { amount: booking.state.amount } : {}),
+    };
+  });
+
+  // Pay at the centre, from the website chat's button (no details) or the page's "pay at the clinic" (the form).
+  app.post('/v1/consultation/link/clinic', FOLLOW_UP_LIMIT, async (req, reply) => {
+    const conn = db;
+    if (!conn) return reply.code(503).send({ error: 'database not configured' });
+    if (!(await isFeatureEnabled('appointments'))) return notFound(reply);
+    const body = clinicBody.safeParse(req.body);
+    if (!body.success) return reply.code(400).send({ error: 'invalid' });
+    const { appointmentId, token, details } = body.data;
+    if (!payLinkTokenOpens(appointmentId, token, webChatSecret())) return notFound(reply);
+    let input: ConsultationInput | undefined;
+    if (details !== undefined) {
+      const parsed = parseConsultation(details);
+      if (parsed.kind === 'honeypot') return { ok: true };
+      if (parsed.kind === 'invalid') return reply.code(400).send({ error: 'invalid', fields: parsed.fields });
+      input = await withCustomer(req, parsed.data);
+    }
+    const result = await conn.transaction((tx) => choosePayAtCentre(tx, appointmentId, { input }));
+    if (result === 'ignore') return notFound(reply);
+    if (result === 'marked') void notifyConsultation(appointmentId, 'booking_received', req.log);
+    return { ok: true };
+  });
+}
+
+/** A Razorpay order for one booking at the given fee; the receipt and notes every consultation order carries. */
+async function createConsultationOrder(appointmentId: string, fee: number): Promise<string> {
+  const { providerOrderId } = await razorpay.createOrder({
+    amount: fee,
+    currency: 'INR',
+    receipt: `CONSULT-${appointmentId.slice(0, 8)}`,
+    notes: { consultationAppointmentId: appointmentId },
+  });
+  return providerOrderId;
 }
 
 function payAnswer(

@@ -132,7 +132,8 @@ export function parseFeesBody(body: unknown): ConsultationFees | null {
 
 // ---- Guest token (lets a guest finish or release their own booking) ----
 
-const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
+/** The stored form of a guest token (hex SHA-256). Also used for a chat booking's link token (consultation-offer). */
+export const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 
 export function newToken(): { token: string; hash: string } {
   const token = randomBytes(32).toString('base64url');
