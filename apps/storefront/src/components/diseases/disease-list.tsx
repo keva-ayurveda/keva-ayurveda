@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowRight, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 
-export type DiseaseEntry = { anchor: string; label: string; href: string; intro?: string };
+export type DiseaseEntry = { anchor: string; aliases?: string[]; label: string; href: string; intro?: string };
 export type DiseaseGroup = { id: string; label?: string; items: DiseaseEntry[] };
 
 /**
@@ -72,6 +72,8 @@ export function DiseaseList({ title, intro, groups }: { title: string; intro: st
               <ul className={g.label ? "mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3" : "grid gap-4 sm:grid-cols-2 lg:grid-cols-3"}>
                 {g.items.map((d) => (
                   <li key={d.anchor} id={d.anchor} className="group/entry flex scroll-mt-28 lg:scroll-mt-36">
+                    {/* Old ids for the same card (scroll target only). */}
+                    {d.aliases?.map((alias) => <span key={alias} id={alias} aria-hidden className="scroll-mt-28 lg:scroll-mt-36" />)}
                     <Link
                       href={d.href}
                       className="group flex w-full cursor-pointer flex-col rounded-2xl border border-forest-900/10 bg-white/75 p-5 transition-[border-color,box-shadow,background-color] duration-200 hover:border-forest-900/25 hover:bg-white hover:shadow-[0_14px_30px_-18px_rgb(13_31_23/0.45)] group-target/entry:border-gold-500 group-target/entry:bg-white group-target/entry:ring-2 group-target/entry:ring-gold-500/40"

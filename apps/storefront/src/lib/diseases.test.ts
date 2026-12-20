@@ -35,6 +35,8 @@ test("every disease page has an intro, both section groups, and no empty or repe
 
 test("every section of the old Additional Specialities page points to a disease page, with a unique anchor", () => {
   const slugs = new Set(diseases.map((d) => d.slug));
-  assert.equal(new Set(additionalSpecialities.map((a) => a.anchor)).size, additionalSpecialities.length);
+  // Anchors and their aliases share one page, so no id may repeat across them.
+  const ids = additionalSpecialities.flatMap((a) => [a.anchor, ...(a.aliases ?? [])]);
+  assert.equal(new Set(ids).size, ids.length);
   for (const a of additionalSpecialities) assert.ok(slugs.has(a.slug), a.anchor);
 });

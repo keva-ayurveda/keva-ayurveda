@@ -106,7 +106,7 @@ export const mainNav: NavGroup[] = [
   {
     label: "Ayurveda",
     // no page of its own: the tab only opens its menu (header.tsx renders it as a button). `href` is used only to match the current page.
-    href: "/ayurveda-treatments",
+    href: "/treatment",
     // Each section is a row; pointing at one opens its full list in a second panel.
     flyout: true,
     groups: [
@@ -134,15 +134,15 @@ export const footerNav: { title: string; links: NavLink[] }[] = [
   {
     title: "Quick Links",
     links: [
-      { label: "Covid 19", href: "/covid-19" },
+      { label: "Covid 19", href: "/holistic-care" },
       { label: "Insurance", href: "/medical-insurance" },
-      { label: "Franchise", href: "/best-franchisee-in-india" },
+      { label: "Franchise", href: "/about-us" },
       { label: "Spotlight", href: "/about-us" },
       { label: "Contact Us", href: "/contact-us" },
       { label: "FAQs", href: "/faqs" },
       { label: "Healing Stories", href: "/testimonials" },
       { label: "Blogs", href: "/blog" },
-      { label: "Home Care", href: "/home-care-services" },
+      { label: "Home Care", href: "/book-consultation" },
       { label: "Balkatmane Retreat", href: "/keva-ayurveda-balkatmane-ayurveda-retreat-udupi" },
       { label: "Disclaimer", href: "/disclaimer" },
       { label: "Terms & Privacy Policy", href: "/terms-privacy-policy" },
@@ -153,7 +153,7 @@ export const footerNav: { title: string; links: NavLink[] }[] = [
     links: [
       { label: "Holistic Care", href: "/holistic-care" },
       { label: "Additional Specialities", href: "/additional-specialities" },
-      { label: "Ayurveda Beauty Treatments", href: "/ayurveda-facials-details" },
+      { label: "Ayurveda Beauty Treatments", href: "/skin-care" },
       { label: "Rejuvenative Treatments", href: "/rejuvenative-treatments-details" },
       { label: "Special Treatments", href: "/special-ayurveda-treatments" },
     ],
