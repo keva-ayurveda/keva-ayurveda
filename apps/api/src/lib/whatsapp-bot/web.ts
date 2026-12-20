@@ -19,7 +19,7 @@ import { normalizePhone } from '../phone';
 import type { WhatsAppMessageBody } from '../whatsapp-messages';
 import { MAX_TYPED_ANSWER, type WhatsappBotFlow } from './flow';
 import { draftFromSave, type AppointmentDraft } from './inbound';
-import { choicesOf, step, type Answer, type BotInput, type BotSession, type Effect } from './runner';
+import { choicesOf, messagesOf, step, type Answer, type BotInput, type BotSession, type Effect } from './runner';
 
 type SaveEffect = Extract<Effect, { type: 'save' }>;
 
@@ -55,6 +55,17 @@ export interface Contact {
 export interface WebSave extends AppointmentDraft {
   answers: Record<string, Answer>;
   contact: Contact;
+  /** The menu offers payment for this booking (consultation module, see CONSULTATION.md). */
+  payment?: WebPaymentOffer;
+  /** The question to ask once this booking is confirmed ("How did you hear about us?"). */
+  ask?: string;
+}
+
+/** A save's payment offer as the site gets it: the held thank-you already in the site's message shape. */
+export interface WebPaymentOffer {
+  visitType?: string;
+  node: string;
+  thanks: WebMessage[];
 }
 
 // ---- The conversation, kept by the browser ----
@@ -253,7 +264,47 @@ export interface WebTurn {
 }
 
 function toSaves(effects: readonly SaveEffect[], contact: Contact): WebSave[] {
-  return effects.map((e) => ({ ...draftFromSave(e), answers: e.answers, contact }));
+  return effects.map((e) => ({
+    ...draftFromSave(e),
+    answers: e.answers,
+    contact,
+    ...(e.payment ? { payment: webPayment(e.payment) } : {}),
+    ...(e.ask ? { ask: e.ask } : {}),
+  }));
+}
+
+/** A state sealed before the thank-you was held has no `node` or `thanks`: its thank-you is in the held messages. */
+function webPayment(p: NonNullable<SaveEffect['payment']>): WebPaymentOffer {
+  return {
+    ...(p.visitType ? { visitType: p.visitType } : {}),
+    node: p.node ?? '',
+    thanks: toWebMessages(p.thanks ?? []),
+  };
+}
+
+/**
+ * After the turn's bookings are saved (consultation module, see CONSULTATION.md): an offer made carries its booking's
+ * thank-you, shown once the visitor chooses how to pay; a payable save that got no offer (fees unusable, a repeat of a
+ * booking just saved) shows its thank-you with the turn instead. The last offer wins, as there is one card.
+ */
+export function releaseThanks<O extends object>(
+  messages: readonly WebMessage[],
+  saved: readonly { save: WebSave; offer: O | null }[],
+): { messages: WebMessage[]; offer: (O & { thanks: WebMessage[] }) | null } {
+  const out = [...messages];
+  let offer: (O & { thanks: WebMessage[] }) | null = null;
+  for (const { save, offer: made } of saved) {
+    if (!save.payment) continue;
+    if (made) offer = { ...made, thanks: save.payment.thanks };
+    else out.push(...save.payment.thanks);
+  }
+  return { messages: out, offer };
+}
+
+/** The text of a saving step's messages, for the booking page's done screen; none for an unknown step or no menu. */
+export function thanksTexts(flow: WhatsappBotFlow | null, node: string | undefined): string[] {
+  if (!flow || !node) return [];
+  return toWebMessages(messagesOf(flow, node)).flatMap((m) => (m.type === 'text' ? [m.text] : []));
 }
 
 /**

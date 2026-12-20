@@ -7,6 +7,9 @@ import { consultationCopy } from "@/content/consultation";
 import { formatInr } from "@/components/store/cart/money";
 import { CtaLink } from "@/components/ui/cta-link";
 import { emailCopyShown, formatBookingDate } from "@/lib/consultation";
+import { RichText } from "@/components/chat/chat-message";
+import type { ConsultationLink } from "@store/storefront-kit";
+import { storeApi } from "@/lib/store";
 
 const copy = consultationCopy.done;
 
@@ -33,6 +36,8 @@ export function BookingDone({
   payment,
   email,
   confirmed,
+  thanks = [],
+  heardRef = null,
 }: {
   name: string;
   location: string;
@@ -42,6 +47,10 @@ export function BookingDone({
   email: string;
   /** The server answered OK for this booking (not "we are confirming it"), so its messages are on their way. */
   confirmed: boolean;
+  /** A chat booking's link: the menu's thank-you texts, shown under the details. */
+  thanks?: readonly string[];
+  /** The booking to ask "How did you hear about us?" for; null to ask nothing. */
+  heardRef?: ConsultationLink | null;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -49,9 +58,10 @@ export function BookingDone({
   }, []);
 
   // Back to the home page by itself after a short countdown, unless the patient chooses to stay. Not when the
-  // payment still needs reading about ("we are confirming it", "our team will check it").
+  // payment still needs reading about ("we are confirming it", "our team will check it"), nor with the menu's
+  // thank-you to read.
   const router = useRouter();
-  const auto = payment.kind === "paid" || payment.kind === "later";
+  const auto = (payment.kind === "paid" || payment.kind === "later") && thanks.length === 0 && !heardRef;
   const [secondsLeft, setSecondsLeft] = useState<number | null>(auto ? REDIRECT_SECONDS : null);
   useEffect(() => {
     if (secondsLeft === null) return;
@@ -101,6 +111,16 @@ export function BookingDone({
         />
         <Detail icon={<CreditCard aria-hidden strokeWidth={1.75} className="size-5" />} term={copy.payment} value={paymentText} />
       </dl>
+      {thanks.length > 0 && (
+        <div className="mt-6 w-full max-w-3xl space-y-3 rounded-2xl border border-forest-900/10 bg-white px-5 py-4 text-left leading-relaxed break-words whitespace-pre-line text-forest-950 sm:px-6">
+          {thanks.map((text, i) => (
+            <p key={i}>
+              <RichText text={text} />
+            </p>
+          ))}
+        </div>
+      )}
+      {heardRef && <HeardQuestion bookingRef={heardRef} />}
       <CtaLink href="/" variant="outline" arrow={false} className="mt-8">
         {copy.home}
       </CtaLink>
@@ -128,6 +148,47 @@ function Detail({ icon, term, value }: { icon: React.ReactNode; term: string; va
         <dt className="text-xs font-medium uppercase tracking-[0.16em] text-ink-soft">{term}</dt>
         <dd className="mt-1 font-medium text-forest-950">{value}</dd>
       </div>
+    </div>
+  );
+}
+
+const heard = consultationCopy.heard;
+
+/**
+ * "How did you hear about us?", one optional tap. The answer is saved in the background and the choice is thanked at
+ * once: it is not worth an error to the patient.
+ */
+function HeardQuestion({ bookingRef }: { bookingRef: ConsultationLink }) {
+  const [chosen, setChosen] = useState<string | null>(null);
+  const labelId = "heard-question";
+  function choose(answer: string) {
+    if (chosen) return;
+    setChosen(answer);
+    storeApi.consultation.heard({ ...bookingRef, heard: answer }).catch(() => {});
+  }
+  return (
+    <div className="mt-8 w-full max-w-3xl border-t border-forest-900/10 pt-6">
+      <p id={labelId} className="font-medium text-forest-900">
+        {heard.question}
+      </p>
+      {chosen ? (
+        <p role="status" className="mt-3 text-sm text-ink-soft">
+          {heard.thanks}
+        </p>
+      ) : (
+        <div role="group" aria-labelledby={labelId} className="mt-3 flex flex-wrap justify-center gap-2">
+          {heard.options.map((answer) => (
+            <button
+              key={answer}
+              type="button"
+              onClick={() => choose(answer)}
+              className="inline-flex min-h-11 cursor-pointer items-center rounded-full border border-forest-900/20 bg-white px-5 text-sm font-medium text-forest-900 transition-colors duration-200 hover:border-sage hover:bg-sage-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest-700"
+            >
+              {answer}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

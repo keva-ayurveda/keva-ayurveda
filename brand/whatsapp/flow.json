@@ -362,6 +362,7 @@
     "consult_heard": {
       "send": [],
       "answerKey": "heard",
+      "askAfterBooking": true,
       "prompt": {
         "kind": "list",
         "body": "One last thing 🙂 How did you hear about us?",
@@ -410,6 +411,14 @@
           "location": "centre",
           "preferredDate": "date",
           "source": "heard"
+        },
+        "payment": {
+          "visitType": "consultType",
+          "skipIf": {
+            "centre": [
+              "online"
+            ]
+          }
         }
       },
       "end": true

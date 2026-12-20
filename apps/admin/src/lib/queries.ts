@@ -9,6 +9,7 @@ import {
   api,
   type ActivityType,
   type AdminAppointment,
+  type AppointmentNotificationEntry,
   type AppointmentUpdate,
   type AppointmentUpdateResult,
   type AdminCollection,
@@ -563,9 +564,25 @@ export function useAppointments(
     queryFn: () => api.get<AdminAppointment[]>(`/v1/admin/appointments${qs ? `?${qs}` : ''}`),
     enabled,
     placeholderData: keepPreviousData,
-    refetchInterval: APPOINTMENT_POLL_MS,
+    // Every 30 s for new bookings; every 5 s while a WhatsApp confirmation is on its way, so its
+    // badge moves on (Queued → Delivered) without a manual refresh.
+    refetchInterval: (query) => (query.state.data?.some(awaitingDelivery) ? 5000 : APPOINTMENT_POLL_MS),
     refetchIntervalInBackground: false,
   });
+}
+
+/** Polling stops 2 minutes after a message was logged, whatever its status. */
+const DELIVERY_POLL_MS = 2 * 60_000;
+
+function awaitingDelivery(appt: AdminAppointment): boolean {
+  const list = appt.answers?._notifications;
+  if (!Array.isArray(list)) return false;
+  return (list as AppointmentNotificationEntry[]).some(
+    (n) =>
+      n.channel === 'session' &&
+      (n.outcome === 'queued' || n.outcome === 'sent') &&
+      Date.now() - new Date(n.at).getTime() < DELIVERY_POLL_MS,
+  );
 }
 
 export function useUpdateAppointment() {

@@ -59,16 +59,20 @@ export function recipientOf(session: { userId: string; userIdKind: string; phone
     : { phone: session.phone, userId: session.userId };
 }
 
-/** Queue a step's replies after this customer's last row. Call under the session row lock. */
-export async function enqueueOutbox(tx: DbTx, userId: string, bodies: WhatsAppMessageBody[]): Promise<void> {
-  if (!bodies.length) return;
+/** Queue a step's replies after this customer's last row; returns the new rows' ids in order. Call under the session row lock. */
+export async function enqueueOutbox(tx: DbTx, userId: string, bodies: WhatsAppMessageBody[]): Promise<string[]> {
+  if (!bodies.length) return [];
   const t = schema.waOutbox;
   const [top] = await tx
     .select({ max: sql<number>`coalesce(max(${t.seq}), 0)::int` })
     .from(t)
     .where(eq(t.userId, userId));
   const base = Number(top?.max ?? 0);
-  await tx.insert(t).values(bodies.map((body, i) => ({ userId, seq: base + i + 1, body, status: 'queued' })));
+  const rows = await tx
+    .insert(t)
+    .values(bodies.map((body, i) => ({ userId, seq: base + i + 1, body, status: 'queued' })))
+    .returning({ id: t.id, seq: t.seq });
+  return rows.sort((a, b) => a.seq - b.seq).map((r) => r.id);
 }
 
 /**

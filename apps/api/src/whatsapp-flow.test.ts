@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseWhatsappBotFlow, type WhatsappBotFlow } from './lib/whatsapp-bot/flow';
-import { HUMAN_ID, MENU_ID, nextDays, step, type BotSession } from './lib/whatsapp-bot/runner';
+import { HUMAN_ID, MENU_ID, messagesOf, nextDays, step, type BotSession } from './lib/whatsapp-bot/runner';
 import type { WhatsAppMessageBody } from './lib/whatsapp-messages';
 
 /** The WhatsApp menu schema and its pure runner, with a neutral "Demo Clinic" fixture. */
@@ -539,4 +539,56 @@ test('text prompt: sends its body as plain text and takes a typed letter, number
   r = step(textFlow, at('concern'), { text: 'something else' }, NOW);
   assert.equal(r.session.node, 'concern');
   assert.equal(r.outgoing.length, 2);
+});
+
+/** The fixture with a payment offer on the booking save (consultation module, see CONSULTATION.md). */
+function withPayment(payment: unknown) {
+  const copy = structuredClone(raw) as typeof raw & { nodes: { booked: { action: Record<string, unknown> } } };
+  copy.nodes.booked.action = { ...copy.nodes.booked.action, payment };
+  return copy;
+}
+
+test('a save action may offer payment; its answer keys must exist', () => {
+  const badVisit = parseWhatsappBotFlow(withPayment({ visitType: 'nope' }));
+  assert.equal(badVisit.ok, false);
+  assert.match(badVisit.ok ? '' : badVisit.error, /visitType/);
+  const badSkip = parseWhatsappBotFlow(withPayment({ skipIf: { nope: ['x'] } }));
+  assert.equal(badSkip.ok, false);
+  assert.match(badSkip.ok ? '' : badSkip.error, /skipIf/);
+  assert.ok(parseWhatsappBotFlow(withPayment({ visitType: 'concern', skipIf: { location: ['south'] } })).ok);
+});
+
+test('a save with a payment offer carries it, unless an answer is in skipIf', () => {
+  const paying = load(withPayment({ visitType: 'concern', skipIf: { location: ['south'] } }));
+  const save = (branch: string) => {
+    const answers = { concern: { id: 'back', title: 'Back pain' }, location: { id: branch, title: branch } };
+    const day = nextDays(NOW, 5)[0]!;
+    const r = step(paying, at('date', answers), { replyId: day.id }, later(1));
+    const effect = r.effects.find((e) => e.type === 'save');
+    assert.ok(effect && effect.type === 'save');
+    return effect;
+  };
+  // The offer names the step that saved it and holds that step's messages, which leave `outgoing`.
+  assert.deepEqual(save('north').payment, { visitType: 'back', node: 'booked', thanks: messagesOf(paying, 'booked') });
+  assert.equal(save('south').payment, undefined);
+  // A save without a payment block carries none.
+  const plain = step(flow, at('date', { concern: { id: 'back', title: 'Back pain' } }), { replyId: nextDays(NOW, 5)[0]!.id }, later(1));
+  const effect = plain.effects.find((e) => e.type === 'save');
+  assert.ok(effect && effect.type === 'save');
+  assert.equal(effect.payment, undefined);
+});
+
+test('askAfterBooking: only on a question whose options all lead to the same step, never the start', () => {
+  const skip = (f: RawFlow, node: string) => ((f.nodes as Record<string, Record<string, unknown>>)[node]!.askAfterBooking = true);
+  // Every branch answer goes on to `date`: the website chat may skip the question.
+  assert.ok(parseWhatsappBotFlow(withChange((f) => skip(f, 'location'))).ok);
+  rejects(withChange((f) => skip(f, 'main')), /nodes\.main\.askAfterBooking: .*same next step/);
+  rejects(withChange((f) => skip(f, 'date')), /nodes\.date\.askAfterBooking: .*question with options/);
+  rejects(
+    withChange((f) => {
+      f.start = 'location';
+      skip(f, 'location');
+    }),
+    /nodes\.location\.askAfterBooking: the start node/,
+  );
 });

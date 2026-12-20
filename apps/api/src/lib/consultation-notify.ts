@@ -15,6 +15,7 @@ import { normalizePhone } from './phone';
 import { isAllowedRecipient, sendTemplate, whatsappConfigured, WhatsAppError } from './whatsapp';
 import { safeError } from './whatsapp-bot/inbound';
 import type { BotLog } from './whatsapp-bot/outbox';
+import { queueBotThanks } from './consultation-thanks';
 import {
   formatBookingDate,
   formatRupees,
@@ -143,23 +144,27 @@ async function sendBookingWhatsApp(appointmentId: string, kind: SendKind, c: Cla
 
 /**
  * Send the message of `kind` for this booking once, by email (when the booking has an address) and WhatsApp. The two
- * run side by side, so a slow or failing one never holds up the other; each is limited to 10 seconds. Call after the
- * booking's own commit, not awaited. Never throws.
+ * run side by side, so a slow or failing one never holds up the other; each is limited to 10 seconds. Then a WhatsApp
+ * chat booking that is now confirmed gets the menu's thank-you in its chat, once (lib/consultation-thanks.ts). Call
+ * after the booking's own commit, not awaited. Never throws.
  */
 export async function notifyConsultation(appointmentId: string, kind: SendKind, log: Log): Promise<void> {
   try {
     const c = await claim(appointmentId, kind);
-    if (!c) return;
-    const results = await Promise.allSettled([
-      sendBookingEmail(appointmentId, kind, c, log),
-      sendBookingWhatsApp(appointmentId, kind, c, log),
-    ]);
-    for (const r of results) {
-      if (r.status === 'rejected') {
-        log.error({ appointment: appointmentId, kind, err: safeError(r.reason) }, 'consultation: message not sent');
+    if (c) {
+      const results = await Promise.allSettled([
+        sendBookingEmail(appointmentId, kind, c, log),
+        sendBookingWhatsApp(appointmentId, kind, c, log),
+      ]);
+      for (const r of results) {
+        if (r.status === 'rejected') {
+          log.error({ appointment: appointmentId, kind, err: safeError(r.reason) }, 'consultation: message not sent');
+        }
       }
     }
   } catch (err) {
     log.error({ appointment: appointmentId, kind, err: safeError(err) }, 'consultation: message not sent');
   }
+  // After the template, so the chat reads "payment received" before the thank-you. Has its own once-only mark.
+  await queueBotThanks(appointmentId, log);
 }

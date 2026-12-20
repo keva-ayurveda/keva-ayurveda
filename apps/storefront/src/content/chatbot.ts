@@ -120,6 +120,30 @@ export const chatbot = {
 
   /** Buttons under the "could not reach" message. */
   failedActions: { retry: "Try again", call: "Call us", whatsapp: "WhatsApp us" },
+
+  /**
+   * The card that ends a consultation booking, in place of the usual end buttons, when online payment is on.
+   * Amounts arrive formatted (₹400) and come from the API's fees, never from here.
+   */
+  offer: {
+    title: "Confirm your appointment",
+    groupLabel: "How would you like to pay?",
+    save: (amount: string) => `Save ${amount} when you pay online`,
+    payNow: "Pay now",
+    /** Read out by screen readers before the struck-through clinic fee. */
+    insteadOf: "instead of",
+    payAtCentre: "Pay at centre",
+    opening: "Opening payment…",
+    sending: "Booking…",
+    booked: (location: string, date: string, amount: string) =>
+      `Your appointment at ${location} on ${date} is booked. Please pay ${amount} at the centre.`,
+    /** "Pay at centre" on a booking already paid online (paid in another tab, then back to the chat). */
+    alreadyPaid: "Your payment is already received ✅",
+    /** Asked after Pay at centre, in the menu's own words (the website chat skips it before the booking). */
+    heard: "One last thing 🙂 How did you hear about us?",
+    heardGroup: "How did you hear about us?",
+    failed: "Sorry, that didn't go through. Please try again or call us.",
+  },
 } as const;
 
 export type ChatbotContent = typeof chatbot;

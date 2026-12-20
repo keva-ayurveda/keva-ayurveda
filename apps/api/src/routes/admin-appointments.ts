@@ -9,7 +9,9 @@ import {
   APPOINTMENT_SEARCH_MAX,
   APPOINTMENT_SOURCES,
   APPOINTMENT_STATUSES,
+  outboxIdsOf,
   parseAppointmentSearch,
+  withOutboxOutcomes,
   type AppointmentStatus,
 } from '../lib/appointments';
 import { notifyAppointmentConfirmed, type ConfirmNotifyResult } from '../lib/appointment-notify';
@@ -62,6 +64,27 @@ export const appointmentPatchSchema = z
 
 type AppointmentRow = typeof schema.appointments.$inferSelect;
 
+/**
+ * Rows with each WhatsApp session message showing its outbox row's current status (sent,
+ * delivered, failed), which the delivery receipts keep up to date. A failed lookup leaves the
+ * logged outcome: the list must still load.
+ */
+async function withLiveOutcomes<R extends { answers: unknown }>(rows: R[]): Promise<R[]> {
+  const ids = outboxIdsOf(rows);
+  if (!db || !ids.length) return rows;
+  const t = schema.waOutbox;
+  try {
+    const found = await db.select({ id: t.id, status: t.status }).from(t).where(inArray(t.id, ids));
+    const statuses = new Map(found.map((r) => [r.id, r.status]));
+    return rows.map((r) => {
+      const answers = withOutboxOutcomes(r.answers, statuses);
+      return answers === r.answers ? r : { ...r, answers };
+    });
+  } catch {
+    return rows;
+  }
+}
+
 /** The fields an audit row records (never `answers`, which can hold health details). */
 function auditable(row: Pick<AppointmentRow, 'status' | 'confirmedFor' | 'location' | 'note' | 'assignedTo'>) {
   return {
@@ -102,13 +125,14 @@ export async function appointmentAdminRoutes(app: FastifyInstance) {
         q.data.from ? gte(a.preferredDate, q.data.from) : undefined,
         q.data.to ? lte(a.preferredDate, q.data.to) : undefined,
       ].filter((f) => f !== undefined);
-      return db
+      const rows = await db
         .select()
         .from(a)
         .where(filters.length ? and(...filters) : undefined)
         // Newest request first (Keva: staff work the inbox top-down), so the 200 cap drops the oldest.
         .orderBy(desc(a.createdAt), asc(a.id))
         .limit(200);
+      return withLiveOutcomes(rows);
     },
   );
 
@@ -179,7 +203,8 @@ export async function appointmentAdminRoutes(app: FastifyInstance) {
       const result: ConfirmNotifyResult = await notifyAppointmentConfirmed(after, req.log);
       // Re-read so the response carries the `_notifications` entry just logged.
       const [fresh] = await db.select().from(a).where(eq(a.id, after.id)).limit(1).catch(() => [after]);
-      return { appointment: fresh ?? after, ...result };
+      const [appointment] = await withLiveOutcomes([fresh ?? after]);
+      return { appointment, ...result };
     },
   );
 }

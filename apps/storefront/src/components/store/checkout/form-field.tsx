@@ -4,8 +4,15 @@ import { useId, type ComponentProps, type ReactNode } from "react";
 import { ChevronDown, CircleAlert } from "lucide-react";
 import { cn } from "@/lib/cn";
 
+/** Height, padding and type size of a control: the default (checkout) and the compact one (short forms on content pages). */
+const sizes = {
+  default: "h-12 px-4 text-base",
+  // 16px text on phones keeps iOS from zooming in when a field is tapped; smaller from large screens up.
+  compact: "h-10 px-3.5 text-base lg:text-sm",
+};
+
 const control =
-  "h-12 w-full min-w-0 rounded-xl border border-forest-900/20 bg-white/80 px-4 text-base text-forest-950 shadow-[inset_0_1px_2px_rgb(13_31_23/0.04)] transition-[border-color,box-shadow] placeholder:text-ink-soft/60 hover:border-forest-900/35 focus:border-gold-500 focus:outline-none focus-visible:ring-3 focus-visible:ring-gold-500/30 aria-invalid:border-destructive aria-invalid:focus-visible:ring-destructive/20 disabled:cursor-not-allowed disabled:opacity-60";
+  "w-full min-w-0 rounded-xl border border-forest-900/20 bg-white/80 text-forest-950 shadow-[inset_0_1px_2px_rgb(13_31_23/0.04)] transition-[border-color,box-shadow] placeholder:text-ink-soft/60 hover:border-forest-900/35 focus:border-gold-500 focus:outline-none focus-visible:ring-3 focus-visible:ring-gold-500/30 aria-invalid:border-destructive aria-invalid:focus-visible:ring-destructive/20 disabled:cursor-not-allowed disabled:opacity-60";
 
 interface FieldShell {
   label: string;
@@ -15,6 +22,8 @@ interface FieldShell {
   className?: string;
   /** Extra live content under the control, e.g. the PIN code delivery check. */
   status?: ReactNode;
+  /** Shorter control, smaller label and tighter spacing. Off by default (the checkout's size). */
+  compact?: boolean;
 }
 
 function Shell({
@@ -25,13 +34,14 @@ function Shell({
   optional,
   className,
   status,
+  compact,
   errorId,
   hintId,
   children,
 }: FieldShell & { id: string; errorId: string; hintId: string; children: ReactNode }) {
   return (
     <div className={className}>
-      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-forest-950">
+      <label htmlFor={id} className={cn("block font-medium text-forest-950", compact ? "mb-1 text-[13px]" : "mb-1.5 text-sm")}>
         {label}
         {optional && <span className="font-normal text-ink-soft"> (optional)</span>}
       </label>
@@ -59,6 +69,7 @@ export function TextField({
   optional,
   className,
   status,
+  compact,
   prefix,
   ...input
 }: FieldShell & { prefix?: string } & Omit<ComponentProps<"input">, "prefix" | "className">) {
@@ -66,12 +77,15 @@ export function TextField({
   const errorId = `${id}-error`;
   const hintId = `${id}-hint`;
   return (
-    <Shell {...{ id, label, error, hint, optional, className, status, errorId, hintId }}>
+    <Shell {...{ id, label, error, hint, optional, className, status, compact, errorId, hintId }}>
       <div className="relative">
         {prefix && (
           <span
             aria-hidden
-            className="pointer-events-none absolute inset-y-0 left-0 flex items-center border-r border-forest-900/15 pr-3 pl-4 text-base text-ink-soft"
+            className={cn(
+              "pointer-events-none absolute inset-y-0 left-0 flex items-center border-r border-forest-900/15 text-ink-soft",
+              compact ? "pr-2.5 pl-3.5 text-base lg:text-sm" : "pr-3 pl-4 text-base",
+            )}
           >
             {prefix}
           </span>
@@ -81,7 +95,7 @@ export function TextField({
           aria-invalid={!!error || undefined}
           aria-describedby={error ? errorId : hint ? hintId : undefined}
           required={!optional}
-          className={cn(control, prefix && "pl-[4.25rem]")}
+          className={cn(control, compact ? sizes.compact : sizes.default, prefix && (compact ? "pl-[4rem] lg:pl-[3.5rem]" : "pl-[4.25rem]"))}
           {...input}
         />
       </div>
@@ -97,6 +111,7 @@ export function SelectField({
   optional,
   className,
   status,
+  compact,
   children,
   ...select
 }: FieldShell & Omit<ComponentProps<"select">, "className">) {
@@ -104,14 +119,14 @@ export function SelectField({
   const errorId = `${id}-error`;
   const hintId = `${id}-hint`;
   return (
-    <Shell {...{ id, label, error, hint, optional, className, status, errorId, hintId }}>
+    <Shell {...{ id, label, error, hint, optional, className, status, compact, errorId, hintId }}>
       <div className="relative">
         <select
           id={id}
           aria-invalid={!!error || undefined}
           aria-describedby={error ? errorId : hint ? hintId : undefined}
           required={!optional}
-          className={cn(control, "cursor-pointer appearance-none pr-10")}
+          className={cn(control, compact ? sizes.compact : sizes.default, "cursor-pointer appearance-none pr-10")}
           {...select}
         >
           {children}

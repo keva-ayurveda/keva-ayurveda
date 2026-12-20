@@ -104,6 +104,17 @@ export const consultationCopy = {
     somethingWrong: "Something went wrong. Please try again, or call us.",
   },
 
+  /** A chat booking's payment link (#pay=…), from the website chat or WhatsApp. */
+  link: {
+    loading: "Loading your booking…",
+    expired: "This payment link has expired. Please book again below.",
+    invalid: "We couldn't open that payment link. Please book below.",
+    /** The API did not answer (outage, timeout): the booking still exists, so no second booking. */
+    failed: "We couldn't load your booking just now.",
+    retry: "Try again",
+    phoneLocked: "From your WhatsApp number",
+  },
+
   done: {
     title: (name: string) => `Thank you, ${name}. Your booking request is received.`,
     where: "Where",
@@ -121,6 +132,16 @@ export const consultationCopy = {
     stay: "Stay on this page",
   },
 
+  /**
+   * "How did you hear about us?", asked after the booking (the done screen, and the chat after Pay at centre). The
+   * answers are WhatsApp's menu's own, in its order (brand/whatsapp/flow.json, `consult_heard`); a test checks it.
+   */
+  heard: {
+    question: "How did you hear about us?",
+    options: ["Google", "FB / Insta", "Patient Referral", "Others"],
+    thanks: "Thanks for letting us know.",
+  },
+
   /** "Your appointments" on the account page. */
   mine: {
     title: "Your appointments",
@@ -134,6 +155,7 @@ export const consultationCopy = {
     paidPlain: "Paid",
     refunded: "Refunded",
     payAtClinic: "Pay at the clinic",
+    notPaidYet: "Not paid yet",
     status: {
       new: "Requested",
       confirmed: "Confirmed",

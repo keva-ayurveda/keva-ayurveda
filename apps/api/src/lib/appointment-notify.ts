@@ -147,15 +147,16 @@ export async function notifyAppointmentConfirmed(appt: AppointmentRow, log: BotL
 
     if (decision.channel === 'session' && session && flow) {
       const text = fillConfirmationText(flow.confirmation.text, { location: appt.location, when });
-      await db.transaction(async (tx) => {
+      const [outboxId] = await db.transaction(async (tx) => {
         // Under the session row lock, like every other outbox write (lib/whatsapp-bot/outbox.ts).
         await tx.select({ userId: schema.waSessions.userId }).from(schema.waSessions).where(eq(schema.waSessions.userId, session.userId)).for('update');
-        await enqueueOutbox(tx, session.userId, [buildText(text)]);
+        return enqueueOutbox(tx, session.userId, [buildText(text)]);
       });
       await sendNextOutbox(session.userId, log).catch((err) =>
         log.warn({ user: maskId(session.userId), err: safeError(err) }, 'appointment: confirmation left queued for the job'),
       );
-      await record({ channel: 'session', outcome: 'queued' });
+      // Logged as queued; the admin reads Sent / Delivered / Failed from this outbox row (withOutboxOutcomes).
+      await record({ channel: 'session', outcome: 'queued', ...(outboxId ? { outboxId } : {}) });
       return { notified: true, channel: 'session' };
     }
 

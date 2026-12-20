@@ -14,7 +14,7 @@ import {
   buildVideo,
   type WhatsAppMessageBody,
 } from '../whatsapp-messages';
-import { MAX_TYPED_ANSWER, type FlowNode, type WhatsappBotFlow } from './flow';
+import { MAX_TYPED_ANSWER, type FlowNode, type SavePayment, type WhatsappBotFlow } from './flow';
 import { TYPED_ID } from './inbound';
 
 export { TYPED_ID };
@@ -38,8 +38,25 @@ export interface SaveFields {
   topic?: string;
   source?: string;
 }
+/** On a save that may be paid for (consultation module, see CONSULTATION.md). */
+export interface SavePaymentOffer {
+  /** The visit type answer's option id, when the flow names one. */
+  visitType?: string;
+  /** The step that saved the booking, stored with it so its messages can follow a later confirmation. */
+  node: string;
+  /** That step's own messages (the thank-you), held out of `outgoing` until the customer chooses how to pay. */
+  thanks: WhatsAppMessageBody[];
+}
 export type Effect =
-  | { type: 'save'; kind: 'appointment' | 'enquiry' | 'callback'; fields: SaveFields; answers: Record<string, Answer> }
+  | {
+      type: 'save';
+      kind: 'appointment' | 'enquiry' | 'callback';
+      fields: SaveFields;
+      answers: Record<string, Answer>;
+      payment?: SavePaymentOffer;
+      /** A question to ask once the booking is confirmed (`askAfterBooking`): its node name. */
+      ask?: string;
+    }
   | { type: 'handoff' };
 export interface StepResult {
   session: BotSession;
@@ -165,6 +182,60 @@ function match(choices: Choice[], input: BotInput): Choice | null {
 
 type Out = Pick<StepResult, 'outgoing' | 'effects'>;
 
+const bookingFlows = new WeakMap<WhatsappBotFlow, WhatsappBotFlow>();
+
+/**
+ * The menu as both channels run it (consultation module): every way into an `askAfterBooking` question leads to the
+ * step after it instead, and that step (the save) names the question in `askAfter`, to ask once the booking is
+ * confirmed. The question itself stays, so a chat already on it can still answer it. Worked out once per menu.
+ */
+export function bookingFlow(flow: WhatsappBotFlow): WhatsappBotFlow {
+  const cached = bookingFlows.get(flow);
+  if (cached) return cached;
+  const past = (name: string): string => {
+    const seen = new Set<string>();
+    let at = name;
+    while (flow.nodes[at]?.askAfterBooking && !seen.has(at)) {
+      seen.add(at);
+      at = flow.nodes[at]!.prompt?.options[0]?.next ?? at;
+    }
+    return at;
+  };
+  const askAfter = new Map<string, string>();
+  for (const [name, n] of Object.entries(flow.nodes)) {
+    const next = n.askAfterBooking ? n.prompt?.options[0]?.next : undefined;
+    if (next && flow.nodes[next]?.action?.type === 'save') askAfter.set(next, name);
+  }
+  const nodes = Object.fromEntries(
+    Object.entries(flow.nodes).map(([name, n]) => [
+      name,
+      {
+        ...n,
+        ...(askAfter.has(name) ? { askAfter: askAfter.get(name) } : {}),
+        ...(n.prompt ? { prompt: { ...n.prompt, options: n.prompt.options.map((o) => ({ ...o, next: past(o.next) })) } } : {}),
+        ...(n.dynamic ? { dynamic: { ...n.dynamic, next: past(n.dynamic.next) } } : {}),
+        ...(n.input
+          ? {
+              input: {
+                ...n.input,
+                next: past(n.input.next),
+                ...(n.input.routes ? { routes: n.input.routes.map((rt) => ({ ...rt, next: past(rt.next) })) } : {}),
+              },
+            }
+          : {}),
+      },
+    ]),
+  );
+  const run: WhatsappBotFlow = { ...flow, start: past(flow.start), nodes };
+  bookingFlows.set(flow, run);
+  return run;
+}
+
+/** A step's own messages, as entering it sends them; none for a step the menu does not have. */
+export function messagesOf(flow: WhatsappBotFlow, name: string): WhatsAppMessageBody[] {
+  return flow.nodes[name]?.send.map(sendOf) ?? [];
+}
+
 function sendOf(item: FlowNode['send'][number]): WhatsAppMessageBody {
   switch (item.type) {
     case 'text':
@@ -186,6 +257,23 @@ function resolveFields(fields: SaveFields, answers: Record<string, Answer>): Sav
   return out;
 }
 
+/**
+ * The payment offer a save carries (consultation module, see CONSULTATION.md): none without a `payment` block, or
+ * when an answer's option id is listed in `skipIf`; otherwise the visit type answer's id, when there is one.
+ */
+export function paymentOfSave(
+  config: SavePayment | undefined,
+  answers: Record<string, Answer>,
+): Pick<SavePaymentOffer, 'visitType'> | undefined {
+  if (!config) return undefined;
+  for (const [key, ids] of Object.entries(config.skipIf ?? {})) {
+    const id = answers[key]?.id;
+    if (id !== undefined && ids.includes(id)) return undefined;
+  }
+  const visitType = config.visitType ? answers[config.visitType]?.id : undefined;
+  return visitType ? { visitType } : {};
+}
+
 function handoff(flow: WhatsappBotFlow, out: Out): void {
   out.effects.push({ type: 'handoff' });
   const h = flow.handoff;
@@ -195,13 +283,25 @@ function handoff(flow: WhatsappBotFlow, out: Out): void {
   );
 }
 
-/** Show a node: its messages, its action, then its question (or footer buttons). */
+/**
+ * Show a node: its messages, its action, then its question (or footer buttons). A save the customer may pay for
+ * holds the node's messages in its effect instead: they thank the customer once the booking is confirmed.
+ */
 function enter(flow: WhatsappBotFlow, name: string, answers: Record<string, Answer>, now: Date, out: Out): BotSession {
   const node = flow.nodes[name]!;
-  for (const item of node.send) out.outgoing.push(sendOf(item));
+  const offer = node.action?.type === 'save' ? paymentOfSave(node.action.payment, answers) : undefined;
+  const messages = messagesOf(flow, name);
+  if (!offer) out.outgoing.push(...messages);
   if (node.action?.type === 'save') {
     const { kind, fields } = node.action;
-    out.effects.push({ type: 'save', kind, fields: resolveFields(fields, answers), answers: { ...answers } });
+    out.effects.push({
+      type: 'save',
+      kind,
+      fields: resolveFields(fields, answers),
+      answers: { ...answers },
+      ...(offer ? { payment: { ...offer, node: name, thanks: messages } } : {}),
+      ...(node.askAfter ? { ask: node.askAfter } : {}),
+    });
   } else if (node.action?.type === 'handoff') {
     handoff(flow, out);
   }
@@ -210,7 +310,8 @@ function enter(flow: WhatsappBotFlow, name: string, answers: Record<string, Answ
   return { node: name, answers, updatedAt: now };
 }
 
-export function step(flow: WhatsappBotFlow, session: BotSession | null, input: BotInput, now: Date): StepResult {
+export function step(menu: WhatsappBotFlow, session: BotSession | null, input: BotInput, now: Date): StepResult {
+  const flow = bookingFlow(menu);
   const out: Out = { outgoing: [], effects: [] };
   const done = (s: BotSession): StepResult => ({ session: s, ...out });
   const restart = () => done(enter(flow, flow.start, {}, now, out));

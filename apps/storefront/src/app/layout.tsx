@@ -55,6 +55,8 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
             <EnquiryPopup />
           </ChatProvider>
         </StoreProviders>
+        {/* Keep after the page: /book-consultation removes a payment link's #pay= token in its first effect, which
+            must run before analytics reads the address for the page view. */}
         <SiteAnalytics />
       </body>
     </html>

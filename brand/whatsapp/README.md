@@ -17,6 +17,46 @@ Both validate with the same schema and clear the 30-second cache. Until then the
 
 Replace every placeholder below before loading it for real customers.
 
+The same command reloads the menu after any change to this file:
+`pnpm --filter api whatsapp:flow /abs/path/brand/whatsapp/flow.json`.
+
+## Payment offer on consultation bookings (20 Dec 2026)
+
+The Consultation branch's save (`consult_booked`) carries a `payment` setting:
+
+```json
+"payment": { "visitType": "consultType", "skipIf": { "centre": ["online"] } }
+```
+
+With it, and when online consultation payment is on (see `CONSULTATION.md`, "Paying for a chat booking"), the booking
+is followed by "Pay ₹400 now" (a link button to the booking page, filled in) and a "Pay at centre" reply button, on
+WhatsApp and in the website chat alike, plus one WhatsApp reminder after 2 hours if neither was tapped.
+
+The step's own messages (its thank-you) are held back while the offer is made: they follow after "Pay at centre" or
+once the payment is received, on WhatsApp, in the website chat and on the booking page's done screen. Edit the
+wording here, in the step's `send`, as usual. Without an offer they go straight after the booking.
+
+- `visitType` names the answer whose option id is the visit type (`new` / `followup`).
+- `skipIf` lists answers that make no offer: here, the Online consultation centre.
+- Loading checks that both name answer keys some node sets. A save without `payment` (Treatments, enquiries) never
+  makes an offer.
+
+## Questions asked after the booking (20 Dec 2026)
+
+`"askAfterBooking": true` on a question makes both WhatsApp and the website chat go straight to the step its options
+lead to (the save), and ask it once the booking is confirmed, as the last message after the thank-you. It is allowed
+only on a question whose options all lead to the same step, and never on the start step. `consult_heard` ("How did you
+hear about us?") carries it; Treatments still ask theirs in place.
+
+- **WhatsApp**: the question goes as a list whose rows answer for that booking (`__heard:<appointmentId>:<optionId>`):
+  after "Pay at centre", once the payment is received, or straight after the thank-you when no payment is offered. The
+  answer is kept as the booking's source and the bot replies "Thank you for letting us know 🙏".
+- **Website**: the chat asks it after "Pay at centre", or after the thank-you when no payment is offered; the booking
+  page's done screen asks it after paying. The site's four answers are in `apps/storefront/src/content/consultation.ts`
+  (`heard`); a test checks they match this step's options, so change both together.
+
+These changes take effect only once the menu is reloaded (command above).
+
 ## Menu tree
 
 ```

@@ -325,7 +325,8 @@ export interface AppointmentNotificationEntry {
   key: string;
   kind: 'confirmation' | 'reminder';
   channel: 'session' | 'template' | 'none';
-  outcome: 'queued' | 'sent' | 'skipped' | 'failed' | 'sending';
+  /** A WhatsApp session message reads its live status: queued → sent → delivered (or failed). */
+  outcome: 'queued' | 'sent' | 'delivered' | 'skipped' | 'failed' | 'sending';
   reason?: string;
   at: string;
 }

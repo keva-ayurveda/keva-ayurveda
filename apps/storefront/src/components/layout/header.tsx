@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { createContext, Suspense, useContext, useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
-import { ArrowRight, ChevronDown, ChevronRight, Menu, Phone, X } from "lucide-react";
+import { ArrowRight, ChevronDown, ChevronRight, Menu, Phone, Timer, X } from "lucide-react";
 import { Logo } from "@/components/ui/logo";
 import { NavIcon } from "@/components/ui/nav-icon";
 import { CtaLink } from "@/components/ui/cta-link";
@@ -368,6 +368,28 @@ function HeaderWithPath({ yogaEnabled }: { yogaEnabled: boolean }) {
   return <HeaderView yogaEnabled={yogaEnabled} path={usePathname() ?? "/"} />;
 }
 
+/**
+ * The site-wide nudge to book: "Book an appointment in just 60 sec", opening the booking form. It sits in the
+ * announcement bar above the navbar (desktop: centre of the top bar; phones and tablets: a strip of its own).
+ */
+function AppointmentNudge({ className }: { className?: string }) {
+  return (
+    <Link
+      href={`${bookingHref}?from=announcement-bar`}
+      className={cn(
+        "group/nudge inline-flex items-center gap-1.5 font-medium text-white transition-colors hover:text-sage focus-visible:text-sage",
+        className,
+      )}
+    >
+      <Timer aria-hidden className="size-3.5 text-gold-500" />
+      <span>
+        Book an appointment in <span className="font-semibold text-gold-500 group-hover/nudge:text-sage">just 60 sec</span>
+      </span>
+      <ArrowRight aria-hidden className="size-3.5 transition-transform duration-200 group-hover/nudge:translate-x-0.5 motion-reduce:transition-none" />
+    </Link>
+  );
+}
+
 /** `path` is the current pathname; "" marks no tab. */
 function HeaderView({ yogaEnabled, path }: { yogaEnabled: boolean; path: string }) {
   const navItems = withShop(navFor(yogaEnabled));
@@ -375,6 +397,8 @@ function HeaderView({ yogaEnabled, path }: { yogaEnabled: boolean; path: string 
   // Desktop top bar (hours on the left, phones on the right): slides away while the page scrolls down, comes back on any scroll up.
   const [topBarHidden, setTopBarHidden] = useState(false);
   const [open, setOpen] = useState(false);
+  // No nudge on the booking form itself.
+  const nudge = path !== bookingHref;
 
   useEffect(() => {
     let lastY = window.scrollY;
@@ -407,6 +431,15 @@ function HeaderView({ yogaEnabled, path }: { yogaEnabled: boolean; path: string 
 
   return (
     <PathContext.Provider value={path}>
+    {/* Phones and tablets: the announcement strip scrolls away with the page (it is not part of the sticky header),
+        so sticky bars that sit under the header keep their offsets. Desktop has the nudge in the top bar below. */}
+    {nudge && (
+      <div className="border-b border-white/10 bg-forest-950 text-xs lg:hidden">
+        <Container className="flex h-8 items-center justify-center">
+          <AppointmentNudge />
+        </Container>
+      </div>
+    )}
     <header
       className={cn(
         "load-drop sticky top-0 z-50 transition-all duration-500",
@@ -416,11 +449,12 @@ function HeaderView({ yogaEnabled, path }: { yogaEnabled: boolean; path: string 
     >
       {/* same dark forest green as the hero trust-stats bar. Tabbing into its links brings it back into view. */}
       <div className="hidden border-b border-white/10 bg-forest-950 text-xs text-white lg:block" onFocusCapture={() => setTopBarHidden(false)}>
-        <Container className="flex h-8 items-center justify-between">
+        <Container className="relative flex h-8 items-center justify-between">
           <p>We are open on {site.hours}</p>
+          {nudge && <AppointmentNudge className="absolute left-1/2 -translate-x-1/2" />}
           <div className="flex items-center gap-6">
             <a href={tel(site.phone.consult)} className="flex items-center gap-1.5 transition-colors hover:text-sage">
-              <Phone aria-hidden className="size-3" /> Have a question? {site.phone.consult}
+              <Phone aria-hidden className="size-3" /> <span className="hidden xl:inline">Have a question?</span> {site.phone.consult}
             </a>
             <a href={tel(site.phone.treatment)} className="transition-colors hover:text-sage">{site.phone.treatment}</a>
           </div>

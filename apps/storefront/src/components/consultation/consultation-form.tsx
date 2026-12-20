@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type FocusEvent, type FormEvent } from "react";
 import { CircleAlert, ShieldCheck } from "lucide-react";
 import { engagement } from "@store/analytics";
-import type { ConsultationConfig, ConsultationInput } from "@store/storefront-kit";
+import type { ConsultationConfig, ConsultationInput, ConsultationLink } from "@store/storefront-kit";
 import { openRazorpay, useAuth } from "@store/storefront-kit/react";
 import { SelectField, TextField } from "@/components/store/checkout/form-field";
 import { formatInr } from "@/components/store/cart/money";
@@ -17,13 +17,18 @@ import {
   dateBounds,
   failureOf,
   feeViewFor,
+  LINK_TIMEOUT_MS,
+  linkFailure,
+  linkThanks,
   FIELD_ORDER,
   loadConfig,
+  parsePayLink,
   payFailure,
   placementFrom,
   primaryLabel,
   toConsultationInput,
   validateConsultation,
+  valuesFromLink,
   verifyFailure,
   whatsappHref,
   type ApiFailure,
@@ -48,6 +53,12 @@ import { FeeBox } from "./fee-box";
  *
  * book and pay allow 5 calls a minute per IP: each user action makes at most one call, and a second click while one
  * is running does nothing. Health data (concern, visit type) never reaches the URL or an analytics event.
+ *
+ * Link mode: `#pay=<appointmentId>.<token>` is a chat booking's payment link (website chat or WhatsApp). It is read
+ * and removed from the address on the first effect, before any analytics event. The booking's details fill the form
+ * (the phone read-only when WhatsApp proved it), and when online payment is on and the details are complete the
+ * payment window opens at once, as if "Pay now" were pressed. Every `pay` carries the link's id and token; "Book now,
+ * pay at the clinic" goes to `link/clinic` with the form instead of `book`.
  */
 
 const copy = consultationCopy;
@@ -74,6 +85,11 @@ const TYPING_PAUSE_MS = 700;
 const WHATSAPP_FIELDS: readonly ConsultationField[] = ["name", "phone", "location", "preferredDate"];
 
 type Config = { kind: "loading" } | { kind: "whatsapp" } | ({ kind: "ready" } & ConsultationConfig);
+/**
+ * A chat booking's payment link: `none` without one, `closed` once it turned out expired, refunded or invalid,
+ * `failed` when the API did not answer (the link is kept: "Try again", and any submission still goes to that booking).
+ */
+type LinkStatus = "none" | "loading" | "ready" | "failed" | "closed";
 type Busy = null | "pay" | "verify" | "book" | "release";
 /** A saved booking whose payment is not finished: retry and release need its id and token (memory only). */
 type Session = PaySession;
@@ -87,6 +103,10 @@ type Done = {
   preferredDate: string;
   email: string;
   confirmed: boolean;
+  /** A chat booking's link: the menu's thank-you texts. */
+  thanks: string[];
+  /** The booking "How did you hear about us?" is asked for; null when its source is known or there is no booking. */
+  heardRef: ConsultationLink | null;
 };
 
 /** `config` did not answer usefully (slow, offline, 429, 5xx): booking on, payment off. */
@@ -121,6 +141,16 @@ export function ConsultationForm() {
   const [fallbackHref, setFallbackHref] = useState("");
   const [whatsappUpdates, setWhatsappUpdates] = useState(true);
   const [done, setDone] = useState<Done | null>(null);
+  const [link, setLink] = useState<ConsultationLink | null>(null);
+  const [linkStatus, setLinkStatus] = useState<LinkStatus>("none");
+  const [phoneLocked, setPhoneLocked] = useState(false);
+  const [extraClinic, setExtraClinic] = useState<string | null>(null);
+  /** Bumped by "Try again" to open the link once more. */
+  const [linkAttempt, setLinkAttempt] = useState(0);
+  /** The menu's thank-you for the link's booking, shown once it is confirmed. */
+  const [thanks, setThanks] = useState<string[]>([]);
+  /** The link's booking already has its source (WhatsApp asked "How did you hear about us?"). */
+  const [heardKnown, setHeardKnown] = useState(false);
 
   const valuesRef = useRef<ConsultationValues>(EMPTY);
   const timers = useRef<Partial<Record<ConsultationField, ReturnType<typeof setTimeout>>>>({});
@@ -131,10 +161,86 @@ export function ConsultationForm() {
   const started = useRef(false);
   const opened = useRef(false);
   const requested = useRef(false);
+  /** The link as read from the address: undefined until the first effect (kept, so a re-run does not lose it). */
+  const linkRead = useRef<ConsultationLink | null | undefined>(undefined);
+  const autoPaid = useRef(false);
 
   // Today in India time, read in the browser only: the page shell is prerendered at build time.
   const minDate = useSyncExternalStore(noop, todayMin, () => "");
   const maxDate = useSyncExternalStore(noop, todayMax, () => "");
+
+  // A chat booking's payment link. Out of the address first: analytics records the address with every event.
+  useEffect(() => {
+    if (linkRead.current === undefined) {
+      linkRead.current = parsePayLink(window.location.hash);
+      if (linkRead.current) {
+        window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+      }
+    }
+    const found = linkRead.current;
+    if (!found || !BOOKINGS_ENABLED) return;
+    setLink(found);
+    setLinkStatus("loading");
+    setNotice("");
+    let live = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject({ status: 0 }), LINK_TIMEOUT_MS);
+    });
+    Promise.race([storeApi.consultation.link(found), timeout])
+      .finally(() => clearTimeout(timer))
+      .then((booking) => {
+        if (!live) return;
+        const d = booking.details;
+        const said = linkThanks(booking);
+        if (booking.payment === "paid") {
+          setDone({
+            payment: { kind: "paid", amount: booking.amount ?? 0 },
+            name: d.name,
+            location: d.location,
+            preferredDate: d.preferredDate,
+            email: d.email,
+            confirmed: true,
+            thanks: said,
+            heardRef: booking.heard ? null : found,
+          });
+          return;
+        }
+        setThanks(said);
+        setHeardKnown(!!booking.heard);
+        if (booking.payment === "refunded") {
+          setLink(null);
+          setLinkStatus("closed");
+          setNotice(copy.status.refunded);
+          return;
+        }
+        const filled = valuesFromLink(d, CLINICS.map((c) => c.name));
+        const v = valuesRef.current;
+        // The booking's own details win; a field it left empty keeps what the account filled in.
+        valuesRef.current = Object.fromEntries(
+          Object.entries(filled.values).map(([k, value]) => [k, value || v[k as ConsultationField]]),
+        ) as ConsultationValues;
+        setValues(valuesRef.current);
+        setPhoneLocked(booking.phoneLocked && !!filled.values.phone);
+        setExtraClinic(filled.extraClinic);
+        setLinkStatus("ready");
+      })
+      .catch((err) => {
+        if (!live) return;
+        const kind = linkFailure(failureOf(err).status);
+        if (kind === "retry") {
+          setLinkStatus("failed");
+          setNotice(copy.link.failed);
+          return;
+        }
+        setLink(null);
+        setLinkStatus("closed");
+        setNotice(kind === "expired" ? copy.link.expired : copy.link.invalid);
+      });
+    return () => {
+      live = false;
+    };
+  }, [linkAttempt]);
 
   // `?from=` read once, for the "form opened" event only. It is a page-area name, never health data.
   useEffect(() => {
@@ -198,6 +304,7 @@ export function ConsultationForm() {
   }, [unfinished]);
 
   const whatsappMode = config.kind === "whatsapp";
+  const linkLoading = linkStatus === "loading";
   const fees =
     config.kind === "ready" && config.paymentEnabled && config.clinicFee !== null && config.onlineFee !== null
       ? { clinicFee: config.clinicFee, onlineFee: config.onlineFee }
@@ -212,6 +319,17 @@ export function ConsultationForm() {
     busy,
   };
   const feeView = whatsappMode ? null : feeViewFor(area);
+
+  // Link mode: the patient pressed "Pay now" in the chat, so the payment window opens as soon as the filled details
+  // are complete and payment is on. Once per page load; closing it leaves the usual "Try again" panel.
+  useEffect(() => {
+    if (autoPaid.current || linkStatus !== "ready" || !payAvailable || session) return;
+    if (Object.keys(validateConsultation(valuesRef.current)).length) return;
+    autoPaid.current = true;
+    void pay();
+    // `pay` reads this render's values; re-running it on every change would reopen the window.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkStatus, payAvailable, session]);
   const primary = primaryLabel(area);
   const feePanel = feeView !== null;
 
@@ -294,7 +412,8 @@ export function ConsultationForm() {
     setBusy(null);
   }
 
-  function complete(payment: DonePayment, confirmed: boolean) {
+  /** `ref`: the booking just made or paid for, so the done screen can ask "How did you hear about us?". */
+  function complete(payment: DonePayment, confirmed: boolean, ref: ConsultationLink | null = session ?? link) {
     if (!requested.current) {
       requested.current = true;
       engagement.appointmentRequested({
@@ -312,6 +431,9 @@ export function ConsultationForm() {
       preferredDate: values.preferredDate,
       email: values.email,
       confirmed,
+      // Only for the link's own booking: a link that closed books afresh, with no menu behind it.
+      thanks: link ? thanks : [],
+      heardRef: ref && !(link && ref.appointmentId === link.appointmentId && heardKnown) ? ref : null,
     });
   }
 
@@ -346,7 +468,7 @@ export function ConsultationForm() {
   async function payOnce(input: ConsultationInput & { website: string }) {
     let result;
     try {
-      result = await storeApi.consultation.pay(input, session ?? undefined, accessToken ?? undefined);
+      result = await storeApi.consultation.pay(input, session ?? link ?? undefined, accessToken ?? undefined);
     } catch (err) {
       payFailed(failureOf(err));
       return;
@@ -354,7 +476,7 @@ export function ConsultationForm() {
     if (result.status === "paid") {
       return complete({ kind: "paid", amount: session?.amount ?? fees?.onlineFee ?? 0 }, true);
     }
-    if (result.status !== "pay") return complete({ kind: "later" }, true); // filled honeypot: a silent success
+    if (result.status !== "pay") return complete({ kind: "later" }, true, null); // filled honeypot: a silent success
 
     // The amount shown from here on is this order's own amount, not the fee from config.
     const current: Session = {
@@ -388,10 +510,10 @@ export function ConsultationForm() {
       setBusy("verify");
       try {
         await storeApi.consultation.verify(outcome.payment);
-        complete({ kind: "paid", amount: current.amount }, true);
+        complete({ kind: "paid", amount: current.amount }, true, current);
       } catch (err) {
         // "received, confirming" (the webhook confirms it) or "check" (left for staff): see verifyFailure.
-        complete({ kind: verifyFailure(failureOf(err)) }, false);
+        complete({ kind: verifyFailure(failureOf(err)) }, false, current);
       }
       return;
     }
@@ -432,8 +554,14 @@ export function ConsultationForm() {
     const input = check();
     if (!input || !begin("book")) return;
     try {
-      await storeApi.consultation.book(input, accessToken ?? undefined);
-      complete({ kind: "later" }, true);
+      // A chat booking already exists: choosing the clinic updates it instead of booking again.
+      let ref: ConsultationLink | null = link;
+      if (link) await storeApi.consultation.linkClinic({ ...link, details: input }, accessToken ?? undefined);
+      else {
+        const saved = await storeApi.consultation.book(input, accessToken ?? undefined);
+        ref = saved.appointmentId && saved.token ? { appointmentId: saved.appointmentId, token: saved.token } : null;
+      }
+      complete({ kind: "later" }, true, ref);
     } catch (err) {
       const { status, body } = failureOf(err);
       if (status === 429) return setNotice(copy.status.rateLimited);
@@ -492,7 +620,7 @@ export function ConsultationForm() {
     e.preventDefault();
     if (busyRef.current) return;
     if (whatsappMode) return sendWhatsapp();
-    if (config.kind === "loading") return;
+    if (config.kind === "loading" || linkLoading) return;
     if (session) return unfinished === "stopped" ? void release() : void pay();
     return payAvailable ? void pay() : void book();
   }
@@ -515,7 +643,7 @@ export function ConsultationForm() {
           : unfinished === "dismissed"
             ? copy.status.paymentNotCompleted
             : "";
-  const statusText = notice || unfinishedMessage;
+  const statusText = notice || unfinishedMessage || (linkLoading ? copy.link.loading : "");
   const sending = busy === "book" || busy === "release";
   const f = copy.fields;
   const locked = !!session;
@@ -556,7 +684,7 @@ export function ConsultationForm() {
         className="absolute -left-[9999px] h-px w-px opacity-0"
       />
 
-      <fieldset disabled={locked} className="mt-6 grid min-w-0 gap-5 sm:grid-cols-2">
+      <fieldset disabled={locked || linkLoading} className="mt-6 grid min-w-0 gap-5 sm:grid-cols-2">
         <legend className="sr-only">{copy.formTitle}</legend>
         {locked && <p className="text-sm text-ink-soft sm:col-span-2">{copy.status.detailsLocked}</p>}
         <TextField
@@ -584,6 +712,8 @@ export function ConsultationForm() {
           value={values.phone}
           onChange={(e) => set("phone")(typedMobile(e.target.value))}
           error={errors.phone}
+          readOnly={phoneLocked}
+          hint={phoneLocked ? copy.link.phoneLocked : undefined}
         />
         {!whatsappMode && (
           <TextField
@@ -638,6 +768,8 @@ export function ConsultationForm() {
               {c.name}
             </option>
           ))}
+          {/* A centre from the chat that this list does not have stays selectable. */}
+          {extraClinic && <option value={extraClinic}>{extraClinic}</option>}
         </SelectField>
         <TextField
           label={`${f.preferredDate.label} *`}
@@ -682,7 +814,7 @@ export function ConsultationForm() {
             onlineFee={feeView.onlineFee}
             payBusyLabel={busy === "pay" || busy === "verify" ? primary : null}
             bookLabel={sending ? copy.actions.sending : copy.actions.bookNow}
-            disabled={busy !== null}
+            disabled={busy !== null || linkLoading}
             onBook={() => void book()}
           />
         ) : (
@@ -744,6 +876,18 @@ export function ConsultationForm() {
 
         <p role="status" aria-live="polite" className="mt-4 min-h-6 text-sm leading-relaxed text-forest-950">
           {statusText}
+          {linkStatus === "failed" && (
+            <>
+              {" "}
+              <button
+                type="button"
+                onClick={() => setLinkAttempt((n) => n + 1)}
+                className="inline-flex min-h-11 cursor-pointer items-center font-semibold text-gold-700 underline underline-offset-2"
+              >
+                {copy.link.retry}
+              </button>
+            </>
+          )}
           {fallbackHref && (
             <>
               {" "}

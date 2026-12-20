@@ -70,8 +70,24 @@ const saveFields = z.object({
   source: text.optional(),
 });
 
+/**
+ * A booking that may be paid for (consultation module, see CONSULTATION.md): after it is saved, the chat offers
+ * "Pay now" and "Pay at centre". `visitType` names the answer whose option id is the visit type (`new` /
+ * `followup`); `skipIf` lists answers that make no offer (for example the online consultation centre).
+ */
+const savePayment = z.object({
+  visitType: text.optional(),
+  skipIf: z.record(text, z.array(text)).optional(),
+});
+export type SavePayment = z.infer<typeof savePayment>;
+
 const action = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('save'), kind: z.enum(['appointment', 'enquiry', 'callback']), fields: saveFields }),
+  z.object({
+    type: z.literal('save'),
+    kind: z.enum(['appointment', 'enquiry', 'callback']),
+    fields: saveFields,
+    payment: savePayment.optional(),
+  }),
   z.object({ type: z.literal('handoff') }),
 ]);
 
@@ -84,6 +100,13 @@ const node = z.object({
   footerButtons: z.array(z.enum(['menu', 'human'])).optional(),
   action: action.optional(),
   end: z.boolean().optional(),
+  /**
+   * Asked after the booking instead (consultation module): WhatsApp and the website chat go straight to the step its
+   * options lead to, and ask it once the booking is confirmed. Its answer goes to the booking's source.
+   */
+  askAfterBooking: z.boolean().optional(),
+  /** Not written in flow.json: `bookingFlow` (runner.ts) sets it on the save step an after-booking question leads to. */
+  askAfter: z.string().optional(),
 });
 
 export const whatsappBotFlowSchema = z
@@ -163,6 +186,13 @@ export const whatsappBotFlowSchema = z
         });
       }
 
+      if (n.askAfterBooking) {
+        const nexts = new Set(n.prompt?.options.map((o) => o.next));
+        if (!n.prompt) issue(at('askAfterBooking'), 'only a question with options can be asked after the booking');
+        else if (nexts.size !== 1) issue(at('askAfterBooking'), 'every option of an after-booking question must lead to the same next step');
+        if (name === flow.start) issue(at('askAfterBooking'), 'the start node cannot be asked after the booking');
+      }
+
       if (n.footerButtons?.includes('human') && !flow.handoff) {
         issue(at('footerButtons'), 'a "human" footer button needs a top-level handoff block');
       }
@@ -180,6 +210,13 @@ export const whatsappBotFlowSchema = z
           if (key && !answerKeys.has(key)) {
             issue(at('action', 'fields', field), `no node sets answerKey "${key}"`);
           }
+        }
+        const payment = n.action.payment;
+        if (payment?.visitType && !answerKeys.has(payment.visitType)) {
+          issue(at('action', 'payment', 'visitType'), `no node sets answerKey "${payment.visitType}"`);
+        }
+        for (const key of Object.keys(payment?.skipIf ?? {})) {
+          if (!answerKeys.has(key)) issue(at('action', 'payment', 'skipIf', key), `no node sets answerKey "${key}"`);
         }
       }
     }

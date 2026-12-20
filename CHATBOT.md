@@ -29,7 +29,8 @@ API (Keva-only, keep on engine merges): `apps/api/src/routes/chat.ts`, `apps/api
 Storefront: `apps/storefront/src/content/chatbot.ts`, `src/components/chat/*`, `src/lib/chatbot.ts`,
 `src/lib/chatbot.test.ts`, `src/lib/panel-events.ts`.
 
-Storefront hooks: `<ChatProvider>` in `src/app/layout.tsx`, `<ChatLauncher />` in
+Storefront hooks: `<ChatProvider>` in `src/app/layout.tsx` (keep `<SiteAnalytics />` after the page there, see
+`CONSULTATION.md`), `<ChatLauncher />` in
 `src/components/layout/floating-actions.tsx`, and the `panel-events` calls in
 `src/components/layout/booking-popup.tsx` (the booking popup and the chat close each other).
 
@@ -59,6 +60,38 @@ The same columns as a WhatsApp booking (`draftFromSave`): `kind`, `topic`, `loca
 details form and `source: 'chatbot'`. A repeat of the same booking from the same mobile within 10 minutes is not
 saved twice. `web-chat.test.ts` plays the same taps through WhatsApp and the website and checks both save the same.
 
+## Paying for a consultation booked in the chat (20 Dec 2026)
+
+When online consultation payment is on (see `CONSULTATION.md`, "Paying for a chat booking"), `POST /v1/chat` answers
+the turn that saved a consultation booking with `offer` (`appointmentId`, `token`, `clinicFee`, `onlineFee`,
+`location`, `preferredDate`, `concern`, and `thanks`: the menu's thank-you messages; amounts in paise). That turn's
+`messages` leave the thank-you out: the chat shows an offer card in place of the usual end buttons (`PayOffer` in
+`src/components/chat/chat-step.tsx`), and the thank-you follows the visitor's choice:
+
+- what was booked (concern · centre, date as "Wed, 23 Dec");
+- "Save ₹100 when you pay online" when the online fee is lower (hidden when the fees are equal);
+- **Pay now ₹400 ~~₹500~~**: a full page load of `/book-consultation#pay=<id>.<token>`, so the booking page starts
+  fresh, filled in, with the payment window opening. On the booking page already, it reloads;
+- **Pay at centre ₹500**: `POST /v1/consultation/link/clinic`, then the chat's own message "Your appointment at
+  {centre} on {date} is booked. Please pay {fee} at the centre." (or "Your payment is already received ✅" when the
+  booking was paid meanwhile, in another tab), then the menu's thank-you, then the usual end buttons. If the call
+  fails, an error line shows and the buttons stay.
+
+After Pay at centre (not when the booking turns out paid already) the chat asks "One last thing 🙂 How did you hear
+about us?" with the four answers as buttons, above the usual end buttons. It is optional: a tap adds the visitor's
+answer and "Thanks for letting us know.", and saves it (`POST /v1/consultation/heard`) in the background. A booking saved
+with no offer (an online consultation, payment off) asks the same question straight after the thank-you: the chat
+answer carries `ask` (`appointmentId`, `token`). Neither channel asks it before the booking (`askAfterBooking`, see
+`brand/whatsapp/README.md`); Treatments still ask it in place.
+
+After Pay now, the booking page shows the same thank-you on its done screen once the payment goes through (or after
+"Book now, pay at the clinic" there). A save the menu offers payment for but that gets no offer (online payment off, a
+repeat booking) shows its thank-you in `messages` as before.
+
+Going back to the menu without choosing keeps the offer; it shows again at the next end of the chat. Restarting the
+chat forgets it (the booking stays "Payment not chosen" in the admin). The card's words are under `offer` in
+`content/chatbot.ts`; the amounts always come from the API.
+
 ## Editing the chat
 
 The questions and answers: `brand/whatsapp/flow.json`, then load it (above). The website's own words (panel
@@ -75,10 +108,11 @@ After changing `packages/storefront-kit`, run `pnpm install` so the storefront p
 
 ## Tests
 
-`pnpm check` runs the API tests. The storefront has no `test` script, so its chat tests run by hand:
+`pnpm check` runs the API tests. The storefront has no `test` script, so its chat tests run by hand, from the
+storefront folder (from the repo root the `@/` imports do not resolve):
 
 ```bash
-apps/api/node_modules/.bin/tsx --test apps/storefront/src/lib/*.test.ts
+cd apps/storefront && ../api/node_modules/.bin/tsx --test src/lib/*.test.ts
 ```
 
 ## Left over in the database

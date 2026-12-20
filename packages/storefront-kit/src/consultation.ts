@@ -1,5 +1,5 @@
 /**
- * Book your consultation: typed client for the five public routes (client module, see CONSULTATION.md).
+ * Book your consultation: typed client for the public routes (client module, see CONSULTATION.md).
  * Shapes follow apps/api/src/routes/consultation.ts. Amounts are integer paise and always come from the API:
  * no request here carries an amount.
  *
@@ -59,6 +59,63 @@ export interface PayRetry {
   token: string;
 }
 
+/** A booking's payment state. `offered`: a chat booking shown "Pay now" and "Pay at centre", nothing chosen yet. */
+export type ConsultationPayment = 'offered' | 'pending' | 'paid' | 'unpaid' | 'refunded';
+
+/** A chat booking's payment link (`/book-consultation#pay=<appointmentId>.<token>`). Same shape as a retry. */
+export type ConsultationLink = PayRetry;
+
+/** The details a chat booking was saved with, as the booking form takes them. `phone` is the 10-digit number or ''. */
+export interface LinkDetails {
+  name: string;
+  phone: string;
+  email: string;
+  visitType: 'new' | 'followup' | '';
+  concern: string;
+  location: string;
+  preferredDate: string;
+}
+
+/**
+ * `POST /v1/consultation/link`. `phoneLocked`: a WhatsApp booking whose phone WhatsApp proved; show it read-only.
+ * Errors: 404 `not_found` (a link that does not open a chat booking), 410 `expired` (its date has passed, not paid).
+ */
+export interface LinkBooking {
+  details: LinkDetails;
+  phoneLocked: boolean;
+  payment: ConsultationPayment;
+  amount?: number;
+  /** The menu's thank-you texts (WhatsApp markup), for the done screen once the booking is confirmed. */
+  thanks?: string[];
+  /** Present when the booking's source is already known (asked on WhatsApp): don't ask it again. */
+  heard?: true;
+}
+
+/**
+ * What "pay at the centre" did: `marked` now, `already` chosen before, `paid` already paid online (nothing to pay at
+ * the centre). Missing from an older API.
+ */
+export type PayAtCentreResult = 'marked' | 'already' | 'paid';
+
+/** One website chat message, as `POST /v1/chat` sends them. `url` null on a link: use the site's own WhatsApp link. */
+export type ChatMessage =
+  | { type: 'text'; text: string }
+  | { type: 'image' | 'video'; url: string; caption?: string }
+  | { type: 'link'; text: string; label: string; url: string | null };
+
+/** What the website chat (`POST /v1/chat`) hands back with the turn that saved an offered consultation. Paise. */
+export interface ChatOffer {
+  appointmentId: string;
+  token: string;
+  clinicFee: number;
+  onlineFee: number;
+  location: string;
+  preferredDate: string;
+  concern: string;
+  /** The menu's thank-you, held back until the visitor chooses how to pay. Missing from an older API. */
+  thanks?: ChatMessage[];
+}
+
 /** What Razorpay Checkout's success handler receives. */
 export interface ConsultationVerifyBody {
   razorpay_order_id: string;
@@ -82,7 +139,7 @@ export interface MyConsultation {
   /** 'new' | 'confirmed' | 'completed' | 'no_show' | 'cancelled' */
   status: string;
   /** Null for an appointment not made on the booking page. */
-  payment: 'pending' | 'paid' | 'unpaid' | 'refunded' | null;
+  payment: ConsultationPayment | null;
   amount?: number;
   confirmedFor: string | null;
   createdAt: string;
@@ -94,9 +151,9 @@ type Request = <T>(path: string, opts?: { body?: unknown; bearer?: string }) => 
 export function createConsultationApi(request: Request) {
   return {
     config: () => request<ConsultationConfig>('/v1/consultation/config'),
-    /** Saves the booking without payment. Always `{ ok: true }` on success. */
+    /** Saves the booking without payment. Its id and token let the done screen send `heard`; missing from an older API. */
     book: (input: WithHoneypot, bearer?: string) =>
-      request<{ ok: true }>('/v1/consultation/book', { body: { website: '', ...input }, bearer }),
+      request<{ ok: true } & Partial<PayRetry>>('/v1/consultation/book', { body: { website: '', ...input }, bearer }),
     /**
      * Saves the booking (first call) and creates the Razorpay order. A retry after an unfinished payment passes
      * the first answer's `appointmentId` and `token`: it never makes a second booking or a second charge.
@@ -117,6 +174,30 @@ export function createConsultationApi(request: Request) {
           razorpay_payment_id: body.razorpay_payment_id,
           razorpay_signature: body.razorpay_signature,
         },
+      }),
+    /** A chat booking's payment link: its details for the form (see `LinkBooking`). */
+    link: (body: ConsultationLink) =>
+      request<LinkBooking>('/v1/consultation/link', { body: { appointmentId: body.appointmentId, token: body.token } }),
+    /**
+     * Pay at the centre for a chat booking: from the chat's button (no details) or the page's form (`details`, which
+     * replace the booking's). Pass the link's `appointmentId` and `token` to `pay` to pay online instead.
+     */
+    linkClinic: (body: ConsultationLink & { details?: WithHoneypot }, bearer?: string) =>
+      request<{ ok: true; result?: PayAtCentreResult }>('/v1/consultation/link/clinic', {
+        body: {
+          appointmentId: body.appointmentId,
+          token: body.token,
+          ...(body.details ? { details: { website: '', ...body.details } } : {}),
+        },
+        bearer,
+      }),
+    /**
+     * "How did you hear about us?", answered after the booking. `token`: the booking's link token, the `book` answer's
+     * token, or its payment token. The first answer is kept.
+     */
+    heard: (body: PayRetry & { heard: string }) =>
+      request<{ ok: true }>('/v1/consultation/heard', {
+        body: { appointmentId: body.appointmentId, token: body.token, heard: body.heard },
       }),
     /** "Book without paying" after a `pay`: the booking stays, marked unpaid. */
     release: (body: PayRetry) =>
