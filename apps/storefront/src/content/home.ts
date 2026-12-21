@@ -403,11 +403,9 @@ export const accreditation = {
 export const reviewPlatforms: PlatformReviews[] = [
   {
     platform: "Practo",
-    // Across Keva's seven Practo listings (21 Dec 2026): the average of their scores weighted by patient stories,
-    // and the stories added up. BTM 5.0 (2896), Whitefield 4.5 (675), Domlur 4.5 (396), Whitefield 5.0 (301),
-    // HSR 5.0 (172), JP Nagar 5.0 (40), Hesaraghatta 5.0 (12).
-    rating: 4.9,
-    ratingsCount: "4,492",
+    // Figures given by Keva (21 Dec 2026): 4.8 out of 5 from 4112 patient ratings.
+    rating: 4.8,
+    ratingsCount: "4,112",
     scale: 5,
     reviews: [
       {
@@ -429,10 +427,9 @@ export const reviewPlatforms: PlatformReviews[] = [
   },
   {
     platform: "Lybrate",
-    // Lybrate's BTM Layout and HSR Layout listings (21 Dec 2026) both show 4.5 from the same 159 ratings (Dr. Krishna
-    // Kumar's, who is listed at both), so they are counted once. Whitefield shows 4.3 with no count and is left out.
-    rating: 4.5,
-    ratingsCount: "159",
+    // Figures given by Keva (21 Dec 2026): 4.3 out of 5 from 900 patient ratings.
+    rating: 4.3,
+    ratingsCount: "900",
     scale: 5,
     reviews: [
       {
@@ -451,12 +448,9 @@ export const reviewPlatforms: PlatformReviews[] = [
   },
   {
     platform: "Google",
-    // Across Keva's eight Google listings (21 Dec 2026): the average of their scores weighted by reviews, and the
-    // reviews added up. Indiranagar 4.6 (302), Whitefield 4.7 (261), BTM 4.3 (259), Hesaraghatta 5.0 (250),
-    // Marathahalli 4.4 (177), HSR 4.3 (164), JP Nagar 4.8 (91), Nagpur 5.0 (23). Network clinics under their own
-    // name (Dhanwantareeyam Chikitsalaya, 5.0 from 9) are not counted.
-    rating: 4.6,
-    ratingsCount: "1,527",
+    // Figures given by Keva (21 Dec 2026): 4.5 out of 5 from 1408 patient ratings.
+    rating: 4.5,
+    ratingsCount: "1,408",
     scale: 5,
     reviews: [
       {

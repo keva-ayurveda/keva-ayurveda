@@ -125,7 +125,6 @@ const LEGACY_PAGES: Record<string, string> = {
   "/ayurveda-treatment-centre-india": "/holistic-care",
   "/ayurveda-treatments": "/treatment",
   "/best-ayurveda-doctor-in-bangalore": "/doctors",
-  "/case-studies": "/testimonials",
   "/home-2": "/",
   "/home-remedies": "/category/general-health",
   "/landing": "/book-consultation",
@@ -150,7 +149,7 @@ test("a page rebuilt at its old address is no longer redirected", () => {
   assert.equal(resolveRedirect("/best-franchisee-in-india"), null);
   assert.equal(resolveRedirect("/home-care-services"), null);
   assert.equal(resolveRedirect("/franchise-application"), null);
-  for (const path of ["/swarnabindu", "/ayurveda-facials", "/body-analysis"]) {
+  for (const path of ["/swarnabindu", "/ayurveda-facials", "/body-analysis", "/case-studies"]) {
     assert.equal(resolveRedirect(path), null, path);
   }
 });
