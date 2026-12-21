@@ -14,7 +14,7 @@ if (!DATABASE_URL) {
 }
 
 const sqlDir = resolve(dirname(fileURLToPath(import.meta.url)), '../sql');
-const FILES = ['00_functions.sql', '01_rls.sql', '02_storage.sql', '03_hardening.sql', '04_blog.sql', '05_yoga.sql', '06_consultation.sql']; // 05_yoga.sql: yoga (client module, see YOGA.md); 06_consultation.sql: consultation (client module, see CONSULTATION.md)
+const FILES = ['00_functions.sql', '01_rls.sql', '02_storage.sql', '03_hardening.sql', '04_blog.sql', '05_yoga.sql', '06_consultation.sql', '07_franchise.sql']; // 07_franchise.sql: franchise (client module, see FRANCHISE.md); 05_yoga.sql: yoga (client module, see YOGA.md); 06_consultation.sql: consultation (client module, see CONSULTATION.md)
 
 const client = postgres(DATABASE_URL, { prepare: false });
 

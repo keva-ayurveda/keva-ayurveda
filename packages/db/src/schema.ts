@@ -1186,3 +1186,6 @@ export * from './schema-yoga';
 
 // Consultation payments: consultation (client module, see CONSULTATION.md).
 export * from './schema-consultation';
+
+// Franchise applications: franchise (client module, see FRANCHISE.md).
+export * from './schema-franchise';

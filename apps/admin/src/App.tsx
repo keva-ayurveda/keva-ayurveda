@@ -23,6 +23,8 @@ import Settings from './pages/Settings';
 import Content from './pages/Content';
 import PageForm from './pages/PageForm';
 import { blogRoutes } from './pages/blog/routes';
+import { enquiryRoutes } from './pages/enquiries/routes'; // enquiries (client module, see FRANCHISE.md)
+import { franchiseRoutes } from './pages/franchise/routes'; // franchise (client module, see FRANCHISE.md)
 import { yogaRoutes } from './pages/yoga/routes'; // yoga (client module, see YOGA.md)
 import Notifications from './pages/Notifications';
 import Dashboard from './pages/Dashboard';
@@ -304,6 +306,10 @@ export default function App() {
               }
             />
             {blogRoutes((page) => <Protected tab="blog">{page}</Protected>)}
+            {/* enquiries (client module, see FRANCHISE.md) */}
+            {enquiryRoutes((page) => <Protected tab="appointments">{page}</Protected>)}
+            {/* franchise (client module, see FRANCHISE.md) */}
+            {franchiseRoutes((page) => <Protected tab="appointments">{page}</Protected>)}
             {/* yoga (client module, see YOGA.md) */}
             {yogaRoutes((page) => <Protected tab="yoga">{page}</Protected>)}
             <Route

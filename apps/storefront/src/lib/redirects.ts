@@ -106,8 +106,8 @@ const MOVED_PAGES: RedirectEntry[] = [
  * WordPress pages the new site has no page of its own for (SEO parity audit, 21 Dec 2026). Each was in the live
  * sitemap, so each gets one 301 to its closest page instead of a 404. Hand-kept.
  *
- * Some targets are stand-ins until Keva decides whether to rebuild the page: franchise (two URLs), Swarnabindu,
- * case studies, home care, body analysis and medicines. When one is rebuilt at its old address, delete its
+ * Some targets are stand-ins until Keva decides whether to rebuild the page: Swarnabindu,
+ * case studies, body analysis and medicines. When one is rebuilt at its old address, delete its
  * line here: this map runs before rendering, so a line left in place hides the new page.
  *
  * `storeOpen`: the old medicines page goes to the shop once it is open (/shop is a 404 until then).
@@ -130,14 +130,11 @@ export function legacyPageRedirects(storeOpen: boolean): RedirectEntry[] {
     { from: "/landing", to: "/book-consultation" },
     { from: "/online-consultation", to: "/book-consultation" },
     { from: "/body-analysis", to: "/book-consultation" },
-    { from: "/home-care-services", to: "/book-consultation" },
     { from: "/thank-you", to: "/" },
     // Doctors, patient stories, about.
     { from: "/best-ayurveda-doctor-in-bangalore", to: "/doctors" },
     { from: "/case-studies", to: "/testimonials" },
     { from: "/video-testimonials", to: "/testimonials" },
-    { from: "/best-franchisee-in-india", to: "/about-us" },
-    { from: "/franchise-application", to: "/about-us" },
     // Blog content pages.
     { from: "/ayurveda-recipes", to: "/category/ayurveda-recipes" },
     { from: "/home-remedies", to: "/category/general-health" },

@@ -13,6 +13,7 @@ import {
   LogOut,
   MapPin,
   Menu,
+  MessageCircleQuestion, // enquiries (client module, see FRANCHISE.md)
   Newspaper,
   Flower2, // yoga (client module, see YOGA.md)
   Package,
@@ -21,6 +22,7 @@ import {
   Scale,
   Settings,
   Star,
+  Store, // franchise (client module, see FRANCHISE.md)
   Undo2,
   UserCog,
   Users,
@@ -88,7 +90,17 @@ const NAV: NavEntry[][] = [
   [
     { to: '/orders', label: 'Orders', icon: Receipt, tab: 'orders' },
     { to: '/returns', label: 'Returns', icon: Undo2, tab: 'returns' },
-    { to: '/appointments', label: 'Appointments', icon: CalendarCheck, tab: 'appointments', flags: APPOINTMENT_FLAGS },
+    {
+      to: '/appointments',
+      label: 'Appointments',
+      icon: CalendarCheck,
+      tab: 'appointments',
+      flags: APPOINTMENT_FLAGS,
+      children: [
+        { to: '/appointments/enquiries', label: 'Enquiries', icon: MessageCircleQuestion, tab: 'appointments' }, // enquiries (client module, see FRANCHISE.md)
+        { to: '/appointments/franchise', label: 'Franchise enquiries', icon: Store, tab: 'appointments' }, // franchise (client module, see FRANCHISE.md)
+      ],
+    },
     { to: '/prescriptions', label: 'Prescriptions', icon: FileHeart, tab: 'prescriptions' },
   ],
   [

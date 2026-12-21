@@ -13,7 +13,6 @@ import {
   Video,
   type LucideIcon,
 } from "lucide-react";
-import { BookConsultationCard } from "@/components/consultation/book-consultation-card";
 import { TreatmentIcon } from "@/components/treatments/treatment-parts";
 import { Container } from "@/components/ui/container";
 import { CtaLink } from "@/components/ui/cta-link";
@@ -23,8 +22,8 @@ import { bookingHref, site, tel } from "@/content/site";
 
 /*
  * The COVID-19 safety page: the live page's banner as the hero with a dark panel over its lower edge (title and the
- * two buttons, as on a treatment page), then the founder's letter with the branch protocols as an icon list, beside
- * a booking card and the clinic's numbers.
+ * two buttons and the opening hours, as on a treatment page), then the founder's letter with the
+ * branch protocols as an icon list.
  */
 
 const icons: Record<CovidIcon, LucideIcon> = {
@@ -51,11 +50,8 @@ function rich(text: string) {
 }
 
 const body = "text-pretty text-base leading-relaxed text-forest-900/85 sm:text-[1.0625rem]";
-const contactLink =
-  "inline-flex min-h-11 items-center gap-2 text-base font-semibold text-forest-900 underline-offset-4 transition-colors duration-200 hover:text-gold-700 hover:underline";
-
 export function CovidPage() {
-  const { banner, protocols, insurance, signOff, aside } = covid;
+  const { banner, protocols, insurance, signOff, contact } = covid;
   return (
     <>
       <section aria-labelledby="covid-title" className="relative isolate">
@@ -100,16 +96,23 @@ export function CovidPage() {
                 </h1>
                 <p className="mt-3 text-pretty text-base leading-snug text-white/85 sm:text-lg">{covid.lead}</p>
               </div>
-              <div className="flex flex-col gap-3 sm:flex-row">
-                <CtaLink
-                  href={tel(site.phone.consult)}
-                  variant="outline"
-                  arrow={false}
-                  className="border-white bg-white text-forest-950 hover:border-sage hover:bg-sage"
-                >
-                  <Phone aria-hidden className="size-4" /> Call {site.phone.consult}
-                </CtaLink>
-                <CtaLink href={`${bookingHref}?from=covid-19`}>{covid.book}</CtaLink>
+              <div>
+                <div className="flex flex-col gap-3 sm:flex-row">
+                  <CtaLink
+                    href={tel(site.phone.consult)}
+                    variant="outline"
+                    arrow={false}
+                    className="border-white bg-white text-forest-950 hover:border-sage hover:bg-sage"
+                  >
+                    <Phone aria-hidden className="size-4" /> Call {site.phone.consult}
+                  </CtaLink>
+                  <CtaLink href={`${bookingHref}?from=covid-19`}>{covid.book}</CtaLink>
+                </div>
+                {/* opening hours, under the two buttons */}
+                <p className="mt-3 flex items-center gap-2 text-sm font-medium text-white/85 lg:justify-end">
+                  <Clock aria-hidden className="size-4 shrink-0" />
+                  {contact.hoursLabel} {site.hours}
+                </p>
               </div>
             </div>
           </div>
@@ -117,20 +120,24 @@ export function CovidPage() {
       </section>
 
       <Container className="pb-10 lg:pb-14">
-        <div className="mt-10 grid items-start gap-12 lg:mt-14 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-16">
+        <div className="mt-10 lg:mt-14">
           {/* the letter */}
-          <article className="max-w-3xl">
+          <article>
             <p className="font-display text-2xl font-semibold text-forest-900 sm:text-3xl">{covid.greeting}</p>
             <p className={`${body} mt-5`}>{covid.intro}</p>
 
             <h2 className="mt-10 font-display text-2xl font-semibold leading-tight text-forest-900 sm:text-3xl">
               {covid.protocolsHeading}
             </h2>
-            <ul className="mt-7 space-y-6">
+            {/* icon, short title and the line under it, as the cards on a treatment page */}
+            <ul className="mt-8 grid gap-x-12 gap-y-8 sm:grid-cols-2">
               {protocols.map((item) => (
-                <li key={item.text} className="flex items-start gap-5">
+                <li key={item.title} className="flex gap-5">
                   <TreatmentIcon icon={icons[item.icon]} plain />
-                  <span className={`${body} pt-1`}>{item.text}</span>
+                  <div>
+                    <h3 className="text-base font-semibold leading-snug text-forest-900 sm:text-lg">{item.title}</h3>
+                    <p className={`${body} mt-1.5`}>{item.text}</p>
+                  </div>
                 </li>
               ))}
             </ul>
@@ -166,31 +173,6 @@ export function CovidPage() {
             </footer>
           </article>
 
-          {/* booking and the clinic's numbers; follows the letter down the page on wide screens */}
-          <aside aria-labelledby="covid-book-title" className="lg:sticky lg:top-28">
-            <h2 id="covid-book-title" className="mb-3 font-display text-2xl font-semibold text-forest-900">
-              {aside.heading}
-            </h2>
-            <BookConsultationCard variant="solid" from="covid-19" />
-            <dl className="mt-6 space-y-1">
-              <div>
-                <dt className="text-xs font-medium uppercase tracking-[0.14em] text-ink-soft">{aside.callLabel}</dt>
-                <dd className="flex flex-col sm:flex-row sm:flex-wrap sm:gap-x-6 lg:flex-col">
-                  {[site.phone.consult, site.phone.treatment].map((number) => (
-                    <a key={number} href={tel(number)} className={contactLink}>
-                      <Phone aria-hidden className="size-4" /> {number}
-                    </a>
-                  ))}
-                </dd>
-              </div>
-              <div className="pt-3">
-                <dt className="text-xs font-medium uppercase tracking-[0.14em] text-ink-soft">{aside.hoursLabel}</dt>
-                <dd className="mt-1.5 flex items-center gap-2 text-base font-semibold text-forest-900">
-                  <Clock aria-hidden className="size-4" /> {site.hours}
-                </dd>
-              </div>
-            </dl>
-          </aside>
         </div>
       </Container>
     </>

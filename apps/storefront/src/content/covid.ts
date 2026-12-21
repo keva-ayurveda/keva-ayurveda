@@ -38,22 +38,23 @@ export const covid = {
   intro:
     "We at Keva Ayurveda look forward to welcome you and would like to assure you that the safety and wellness of our Customer and staff is our foremost objective. As we continue to offer the best Ayurveda Consultation & services across our branches, we provide you with the assurance you require In line with government mandate against COVID 19 pandemic. We have set common protocol and practices across all our branches.",
 
+  // Each `text` is the live page's wording; the short `title` above it is added for the new layout.
   protocolsHeading: "Our protocol across all branches",
   protocols: [
-    { icon: "phone", text: "Screening of every customer over the phone based on the location and symptoms before confirming appointments." },
-    { icon: "thermometer", text: "Cough, Cold Fever Patients are referred to Fever Clinics over the phone itself during online consultations." },
-    { icon: "clock", text: "Limited Appointments are given for Consultation & treatments with an ample time of 30 mins duration for each." },
-    { icon: "spray", text: "Consultation area & treatment area is regularly disinfected." },
+    { icon: "phone", title: "Phone screening", text: "Screening of every customer over the phone based on the location and symptoms before confirming appointments." },
+    { icon: "thermometer", title: "Fever clinic referrals", text: "Cough, Cold Fever Patients are referred to Fever Clinics over the phone itself during online consultations." },
+    { icon: "clock", title: "Limited appointments", text: "Limited Appointments are given for Consultation & treatments with an ample time of 30 mins duration for each." },
+    { icon: "spray", title: "Regular disinfection", text: "Consultation area & treatment area is regularly disinfected." },
     {
-      icon: "mask",
+      icon: "mask", title: "Masks, sanitizing and distancing",
       text: "Regular Sanitization / washing of hands, Temperature Checks, Wearing of Mask & maintaining social distancing is mandatory for visitors and staff alike.",
     },
     {
-      icon: "video",
+      icon: "video", title: "Online clinic",
       text: "With your safety as our priority, we offer exclusive Online Clinic wherein Online Consultations, Online Prescriptions, Online Delivery of Medicines are made available to you.",
     },
-    { icon: "bed", text: "In-Patient facility is also available at Keva Ayurveda, BTM layout branch to avoid frequent travelling." },
-  ] satisfies { icon: CovidIcon; text: string }[],
+    { icon: "bed", title: "In-patient facility", text: "In-Patient facility is also available at Keva Ayurveda, BTM layout branch to avoid frequent travelling." },
+  ] satisfies { icon: CovidIcon; title: string; text: string }[],
 
   insurance: {
     text: "Keva Ayurveda* is NABH accredited Ayurveda Centre, Registered under Govt of India & approved by IRDA, this enables all Ayurveda treatments to be covered under cashless or reimbursement basis at Keva Ayurveda*, **BTM layout branch only**, subject to your insurance Policies Terms & Conditions.",
@@ -70,9 +71,7 @@ export const covid = {
     company: "Keva Ayurveda Healthcare Pvt Ltd",
   },
 
-  aside: {
-    heading: "Book your consultation",
-    callLabel: "Call us",
+  contact: {
     hoursLabel: "Open",
   },
 };

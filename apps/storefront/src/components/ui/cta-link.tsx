@@ -20,10 +20,12 @@ type ButtonProps = {
   arrow?: boolean;
   external?: boolean;
   className?: string;
+  /** For a link that a client component turns into an action (it calls preventDefault and does the work). */
+  onClick?: React.MouseEventHandler<HTMLAnchorElement>;
   children: React.ReactNode;
 };
 
-export function CtaLink({ href, variant = "primary", arrow = true, external, className, children }: ButtonProps) {
+export function CtaLink({ href, variant = "primary", arrow = true, external, className, onClick, children }: ButtonProps) {
   const cls = cn(
     "group inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full px-7 text-sm font-semibold tracking-wide transition-[color,background-color,translate,box-shadow,border-color] duration-300",
     variants[variant],
@@ -41,11 +43,11 @@ export function CtaLink({ href, variant = "primary", arrow = true, external, cla
     </>
   );
   return external ? (
-    <a href={href} target="_blank" rel="noopener noreferrer" className={cls}>
+    <a href={href} target="_blank" rel="noopener noreferrer" className={cls} onClick={onClick}>
       {content}
     </a>
   ) : (
-    <Link href={href} className={cls}>
+    <Link href={href} className={cls} onClick={onClick}>
       {content}
     </Link>
   );
