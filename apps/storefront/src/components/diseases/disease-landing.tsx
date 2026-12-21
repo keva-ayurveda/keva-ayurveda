@@ -347,10 +347,10 @@ export function DiseaseLanding({ disease: c }: { disease: DiseasePage }) {
   const relatedIcons = pickIcons(d.related.map((r) => ({ title: r.label })), DISEASE_ICON_RULES);
   return (
     <>
-      {/* banner: full-width photo, mirrored so the people sit on the right. The disease name and the two buttons sit over its lower left. */}
+      {/* banner: full-width photo of the disease (public/diseases/<slug>.webp, framed so the subject sits on the right). The disease name and the two buttons sit over its lower left. */}
       <section className="relative isolate overflow-hidden bg-ivory lg:bg-forest-950">
         <div aria-hidden className="absolute inset-0 -z-20 overflow-hidden">
-          <Image src={c.image} alt={c.imageAlt} fill priority sizes="100vw" className="scale-x-[-1] object-cover object-center" />
+          <Image src={c.image} alt={c.imageAlt} fill priority sizes="100vw" className="object-cover object-center" />
         </div>
         {/* phones: ivory fade. desktop: a light tint over the photo, with a darker corner only behind the title and buttons */}
         <span aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-b from-ivory/20 via-ivory/90 to-ivory lg:bg-none lg:bg-forest-950/20" />
