@@ -116,17 +116,15 @@ test("bad ?page values on /blog are caught", () => {
 });
 
 /*
- * The 21 WordPress pages the new site has no page for (SEO parity audit, 21 Dec 2026). Each one is in the live
+ * The 18 WordPress pages the new site has no page for (SEO parity audit, 21 Dec 2026). Each one is in the live
  * sitemap, so each must answer in one hop: a 301 to its closest page, or 410 for the plugin leftover.
  */
 const LEGACY_PAGES: Record<string, string> = {
-  "/ayurveda-facials": "/skin-care",
-  "/ayurveda-facials-details": "/skin-care",
+  "/ayurveda-facials-details": "/ayurveda-facials",
   "/ayurveda-recipes": "/category/ayurveda-recipes",
   "/ayurveda-treatment-centre-india": "/holistic-care",
   "/ayurveda-treatments": "/treatment",
   "/best-ayurveda-doctor-in-bangalore": "/doctors",
-  "/body-analysis": "/book-consultation",
   "/case-studies": "/testimonials",
   "/home-2": "/",
   "/home-remedies": "/category/general-health",
@@ -135,7 +133,6 @@ const LEGACY_PAGES: Record<string, string> = {
   "/naturopathy": "/holistic-care",
   "/online-consultation": "/book-consultation",
   "/rejuvenative-treatments": "/rejuvenative-treatments-details",
-  "/swarnabindu": "/treatment",
   "/thank-you": "/",
   "/video-testimonials": "/testimonials",
   "/wellness-tourism": "/keva-ayurveda-balkatmane-ayurveda-retreat-udupi",
@@ -153,6 +150,9 @@ test("a page rebuilt at its old address is no longer redirected", () => {
   assert.equal(resolveRedirect("/best-franchisee-in-india"), null);
   assert.equal(resolveRedirect("/home-care-services"), null);
   assert.equal(resolveRedirect("/franchise-application"), null);
+  for (const path of ["/swarnabindu", "/ayurveda-facials", "/body-analysis"]) {
+    assert.equal(resolveRedirect(path), null, path);
+  }
 });
 
 test("a speciality's old healing stories page goes to the one page", () => {

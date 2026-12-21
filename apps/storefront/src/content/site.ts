@@ -36,6 +36,9 @@ export const tel = (n: string) => `tel:${n.replace(/[^+\d]/g, "")}`;
 /** Same WhatsApp appointment link the original site uses. */
 export const ctaHref = "https://api.whatsapp.com/send?phone=918050080058&text=Hello";
 
+/** A WhatsApp chat with Keva's number, the message filled in: where an enquiry button goes when the popup is off. */
+export const whatsappHref = (message: string) => `https://api.whatsapp.com/send?phone=918050080058&text=${encodeURIComponent(message)}`;
+
 /** The Book your consultation page (client module, see CONSULTATION.md). */
 export const bookingHref = "/book-consultation";
 
