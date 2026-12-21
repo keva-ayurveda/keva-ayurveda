@@ -106,8 +106,7 @@ const MOVED_PAGES: RedirectEntry[] = [
  * WordPress pages the new site has no page of its own for (SEO parity audit, 21 Dec 2026). Each was in the live
  * sitemap, so each gets one 301 to its closest page instead of a 404. Hand-kept.
  *
- * Some targets are stand-ins until Keva decides whether to rebuild the page: case studies
- * and medicines. When one is rebuilt at its old address, delete its
+ * The medicines target is a stand-in until Keva decides whether to rebuild the page. When one is rebuilt at its old address, delete its
  * line here: this map runs before rendering, so a line left in place hides the new page.
  *
  * `storeOpen`: the old medicines page goes to the shop once it is open (/shop is a 404 until then).
@@ -131,7 +130,6 @@ export function legacyPageRedirects(storeOpen: boolean): RedirectEntry[] {
     { from: "/thank-you", to: "/" },
     // Doctors, patient stories, about.
     { from: "/best-ayurveda-doctor-in-bangalore", to: "/doctors" },
-    { from: "/case-studies", to: "/testimonials" },
     { from: "/video-testimonials", to: "/testimonials" },
     // Blog content pages.
     { from: "/ayurveda-recipes", to: "/category/ayurveda-recipes" },
