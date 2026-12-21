@@ -403,7 +403,11 @@ export const accreditation = {
 export const reviewPlatforms: PlatformReviews[] = [
   {
     platform: "Practo",
-    rating: 4.5,
+    // Across Keva's seven Practo listings (21 Dec 2026): the average of their scores weighted by patient stories,
+    // and the stories added up. BTM 5.0 (2896), Whitefield 4.5 (675), Domlur 4.5 (396), Whitefield 5.0 (301),
+    // HSR 5.0 (172), JP Nagar 5.0 (40), Hesaraghatta 5.0 (12).
+    rating: 4.9,
+    ratingsCount: "4,492",
     scale: 5,
     reviews: [
       {
@@ -425,7 +429,10 @@ export const reviewPlatforms: PlatformReviews[] = [
   },
   {
     platform: "Lybrate",
-    rating: 4.3,
+    // Lybrate's BTM Layout and HSR Layout listings (21 Dec 2026) both show 4.5 from the same 159 ratings (Dr. Krishna
+    // Kumar's, who is listed at both), so they are counted once. Whitefield shows 4.3 with no count and is left out.
+    rating: 4.5,
+    ratingsCount: "159",
     scale: 5,
     reviews: [
       {
@@ -444,7 +451,12 @@ export const reviewPlatforms: PlatformReviews[] = [
   },
   {
     platform: "Google",
-    rating: 4.0,
+    // Across Keva's eight Google listings (21 Dec 2026): the average of their scores weighted by reviews, and the
+    // reviews added up. Indiranagar 4.6 (302), Whitefield 4.7 (261), BTM 4.3 (259), Hesaraghatta 5.0 (250),
+    // Marathahalli 4.4 (177), HSR 4.3 (164), JP Nagar 4.8 (91), Nagpur 5.0 (23). Network clinics under their own
+    // name (Dhanwantareeyam Chikitsalaya, 5.0 from 9) are not counted.
+    rating: 4.6,
+    ratingsCount: "1,527",
     scale: 5,
     reviews: [
       {
@@ -666,9 +678,13 @@ const doctorData: (Omit<Doctor, "slug"> & { slug?: string })[] = [
     photo: "/doctors/krishna.webp",
     cutout: "/doctors/panel/p27.webp",
     about: [
-      "Dr. Krishna Kumar is a visionary in the field of natural medicine, recognized as one of the best Ayurvedic doctors in Bangalore. As a founder and driving force behind Keva Ayurveda Healthcare Pvt Ltd, he has spent over 17 years perfecting a treatment model that combines classical Ayurvedic therapies with modern nutritional science.",
+      "With over 17 years of clinical experience, Dr. Krishna Kumar is the Medical Director and a driving force behind Keva Ayurveda Healthcare Pvt. Ltd. As a founder of Keva Ayurveda, he has played an instrumental role in developing a patient-centric Ayurvedic healthcare model that combines classical Ayurvedic principles with modern nutritional science and personalised treatment approaches.",
+      "With extensive clinical experience across multiple cities in India, including Bengaluru, Goa, Mumbai and Pune, Dr. Krishna Kumar brings a broad understanding of lifestyle-related health concerns, chronic conditions and individual healthcare requirements.",
+      "His clinical approach focuses on understanding the underlying factors contributing to health conditions and developing personalised treatment strategies that integrate Ayurvedic medicines, Panchakarma therapies, clinical nutrition, diet and lifestyle modifications.",
+      "With specialised academic training in Nutrition and Dietetics, he emphasises the important relationship between food, metabolism, lifestyle and long-term health.",
     ],
-    areas: ["Arthritis management", "Sciatica treatment", "Weight management / obesity treatment", "Psoriasis treatment", "Acne treatment", "Panchakarma / detoxification", "Diabetes management", "Hypertension management", "Hair fall & dandruff treatment", "Infertility management"],
+    // his "Primary Areas of Consultation" in Keva's profile document
+    areas: ["Infertility", "Male & female reproductive health", "Arthritis", "Rheumatoid arthritis", "Osteoarthritis", "Sciatica", "Spondylitis", "Disc disorders", "Clinical nutrition", "Weight management", "Diabetes", "Hypertension", "Chronic lifestyle-related conditions"],
   },
   {
     name: "Dr. Deepika",

@@ -2,7 +2,7 @@ import { Award, Check, GraduationCap, MapPin, Quote } from "lucide-react";
 import { FaqList } from "@/components/faq/faq-list";
 import { pickIcons, TreatmentIcon } from "@/components/treatments/treatment-parts";
 import { Container } from "@/components/ui/container";
-import { SectionTitle } from "@/components/ui/section-title";
+import { DeferredBackdrop } from "@/components/ui/deferred-backdrop";
 import type { DoctorProfile } from "@/content/doctor-profiles";
 import { cn } from "@/lib/cn";
 import { itemOf } from "@/lib/disease-layout";
@@ -13,12 +13,18 @@ import type { Doctor } from "@/types";
  * areas of expertise, treatment approach, why consult, patient reviews, where to consult, questions, booking card.
  * Every doctor's page uses the same layout for the same section, and two neighbouring sections never look alike:
  * the background alternates and each section has its own list style. Server-rendered.
+ *
+ * Type follows the treatment pages: one size and weight for every section heading (`h2`), one for the headings
+ * inside a section (`h3`) and one for running text (`body`). Icons are plain line drawings, with no dot behind them.
  */
 
-/** The thin bar under a centred heading, as on the disease and treatment pages. */
-const Rule = () => <span aria-hidden className="mx-auto mt-4 block h-1 w-16 rounded-full bg-gold-500" />;
+export const h2 = "text-balance font-display text-2xl font-semibold leading-tight text-forest-900 sm:text-3xl";
+const h3 = "text-base font-semibold leading-snug text-forest-900 sm:text-lg";
+export const body = "text-[15px] font-light leading-relaxed text-forest-900/85 sm:text-base";
+const lead = cn(body, "mx-auto mt-5 max-w-3xl text-center");
 
-const lead = "mx-auto mt-6 max-w-3xl text-center text-base leading-relaxed text-forest-900/85 sm:text-lg";
+/** The photo behind "why consult": Keva-style treatment room, pinned on desktop so the section slides over it. */
+const WHY_BACKDROP = "/treatments/hero/abhyangam-swedam.webp";
 
 /** "Name: text" shows the name in bold; a plain line stays as it is. */
 function Named({ text }: { text: string }) {
@@ -36,17 +42,15 @@ function Credentials({ profile: p }: { profile: DoctorProfile }) {
   return (
     <div className={cn("grid gap-6", p.awards && "lg:grid-cols-2")}>
       <div className="rounded-3xl border border-forest-900/10 bg-white/75 p-6 shadow-soft sm:p-8">
-        <h2 className="font-display text-2xl font-semibold leading-tight text-forest-900 sm:text-3xl">{p.credentials.title}</h2>
-        {p.credentials.intro && <p className="mt-3 text-base leading-relaxed text-ink-soft">{p.credentials.intro}</p>}
+        <h2 className={h2}>{p.credentials.title}</h2>
+        {p.credentials.intro && <p className={cn(body, "mt-3")}>{p.credentials.intro}</p>}
         <ul className={cn("mt-6 grid gap-x-10 gap-y-5", !p.awards && "sm:grid-cols-2")}>
           {p.credentials.items.map((raw) => {
             const x = itemOf(raw);
             return (
               <li key={raw} className="flex gap-4">
-                <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-sage/60 text-forest-900">
-                  <GraduationCap className="size-5" strokeWidth={1.6} />
-                </span>
-                <p className="text-[15px] leading-relaxed text-forest-900/90 sm:text-base">
+                <GraduationCap aria-hidden className="mt-0.5 size-7 shrink-0 text-forest-900" strokeWidth={1.4} />
+                <p className={body}>
                   {x.text ? (
                     <>
                       <strong className="block text-xs font-semibold uppercase tracking-[0.14em] text-gold-700">{x.title}</strong>
@@ -64,17 +68,15 @@ function Credentials({ profile: p }: { profile: DoctorProfile }) {
 
       {p.awards && (
         <div className="rounded-3xl bg-forest-900 p-6 text-ivory sm:p-8">
-          <h2 className="font-display text-2xl font-semibold leading-tight text-ivory sm:text-3xl">{p.awards.title}</h2>
-          {p.awards.intro && <p className="mt-3 text-base leading-relaxed text-ivory/80">{p.awards.intro}</p>}
+          <h2 className={cn(h2, "text-ivory")}>{p.awards.title}</h2>
+          {p.awards.intro && <p className={cn(body, "mt-3 text-ivory/80")}>{p.awards.intro}</p>}
           <ul className="mt-6 space-y-5">
             {p.awards.items.map((raw) => {
               const x = itemOf(raw);
               return (
                 <li key={raw} className="flex gap-4">
-                  <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-sage text-forest-950">
-                    <Award className="size-5" strokeWidth={1.6} />
-                  </span>
-                  <p className="text-[15px] leading-relaxed text-ivory/85 sm:text-base">
+                  <Award aria-hidden className="mt-0.5 size-7 shrink-0 text-sage" strokeWidth={1.4} />
+                  <p className={cn(body, "text-ivory/85")}>
                     {x.text ? (
                       <>
                         <strong className="block font-semibold text-ivory">{x.title}</strong>
@@ -100,24 +102,21 @@ function Expertise({ profile: p }: { profile: DoctorProfile }) {
   const icons = pickIcons(groups.map((g) => ({ title: g.title })));
   return (
     <>
-      <SectionTitle className="sm:text-3xl lg:text-4xl">{p.expertise.title}</SectionTitle>
-      <Rule />
+      <h2 className={cn(h2, "text-center")}>{p.expertise.title}</h2>
       {p.expertise.intro && <p className={lead}>{p.expertise.intro}</p>}
-      <ul className={cn("mt-10 grid gap-5 sm:mt-12 md:grid-cols-2", groups.length % 3 === 0 && "xl:grid-cols-3")}>
+      <ul className={cn("mt-8 grid gap-5 sm:mt-10 md:grid-cols-2", groups.length % 3 === 0 && "xl:grid-cols-3")}>
         {groups.map((g, i) => (
           <li key={g.title} className="flex flex-col rounded-3xl border border-forest-900/10 bg-white/80 p-6 shadow-soft sm:p-7">
             <div className="flex items-center gap-4">
-              <TreatmentIcon icon={icons[i]} />
-              <h3 className="font-display text-xl font-semibold leading-snug text-forest-900">{g.title}</h3>
+              <TreatmentIcon icon={icons[i]} plain />
+              <h3 className={h3}>{g.title}</h3>
             </div>
-            {g.text && <p className="mt-4 text-[15px] leading-relaxed text-ink-soft sm:text-base">{g.text}</p>}
+            {g.text && <p className={cn(body, "mt-4")}>{g.text}</p>}
             {g.items && (
               <ul className="mt-4 space-y-2.5">
                 {g.items.map((it) => (
-                  <li key={it} className="flex gap-3 text-[15px] leading-relaxed text-forest-900/90">
-                    <span aria-hidden className="mt-1 grid size-5 shrink-0 place-items-center rounded-full bg-sage text-forest-950">
-                      <Check className="size-3" strokeWidth={2.4} />
-                    </span>
+                  <li key={it} className={cn(body, "flex gap-3")}>
+                    <Check aria-hidden className="mt-1 size-4 shrink-0 text-gold-700" strokeWidth={2.2} />
                     <span>
                       <Named text={it} />
                     </span>
@@ -125,6 +124,7 @@ function Expertise({ profile: p }: { profile: DoctorProfile }) {
                 ))}
               </ul>
             )}
+            {g.note && <p className={cn(body, "mt-4")}>{g.note}</p>}
           </li>
         ))}
       </ul>
@@ -132,70 +132,75 @@ function Expertise({ profile: p }: { profile: DoctorProfile }) {
   );
 }
 
-/** The treatment approach as numbered steps. */
+/** The treatment approach: one tile per step, each with its own line drawing. */
 function Approach({ approach: a }: { approach: NonNullable<DoctorProfile["approach"]> }) {
+  const steps = a.items.map((raw) => ({ raw, ...itemOf(raw) }));
+  const icons = pickIcons(steps.map((x) => ({ title: x.title, text: x.text })));
   return (
     <>
-      <SectionTitle className="sm:text-3xl lg:text-4xl">{a.title}</SectionTitle>
-      <Rule />
+      <h2 className={cn(h2, "text-center")}>{a.title}</h2>
       {a.intro?.map((t) => (
         <p key={t.slice(0, 40)} className={lead}>
           {t}
         </p>
       ))}
-      <ol className={cn("mt-10 grid gap-x-10 gap-y-10 sm:mt-12 sm:grid-cols-2", a.items.length > 2 && "lg:grid-cols-3")}>
-        {a.items.map((raw, i) => {
-          const x = itemOf(raw);
-          return (
-            <li key={raw} className="border-t-2 border-gold-500/50 pt-5">
-              <span aria-hidden className="font-display text-3xl font-semibold leading-none text-gold-700">{String(i + 1).padStart(2, "0")}</span>
-              {x.text ? (
-                <>
-                  <h3 className="mt-3 text-lg font-semibold leading-snug text-forest-900">{x.title}</h3>
-                  <p className="mt-1.5 text-[15px] leading-relaxed text-ink-soft">{x.text}</p>
-                </>
-              ) : (
-                <p className="mt-3 text-base leading-relaxed text-forest-900">{raw}</p>
-              )}
-            </li>
-          );
-        })}
-      </ol>
-      {a.outro && <p className={cn(lead, "mt-10")}>{a.outro}</p>}
+      <ul className={cn("mt-8 grid gap-x-10 gap-y-8 sm:mt-10 sm:grid-cols-2", steps.length > 2 && "lg:grid-cols-3")}>
+        {steps.map((x, i) => (
+          <li key={x.raw} className="flex gap-4">
+            <TreatmentIcon icon={icons[i]} plain />
+            {x.text ? (
+              <div>
+                <h3 className={h3}>{x.title}</h3>
+                <p className={cn(body, "mt-1.5")}>{x.text}</p>
+              </div>
+            ) : (
+              <p className={cn(body, "self-center")}>{x.raw}</p>
+            )}
+          </li>
+        ))}
+      </ul>
+      {a.outro && <p className={cn(lead, "mt-8 sm:mt-10")}>{a.outro}</p>}
     </>
   );
 }
 
-/** Why consult this doctor: the reasons in words on the left, the list (when there is one) as tiles on the right. */
+/**
+ * Why consult this doctor: the reasons in words on the left, the list (when there is one) as tiles on the right,
+ * over a photo under a dark wash. The photo is pinned on desktop (parallax) and scrolls normally on touch screens
+ * and for anyone who asked for reduced motion.
+ */
 function Why({ why: w }: { why: NonNullable<DoctorProfile["why"]> }) {
   return (
-    <div className={cn("grid gap-8 lg:gap-14", w.items ? "lg:grid-cols-[5fr_6fr]" : "mx-auto max-w-4xl")}>
-      <div className={cn(!w.items && "text-center")}>
-        <h2 className="font-display text-[1.5rem] font-semibold leading-tight text-forest-900 sm:text-3xl lg:text-4xl">{w.title}</h2>
-        <span aria-hidden className={cn("mt-4 block h-1 w-16 rounded-full bg-gold-500", !w.items && "mx-auto")} />
-        <div className="mt-6 space-y-4">
-          {w.paragraphs.map((t) => (
-            <p key={t.slice(0, 40)} className="text-base leading-relaxed text-forest-900/85 sm:text-lg">
-              {t}
-            </p>
-          ))}
+    <section className="relative isolate overflow-clip bg-forest-950 py-14 sm:py-20">
+      <DeferredBackdrop src={WHY_BACKDROP} className="absolute inset-0 -z-20 bg-cover bg-center motion-reduce:bg-scroll lg:bg-fixed" />
+      <div aria-hidden className="absolute inset-0 -z-10 bg-forest-950/70" />
+      <Container>
+        <div className={cn("grid gap-8 lg:gap-14", w.items ? "lg:grid-cols-[5fr_6fr]" : "mx-auto max-w-4xl")}>
+          <div className={cn(!w.items && "text-center")}>
+            <h2 className={cn(h2, "text-ivory")}>{w.title}</h2>
+            <div className="mt-5 space-y-4">
+              {w.paragraphs.map((t) => (
+                <p key={t.slice(0, 40)} className={cn(body, "text-ivory/90")}>
+                  {t}
+                </p>
+              ))}
+            </div>
+          </div>
+          {w.items && (
+            <ul className="grid content-start gap-3">
+              {w.items.map((it) => (
+                <li key={it} className={cn(body, "flex gap-3 rounded-2xl bg-ivory/95 p-4")}>
+                  <Check aria-hidden className="mt-1 size-4 shrink-0 text-gold-700" strokeWidth={2.2} />
+                  <span>
+                    <Named text={it} />
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
-      </div>
-      {w.items && (
-        <ul className="grid content-start gap-3">
-          {w.items.map((it) => (
-            <li key={it} className="flex gap-3 rounded-2xl border border-forest-900/10 bg-white/80 p-4 text-[15px] leading-relaxed text-forest-900/90 sm:text-base">
-              <span aria-hidden className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-sage text-forest-950">
-                <Check className="size-3.5" strokeWidth={2.2} />
-              </span>
-              <span>
-                <Named text={it} />
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+      </Container>
+    </section>
   );
 }
 
@@ -203,14 +208,13 @@ function Why({ why: w }: { why: NonNullable<DoctorProfile["why"]> }) {
 function Reviews({ reviews }: { reviews: NonNullable<DoctorProfile["reviews"]> }) {
   return (
     <>
-      <SectionTitle className="sm:text-3xl lg:text-4xl">What Patients Say</SectionTitle>
-      <Rule />
-      <ul className={cn("mt-10 grid gap-5 sm:mt-12", reviews.length > 2 ? "lg:grid-cols-3" : "md:grid-cols-2")}>
+      <h2 className={cn(h2, "text-center")}>What Patients Say</h2>
+      <ul className={cn("mt-8 grid gap-5 sm:mt-10", reviews.length > 2 ? "lg:grid-cols-3" : "md:grid-cols-2")}>
         {reviews.map((r) => (
           <li key={r.text.slice(0, 40)} className="grid">
             <figure className="flex flex-col rounded-3xl border border-forest-900/10 bg-ivory p-6 shadow-soft sm:p-7">
               <Quote aria-hidden className="size-8 text-gold-500" strokeWidth={1.4} />
-              <blockquote className="mt-4 text-[15px] leading-relaxed text-forest-900/90 sm:text-base">{r.text}</blockquote>
+              <blockquote className={cn(body, "mt-4")}>{r.text}</blockquote>
               <figcaption className="mt-auto pt-5 text-sm font-semibold text-forest-900">{r.by}</figcaption>
             </figure>
           </li>
@@ -224,8 +228,8 @@ function Reviews({ reviews }: { reviews: NonNullable<DoctorProfile["reviews"]> }
 function Visit({ visit: v }: { visit: DoctorProfile["visit"] }) {
   return (
     <div className="rounded-3xl border border-forest-900/10 bg-gradient-to-br from-sage-100/70 via-ivory to-ivory p-6 shadow-soft sm:p-10">
-      <h2 className="font-display text-[1.5rem] font-semibold leading-tight text-forest-900 sm:text-3xl">{v.title}</h2>
-      {v.text && <p className="mt-3 max-w-3xl text-base leading-relaxed text-forest-900/85 sm:text-lg">{v.text}</p>}
+      <h2 className={h2}>{v.title}</h2>
+      {v.text && <p className={cn(body, "mt-3 max-w-3xl")}>{v.text}</p>}
       {v.locations && (
         <ul className="mt-6 flex flex-wrap gap-3">
           {v.locations.map((l) => (
@@ -239,7 +243,7 @@ function Visit({ visit: v }: { visit: DoctorProfile["visit"] }) {
       {v.facts && (
         <ul className={cn("mt-6 grid gap-x-10 gap-y-3 border-t border-forest-900/10 pt-6", v.facts.length > 1 && "sm:grid-cols-2")}>
           {v.facts.map((f) => (
-            <li key={f} className="text-[15px] leading-relaxed text-forest-900/90 sm:text-base">
+            <li key={f} className={body}>
               <Named text={f} />
             </li>
           ))}
@@ -250,32 +254,39 @@ function Visit({ visit: v }: { visit: DoctorProfile["visit"] }) {
 }
 
 export function DoctorProfileSections({ doctor: d, profile: p }: { doctor: Doctor; profile: DoctorProfile }) {
-  const sections: { key: string; node: React.ReactNode }[] = [
+  // `bleed` sections bring their own full-width background; the rest alternate between plain and a soft green band
+  const sections: { key: string; node: React.ReactNode; bleed?: boolean }[] = [
     { key: "credentials", node: <Credentials profile={p} /> },
     { key: "expertise", node: <Expertise profile={p} /> },
     ...(p.approach ? [{ key: "approach", node: <Approach approach={p.approach} /> }] : []),
-    ...(p.why ? [{ key: "why", node: <Why why={p.why} /> }] : []),
+    ...(p.why ? [{ key: "why", node: <Why why={p.why} />, bleed: true }] : []),
     ...(p.reviews?.length ? [{ key: "reviews", node: <Reviews reviews={p.reviews} /> }] : []),
     { key: "visit", node: <Visit visit={p.visit} /> },
     {
       key: "faqs",
       node: (
         <>
-          <SectionTitle className="sm:text-3xl lg:text-4xl">Frequently Asked Questions</SectionTitle>
-          <Rule />
-          <FaqList faqs={p.faqs} name={`faq-${d.slug}`} numbered className="mx-auto mt-10 max-w-3xl" />
+          <h2 className={cn(h2, "text-center")}>Frequently Asked Questions</h2>
+          <FaqList faqs={p.faqs} name={`faq-${d.slug}`} numbered className="mx-auto mt-8 max-w-3xl sm:mt-10" />
         </>
       ),
     },
   ];
+  let band = false;
   return (
     <>
-      {sections.map((s, i) => (
-        // every second section sits on a soft green band, so neighbours never share a background
-        <section key={s.key} className={cn("py-12 sm:py-16", i % 2 === 1 && "bg-sage/25")}>
-          <Container>{s.node}</Container>
-        </section>
-      ))}
+      {sections.map((s) => {
+        if (s.bleed) {
+          band = false;
+          return <div key={s.key}>{s.node}</div>;
+        }
+        band = !band;
+        return (
+          <section key={s.key} className={cn("py-12 sm:py-16", !band && "bg-sage/25")}>
+            <Container>{s.node}</Container>
+          </section>
+        );
+      })}
     </>
   );
 }

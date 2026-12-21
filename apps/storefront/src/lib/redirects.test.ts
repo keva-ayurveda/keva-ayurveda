@@ -116,30 +116,23 @@ test("bad ?page values on /blog are caught", () => {
 });
 
 /*
- * The 25 WordPress pages the new site has no page for (SEO parity audit, 21 Dec 2026). Each one is in the live
+ * The 18 WordPress pages the new site has no page for (SEO parity audit, 21 Dec 2026). Each one is in the live
  * sitemap, so each must answer in one hop: a 301 to its closest page, or 410 for the plugin leftover.
  */
 const LEGACY_PAGES: Record<string, string> = {
-  "/ayurveda-facials": "/skin-care",
-  "/ayurveda-facials-details": "/skin-care",
+  "/ayurveda-facials-details": "/ayurveda-facials",
   "/ayurveda-recipes": "/category/ayurveda-recipes",
   "/ayurveda-treatment-centre-india": "/holistic-care",
   "/ayurveda-treatments": "/treatment",
   "/best-ayurveda-doctor-in-bangalore": "/doctors",
-  "/best-franchisee-in-india": "/about-us",
-  "/body-analysis": "/book-consultation",
   "/case-studies": "/testimonials",
-  "/covid-19": "/holistic-care",
-  "/franchise-application": "/about-us",
   "/home-2": "/",
-  "/home-care-services": "/book-consultation",
   "/home-remedies": "/category/general-health",
   "/landing": "/book-consultation",
   "/medical-tourism": "/holistic-care",
   "/naturopathy": "/holistic-care",
   "/online-consultation": "/book-consultation",
   "/rejuvenative-treatments": "/rejuvenative-treatments-details",
-  "/swarnabindu": "/treatment",
   "/thank-you": "/",
   "/video-testimonials": "/testimonials",
   "/wellness-tourism": "/keva-ayurveda-balkatmane-ayurveda-retreat-udupi",
@@ -150,6 +143,21 @@ test("every old WordPress page without a new page gets one 301 to its closest pa
     assert.deepEqual(resolveRedirect(`${from}/`), { to, status: 301 }, from);
     assert.deepEqual(resolveRedirect(from), { to, status: 301 }, from);
   }
+});
+
+test("a page rebuilt at its old address is no longer redirected", () => {
+  assert.equal(resolveRedirect("/covid-19"), null);
+  assert.equal(resolveRedirect("/best-franchisee-in-india"), null);
+  assert.equal(resolveRedirect("/home-care-services"), null);
+  assert.equal(resolveRedirect("/franchise-application"), null);
+  for (const path of ["/swarnabindu", "/ayurveda-facials", "/body-analysis"]) {
+    assert.equal(resolveRedirect(path), null, path);
+  }
+});
+
+test("a speciality's old healing stories page goes to the one page", () => {
+  assert.deepEqual(resolveRedirect("/testimonials/skin-care/"), { to: "/testimonials", status: 301 });
+  assert.equal(resolveRedirect("/testimonials"), null);
 });
 
 test("the old medicines page goes to the shop only while the shop is open", () => {

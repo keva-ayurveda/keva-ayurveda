@@ -27,8 +27,11 @@ async function SpecialityContent({ params }: { params: Promise<{ slug: string }>
  * This route catches every one-segment URL that has no page of its own, so an unknown slug must be rejected
  * before anything streams. Checked inside Suspense, the shell went out first with status 200, and every missing
  * URL became a "soft 404" (SEO parity audit, 21 Dec 2026). The known slugs are prerendered by generateStaticParams,
- * so awaiting params here does not slow them down.
+ * so awaiting params here does not slow them down. `instant = false` tells Next this is intended (as on
+ * /doctors/<slug>), so the dev overlay stops reporting it.
  */
+export const instant = false;
+
 export default async function SpecialityPage({ params }: PageProps<"/[slug]">) {
   const { slug } = await params;
   if (!getSpeciality(slug)) notFound();

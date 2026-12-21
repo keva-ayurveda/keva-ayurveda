@@ -3,11 +3,11 @@ import Link from "next/link";
 import { Briefcase, GraduationCap, Users } from "lucide-react";
 import { CtaLink } from "@/components/ui/cta-link";
 import { cn } from "@/lib/cn";
+import { getDoctorProfile, profileSpecialities } from "@/content/doctor-profiles";
 import { trustStats } from "@/content/home";
 import { bookingHref } from "@/content/site";
 import type { Doctor } from "@/types";
 
-const MAX_CHIPS = 3;
 const clinicPatients = `${trustStats[0].value.toLocaleString("en-IN")}+`;
 
 /**
@@ -16,8 +16,9 @@ const clinicPatients = `${trustStats[0].value.toLocaleString("en-IN")}+`;
  * Only the two buttons are links ("View Profile", "Make an appointment"); the rest of the row is not clickable.
  */
 export function DoctorRow({ doctor: d, flip = false }: { doctor: Doctor; flip?: boolean }) {
-  const chips = d.areas?.slice(0, MAX_CHIPS) ?? [];
-  const more = (d.areas?.length ?? 0) - chips.length;
+  // the same specialities as on the doctor's own page: from the "Specialist in…" sentence of the profile
+  const profile = getDoctorProfile(d.slug);
+  const chips = profile ? profileSpecialities(profile) : [];
   return (
     <article className={cn("relative grid rounded-3xl border border-forest-900/10 shadow-soft", flip ? "bg-gradient-to-l from-sage-100/60 via-ivory to-ivory sm:grid-cols-[1fr_13rem] sm:[&>*:first-child]:order-2" : "bg-gradient-to-r from-sage-100/60 via-ivory to-ivory sm:grid-cols-[13rem_1fr]")}>
       {/* the doctor stands on the card's bottom edge and rises out of its top */}
@@ -70,7 +71,6 @@ export function DoctorRow({ doctor: d, flip = false }: { doctor: Doctor; flip?: 
             {chips.map((a) => (
               <span key={a} className="rounded-full bg-sage/25 px-2.5 py-0.5 font-sans text-xs font-light text-forest-800">{a}</span>
             ))}
-            {more > 0 && <span className="font-sans text-xs font-light text-forest-900/50">+{more} more</span>}
           </div>
         )}
 
