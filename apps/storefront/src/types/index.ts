@@ -34,6 +34,8 @@ export type PlatformReviews = {
   platform: string;
   rating: number;
   scale: number;
+  /** How many patients rated, as the platform shows it (e.g. "4112"). Left out until a figure is confirmed. */
+  ratingsCount?: string;
   reviews: Review[];
 };
 

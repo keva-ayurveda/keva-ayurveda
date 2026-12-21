@@ -182,7 +182,6 @@ export function directionsHref(l: ClinicLocation): string {
 }
 
 export const contactCopy = {
-  eyebrow: "Contact us",
   title: "Visit a Keva Ayurveda clinic",
   intro: `${allLocations.length} clinics across Karnataka and Maharashtra, open ${site.hours.replace(" · ", ", ").toLowerCase()}. Call the clinic nearest you or book a consultation online.`,
   quick: {

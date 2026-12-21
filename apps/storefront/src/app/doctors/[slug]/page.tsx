@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, BriefcaseMedical, GraduationCap, Phone } from "lucide-react";
 import { Container } from "@/components/ui/container";
 import { CtaLink } from "@/components/ui/cta-link";
-import { DoctorProfileSections } from "@/components/doctors/doctor-profile";
+import { body, DoctorProfileSections } from "@/components/doctors/doctor-profile";
 import { JsonLd } from "@/components/store/catalog/product-notes";
-import { getDoctorProfile } from "@/content/doctor-profiles";
+import { getDoctorProfile, profileSpecialities } from "@/content/doctor-profiles";
 import { doctors } from "@/content/home";
 import { bookingHref, site, tel } from "@/content/site";
 import { serializeJsonLd } from "@/lib/blog-seo";
@@ -43,76 +43,80 @@ export default async function DoctorPage({ params }: PageProps<"/doctors/[slug]"
   const d = doctors.find((x) => x.slug === slug);
   if (!d) notFound();
   const profile = getDoctorProfile(d.slug);
+  // the specialities appear once, as tags built from the "Specialist in…" sentence of the doctor's profile
+  const specialities = profile ? profileSpecialities(profile) : [];
 
   return (
     <>
     <JsonLd data={serializeJsonLd(doctorJsonLd(d, profile, site.url))} />
-    <section className="py-8 lg:py-12">
+    {/* profile card: a portrait on the left with name, designation, specialities and the two actions to its right; the introduction below them */}
+    <section className="pb-10 pt-8 sm:pb-12 lg:pt-10">
       <Container>
-        <Link href="/doctors" className="relative z-10 inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium text-forest-900 hover:text-gold-700">
+        <Link href="/doctors" className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium text-forest-900 hover:text-gold-700">
           <ArrowLeft aria-hidden className="size-4" /> All doctors
         </Link>
 
-        <div className="mt-6 grid gap-8 lg:mt-14 lg:grid-cols-[22rem_1fr] lg:gap-12">
-          {/* the doctor stands on a card and rises out of its top */}
-          <div className="relative mt-8 aspect-[4/4.6] w-full max-w-sm lg:mt-0 lg:max-w-none">
-            <div aria-hidden className="absolute inset-x-0 bottom-0 h-[60%] rounded-3xl bg-gradient-to-b from-ivory via-sage-100/60 to-sage-100 shadow-soft" />
-            {d.cutout ? (
-              <>
-                <div aria-hidden className="absolute bottom-0 left-1/2 size-[20rem] -translate-x-1/2 translate-y-1/6 rounded-full bg-[radial-gradient(closest-side,rgb(147_218_151/0.4),transparent)] blur-lg" />
-                <Image src={d.cutout} alt={`Portrait of ${d.name}`} width={1122} height={1402} priority sizes="(min-width:1024px) 22rem, 90vw" className="pointer-events-none absolute inset-x-0 bottom-0 mx-auto h-[118%] max-h-none w-auto max-w-none -translate-y-[0%] [filter:drop-shadow(0_14px_16px_rgb(13_31_23/0.2))]" style={{ left: "50%", transform: "translateX(-50%)", right: "auto", marginInline: 0 }} />
-              </>
-            ) : (
-              <div className="absolute inset-0 overflow-hidden rounded-3xl bg-sand">
-                <Image src={d.photo} alt={`Portrait of ${d.name}`} fill priority sizes="(min-width:1024px) 22rem, 90vw" className="object-cover object-top" />
-              </div>
-            )}
+        <div className="mt-4 grid grid-cols-[7.5rem_1fr] overflow-hidden rounded-3xl border border-forest-900/10 bg-white/75 shadow-soft sm:grid-cols-[13rem_1fr] lg:grid-cols-[16rem_1fr]">
+          {/* the portrait has no frame of its own: it fills the card's left side, top to bottom */}
+          <div className="relative min-h-40 self-stretch sm:row-span-2">
+            <Image src={d.cutout ?? d.photo} alt={`Portrait of ${d.name}`} fill priority sizes="(min-width:1024px) 16rem, (min-width:640px) 13rem, 7.5rem" className="object-cover object-top" />
           </div>
 
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gold-700">{d.role}</p>
-            <h1 className="mt-1 font-display text-4xl leading-tight text-forest-900 sm:text-5xl">{d.name}</h1>
-            {profile?.tagline && <p className="mt-3 max-w-3xl text-lg font-medium leading-snug text-forest-900 sm:text-xl">{profile.tagline}</p>}
-
+          <div className="self-center py-5 pl-4 pr-5 sm:self-start sm:px-8 sm:pb-0 sm:pt-8">
+            {/* the designation sits to the right of the name, and drops under it when the two do not fit on one line */}
+            <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1.5">
+              <h1 className="font-display text-2xl font-semibold leading-tight text-forest-900 sm:text-4xl">{d.name}</h1>
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gold-700">{d.role}</p>
+            </div>
             {(d.credentials || d.experience) && (
-              <dl className="mt-4 flex flex-wrap gap-2 text-sm">
+              <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-[15px] text-forest-900/85 sm:text-base">
                 {d.credentials && (
-                  <div className="rounded-full bg-sage/50 px-4 py-1.5"><dt className="sr-only">Qualifications</dt><dd>{d.credentials}</dd></div>
+                  <div className="flex items-center gap-2">
+                    <GraduationCap aria-hidden className="size-5 shrink-0 text-forest-900" strokeWidth={1.5} />
+                    <dt className="sr-only">Qualifications</dt><dd>{d.credentials}</dd>
+                  </div>
                 )}
                 {d.experience && (
-                  <div className="rounded-full bg-sage/50 px-4 py-1.5"><dt className="sr-only">Experience</dt><dd>Experience: {d.experience}</dd></div>
+                  <div className="flex items-center gap-2">
+                    <BriefcaseMedical aria-hidden className="size-5 shrink-0 text-forest-900" strokeWidth={1.5} />
+                    <dt className="sr-only">Experience</dt><dd>{d.experience} experience</dd>
+                  </div>
                 )}
               </dl>
             )}
+          </div>
 
-            <div className="mt-6 max-w-3xl space-y-4 text-base leading-relaxed text-ink-soft">
-              {d.about.map((p) => (
-                <p key={p.slice(0, 30)}>{p}</p>
-              ))}
-            </div>
-
-            {/* a doctor with a long profile lists the same areas, in full, under "areas of expertise" below */}
-            {d.areas && !profile && (
+          <div className="col-span-2 border-t border-forest-900/10 p-5 sm:col-span-1 sm:col-start-2 sm:border-0 sm:px-8 sm:pb-8 sm:pt-5">
+            {specialities.length > 0 && (
               <>
-                <h2 className="mt-8 font-sans text-xs font-semibold uppercase tracking-[0.16em] text-forest-900">Specialties</h2>
-                <ul className="mt-3 flex flex-wrap gap-2">
-                  {d.areas.map((a) => (
-                    <li key={a} className="rounded-full border border-forest-900/15 bg-white/70 px-4 py-1.5 text-sm text-forest-900">{a}</li>
+                <ul aria-label="Specialities" className="flex flex-wrap gap-2">
+                  {specialities.map((a) => (
+                    <li key={a} className="rounded-full border border-forest-900/15 bg-white/70 px-3.5 py-1 text-sm text-forest-900">{a}</li>
                   ))}
                 </ul>
               </>
             )}
 
-            <div className="mt-8 flex flex-wrap gap-3">
+            <div className="mt-6 flex flex-wrap gap-3">
               <CtaLink href={`${bookingHref}?from=doctor`}>Make an appointment</CtaLink>
-              {profile && (
-                <CtaLink href={tel(site.phone.consult)} variant="outline" arrow={false}>Call {site.phone.consult}</CtaLink>
-              )}
+              <CtaLink href={tel(site.phone.consult)} variant="outline" arrow={false}>
+                <Phone aria-hidden className="size-4" /> Call now
+              </CtaLink>
+            </div>
+          </div>
+
+          {/* about: inside the same card, under the portrait row, from the card's left edge */}
+          <div className="col-span-2 border-t border-forest-900/10 p-5 sm:p-8">
+            <div className="space-y-4">
+              {d.about.map((p) => (
+                <p key={p.slice(0, 30)} className={body}>{p}</p>
+              ))}
             </div>
           </div>
         </div>
       </Container>
     </section>
+
     {profile && <DoctorProfileSections doctor={d} profile={profile} />}
     </>
   );

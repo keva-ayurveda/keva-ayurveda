@@ -16,7 +16,7 @@ export const site = {
   whatsapp: { delivery: "+91 9071208079", deliveryLink: "https://wa.me/919071208079" },
   youtube: "https://www.youtube.com/channel/UCBdIflvPYc4fmk7wXO6X6rA",
   /** Social profiles shown in the footer; an empty string hides that icon until the real URL is added. */
-  social: { facebook: "", instagram: "", twitter: "", youtube: "https://www.youtube.com/channel/UCBdIflvPYc4fmk7wXO6X6rA" },
+  social: { facebook: "", instagram: "https://www.instagram.com/kevaayurveda/", twitter: "", youtube: "https://www.youtube.com/channel/UCBdIflvPYc4fmk7wXO6X6rA" },
   youtubeVideos: "https://www.youtube.com/@kevaayurveda6054/videos",
   yoga: YOGA_URL,
   /** Who delivers the yoga courses Keva sells: the partner's own site, opened in a new tab. */

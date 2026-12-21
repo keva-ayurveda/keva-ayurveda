@@ -2,16 +2,18 @@ import { Container } from "@/components/ui/container";
 import { CtaLink } from "@/components/ui/cta-link";
 import { Reveal } from "@/components/ui/reveal";
 import { SectionTitle } from "@/components/ui/section-title";
+import { YoutubeIcon } from "@/components/ui/social-icons";
+import { site } from "@/content/site";
 import { Reviews } from "./reviews";
 import { VideoTestimonials } from "./video-testimonials";
 
 /**
  * Healing Stories: patient reviews by platform, a link to every story by speciality (/testimonials), then the
- * "Testimonial Diaries" videos. All from kevaayurveda.com.
+ * patient videos ("What our patients say") with a link to Keva's YouTube channel. All from kevaayurveda.com.
  */
 export function Testimonials() {
   return (
-    <section aria-labelledby="testimonials-title" className="bg-sage/25 py-12 sm:py-16 lg:py-24">
+    <section aria-labelledby="testimonials-title" className="bg-sage/25 pb-12 pt-8 sm:pb-16 sm:pt-10 lg:pb-24 lg:pt-14">
       <Container>
         <Reveal>
           <SectionTitle id="testimonials-title">Healing Stories</SectionTitle>
@@ -20,8 +22,8 @@ export function Testimonials() {
         <div className="mt-10">
           <Reveal>
             <Reviews />
-            <div className="mt-8 flex justify-center">
-              <CtaLink href="/testimonials" variant="outline">
+            <div className="mt-4 flex justify-center sm:mt-5">
+              <CtaLink href="/testimonials" variant="link" className="px-3">
                 Read healing stories by speciality
               </CtaLink>
             </div>
@@ -30,8 +32,13 @@ export function Testimonials() {
 
         <div className="mt-12 sm:mt-16">
           <Reveal>
-            <SectionTitle as="h3">Testimonial Diaries</SectionTitle>
+            <SectionTitle as="h3">What our patients say</SectionTitle>
             <VideoTestimonials />
+            <div className="mt-4 flex justify-center sm:mt-5">
+              <CtaLink href={site.youtubeVideos} variant="link" external className="px-3">
+                <YoutubeIcon className="size-5" /> Watch more on our YouTube channel
+              </CtaLink>
+            </div>
           </Reveal>
         </div>
       </Container>

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { cn } from "@/lib/cn";
 
-type Variant = "primary" | "gold" | "outline" | "ghost" | "outline-light";
+type Variant = "primary" | "gold" | "outline" | "ghost" | "outline-light" | "link";
 
 const variants: Record<Variant, string> = {
   primary: "bg-sage text-forest-950 shadow-[0_10px_24px_-10px_rgb(60_140_70/0.55)] hover:-translate-y-0.5 hover:bg-mint hover:shadow-[0_16px_32px_-10px_rgb(60_140_70/0.5)]",
@@ -10,6 +10,8 @@ const variants: Record<Variant, string> = {
   outline: "border border-forest-900/25 text-forest-900 hover:border-sage hover:bg-sage hover:text-forest-950",
   "outline-light": "border border-forest-900/30 text-forest-900 hover:bg-sage",
   ghost: "text-forest-900 hover:text-gold-700",
+  // a plain text link: no border or fill, underlined on hover and keyboard focus
+  link: "text-forest-900 underline-offset-4 hover:underline focus-visible:underline",
 };
 
 type ButtonProps = {
