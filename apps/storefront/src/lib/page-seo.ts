@@ -85,12 +85,15 @@ export function pageJsonLd(page: SeoPage, site: BlogSeoSite) {
       ? [{ "@type": "ImageObject", inLanguage: language, "@id": id.image, url: image, contentUrl: image, width: page.ogImage.width, height: page.ogImage.height }]
       : [];
 
-  // Home › (parent ›) page, as on WordPress: the last item carries no link.
-  const trail = [
-    { name: "Home", item: home },
-    ...(page.parent ? [{ name: page.parent.name, item: absolute(site, page.parent.path) }] : []),
-    { name: page.title },
-  ];
+  // Home › (parent ›) page, as on WordPress: the last item carries no link. The home page itself is a one-item trail.
+  const trail =
+    page.path === "/"
+      ? [{ name: "Home" }]
+      : [
+          { name: "Home", item: home },
+          ...(page.parent ? [{ name: page.parent.name, item: absolute(site, page.parent.path) }] : []),
+          { name: page.title },
+        ];
   const breadcrumb = {
     "@type": "BreadcrumbList",
     "@id": id.breadcrumb,

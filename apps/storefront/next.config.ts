@@ -123,6 +123,13 @@ const nextConfig: NextConfig = {
       { source: "/hero/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=604800" }] },
     ];
   },
+  async redirects() {
+    return [
+      // The old Yoast sitemaps go to the index that replaces them (src/app/sitemap_index.xml). src/proxy.ts skips
+      // paths with a file extension, so these are handled here.
+      { source: "/:name(post|page|category|post_tag|author)-sitemap.xml", destination: "/sitemap_index.xml", statusCode: 301 },
+    ];
+  },
   async rewrites() {
     return [
       { source: "/ingest/static/:path*", destination: `${POSTHOG_ASSETS}/static/:path*` },

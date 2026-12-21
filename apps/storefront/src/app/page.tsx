@@ -8,10 +8,21 @@ import { StoreTeaser, StoreTeaserFallback } from "@/components/sections/home/sto
 import { Testimonials } from "@/components/sections/home/testimonials";
 import { Faq } from "@/components/sections/home/faq";
 import { Doctors } from "@/components/sections/home/doctors";
+import type { Metadata } from "next";
+import { JsonLd } from "@/components/store/catalog/product-notes";
+import { homeSeo } from "@/content/legacy-page-seo";
+import { blogSeoSite } from "@/lib/blog";
+import { serializeJsonLd } from "@/lib/blog-seo";
+import { pageJsonLd, pageMetadata } from "@/lib/page-seo";
+
+/* The live home page's title, canonical and Yoast graph (WebPage, BreadcrumbList, WebSite, Organization). */
+const base = pageMetadata(homeSeo, blogSeoSite);
+export const metadata: Metadata = { ...base, openGraph: { ...base.openGraph, type: "website" } };
 
 export default function HomePage() {
   return (
     <>
+      <JsonLd data={serializeJsonLd(pageJsonLd(homeSeo, blogSeoSite))} />
       <Hero />
       <Specialities />
       <WhyChoose />

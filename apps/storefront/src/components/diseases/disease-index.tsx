@@ -11,7 +11,7 @@ import { additionalIndex, diseasesIndex } from "@/content/diseases-index";
 import { conditionCategories } from "@/content/home";
 import { bookingHref, site, tel } from "@/content/site";
 
-type Entry = { anchor: string; label: string; slug: string };
+type Entry = { anchor: string; label: string; slug: string; aliases?: string[] };
 type Group = { id: string; label?: string; items: Entry[] };
 
 const intros = new Map(diseases.map((d) => [d.slug, d.intro]));
@@ -68,7 +68,7 @@ function DiseaseListView({ title, intro, heroImage, groups }: { title: string; i
             groups={groups.map((g) => ({
               id: g.id,
               label: g.label,
-              items: g.items.map((d) => ({ anchor: d.anchor, label: d.label, href: diseasePath(d.slug), intro: intros.get(d.slug) })),
+              items: g.items.map((d) => ({ anchor: d.anchor, aliases: d.aliases, label: d.label, href: diseasePath(d.slug), intro: intros.get(d.slug) })),
             }))}
           />
         </Container>

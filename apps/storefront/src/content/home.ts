@@ -1,6 +1,7 @@
 import type { Doctor, FeatureBannerContent, Faq, PlatformReviews, Speciality } from "@/types";
 import { slugify } from "@/lib/slug";
 import { bookingHref } from "@/content/site";
+import { STORE_ENABLED } from "@/lib/store";
 
 /* -------------------------------------------------------------------------- */
 /*  Hero                                                                      */
@@ -486,11 +487,11 @@ export const associations = [
 ];
 
 export const essentials = [
-  { title: "Swarna Bindu", text: "Get your children immunised now using Swarnabindu Prashana, one of the most comprehensive immunizing…", href: "/swarnabindu" },
-  { title: "Home Remedies", text: "Almost everybody always prefers to first give home remedies a try before visiting a physician. Our kitchen and its cabinets…", href: "/home-remedies" },
-  { title: "Ayurveda Recipes", text: "Here, you will find easy to cook recipes that are light and easily digestible. These recipes will maintain health and prevent…", href: "/ayurveda-recipes" },
-  { title: "Medicines", text: "The science of Ayurveda encompasses within itself medicines given in various forms. The herbs are processed…", href: "/ayurveda-medicines" },
-  { title: "Treatments", text: "Ayurvedic basic principles advocate treatment modalities that help in bringing back the harmony of the body.", href: "/ayurveda-treatments" },
+  { title: "Swarna Bindu", text: "Get your children immunised now using Swarnabindu Prashana, one of the most comprehensive immunizing…", href: "/treatment" },
+  { title: "Home Remedies", text: "Almost everybody always prefers to first give home remedies a try before visiting a physician. Our kitchen and its cabinets…", href: "/category/general-health" },
+  { title: "Ayurveda Recipes", text: "Here, you will find easy to cook recipes that are light and easily digestible. These recipes will maintain health and prevent…", href: "/category/ayurveda-recipes" },
+  { title: "Medicines", text: "The science of Ayurveda encompasses within itself medicines given in various forms. The herbs are processed…", href: STORE_ENABLED ? "/shop" : "/treatment" },
+  { title: "Treatments", text: "Ayurvedic basic principles advocate treatment modalities that help in bringing back the harmony of the body.", href: "/treatment" },
   { title: "Diseases", text: "Any condition that causes pain, discomfort, distress to the individual, dysfunction in the body is considered as a disease.", href: "/diseases" },
 ];
 
