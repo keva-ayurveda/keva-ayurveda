@@ -14,6 +14,14 @@ const sizes = {
 const control =
   "w-full min-w-0 rounded-xl border border-forest-900/20 bg-white/80 text-forest-950 shadow-[inset_0_1px_2px_rgb(13_31_23/0.04)] transition-[border-color,box-shadow] placeholder:text-ink-soft/60 hover:border-forest-900/35 focus:border-gold-500 focus:outline-none focus-visible:ring-3 focus-visible:ring-gold-500/30 aria-invalid:border-destructive aria-invalid:focus-visible:ring-destructive/20 disabled:cursor-not-allowed disabled:opacity-60";
 
+/**
+ * A label that sits on the control's top border line, cutting through it. Its parent must be `relative` and wrap
+ * the control; leave room above (`pt-2.5`) for the half that rises over the border. A label too long for one
+ * line keeps its first line on the border and runs on inside the control, which then needs top padding for it.
+ */
+export const lineLabel =
+  "absolute top-0 left-5 z-10 max-w-[calc(100%-2.5rem)] -translate-y-2 rounded-sm bg-white px-1.5 text-[13px] leading-4 font-medium text-forest-950";
+
 interface FieldShell {
   label: string;
   error?: string;
@@ -24,6 +32,8 @@ interface FieldShell {
   status?: ReactNode;
   /** Shorter control, smaller label and tighter spacing. Off by default (the checkout's size). */
   compact?: boolean;
+  /** Put the label on the control's top border line instead of above it. */
+  onLine?: boolean;
 }
 
 function Shell({
@@ -35,17 +45,33 @@ function Shell({
   className,
   status,
   compact,
+  onLine,
   errorId,
   hintId,
   children,
 }: FieldShell & { id: string; errorId: string; hintId: string; children: ReactNode }) {
+  const title = (
+    <label
+      htmlFor={id}
+      className={onLine ? lineLabel : cn("block font-medium text-forest-950", compact ? "mb-1 text-[13px]" : "mb-1.5 text-sm")}
+    >
+      {label}
+      {optional && <span className="font-normal text-ink-soft"> (optional)</span>}
+    </label>
+  );
   return (
-    <div className={className}>
-      <label htmlFor={id} className={cn("block font-medium text-forest-950", compact ? "mb-1 text-[13px]" : "mb-1.5 text-sm")}>
-        {label}
-        {optional && <span className="font-normal text-ink-soft"> (optional)</span>}
-      </label>
-      {children}
+    <div className={cn(onLine && "pt-2.5", className)}>
+      {onLine ? (
+        <div className="relative">
+          {title}
+          {children}
+        </div>
+      ) : (
+        <>
+          {title}
+          {children}
+        </>
+      )}
       {error ? (
         <p id={errorId} className="mt-1.5 flex items-start gap-1.5 text-sm text-destructive">
           <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
@@ -70,6 +96,7 @@ export function TextField({
   className,
   status,
   compact,
+  onLine,
   prefix,
   ...input
 }: FieldShell & { prefix?: string } & Omit<ComponentProps<"input">, "prefix" | "className">) {
@@ -77,7 +104,7 @@ export function TextField({
   const errorId = `${id}-error`;
   const hintId = `${id}-hint`;
   return (
-    <Shell {...{ id, label, error, hint, optional, className, status, compact, errorId, hintId }}>
+    <Shell {...{ id, label, error, hint, optional, className, status, compact, onLine, errorId, hintId }}>
       <div className="relative">
         {prefix && (
           <span
@@ -112,6 +139,7 @@ export function SelectField({
   className,
   status,
   compact,
+  onLine,
   children,
   ...select
 }: FieldShell & Omit<ComponentProps<"select">, "className">) {
@@ -119,7 +147,7 @@ export function SelectField({
   const errorId = `${id}-error`;
   const hintId = `${id}-hint`;
   return (
-    <Shell {...{ id, label, error, hint, optional, className, status, compact, errorId, hintId }}>
+    <Shell {...{ id, label, error, hint, optional, className, status, compact, onLine, errorId, hintId }}>
       <div className="relative">
         <select
           id={id}

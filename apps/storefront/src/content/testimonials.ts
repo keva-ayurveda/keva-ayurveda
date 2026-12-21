@@ -1,7 +1,7 @@
 /*
  * Healing stories: patient testimonials by speciality, word for word from kevaayurveda.com/testimonials
  * (the original page's tabs, in its order). `source` is where the review was posted, when the original says.
- * Add a story to its speciality's `stories`; a new speciality needs a `slug` (its page is /testimonials/<slug>).
+ * Add a story to its speciality's `stories`; a new speciality needs a `slug` (its row is /testimonials#<slug>).
  */
 export type HealingStory = { text: string; name: string; source?: "Practo" | "Google" | "Lybrate" };
 export type HealingStoryGroup = {
@@ -130,5 +130,3 @@ export const healingStories: HealingStoryGroup[] = [
     ],
   },
 ];
-
-export const healingStoryGroup = (slug: string) => healingStories.find((g) => g.slug === slug);

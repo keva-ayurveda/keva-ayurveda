@@ -67,9 +67,10 @@ export const diseasePath = (slug: string) => `/diseases/${slug}`;
 
 /**
  * The original Additional Specialities page, in its order: each section's anchor (so /additional-specialities#<anchor>
- * still lands on it), its name there, and the disease page that now holds its text.
+ * still lands on it), its name there, and the disease page that now holds its text. `aliases` are other ids the live
+ * page used for the same condition, so old links to those land on the card too.
  */
-export const additionalSpecialities: { anchor: string; label: string; slug: string }[] = [
+export const additionalSpecialities: { anchor: string; label: string; slug: string; aliases?: string[] }[] = [
   { anchor: "sciatica", label: "Sciatica", slug: "sciatica" },
   { anchor: "parkinsons", label: "Parkinson’s", slug: "parkinsons-disease" },
   { anchor: "arthritis", label: "Arthritis", slug: "arthritis" },
@@ -82,12 +83,12 @@ export const additionalSpecialities: { anchor: string; label: string; slug: stri
   { anchor: "spondylosis", label: "Spondylosis", slug: "spondylitis" },
   { anchor: "allergies", label: "Allergies", slug: "allergies" },
   { anchor: "digestive-disorders", label: "Digestive Disorders", slug: "digestive-disorders" },
-  { anchor: "hairfall", label: "Hairfall / Dandruff / Graying", slug: "hairfall" },
+  { anchor: "hairfall", label: "Hairfall / Dandruff / Graying", slug: "hairfall", aliases: ["hairfall-dandruff-graying"] },
   { anchor: "hypertension", label: "Hypertension", slug: "hypertension" },
-  { anchor: "oily-skin", label: "Oily skin / pimples", slug: "acne" },
+  { anchor: "oily-skin", label: "Oily skin / pimples", slug: "acne", aliases: ["oily-skin-pimples"] },
   { anchor: "respiratory-disorders", label: "Respiratory Disorders", slug: "asthma" },
   { anchor: "migraine", label: "Migraine", slug: "migraine" },
   { anchor: "ulcers", label: "Ulcers", slug: "ulcers" },
-  { anchor: "kidney-stones", label: "Kidney Stones", slug: "kidney-stones" },
+  { anchor: "kidney-stones", label: "Kidney Stones", slug: "kidney-stones", aliases: ["kdney-stones"] },
   { anchor: "sinusitis", label: "Sinusitis", slug: "sinusitis" },
 ];

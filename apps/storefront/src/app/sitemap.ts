@@ -1,6 +1,13 @@
-import { healingStories } from "@/content/testimonials";
 import type { MetadataRoute } from "next";
 import { getBlogCategories, getBlogSlugs } from "@/lib/blog";
+import { covidSeo } from "@/content/covid";
+import { franchiseSeo } from "@/content/franchise";
+import { franchiseApplicationSeo } from "@/content/franchise-application";
+import { homeCareSeo } from "@/content/home-care";
+import { swarnabinduSeo } from "@/content/swarnabindu";
+import { facialsSeo } from "@/content/ayurveda-facials";
+import { bodyAnalysisSeo } from "@/content/body-analysis";
+import { caseStudiesSeo } from "@/content/case-studies";
 import { diseaseLinks, diseasePath } from "@/content/disease-links";
 import { additionalSeo, diseasesSeo } from "@/content/diseases-index";
 import { doctors } from "@/content/home";
@@ -10,12 +17,14 @@ import { retreatSeo } from "@/content/retreat";
 import { getYogaEnabled, getYogaSlugs } from "@/lib/yoga";
 import { bookingHref, site } from "@/content/site";
 import { treatmentHubs, treatmentPath } from "@/content/treatments";
+import { specialityPages } from "@/content/specialityPages";
+import { aboutSeo, specialitySeo } from "@/content/legacy-page-seo";
 
 /*
  * /sitemap.xml. Lists the home page, /blog, every category with published posts and every published post (docs/plans/
  * 2026-12-05-blog-migration.md, "SEO details"). Post URLs come from the API's slug list, cached with the
  * rest of the blog; with no API configured the sitemap is just the two fixed entries.
- * The two treatment listing pages, every treatment's own page and the insurance page are listed too. The clinic's other pages are not listed yet: add them here as the wider site migration settles their URLs.
+ * The treatment pages, the speciality pages, the about page and the other clinic pages are listed too. Old WordPress URLs are in /legacy-sitemap.xml.
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = site.url.replace(/\/+$/, "");
@@ -28,18 +37,29 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${base}/faqs` },
     { url: `${base}${bookingHref}` },
     { url: `${base}/holistic-care` },
-    // Healing stories: the page for all, and one per speciality.
+    // Healing stories: every speciality on the one page.
     { url: `${base}/testimonials` },
-    ...healingStories.map((g) => ({ url: `${base}/testimonials/${g.slug}` })),
     { url: `${base}/terms-privacy-policy` },
     { url: `${base}/disclaimer` },
     ...treatmentHubs.flatMap((hub) => [
       { url: `${base}/${hub.slug}`, lastModified: hub.modifiedAt },
       ...hub.items.map((t) => ({ url: `${base}${treatmentPath(t.id)}`, lastModified: hub.modifiedAt })),
     ]),
+    // The 12 speciality pages, the about page and the full treatment list.
+    ...specialityPages.map((p) => {
+      const modified = specialitySeo(p.slug, "")?.modifiedAt;
+      return { url: `${base}/${p.slug}`, ...(modified ? { lastModified: modified } : {}) };
+    }),
+    { url: `${base}${aboutSeo.path}`, lastModified: aboutSeo.modifiedAt },
+    { url: `${base}/treatment` },
     { url: `${base}${insuranceSeo.path}`, lastModified: insuranceSeo.modifiedAt },
     { url: `${base}${contactSeo.path}`, lastModified: contactSeo.modifiedAt },
     { url: `${base}${retreatSeo.path}` },
+    { url: `${base}${covidSeo.path}`, lastModified: covidSeo.modifiedAt },
+    { url: `${base}${franchiseSeo.path}`, lastModified: franchiseSeo.modifiedAt },
+    { url: `${base}${franchiseApplicationSeo.path}`, lastModified: franchiseApplicationSeo.modifiedAt },
+    { url: `${base}${homeCareSeo.path}`, lastModified: homeCareSeo.modifiedAt },
+    ...[swarnabinduSeo, facialsSeo, bodyAnalysisSeo, caseStudiesSeo].map((p) => ({ url: `${base}${p.path}`, lastModified: p.modifiedAt })),
     // The two disease lists and every disease's own page.
     { url: `${base}${diseasesSeo.path}`, lastModified: diseasesSeo.modifiedAt },
     { url: `${base}${additionalSeo.path}`, lastModified: additionalSeo.modifiedAt },

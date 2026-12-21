@@ -28,15 +28,12 @@ export function LocationsPage() {
   return (
     <section aria-labelledby="contact-title" className="py-10 lg:py-14">
       <Container>
-        <header className="max-w-3xl">
-          <p className="mb-4 flex items-center gap-3 text-xs font-medium uppercase tracking-[0.22em] text-gold-700">
-            <span aria-hidden className="h-px w-8 bg-current opacity-60" />
-            {copy.eyebrow}
-          </p>
-          <h1 id="contact-title" className="text-balance text-4xl text-forest-900 sm:text-5xl lg:text-6xl">
+        {/* full width, so the intro sits on one line on a desktop */}
+        <header>
+          <h1 id="contact-title" className="text-balance text-3xl text-forest-900 sm:text-4xl lg:text-5xl">
             {copy.title}
           </h1>
-          <p className="mt-4 text-pretty text-base leading-relaxed text-ink-soft sm:mt-6 sm:text-lg">{copy.intro}</p>
+          <p className="mt-3 text-pretty text-base leading-relaxed text-ink-soft sm:mt-4">{copy.intro}</p>
         </header>
 
         <dl className="mt-8 grid gap-3 sm:grid-cols-2 lg:mt-10 lg:grid-cols-4">

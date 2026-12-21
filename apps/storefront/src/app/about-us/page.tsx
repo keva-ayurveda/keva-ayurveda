@@ -1,11 +1,18 @@
-import type { Metadata } from "next";
 import { About } from "@/components/sections/home/about";
+import { JsonLd } from "@/components/store/catalog/product-notes";
+import { aboutSeo } from "@/content/legacy-page-seo";
+import { blogSeoSite } from "@/lib/blog";
+import { serializeJsonLd } from "@/lib/blog-seo";
+import { pageJsonLd, pageMetadata } from "@/lib/page-seo";
 
-export const metadata: Metadata = {
-  title: "About Us",
-  description: "India's first NABH-accredited Ayurveda company. Our journey, awards and recognition.",
-};
+/* Head tags mirror the live About us page (title, canonical, breadcrumb). */
+export const metadata = pageMetadata(aboutSeo, blogSeoSite);
 
 export default function AboutUsPage() {
-  return <About />;
+  return (
+    <>
+      <JsonLd data={serializeJsonLd(pageJsonLd(aboutSeo, blogSeoSite))} />
+      <About />
+    </>
+  );
 }

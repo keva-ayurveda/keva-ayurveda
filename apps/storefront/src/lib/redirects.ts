@@ -88,14 +88,25 @@ const MOVED_PAGES: RedirectEntry[] = [
   // The original "Integrated Care" page, rebuilt as Holistic Care (src/app/holistic-care).
   { from: "/best-ayurveda-hospital-in-india", to: "/holistic-care" },
   { from: "/integrated-care", to: "/holistic-care" },
+  // Each speciality's healing stories had a page of its own for a while; they are all on /testimonials now.
+  ...[
+    "weight-management",
+    "spine-joint-care",
+    "skin-care",
+    "hair-care",
+    "panchakarma",
+    "cholesterol-management",
+    "infertility-management",
+    "insomnia-stress",
+    "general",
+  ].map((slug) => ({ from: `/testimonials/${slug}`, to: "/testimonials" })),
 ];
 
 /**
  * WordPress pages the new site has no page of its own for (SEO parity audit, 21 Dec 2026). Each was in the live
  * sitemap, so each gets one 301 to its closest page instead of a 404. Hand-kept.
  *
- * Some targets are stand-ins until Keva decides whether to rebuild the page: franchise (two URLs), Swarnabindu,
- * case studies, home care, body analysis, medicines and COVID-19. When one is rebuilt at its old address, delete its
+ * The medicines target is a stand-in until Keva decides whether to rebuild the page. When one is rebuilt at its old address, delete its
  * line here: this map runs before rendering, so a line left in place hides the new page.
  *
  * `storeOpen`: the old medicines page goes to the shop once it is open (/shop is a 404 until then).
@@ -105,28 +116,21 @@ export function legacyPageRedirects(storeOpen: boolean): RedirectEntry[] {
     // Treatments and services.
     { from: "/ayurveda-treatments", to: "/treatment" },
     { from: "/rejuvenative-treatments", to: "/rejuvenative-treatments-details" },
-    { from: "/ayurveda-facials", to: "/skin-care" },
-    { from: "/ayurveda-facials-details", to: "/skin-care" },
-    { from: "/swarnabindu", to: "/treatment" },
+    // The facials details page is merged into the facials page, which keeps its anchors (#anti-tan-facial, ...).
+    { from: "/ayurveda-facials-details", to: "/ayurveda-facials" },
     { from: "/ayurveda-medicines", to: storeOpen ? "/shop" : "/treatment" },
     { from: "/naturopathy", to: "/holistic-care" },
     { from: "/ayurveda-treatment-centre-india", to: "/holistic-care" },
     { from: "/medical-tourism", to: "/holistic-care" },
-    { from: "/covid-19", to: "/holistic-care" },
     // The live Wellness Tourism page is the Balkatmane retreat.
     { from: "/wellness-tourism", to: "/keva-ayurveda-balkatmane-ayurveda-retreat-udupi" },
     // Booking. /landing/ is a Google Ads final URL; the proxy keeps its gclid and UTM tags.
     { from: "/landing", to: "/book-consultation" },
     { from: "/online-consultation", to: "/book-consultation" },
-    { from: "/body-analysis", to: "/book-consultation" },
-    { from: "/home-care-services", to: "/book-consultation" },
     { from: "/thank-you", to: "/" },
     // Doctors, patient stories, about.
     { from: "/best-ayurveda-doctor-in-bangalore", to: "/doctors" },
-    { from: "/case-studies", to: "/testimonials" },
     { from: "/video-testimonials", to: "/testimonials" },
-    { from: "/best-franchisee-in-india", to: "/about-us" },
-    { from: "/franchise-application", to: "/about-us" },
     // Blog content pages.
     { from: "/ayurveda-recipes", to: "/category/ayurveda-recipes" },
     { from: "/home-remedies", to: "/category/general-health" },

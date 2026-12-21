@@ -55,6 +55,7 @@ import { prescriptionAdminRoutes } from './admin-prescriptions';
 import { reconciliationAdminRoutes } from './admin-reconciliation';
 import { featureFlagAdminRoutes } from './admin-features';
 import { whatsappAdminRoutes } from './admin-whatsapp';
+import { franchiseAdminRoutes } from './admin-franchise'; // franchise (client module, see FRANCHISE.md)
 import { consultationAdminRoutes } from './admin-consultation'; // consultation (client module, see CONSULTATION.md)
 import { appointmentAdminRoutes } from './admin-appointments';
 import { yogaAdminRoutes } from './admin-yoga'; // yoga (client module, see YOGA.md)
@@ -433,6 +434,7 @@ export async function adminRoutes(app: FastifyInstance) {
   await app.register(whatsappAdminRoutes);
   await app.register(appointmentAdminRoutes);
   await app.register(yogaAdminRoutes); // yoga (client module, see YOGA.md)
+  await app.register(franchiseAdminRoutes); // franchise (client module, see FRANCHISE.md)
   await app.register(consultationAdminRoutes); // consultation (client module, see CONSULTATION.md)
 
   // Current staff member's identity + role — lets the admin UI gate owner/manager-only actions.

@@ -12,6 +12,7 @@ import { enquiryCopy as copy } from "@/content/enquiry";
 import { clinics, site } from "@/content/site";
 import {
   EMPTY_ENQUIRY,
+  ENQUIRY_OPEN_EVENT,
   ENQUIRY_RETRY_MS,
   ENQUIRY_SEEN_KEY,
   ENQUIRY_START_KEY,
@@ -42,12 +43,32 @@ function busy(): boolean {
  * The timed enquiry popup. It opens by itself once per browser session, ENQUIRY_DELAY_MS after the visitor's
  * first page, for visitors who are not signed in. It waits its turn (lib/enquiry-popup.ts) when the visitor is
  * typing, has the chat open, or is on a booking, payment, cart or account page. The enquiry is saved through
- * POST /v1/appointments with kind "enquiry", so the admin lists it under Enquiries. Nothing else opens it.
+ * POST /v1/appointments with kind "enquiry", so the admin lists it under Enquiries. A page button can also
+ * open it at once (openEnquiry in lib/enquiry-popup.ts, used by EnquiryButton), with the message filled in.
  */
 export function EnquiryPopup() {
   const { signedIn, ready } = useAuth();
   const { isOpen: chatOpen } = useChat();
   const [open, setOpen] = useState(false);
+  /** What a button's enquiry is about; empty for the timed popup. */
+  const [about, setAbout] = useState("");
+
+  // A button asked for the popup: open it now, and count it as this session's popup so the timer stays quiet.
+  useEffect(() => {
+    if (!BOOKINGS_ENABLED) return;
+    const onAsk = (e: Event) => {
+      setAbout((e as CustomEvent<string>).detail ?? "");
+      setOpen(true);
+      try {
+        window.sessionStorage.setItem(ENQUIRY_SEEN_KEY, "1");
+      } catch {
+        // storage blocked: nothing to remember
+      }
+      engagement.appointmentFormOpened({ placement: "page_button" });
+    };
+    window.addEventListener(ENQUIRY_OPEN_EVENT, onAsk);
+    return () => window.removeEventListener(ENQUIRY_OPEN_EVENT, onAsk);
+  }, []);
 
   // What the timer reads when it fires, kept current without restarting the wait. The page is read from
   // window.location at that moment, not with usePathname(): that hook in the root layout stops Next from
@@ -84,6 +105,7 @@ export function EnquiryPopup() {
         return;
       }
       store.setItem(ENQUIRY_SEEN_KEY, "1");
+      setAbout("");
       setOpen(true);
       engagement.appointmentFormOpened({ placement: "auto_popup" });
     };
@@ -94,13 +116,13 @@ export function EnquiryPopup() {
   if (!BOOKINGS_ENABLED) return null;
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      {open && <EnquiryDialog onDone={() => setOpen(false)} />}
+      {open && <EnquiryDialog message={about} onDone={() => setOpen(false)} />}
     </Dialog>
   );
 }
 
-function EnquiryDialog({ onDone }: { onDone: () => void }) {
-  const [values, setValues] = useState<EnquiryValues>(EMPTY_ENQUIRY);
+function EnquiryDialog({ message, onDone }: { message: string; onDone: () => void }) {
+  const [values, setValues] = useState<EnquiryValues>({ ...EMPTY_ENQUIRY, message });
   const [errors, setErrors] = useState<ReturnType<typeof validateEnquiry>>({});
   const [status, setStatus] = useState<Status>("idle");
   const [fallbackHref, setFallbackHref] = useState("");

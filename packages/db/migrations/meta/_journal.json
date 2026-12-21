@@ -113,6 +113,13 @@
       "when": 1797799190850,
       "tag": "0015_staff_tabs",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797856477824,
+      "tag": "0016_franchise",
+      "breakpoints": true
     }
   ]
 }

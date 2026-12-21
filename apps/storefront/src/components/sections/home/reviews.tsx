@@ -13,6 +13,26 @@ const LOGOS: Record<string, { src: string; w: number; h: number; wordmark: boole
   Google: { src: "/logos/google-g.svg", w: 20, h: 20, wordmark: false },
 };
 
+/** A ribbon medal with a star, drawn before each platform's rating. */
+function Medal({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 40 56" aria-hidden className={className}>
+      {/* ribbon: red, with a blue and white stripe down the middle */}
+      <path d="M7 2h26v20L20 30 7 22z" fill="#d6402b" />
+      <path d="M15 2h10v24.9L20 30l-5-3.1z" fill="#f4efe6" />
+      <path d="M17.5 2h5v26.5L20 30l-2.5-1.5z" fill="#2f5d9e" />
+      {/* star */}
+      <path
+        d="M20 25.5l4.3 8.7 9.6 1.4-7 6.8 1.7 9.6L20 47.5 11.4 52l1.7-9.6-7-6.8 9.6-1.4z"
+        fill="#f0a52b"
+        stroke="#d98a1c"
+        strokeWidth="1.2"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 /** Patient reviews, verbatim from the original, grouped by platform (Practo / Lybrate / Google). */
 export function Reviews() {
   const [active, setActive] = useState(0);
@@ -20,8 +40,8 @@ export function Reviews() {
 
   return (
     <div>
-      {/* one row on every width: compact pills below sm; if a very narrow phone still cannot fit them, the row scrolls instead of wrapping */}
-      <div role="tablist" aria-label="Review platform" className="scrollbar-none mx-auto flex w-max max-w-full flex-nowrap gap-1 overflow-x-auto sm:gap-3">
+      {/* one row where it fits; with the patient counts a phone is too narrow, so there the pills wrap, centred */}
+      <div role="tablist" aria-label="Review platform" className="flex flex-wrap justify-center gap-1.5 sm:gap-3">
         {reviewPlatforms.map((r, i) => (
           <button
             key={r.platform}
@@ -31,7 +51,7 @@ export function Reviews() {
             aria-controls="rev-panel"
             onClick={() => setActive(i)}
             className={cn(
-              "flex min-h-10 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border px-2.5 text-[11px] font-medium transition-colors duration-300 sm:min-h-12 sm:gap-3 sm:px-6 sm:text-sm",
+              "flex min-h-10 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border px-2 text-[11px] font-medium transition-colors duration-300 sm:min-h-12 sm:gap-3 sm:px-5 sm:text-sm",
               i === active ? "border-sage bg-sage text-forest-950" : "border-forest-900/25 bg-white/50 text-forest-900 hover:border-forest-900",
             )}
           >
@@ -46,8 +66,10 @@ export function Reviews() {
               );
             })()}
             <span className="flex items-center gap-0.5 tabular-nums sm:gap-1">
-              <Star aria-hidden className="size-3 fill-current sm:size-3.5" />
+              <Medal className="h-4 w-auto shrink-0 sm:h-6" />
               {r.rating.toFixed(1)}
+              {/* the number of patient ratings, once a figure is confirmed for the platform */}
+              {r.ratingsCount && <span className="font-normal opacity-75">({r.ratingsCount})</span>}
             </span>
           </button>
         ))}
@@ -77,7 +99,7 @@ export function Reviews() {
   );
 }
 
-/** The three platform ratings on their own (logo, star, score), in the look of the tabs above but not clickable. Used on /holistic-care, whose original shows the ratings without the written reviews. */
+/** The three platform ratings on their own (logo, medal, score), in the look of the tabs above but not clickable. Used on /holistic-care, whose original shows the ratings without the written reviews. */
 export function PlatformRatings({ className }: { className?: string }) {
   return (
     <ul aria-label="Ratings" className={cn("mx-auto flex w-max max-w-full flex-nowrap gap-1 sm:gap-3", className)}>
@@ -85,13 +107,17 @@ export function PlatformRatings({ className }: { className?: string }) {
         const l = LOGOS[r.platform];
         return (
           <li key={r.platform} className="flex min-h-10 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-forest-900/25 bg-white/50 px-2.5 text-[11px] font-medium text-forest-900 sm:min-h-12 sm:gap-3 sm:px-6 sm:text-sm">
-            <span className="sr-only">{r.rating.toFixed(1)} rating on {r.platform}</span>
+            <span className="sr-only">
+              {r.rating.toFixed(1)} rating on {r.platform}
+              {r.ratingsCount && `, from ${r.ratingsCount} patients`}
+            </span>
             <span aria-hidden className="flex items-center gap-1 sm:gap-3">
               {l ? <Image src={l.src} alt="" width={l.w} height={l.h} unoptimized className="h-3 w-auto sm:h-5" /> : r.platform}
               {l && !l.wordmark && r.platform}
               <span className="flex items-center gap-0.5 tabular-nums sm:gap-1">
-                <Star className="size-3 fill-current sm:size-3.5" />
+                <Medal className="h-4 w-auto shrink-0 sm:h-6" />
                 {r.rating.toFixed(1)}
+                {r.ratingsCount && <span className="font-normal opacity-75">({r.ratingsCount})</span>}
               </span>
             </span>
           </li>

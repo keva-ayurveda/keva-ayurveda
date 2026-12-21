@@ -21,6 +21,20 @@ const promises = [
 ];
 
 /**
+ * Stands in for the teaser while its categories are still being read: the same dark panel at about the same
+ * height, so the sections below do not jump when the real one arrives.
+ */
+export function StoreTeaserFallback() {
+  return (
+    <section aria-hidden className="py-12 sm:py-16 lg:py-24">
+      <Container>
+        <div className="min-h-[20rem] rounded-[1.75rem] bg-forest-950 lg:min-h-[36rem] lg:rounded-[2.25rem]" />
+      </Container>
+    </section>
+  );
+}
+
+/**
  * "Keva Store" on the home page: a deep-forest panel over the spice-tray photo (the same look as the
  * /shop hero, so the click-through feels continuous). Desktop adds small category tiles and a
  * delivery route (parcel → house) in the corner; phones and tablets get the message and the button only, in a

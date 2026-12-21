@@ -1,6 +1,7 @@
 import type { Doctor, FeatureBannerContent, Faq, PlatformReviews, Speciality } from "@/types";
 import { slugify } from "@/lib/slug";
 import { bookingHref } from "@/content/site";
+import { STORE_ENABLED } from "@/lib/store";
 
 /* -------------------------------------------------------------------------- */
 /*  Hero                                                                      */
@@ -403,7 +404,9 @@ export const accreditation = {
 export const reviewPlatforms: PlatformReviews[] = [
   {
     platform: "Practo",
-    rating: 4.5,
+    // Figures given by Keva (21 Dec 2026): 4.8 out of 5 from 4112 patient ratings.
+    rating: 4.8,
+    ratingsCount: "4,112",
     scale: 5,
     reviews: [
       {
@@ -425,7 +428,9 @@ export const reviewPlatforms: PlatformReviews[] = [
   },
   {
     platform: "Lybrate",
+    // Figures given by Keva (21 Dec 2026): 4.3 out of 5 from 900 patient ratings.
     rating: 4.3,
+    ratingsCount: "900",
     scale: 5,
     reviews: [
       {
@@ -444,7 +449,9 @@ export const reviewPlatforms: PlatformReviews[] = [
   },
   {
     platform: "Google",
-    rating: 4.0,
+    // Figures given by Keva (21 Dec 2026): 4.5 out of 5 from 1408 patient ratings.
+    rating: 4.5,
+    ratingsCount: "1,408",
     scale: 5,
     reviews: [
       {
@@ -480,11 +487,11 @@ export const associations = [
 ];
 
 export const essentials = [
-  { title: "Swarna Bindu", text: "Get your children immunised now using Swarnabindu Prashana, one of the most comprehensive immunizing…", href: "/swarnabindu" },
-  { title: "Home Remedies", text: "Almost everybody always prefers to first give home remedies a try before visiting a physician. Our kitchen and its cabinets…", href: "/home-remedies" },
-  { title: "Ayurveda Recipes", text: "Here, you will find easy to cook recipes that are light and easily digestible. These recipes will maintain health and prevent…", href: "/ayurveda-recipes" },
-  { title: "Medicines", text: "The science of Ayurveda encompasses within itself medicines given in various forms. The herbs are processed…", href: "/ayurveda-medicines" },
-  { title: "Treatments", text: "Ayurvedic basic principles advocate treatment modalities that help in bringing back the harmony of the body.", href: "/ayurveda-treatments" },
+  { title: "Swarna Bindu", text: "Get your children immunised now using Swarnabindu Prashana, one of the most comprehensive immunizing…", href: "/treatment" },
+  { title: "Home Remedies", text: "Almost everybody always prefers to first give home remedies a try before visiting a physician. Our kitchen and its cabinets…", href: "/category/general-health" },
+  { title: "Ayurveda Recipes", text: "Here, you will find easy to cook recipes that are light and easily digestible. These recipes will maintain health and prevent…", href: "/category/ayurveda-recipes" },
+  { title: "Medicines", text: "The science of Ayurveda encompasses within itself medicines given in various forms. The herbs are processed…", href: STORE_ENABLED ? "/shop" : "/treatment" },
+  { title: "Treatments", text: "Ayurvedic basic principles advocate treatment modalities that help in bringing back the harmony of the body.", href: "/treatment" },
   { title: "Diseases", text: "Any condition that causes pain, discomfort, distress to the individual, dysfunction in the body is considered as a disease.", href: "/diseases" },
 ];
 
@@ -666,9 +673,13 @@ const doctorData: (Omit<Doctor, "slug"> & { slug?: string })[] = [
     photo: "/doctors/krishna.webp",
     cutout: "/doctors/panel/p27.webp",
     about: [
-      "Dr. Krishna Kumar is a visionary in the field of natural medicine, recognized as one of the best Ayurvedic doctors in Bangalore. As a founder and driving force behind Keva Ayurveda Healthcare Pvt Ltd, he has spent over 17 years perfecting a treatment model that combines classical Ayurvedic therapies with modern nutritional science.",
+      "With over 17 years of clinical experience, Dr. Krishna Kumar is the Medical Director and a driving force behind Keva Ayurveda Healthcare Pvt. Ltd. As a founder of Keva Ayurveda, he has played an instrumental role in developing a patient-centric Ayurvedic healthcare model that combines classical Ayurvedic principles with modern nutritional science and personalised treatment approaches.",
+      "With extensive clinical experience across multiple cities in India, including Bengaluru, Goa, Mumbai and Pune, Dr. Krishna Kumar brings a broad understanding of lifestyle-related health concerns, chronic conditions and individual healthcare requirements.",
+      "His clinical approach focuses on understanding the underlying factors contributing to health conditions and developing personalised treatment strategies that integrate Ayurvedic medicines, Panchakarma therapies, clinical nutrition, diet and lifestyle modifications.",
+      "With specialised academic training in Nutrition and Dietetics, he emphasises the important relationship between food, metabolism, lifestyle and long-term health.",
     ],
-    areas: ["Arthritis management", "Sciatica treatment", "Weight management / obesity treatment", "Psoriasis treatment", "Acne treatment", "Panchakarma / detoxification", "Diabetes management", "Hypertension management", "Hair fall & dandruff treatment", "Infertility management"],
+    // his "Primary Areas of Consultation" in Keva's profile document
+    areas: ["Infertility", "Male & female reproductive health", "Arthritis", "Rheumatoid arthritis", "Osteoarthritis", "Sciatica", "Spondylitis", "Disc disorders", "Clinical nutrition", "Weight management", "Diabetes", "Hypertension", "Chronic lifestyle-related conditions"],
   },
   {
     name: "Dr. Deepika",

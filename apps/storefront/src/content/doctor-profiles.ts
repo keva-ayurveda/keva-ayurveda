@@ -7,8 +7,8 @@ import type { Faq } from "@/types";
  * (the keywords go to the page's keywords tag). Keyed by the doctor's slug.
  */
 
-/** A titled group inside "areas of expertise": a line of text, a list, or both. List items may be "Name: text". */
-export type ProfileGroup = { title: string; text?: string; items?: string[] };
+/** A titled group inside "areas of expertise": a line of text, a list, or both, and an optional closing note. List items may be "Name: text". */
+export type ProfileGroup = { title: string; text?: string; items?: string[]; note?: string };
 
 export type DoctorProfile = {
   /** The part of the doc's main heading after the doctor's name; with the name it makes the page title. */
@@ -31,76 +31,119 @@ const faq = (q: string, ...a: string[]): Faq => ({ q, a });
 
 export const doctorProfiles: Record<string, DoctorProfile> = {
   "dr-krishna-kumar": {
-    headline: "Medical Director Specialist in Infertility, Arthritis, and Clinical Nutrition in Bangalore",
+    headline: "Medical Director Specialist in Infertility, Spine & Joint Care & Chronic Disease Management",
     credentials: {
-      title: "Academic Excellence & Professional Journey",
-      intro: "Dr. Kumar’s extensive background spanning multiple major Indian cities has given him a unique perspective on lifestyle-related chronic diseases.",
+      title: "Academic Qualifications & Professional Credentials",
+      intro: "Dr. Krishna Kumar’s academic qualifications and professional journey reflect his commitment to integrating traditional Ayurvedic healthcare with contemporary nutritional knowledge.",
       items: [
         "BAMS: Bachelor of Ayurvedic Medicine and Surgery.",
-        "PG in Nutrition & Dietetics: Expert in integrating food as medicine for metabolic disorders.",
+        "PG in Nutrition & Dietetics: Postgraduate qualification in Nutrition and Dietetics, with a focus on nutritional management and lifestyle-related health concerns.",
         "FAGE: Fellowship from the Academy of General Education, Manipal.",
-        "Previous Experience: Formerly served at Kerala Ayurveda Limited across Bangalore, Goa, Mumbai, and Pune.",
+        "Clinical Experience: 17+ Years.",
+        "Previous Professional Experience: Formerly associated with Kerala Ayurveda Limited, with professional experience across Bengaluru, Goa, Mumbai and Pune.",
+        "Designation: Founder & Medical Director, Keva Ayurveda Healthcare Pvt. Ltd.",
       ],
     },
     awards: {
-      title: "Awards & Industry Recognition",
-      intro: "Under Dr. Krishna Kumar’s leadership, both he and his clinics have received national acclaim:",
+      title: "Awards & Professional Recognition",
+      intro: "Dr. Krishna Kumar’s professional journey and contribution to Ayurvedic healthcare have been recognised through individual and institutional awards.",
       items: [
-        "Gold Star Award: For Medical Excellence, awarded by the Global Achievers Foundation.",
-        "Best Ayurveda Clinic in Bangalore: India Healthcare Awards (2015-2016).",
-        "Best Regional Ayurveda Center of the Year: 2017.",
+        "Gold Star Award: Recognition for Medical Excellence by the Global Achievers Foundation.",
+        "Best Ayurveda Entrepreneur Award: 2018-2019.",
+        "India Healthcare Awards (2015-2016): Keva Ayurveda recognised as Best Ayurveda Clinic & Hospital in Bangalore.",
+        "Best Regional Ayurveda Centre of the Year (2017): Recognition for excellence in Ayurvedic healthcare services.",
+        "Patient Appreciation: Recognised by patients for his clinical guidance, personalised treatment approach and commitment to holistic healthcare.",
       ],
     },
     expertise: {
-      title: "Specialized Clinical Expertise",
-      intro: "Dr. Krishna Kumar is renowned for his “Root-Cause” methodology, successfully treating thousands of patients across India.",
+      title: "Clinical Specialisations & Areas of Expertise",
+      intro: "Dr. Krishna Kumar has extensive clinical interests across reproductive health, musculoskeletal disorders, metabolic health, nutrition and chronic lifestyle-related conditions.",
       groups: [
         {
-          title: "Infertility & Reproductive Health",
-          text: "A trusted expert for natural infertility treatment in Bangalore, he has a high success rate in treating both male and female infertility by balancing the Doshas and enhancing reproductive tissue vitality.",
-        },
-        {
-          title: "Arthritis & Spine Care",
-          text: "Specializing in Arthritis management, Sciatica, and Spondylitis, Dr. Kumar utilizes specialized Panchakarma treatments to restore mobility and eliminate chronic pain without surgery or heavy medication.",
-        },
-        {
-          title: "Weight Management & Metabolic Health",
-          text: "Combining his PG in Nutrition with Ayurvedic detox, he offers highly effective programs for:",
+          title: "Infertility, Reproductive Health & Wellness",
+          text: "With a personalised approach to reproductive healthcare, Dr. Krishna Kumar focuses on supporting individuals and couples experiencing fertility-related concerns.",
           items: [
-            "Obesity & Weight Loss: Sustainable fat loss through metabolic correction.",
-            "Diabetes & Hypertension: Managing systemic health through diet and herbs.",
+            "Male & Female Infertility: Individualised Ayurvedic consultation and supportive care for fertility-related challenges.",
+            "Reproductive Wellness: Personalised health guidance focusing on overall reproductive health.",
+            "Preconception Care: Ayurvedic and nutritional guidance for couples planning pregnancy.",
+            "Lifestyle & Nutritional Support: Dietary and lifestyle recommendations to support reproductive health.",
+            "Hormonal & Metabolic Health: Consultation for associated metabolic and lifestyle-related concerns.",
+          ],
+          note: "Treatment recommendations are based on individual assessment and may be coordinated with appropriate fertility investigations and specialist care.",
+        },
+        {
+          title: "Arthritis, Spine & Musculoskeletal Care",
+          text: "A significant area of Dr. Krishna Kumar’s clinical practice involves managing chronic joint and spinal conditions through personalised Ayurvedic treatment approaches.",
+          items: [
+            "Osteoarthritis: Ayurvedic management and supportive care for joint pain and stiffness.",
+            "Rheumatoid Arthritis: Individualised care for inflammatory joint conditions.",
+            "Cervical & Lumbar Spondylitis: Consultation for chronic neck pain, back pain and spinal discomfort.",
+            "Sciatica: Management of radiating pain and associated mobility concerns.",
+            "Disc Bulge & Disc Prolapse: Personalised treatment planning for spinal conditions.",
+            "Chronic Joint Pain: Support for stiffness, restricted movement and mobility-related difficulties.",
           ],
         },
         {
-          title: "Skin, Hair & Detoxification",
+          title: "Clinical Nutrition & Metabolic Health",
+          text: "One of Dr. Krishna Kumar’s key strengths is integrating his postgraduate training in Nutrition and Dietetics with classical Ayurvedic healthcare. He emphasises the role of nutrition, digestion, metabolism and lifestyle in supporting long-term health. His areas of clinical interest include:",
           items: [
-            "Psoriasis & Acne Treatment: Deep blood purification through Panchakarma/Detoxification.",
-            "Hair Fall & Dandruff: Targeted scalp and internal therapies.",
+            "Diabetes Management: Nutritional guidance and supportive Ayurvedic care alongside appropriate medical monitoring.",
+            "Hypertension: Lifestyle and dietary guidance to support blood pressure management.",
+            "Metabolic Health: Individualised approaches to improving dietary habits and supporting metabolic wellbeing.",
+            "Digestive Disorders: Consultation for common digestive and gastrointestinal concerns.",
+            "Clinical Nutrition: Personalised diet planning based on individual health requirements and nutritional needs.",
           ],
         },
       ],
     },
-    reviews: [
-      {
-        text: "After struggling for years with back pain and high cholesterol, I found Dr. Krishna. Now, I am completely off allopathy medicines and feel healthier than ever. Keva Ayurveda is organized, clean, and truly trustworthy.",
-        by: "Patient, BTM Layout",
-      },
-      {
-        text: "Dr. Krishna helped us conceive our second child naturally within 3 months of treatment. He is empathetic and highly knowledgeable.",
-        by: "Verified Patient, Bangalore",
-      },
-    ],
+    approach: {
+      title: "Expertise in Panchakarma & Classical Ayurvedic Treatments",
+      intro: [
+        "As Medical Director of Keva Ayurveda, Dr. Krishna Kumar plays an important role in guiding the organisation’s clinical approach to personalised Ayurvedic healthcare and classical treatment protocols.",
+        "Panchakarma is an important component of classical Ayurveda, involving specialised therapeutic procedures selected according to an individual’s health condition, constitution and clinical assessment.",
+      ],
+      items: [
+        "Personalised Panchakarma: Selection of appropriate procedures based on individual health assessment.",
+        "Classical Ayurvedic Therapies: Including suitable procedures such as Basti, Virechana, Abhyanga and Shirodhara, where clinically indicated.",
+        "Ayurvedic Medicines: Individualised prescriptions based on the patient’s health requirements.",
+        "Clinical Nutrition: Integration of nutritional guidance and personalised diet planning with Ayurvedic treatment.",
+        "Lifestyle Management: Practical recommendations for dietary habits, physical activity and daily routines.",
+        "Treatment Monitoring: Structured follow-ups and assessment of patient progress.",
+      ],
+      outro: "At Keva Ayurveda, the emphasis is on integrating traditional Ayurvedic knowledge with nutritional science, structured clinical assessment and continued patient care.",
+    },
+    why: {
+      title: "Why Consult Dr. Krishna Kumar?",
+      paragraphs: [
+        "Choosing the right physician is an important step in your healthcare journey.",
+        "With over 17 years of clinical experience, professional exposure across multiple Indian cities and postgraduate training in Nutrition and Dietetics, Dr. Krishna Kumar brings together Ayurvedic clinical knowledge and nutritional expertise.",
+      ],
+      items: [
+        "17+ Years of Clinical Experience: Extensive experience in Ayurvedic healthcare and chronic disease management.",
+        "Founder & Medical Director: Leadership and clinical involvement in the development of Keva Ayurveda.",
+        "Expertise in Clinical Nutrition: Integration of nutritional science with traditional Ayurvedic principles.",
+        "Holistic Healthcare Approach: Consideration of health history, diet, lifestyle and individual health requirements.",
+        "Personalised Treatment Planning: Appropriate Ayurvedic medicines and therapies based on clinical assessment.",
+        "Integrated Treatment Philosophy: Combining Ayurveda, Panchakarma, nutrition and lifestyle management.",
+        "Continued Patient Support: Guidance and follow-ups throughout the treatment and wellness journey.",
+      ],
+    },
     visit: {
-      title: "Consult Dr. Krishna Kumar in Bangalore",
-      text: "Visit one of our award-winning centers for a personalized consultation:",
-      locations: ["BTM Layout", "HSR Layout", "Indiranagar"],
+      title: "Consult Dr. Krishna Kumar at Keva Ayurveda, Bengaluru",
+      text: "Get personalised Ayurvedic consultation and healthcare guidance from Dr. Krishna Kumar, Founder & Medical Director of Keva Ayurveda Healthcare Pvt. Ltd.",
+      locations: ["Keva Ayurveda, BTM Layout", "Keva Ayurveda, HSR Layout", "Keva Ayurveda, Indiranagar"],
+      facts: ["Primary Areas of Consultation: Infertility, Male & Female Reproductive Health, Arthritis, Rheumatoid Arthritis, Osteoarthritis, Sciatica, Spondylitis, Disc Disorders, Clinical Nutrition, Weight Management, Diabetes, Hypertension and Chronic Lifestyle-Related Conditions."],
     },
     faqs: [
-      faq("What makes Dr. Krishna Kumar’s approach unique?", "His integration of a PG in Nutrition & Dietetics with traditional Ayurveda allows him to create diet charts that complement herbal treatments for faster results."),
-      faq("Which clinics did Keva Ayurveda win awards for?", "Keva Ayurveda won Best Ayurveda Clinic in Bangalore and Best Regional Center for its excellence in service standards and patient outcomes."),
-      faq("Is Panchakarma available at all branches?", "Yes, all branches, including Marathahalli and HSR Layout, offer full-service Panchakarma and Detox under Dr. Kumar’s protocols."),
+      faq("What are Dr. Krishna Kumar’s main areas of specialisation?", "Dr. Krishna Kumar has over 17 years of clinical experience in Ayurvedic healthcare. His primary clinical interests include infertility, arthritis, spinal disorders, clinical nutrition, weight management and chronic lifestyle-related diseases. He integrates classical Ayurvedic treatment approaches with nutritional and lifestyle guidance."),
+      faq("Does Dr. Krishna Kumar provide consultation for male and female infertility?", "Yes. He provides personalised Ayurvedic consultations and supportive care for couples experiencing male and female fertility-related concerns. Treatment recommendations are based on individual assessment and may be coordinated with appropriate fertility investigations and specialist care."),
+      faq("Can I consult Dr. Krishna Kumar for arthritis, sciatica and back pain?", "Yes. His clinical areas include osteoarthritis, rheumatoid arthritis, cervical and lumbar spondylitis, sciatica, disc bulge and other musculoskeletal conditions. Suitable Ayurvedic treatments and therapies are recommended following clinical evaluation."),
+      faq("How does Dr. Krishna Kumar integrate clinical nutrition with Ayurveda?", "With a postgraduate qualification in Nutrition and Dietetics, Dr. Krishna Kumar incorporates personalised dietary guidance and nutritional planning into his Ayurvedic treatment approach. This helps address individual nutritional requirements and supports patients managing weight, diabetes, metabolic concerns and lifestyle-related conditions."),
+      faq("Does Dr. Krishna Kumar provide Ayurvedic treatment for weight loss and diabetes?", "Yes. He provides personalised consultations for weight management, obesity, diabetes and other metabolic health concerns. Treatment plans may include Ayurvedic medicines, suitable therapies, nutritional guidance and lifestyle modifications, alongside appropriate medical monitoring."),
+      faq("Does Dr. Krishna Kumar guide Panchakarma treatments?", "Yes. As Medical Director of Keva Ayurveda, he guides the clinical approach to personalised Ayurvedic treatments, including Panchakarma procedures. Suitable therapies are selected according to the patient’s health condition and individual treatment requirements."),
+      faq("How can I book an appointment with Dr. Krishna Kumar?", "You can book an appointment through the Keva Ayurveda website, contact the Keva team through WhatsApp or call our central appointment helpline.", "Call: +91 80500 80058"),
     ],
-    cta: { title: "Experience Gold-Standard Ayurvedic Care" },
+    cta: { title: "Consult Dr. Krishna Kumar at Keva Ayurveda, Bengaluru" },
     keywords: ["Best Ayurvedic doctor in Bangalore", "Keva Ayurveda BTM Layout", "Infertility treatment Bangalore", "Sciatica treatment Ayurveda", "Arthritis management Bangalore", "Panchakarma Bangalore", "Dr. Krishna Kumar Ayurveda"],
   },
 
@@ -926,3 +969,22 @@ export const doctorProfiles: Record<string, DoctorProfile> = {
 };
 
 export const getDoctorProfile = (slug: string): DoctorProfile | undefined => doctorProfiles[slug];
+
+/**
+ * The doctor's specialities as short tags, taken from the "Specialist in…" (or "Expert in…") sentence of Keva's
+ * document: the line under the heading, or the heading itself when it carries the sentence. The list is split at
+ * its commas; when it has no ", and", its last part is also split at its final "&" ("A, B & C" is three items,
+ * while "Spine & Joint Care, Pain Management, and Women's Wellness" keeps "Spine & Joint Care" whole).
+ */
+export function profileSpecialities(profile: DoctorProfile): string[] {
+  const sentence = [profile.tagline, profile.headline].find((t) => t && /\b(Specialist|Expert) in /.test(t));
+  if (!sentence) return [];
+  const list = sentence.replace(/^.*?\b(Specialist|Expert) in /, "").replace(/ at Keva Ayurveda$/, "");
+  const parts = list.split(/,\s*(?:and\s+)?/).map((x) => x.trim()).filter(Boolean);
+  if (!/,\s*and\s/.test(list)) {
+    const last = parts.pop()!;
+    const cut = last.lastIndexOf(" & ");
+    parts.push(...(cut > 0 ? [last.slice(0, cut), last.slice(cut + 3)] : [last]));
+  }
+  return parts;
+}
