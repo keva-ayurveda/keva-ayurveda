@@ -71,10 +71,10 @@ test("validateConsultation: a malformed email fails, optional text has length li
   assert.ok(validateConsultation({ ...valid, name: "x".repeat(81) }, NOW).name);
 });
 
-test("validateConsultation: the date must be today to 90 days ahead, India time", () => {
+test("validateConsultation: the date must be today to 5 days ahead, India time", () => {
   assert.equal(validateConsultation({ ...valid, preferredDate: "2026-12-19" }, NOW).preferredDate, undefined);
-  assert.equal(validateConsultation({ ...valid, preferredDate: "2027-03-19" }, NOW).preferredDate, undefined);
-  assert.ok(validateConsultation({ ...valid, preferredDate: "2027-03-20" }, NOW).preferredDate);
+  assert.equal(validateConsultation({ ...valid, preferredDate: "2026-12-24" }, NOW).preferredDate, undefined);
+  assert.ok(validateConsultation({ ...valid, preferredDate: "2026-12-25" }, NOW).preferredDate);
   assert.ok(validateConsultation({ ...valid, preferredDate: "2026-12-18" }, NOW).preferredDate);
   assert.ok(validateConsultation({ ...valid, preferredDate: "2026-02-30" }, NOW).preferredDate);
 });
@@ -86,9 +86,9 @@ test("validateConsultation: visit type must be one of the two", () => {
 
 test("dateBounds: 23:59 India time is still that day, 00:01 is the next", () => {
   // 23:59 IST on 19 Dec = 18:29 UTC on 19 Dec.
-  assert.deepEqual(dateBounds(new Date("2026-12-19T18:29:00Z")), { min: "2026-12-19", max: "2027-03-19" });
+  assert.deepEqual(dateBounds(new Date("2026-12-19T18:29:00Z")), { min: "2026-12-19", max: "2026-12-24" });
   // 00:01 IST on 20 Dec = 18:31 UTC on 19 Dec.
-  assert.deepEqual(dateBounds(new Date("2026-12-19T18:31:00Z")), { min: "2026-12-20", max: "2027-03-20" });
+  assert.deepEqual(dateBounds(new Date("2026-12-19T18:31:00Z")), { min: "2026-12-20", max: "2026-12-25" });
 });
 
 test("toConsultationInput: trims, drops an empty email, carries the WhatsApp choice and the empty honeypot", () => {

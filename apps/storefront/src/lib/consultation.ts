@@ -36,7 +36,8 @@ export const FIELD_ORDER: readonly ConsultationField[] = [
 ];
 
 const IST_OFFSET_MS = 330 * 60 * 1000;
-const MAX_DAYS = 90;
+/** Keva takes bookings for today and the next five days only (the chat and WhatsApp menus list the same days). */
+const MAX_DAYS = 5;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -46,7 +47,7 @@ function addDaysIso(date: string, days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** The bookable range for the date input: today to 90 days ahead, in India time. */
+/** The bookable range for the date input: today to 5 days ahead, in India time. */
 export function dateBounds(now: Date): { min: string; max: string } {
   const min = new Date(now.getTime() + IST_OFFSET_MS).toISOString().slice(0, 10);
   return { min, max: addDaysIso(min, MAX_DAYS) };

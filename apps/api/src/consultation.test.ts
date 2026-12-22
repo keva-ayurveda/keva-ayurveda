@@ -28,7 +28,7 @@ const valid = {
   visitType: 'new',
   concern: 'Back pain',
   location: 'Indiranagar',
-  preferredDate: '2026-12-22',
+  preferredDate: '2026-12-09',
 };
 
 const okData = (body: unknown, now = NOW) => {
@@ -49,7 +49,7 @@ test('phone shapes all normalise to the same number', () => {
   assert.deepEqual(invalidFields({ ...valid, phone: '12345' }), ['phone']);
 });
 
-test('date window: today to day 90 in India time', () => {
+test('date window: today to day 5 in India time', () => {
   // 18:29 UTC on 6 Dec is 23:59 IST on 6 Dec; one minute later it is 7 Dec in India.
   const beforeMidnight = new Date('2026-12-06T18:29:00Z');
   const afterMidnight = new Date('2026-12-06T18:31:00Z');
@@ -57,8 +57,8 @@ test('date window: today to day 90 in India time', () => {
   assert.deepEqual(invalidFields({ ...valid, preferredDate: '2026-12-06' }, afterMidnight), ['preferredDate']);
   assert.equal(okData({ ...valid, preferredDate: '2026-12-07' }, afterMidnight).preferredDate, '2026-12-07');
   assert.deepEqual(invalidFields({ ...valid, preferredDate: '2026-12-05' }), ['preferredDate']);
-  assert.equal(okData({ ...valid, preferredDate: '2027-03-06' }).preferredDate, '2027-03-06'); // day 90
-  assert.deepEqual(invalidFields({ ...valid, preferredDate: '2027-03-07' }), ['preferredDate']); // day 91
+  assert.equal(okData({ ...valid, preferredDate: '2026-12-11' }).preferredDate, '2026-12-11'); // day 5
+  assert.deepEqual(invalidFields({ ...valid, preferredDate: '2026-12-12' }), ['preferredDate']); // day 6
   assert.deepEqual(invalidFields({ ...valid, preferredDate: '2026-02-30' }), ['preferredDate']);
   assert.deepEqual(invalidFields({ ...valid, preferredDate: '22/12/2026' }), ['preferredDate']);
   const { preferredDate: _d, ...noDate } = valid;
