@@ -1,5 +1,6 @@
 import type { Doctor, FeatureBannerContent, Faq, PlatformReviews, Speciality } from "@/types";
 import { slugify } from "@/lib/slug";
+import { ownBranches } from "@/content/branches";
 import { bookingHref } from "@/content/site";
 import { STORE_ENABLED } from "@/lib/store";
 
@@ -632,7 +633,7 @@ export const faqs: Faq[] = [
     q: "Where are Keva Ayurveda clinics located?",
     a: [
       "Keva Ayurveda has a network of clinics across Karnataka. In Bengaluru:",
-      ["BTM Layout (head office)", "HSR Layout", "Indiranagar", "JP Nagar", "Whitefield", "Marathahalli", "Hesaraghatta"],
+      ownBranches.filter((b) => b.city === "Bengaluru").map((b) => (b.headOffice ? `${b.name} (head office)` : b.name)),
     ],
   },
   {

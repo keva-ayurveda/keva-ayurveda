@@ -1,4 +1,4 @@
-import type { Clinic, MapLink, NavGroup, NavLink } from "@/types";
+import type { NavGroup, NavLink } from "@/types";
 import { diseaseLinks, diseasePath } from "@/content/disease-links";
 
 const YOGA_URL = "https://aurevayoga.com/kevaayurveda";
@@ -161,35 +161,6 @@ export const footerNav: { title: string; links: NavLink[] }[] = [
       { label: "Special Treatments", href: "/special-ayurveda-treatments" },
     ],
   },
-];
-
-export const clinics: Clinic[] = [
-  { name: "Bangalore - BTM Layout", area: "Head Office" },
-  { name: "Bangalore - HSR Layout", area: "Bengaluru" },
-  { name: "Bangalore - Indiranagar", area: "Bengaluru" },
-  { name: "Bangalore - Marathahalli", area: "Bengaluru" },
-  { name: "Bangalore - Whitefield / ITPL", area: "Bengaluru" },
-  { name: "Bangalore - JP Nagar", area: "Bengaluru" },
-  { name: "Bangalore - Nagarbhavi", area: "Bengaluru" },
-  { name: "Mysore", area: "Karnataka" },
-  { name: "Online Consultation", area: "Anywhere in India" },
-];
-
-/** A Google Maps search link; each query below was checked to open that branch's own listing, not a list of results. */
-const maps = (query: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
-
-/**
- * The footer's branch list: the branches the client listed (Dec 2026), in their order, each linking to its Google Maps
- * listing. Separate from `clinics`, which is the booking form's clinic list.
- */
-export const footerBranches: MapLink[] = [
-  { name: "Bangalore - BTM Layout", mapsUrl: maps("Keva Ayurveda BTM Layout Bengaluru") },
-  { name: "Bangalore - HSR Layout", mapsUrl: maps("Keva Ayurveda HSR Layout Bengaluru") },
-  { name: "Bangalore - Indiranagar", mapsUrl: maps("Keva Ayurveda Indiranagar Bengaluru") },
-  { name: "Bangalore - JP Nagar", mapsUrl: maps("Keva Ayurveda JP Nagar Bengaluru") },
-  { name: "Bangalore - Whitefield", mapsUrl: maps("Keva Ayurveda Whitefield Bengaluru") },
-  { name: "Bangalore - Marathahalli", mapsUrl: maps("Keva Ayurveda Marathahalli Bengaluru") },
-  { name: "Nagpur", mapsUrl: maps("Keva Ayurveda Nagpur") },
 ];
 
 /** The main nav; with the yoga module on, the Yoga item is an internal link instead of the old external one. */

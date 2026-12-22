@@ -10,7 +10,8 @@ import { formatInr } from "@/components/store/cart/money";
 import { SignInLink } from "@/components/store/account/sign-in-link";
 import { MOBILE_RE, typedMobile } from "@/components/store/checkout/india";
 import { CONCERNS, consultationCopy, ONLINE_LOCATION, VISIT_TYPES } from "@/content/consultation";
-import { bookingHref, clinics, site } from "@/content/site";
+import { clinicNameFor, clinics } from "@/content/branches";
+import { bookingHref, site } from "@/content/site";
 import { cn } from "@/lib/cn";
 import {
   configMode,
@@ -214,7 +215,7 @@ export function ConsultationForm() {
           setNotice(copy.status.refunded);
           return;
         }
-        const filled = valuesFromLink(d, CLINICS.map((c) => c.name));
+        const filled = valuesFromLink({ ...d, location: clinicNameFor(d.location) }, CLINICS.map((c) => c.name));
         const v = valuesRef.current;
         // The booking's own details win; a field it left empty keeps what the account filled in.
         valuesRef.current = Object.fromEntries(

@@ -195,23 +195,23 @@
           },
           {
             "id": "hesarghatta",
-            "title": "Hesarghatta",
+            "title": "Hesaraghatta",
             "next": "consult_date"
           },
           {
-            "id": "nagarbhavi",
-            "title": "Nagarbhavi",
-            "next": "consult_date"
-          },
-          {
-            "id": "mysore",
-            "title": "Mysore",
+            "id": "nagpur",
+            "title": "Nagpur",
             "next": "consult_date"
           },
           {
             "id": "online",
             "title": "Online Consultation",
             "next": "consult_date"
+          },
+          {
+            "id": "more_centres",
+            "title": "More centres",
+            "next": "consult_centre_more"
           }
         ]
       }
@@ -266,23 +266,23 @@
           },
           {
             "id": "hesarghatta",
-            "title": "Hesarghatta",
+            "title": "Hesaraghatta",
             "next": "consult_date"
           },
           {
-            "id": "nagarbhavi",
-            "title": "Nagarbhavi",
-            "next": "consult_date"
-          },
-          {
-            "id": "mysore",
-            "title": "Mysore",
+            "id": "nagpur",
+            "title": "Nagpur",
             "next": "consult_date"
           },
           {
             "id": "online",
             "title": "Online Consultation",
             "next": "consult_date"
+          },
+          {
+            "id": "more_centres",
+            "title": "More centres",
+            "next": "consult_centre_more"
           }
         ]
       }
@@ -327,9 +327,34 @@
           },
           {
             "id": "hesarghatta",
-            "title": "Hesarghatta",
+            "title": "Hesaraghatta",
             "next": "consult_date"
           },
+          {
+            "id": "nagpur",
+            "title": "Nagpur",
+            "next": "consult_date"
+          },
+          {
+            "id": "online",
+            "title": "Online Consultation",
+            "next": "consult_date"
+          },
+          {
+            "id": "more_centres",
+            "title": "More centres",
+            "next": "consult_centre_more"
+          }
+        ]
+      }
+    },
+    "consult_centre_more": {
+      "answerKey": "centre",
+      "prompt": {
+        "kind": "list",
+        "body": "More Keva Ayurveda centres 📍",
+        "button": "Choose a centre",
+        "options": [
           {
             "id": "nagarbhavi",
             "title": "Nagarbhavi",
@@ -338,11 +363,6 @@
           {
             "id": "mysore",
             "title": "Mysore",
-            "next": "consult_date"
-          },
-          {
-            "id": "online",
-            "title": "Online Consultation",
             "next": "consult_date"
           }
         ]
@@ -530,7 +550,12 @@
           },
           {
             "id": "hesarghatta",
-            "title": "Hesarghatta",
+            "title": "Hesaraghatta",
+            "next": "treatment_date"
+          },
+          {
+            "id": "nagpur",
+            "title": "Nagpur",
             "next": "treatment_date"
           },
           {
@@ -596,7 +621,12 @@
           },
           {
             "id": "hesarghatta",
-            "title": "Hesarghatta",
+            "title": "Hesaraghatta",
+            "next": "treatment_date"
+          },
+          {
+            "id": "nagpur",
+            "title": "Nagpur",
             "next": "treatment_date"
           },
           {
@@ -652,7 +682,12 @@
           },
           {
             "id": "hesarghatta",
-            "title": "Hesarghatta",
+            "title": "Hesaraghatta",
+            "next": "treatment_date"
+          },
+          {
+            "id": "nagpur",
+            "title": "Nagpur",
             "next": "treatment_date"
           },
           {

@@ -9,7 +9,8 @@ import { SelectField, TextField } from "@/components/store/checkout/form-field";
 import { typedMobile } from "@/components/store/checkout/india";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { enquiryCopy as copy } from "@/content/enquiry";
-import { clinics, site } from "@/content/site";
+import { clinics } from "@/content/branches";
+import { site } from "@/content/site";
 import {
   EMPTY_ENQUIRY,
   ENQUIRY_OPEN_EVENT,

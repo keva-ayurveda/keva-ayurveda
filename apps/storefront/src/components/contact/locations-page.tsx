@@ -9,6 +9,7 @@ import {
   locationGroups,
   type ClinicLocation,
 } from "@/content/locations";
+import { branchLink } from "@/content/branches";
 import { bookingHref, site, tel } from "@/content/site";
 
 /*
@@ -87,6 +88,7 @@ export function LocationsPage() {
 
 function LocationCard({ location: l }: { location: ClinicLocation }) {
   const nameId = `${l.id}-name`;
+  const page = branchLink(l);
   return (
     <article
       aria-labelledby={nameId}
@@ -122,13 +124,14 @@ function LocationCard({ location: l }: { location: ClinicLocation }) {
               {copy.directions}
               <span className="sr-only"> to {l.name} (opens Google Maps)</span>
             </a>
-            {l.page && (
+            {page && (
               <Link
-                href={l.page.href}
+                href={page.href}
                 className="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-gold-700 underline-offset-4 hover:underline"
               >
                 <ArrowUpRight aria-hidden className="size-4" />
-                {l.page.label}
+                {page.label}
+                {!l.page && <span className="sr-only">: {l.name}</span>}
               </Link>
             )}
           </div>

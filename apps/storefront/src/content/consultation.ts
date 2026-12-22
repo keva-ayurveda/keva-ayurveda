@@ -5,7 +5,7 @@
  * fields by length only, so a change here needs no API deploy. No health claims on this page.
  */
 
-/** The `clinics` entry (content/site.ts) that is not a place. This page books clinic visits only, so it is left out. */
+/** The `clinics` entry (content/branches.ts) that is not a place. This page books clinic visits only, so it is left out. */
 export const ONLINE_LOCATION = "Online Consultation";
 
 export const VISIT_TYPES = [
