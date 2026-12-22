@@ -60,7 +60,7 @@ export const consultationCopy = {
     visitType: "Please choose new consultation or follow-up.",
     concern: "Please choose what you would like to consult for.",
     location: "Please choose a clinic.",
-    preferredDate: "Please choose a date from today to 90 days ahead.",
+    preferredDate: "Please choose a date from today to 5 days ahead.",
     summary: "Please check the highlighted fields.",
   },
 

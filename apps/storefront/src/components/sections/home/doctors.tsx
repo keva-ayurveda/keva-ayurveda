@@ -9,13 +9,13 @@ import { DoctorsRow } from "@/components/doctors/doctors-row";
 import { bookingHref } from "@/content/site";
 import { founderDoctor as f, teamDoctors } from "@/content/home";
 
-/** "Our Panel Of Doctors": the founder gets a section of his own, then the rest of the team as cards (full panel on /doctors). */
+/** "Our Doctors": the founder gets a section of his own, then the rest of the team as cards (full panel on /doctors). */
 export function Doctors() {
   return (
     <section aria-labelledby="doctors-title" className="relative isolate overflow-clip bg-white py-12 sm:py-16 lg:py-20">
       <Container>
         <Reveal slow>
-          <SectionTitle id="doctors-title">Our Panel Of Doctors</SectionTitle>
+          <SectionTitle id="doctors-title">Our Doctors</SectionTitle>
         </Reveal>
 
         {/* ───────── founder ───────── */}

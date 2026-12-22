@@ -394,7 +394,7 @@ function AppointmentNudge({ className }: { className?: string }) {
 function HeaderView({ yogaEnabled, path }: { yogaEnabled: boolean; path: string }) {
   const navItems = withShop(navFor(yogaEnabled));
   const [scrolled, setScrolled] = useState(false);
-  // Desktop top bar (hours on the left, phones on the right): slides away while the page scrolls down, comes back on any scroll up.
+  // Desktop top bar (hours on the left, the phone number on the right): slides away while the page scrolls down, comes back on any scroll up.
   const [topBarHidden, setTopBarHidden] = useState(false);
   const [open, setOpen] = useState(false);
   // No nudge on the booking form itself.
@@ -452,12 +452,9 @@ function HeaderView({ yogaEnabled, path }: { yogaEnabled: boolean; path: string 
         <Container className="relative flex h-8 items-center justify-between">
           <p>We are open on {site.hours}</p>
           {nudge && <AppointmentNudge className="absolute left-1/2 -translate-x-1/2" />}
-          <div className="flex items-center gap-6">
-            <a href={tel(site.phone.consult)} className="flex items-center gap-1.5 transition-colors hover:text-sage">
-              <Phone aria-hidden className="size-3" /> <span className="hidden xl:inline">Have a question?</span> {site.phone.consult}
-            </a>
-            <a href={tel(site.phone.treatment)} className="transition-colors hover:text-sage">{site.phone.treatment}</a>
-          </div>
+          <a href={tel(site.phone.consult)} className="flex items-center gap-1.5 transition-colors hover:text-sage">
+            <Phone aria-hidden className="size-3" /> <span className="hidden xl:inline">Have a question?</span> {site.phone.consult}
+          </a>
         </Container>
       </div>
 

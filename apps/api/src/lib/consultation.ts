@@ -6,9 +6,12 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { normalizePhone } from './phone';
-import { WEBSITE_BOOKING_MAX_DAYS, istDate } from './appointments';
+import { istDate } from './appointments';
 
 // ---- Booking form (POST /v1/consultation/book and /pay) ----
+
+/** How far ahead a consultation may be booked: today and the next five days, as the chat and WhatsApp menus offer. */
+export const CONSULTATION_MAX_DAYS = 5;
 
 function addDaysIso(date: string, days: number): string {
   const d = new Date(`${date}T00:00:00Z`);
@@ -27,7 +30,7 @@ const optionalText = (max: number) =>
 /** Strict body of the booking form. `website` is the honeypot. Dates are judged in India time. */
 export function consultationSchema(now: Date = new Date()) {
   const today = istDate(now);
-  const last = addDaysIso(today, WEBSITE_BOOKING_MAX_DAYS);
+  const last = addDaysIso(today, CONSULTATION_MAX_DAYS);
   return z
     .object({
       name: z.string().trim().min(1).max(80),
