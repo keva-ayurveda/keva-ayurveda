@@ -3,7 +3,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { test } from "node:test";
 import { consultationCopy } from "../content/consultation";
-import { bookingHref, clinics } from "../content/site";
+import { branches, clinicNameFor, clinics, footerBranches } from "../content/branches";
+import { bookingHref } from "../content/site";
 import { ONLINE_LOCATION } from "../content/consultation";
 import {
   CONFIG_TIMEOUT_MS,
@@ -296,7 +297,8 @@ test("matchClinic: the chat's centre names find the page's clinic, an unknown on
   assert.deepEqual(matchClinic("BTM Layout", PAGE_CLINICS), { value: "Bangalore - BTM Layout", extra: false });
   assert.deepEqual(matchClinic("Whitefield", PAGE_CLINICS), { value: "Bangalore - Whitefield / ITPL", extra: false });
   assert.deepEqual(matchClinic("Mysore", PAGE_CLINICS), { value: "Mysore", extra: false });
-  assert.deepEqual(matchClinic("Hesarghatta", PAGE_CLINICS), { value: "Hesarghatta", extra: true });
+  assert.deepEqual(matchClinic(clinicNameFor("Hesarghatta"), PAGE_CLINICS), { value: "Bangalore - Hesaraghatta", extra: false });
+  assert.deepEqual(matchClinic("Koramangala", PAGE_CLINICS), { value: "Koramangala", extra: true });
   assert.deepEqual(matchClinic("", PAGE_CLINICS), { value: "", extra: false });
 });
 
@@ -349,4 +351,39 @@ test("heard: the site offers the same four answers WhatsApp's menu does, in the 
   };
   const titles = menu.nodes.consult_heard!.prompt!.options.map((o) => o.title);
   assert.deepEqual([...consultationCopy.heard.options], titles);
+});
+
+// ---- One branch list (content/branches.ts) behind the forms and the footer ----
+
+test("branches: every bookable branch is in the forms, every branch with a map link is in the footer, and no name repeats", () => {
+  const names = clinics.map((c) => c.name);
+  assert.equal(new Set(names).size, names.length);
+  assert.equal(new Set(branches.map((b) => b.id)).size, branches.length);
+  for (const b of branches) {
+    assert.equal(names.includes(b.label), b.booking, b.label);
+    assert.equal(footerBranches.some((f) => f.name === b.label), !!(b.mapsUrl || b.mapsQuery), b.label);
+  }
+  for (const wanted of ["Nagpur", "Bangalore - Hesaraghatta"]) {
+    assert.ok(names.includes(wanted), wanted);
+    assert.ok(footerBranches.some((f) => f.name === wanted), wanted);
+  }
+  assert.equal(names.at(-1), ONLINE_LOCATION);
+});
+
+test("the chat and WhatsApp menu offers every bookable branch, for a consultation and for a treatment", () => {
+  type Option = { id: string; title: string; next?: string };
+  type Node = { prompt?: { options?: Option[] } };
+  const menu = JSON.parse(readFileSync(join(process.cwd(), "../../brand/whatsapp/flow.json"), "utf8")) as { nodes: Record<string, Node> };
+  const optionsOf = (id: string) => menu.nodes[id]?.prompt?.options ?? [];
+  // a centre list may continue in a second list (WhatsApp allows ten rows): follow options that lead to another centre list
+  const centres = (id: string): string[] =>
+    optionsOf(id).flatMap((o) => (o.next && /_centre/.test(o.next) ? centres(o.next) : [o.title]));
+  const labels = branches.filter((b) => b.booking).map((b) => b.label);
+  const lists = Object.keys(menu.nodes).filter((id) => /^(consult|treatment)_centre(_(weight|skin))?$/.test(id));
+  assert.equal(lists.length, 6);
+  for (const id of lists) {
+    assert.ok(optionsOf(id).length <= 10, `${id}: at most 10 rows`);
+    const offered = centres(id).map((title) => matchClinic(clinicNameFor(title), labels).value);
+    for (const label of labels) assert.ok(offered.includes(label), `${id} has no ${label}`);
+  }
 });

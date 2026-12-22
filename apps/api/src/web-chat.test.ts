@@ -30,12 +30,12 @@ const later = (min: number) => new Date(NOW.getTime() + min * 60_000);
 const CONTACT: Contact = { name: 'Asha Rao', phone: '919876543210' };
 const firstDay = nextDays(NOW, 5)[0]!.id;
 
-/** Taps for a consultation at Nagarbhavi: main → Consultation → New → Back pain → Nagarbhavi → first day. */
+/** Taps for a consultation at Nagpur: main → Consultation → New → Back pain → Nagpur → first day. */
 const CONSULT_TAPS: BotInput[] = [
   { replyId: 'consult' },
   { replyId: 'new' },
   { replyId: 'spine' },
-  { replyId: 'nagarbhavi' },
+  { replyId: 'nagpur' },
   { replyId: firstDay },
 ];
 
@@ -74,11 +74,21 @@ test('a new chat shows the welcome text and the six main options', () => {
   );
 });
 
-test('the centre list offers Nagarbhavi and Mysore', () => {
-  const turn = webPlay(CONSULT_TAPS.slice(0, 3));
-  assert.equal(turn.reply.kind, 'options');
-  const ids = turn.reply.kind === 'options' ? turn.reply.options.map((o) => o.id) : [];
-  assert.ok(ids.includes('nagarbhavi') && ids.includes('mysore'));
+test('the centre list offers Nagpur, and "More centres" leads to Nagarbhavi and Mysore', () => {
+  // WhatsApp allows ten rows a list, so the partner clinics sit in a second list (22 Dec 2026).
+  const idsOf = (turn: ReturnType<typeof webPlay>) => (turn.reply.kind === 'options' ? turn.reply.options.map((o) => o.id) : []);
+  const first = webPlay(CONSULT_TAPS.slice(0, 3));
+  assert.equal(first.reply.kind, 'options');
+  assert.ok(idsOf(first).length <= 10);
+  assert.ok(idsOf(first).includes('nagpur') && idsOf(first).includes('online') && idsOf(first).includes('more_centres'));
+  assert.deepEqual(idsOf(webPlay([...CONSULT_TAPS.slice(0, 3), { replyId: 'more_centres' }])), ['nagarbhavi', 'mysore']);
+});
+
+test('a centre chosen from "More centres" is the one saved', () => {
+  const taps: BotInput[] = [...CONSULT_TAPS.slice(0, 3), { replyId: 'more_centres' }, { replyId: 'mysore' }, { replyId: firstDay }];
+  const [wa] = whatsappSaves(taps);
+  assert.ok(wa, 'the WhatsApp side saves a booking');
+  assert.equal(draftFromSave(wa).location, 'Mysore');
 });
 
 test('website and WhatsApp save the same booking for the same taps', () => {
@@ -100,7 +110,7 @@ test('website and WhatsApp save the same booking for the same taps', () => {
   assert.deepEqual(payment, { visitType: 'new', node: 'consult_booked', thanks: toWebMessages(wa.payment!.thanks) });
   assert.deepEqual(contact, CONTACT);
   assert.equal(draft.kind, 'appointment');
-  assert.equal(draft.location, 'Nagarbhavi');
+  assert.equal(draft.location, 'Nagpur');
   assert.equal(draft.preferredDate, firstDay);
   // A consultation offered for payment keeps its thank-you for after the choice; the chat then offers "back to menu".
   assert.equal(done.messages.length, 0);
@@ -182,7 +192,7 @@ test('Keva menu: a clinic consultation offers payment with the visit type; onlin
   const payment = whatsappSaves(CONSULT_TAPS)[0]?.payment;
   assert.equal(payment?.visitType, 'new');
   assert.equal(payment?.node, 'consult_booked');
-  const online = CONSULT_TAPS.map((t) => (t.replyId === 'nagarbhavi' ? { replyId: 'online' } : t));
+  const online = CONSULT_TAPS.map((t) => (t.replyId === 'nagpur' ? { replyId: 'online' } : t));
   const onlineSave = whatsappSaves(online)[0];
   assert.ok(onlineSave);
   assert.equal(onlineSave.payment, undefined);
@@ -206,7 +216,7 @@ test('website chat: the booking released by the visitor details carries the paym
   assert.deepEqual(released.saves[0]?.payment?.thanks.map((m) => m.type), ['text', 'text']);
   assert.equal(released.messages.length, 0);
 
-  const online = webPlay(WEB_CONSULT_TAPS.map((t) => (t.replyId === 'nagarbhavi' ? { replyId: 'online' } : t)));
+  const online = webPlay(WEB_CONSULT_TAPS.map((t) => (t.replyId === 'nagpur' ? { replyId: 'online' } : t)));
   const onlineSaved = webChatTurn(flow, online.state, undefined, CONTACT, later(20));
   assert.equal(onlineSaved.saves.length, 1);
   assert.equal(onlineSaved.saves[0]?.payment, undefined);

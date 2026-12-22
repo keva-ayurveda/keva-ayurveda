@@ -12,7 +12,8 @@ import { diseaseLinks, diseasePath } from "@/content/disease-links";
 import { additionalSeo, diseasesSeo } from "@/content/diseases-index";
 import { doctors } from "@/content/home";
 import { insuranceSeo } from "@/content/insurance";
-import { contactSeo } from "@/content/locations";
+import { branchPages, branchPath } from "@/content/branches";
+import { branchSeo, contactSeo } from "@/content/locations";
 import { retreatSeo } from "@/content/retreat";
 import { getYogaEnabled, getYogaSlugs } from "@/lib/yoga";
 import { bookingHref, site } from "@/content/site";
@@ -54,6 +55,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${base}/treatment` },
     { url: `${base}${insuranceSeo.path}`, lastModified: insuranceSeo.modifiedAt },
     { url: `${base}${contactSeo.path}`, lastModified: contactSeo.modifiedAt },
+    // One page per branch (content/branches.ts).
+    ...branchPages.map((b) => ({ url: `${base}${branchPath(b)}`, lastModified: branchSeo(b).modifiedAt })),
     { url: `${base}${retreatSeo.path}` },
     { url: `${base}${covidSeo.path}`, lastModified: covidSeo.modifiedAt },
     { url: `${base}${franchiseSeo.path}`, lastModified: franchiseSeo.modifiedAt },

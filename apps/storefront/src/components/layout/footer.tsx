@@ -4,7 +4,8 @@ import { ArrowUpRight, Clock, Mail, MapPin, Phone } from "lucide-react";
 import { Container } from "@/components/ui/container";
 import { FacebookIcon, InstagramIcon, XIcon, YoutubeIcon } from "@/components/ui/social-icons";
 import { Logo } from "@/components/ui/logo";
-import { bookingHref, footerBranches, footerNav, site, tel } from "@/content/site";
+import { footerBranches, headOfficeMapsUrl } from "@/content/branches";
+import { bookingHref, footerNav, site, tel } from "@/content/site";
 
 const socials = [
   { name: "Facebook", href: site.social.facebook, Icon: FacebookIcon },
@@ -116,7 +117,7 @@ export function Footer() {
           <div className="sm:col-span-5 lg:col-span-4 lg:pr-8">
             <h3 className={heading}>Head office</h3>
             <a
-              href={footerBranches[0].mapsUrl}
+              href={headOfficeMapsUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="group mt-4 flex max-w-xs gap-3 text-[15px] leading-relaxed text-ivory/70 transition-colors duration-200 hover:text-ivory"

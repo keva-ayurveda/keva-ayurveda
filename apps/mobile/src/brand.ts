@@ -1,3 +1,5 @@
+import branchData from '../../../brand/branches.json';
+
 /**
  * Keva's identity and contact points: the one place for store names, numbers and fixed copy.
  * Values match the website (apps/storefront/src/content/site.ts). When the app moves to the engine,
@@ -20,7 +22,11 @@ export const brand = {
   privacyUrl: null as string | null,
   termsUrl: null as string | null,
   hours: '8:00 AM – 8:00 PM · All days',
-  clinics: ['BTM Layout', 'Jayanagar', 'Indiranagar', 'Mysore'],
+  /**
+   * The clinics a visit can be requested at: the website's booking list (brand/branches.json, the one branch list),
+   * under the same names, so a request from the app reads the same in the admin as one from the website.
+   */
+  clinics: branchData.branches.filter((b) => b.booking).map((b) => b.label),
 } as const;
 
 /**

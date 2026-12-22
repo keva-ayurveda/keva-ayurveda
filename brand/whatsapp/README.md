@@ -88,6 +88,15 @@ reaches the website as soon as it is loaded into `settings`. Before saving a boo
 mobile, since it does not know who is writing. Nagarbhavi and Mysore were added to all six centre lists on
 14 Dec 2026 (they were on the website's old centre list).
 
+## Centre lists follow `brand/branches.json` (22 Dec 2026)
+
+`brand/branches.json` is the one branch list for the website and the app. This menu keeps its own six centre lists,
+because WhatsApp allows ten rows a list, and a storefront test (`apps/storefront/src/lib/consultation.test.ts`) fails
+when a bookable branch is missing from any of them. Nagpur was added to all six. The three consultation lists were
+full, so they now end in **More centres**, which opens a second list (`consult_centre_more`) with the partner clinics
+Nagarbhavi and Mysore; both lists save the answer under `centre`. "Hesarghatta" is now spelt "Hesaraghatta" (the
+option id is unchanged). Load the file into `settings` as usual for the change to reach WhatsApp and the website chat.
+
 ## Keva-only bot code (decided 12 Dec 2026)
 
 Typed answers (`input` nodes, keyword `routes`, letter replies "A"/"B") and plain-text questions

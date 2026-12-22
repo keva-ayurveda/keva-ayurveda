@@ -1,0 +1,228 @@
+{
+  "about": [
+    "Keva Ayurveda's branches: the one list the website, the mobile app and the tests read.",
+    "Website: apps/storefront/src/content/branches.ts (booking form, enquiry pop-up, footer, Contact us, branch pages, sitemap, FAQ, Spotlight). App: apps/mobile/src/brand.ts (Care tab).",
+    "The WhatsApp and website chat menu (brand/whatsapp/flow.json) keeps its own centre lists, because WhatsApp allows 10 rows a list; a storefront test fails when a bookable branch is missing from them.",
+    "Fields are described on the Branch type in apps/storefront/src/content/branches.ts. Addresses and phones are the live Contact us page's (Dec 2026); opening years are Keva's (21 Dec 2026).",
+    "After a change here: add or rename the branch in flow.json too, then run the storefront and mobile tests."
+  ],
+  "branches": [
+    {
+      "id": "btm-layout",
+      "slug": "ayurvedic-clinic-btm-layout-bangalore",
+      "name": "BTM Layout",
+      "short": "BTM",
+      "label": "Bangalore - BTM Layout",
+      "group": "karnataka",
+      "street": "#28, 5th Cross, 35th Main, BTM Layout 2nd Stage",
+      "city": "Bengaluru",
+      "state": "Karnataka",
+      "pin": "560068",
+      "phones": [
+        "+91 80 4151 0441",
+        "+91 80 4207 5584",
+        "+91 80508 01515"
+      ],
+      "headOffice": true,
+      "opened": 2011,
+      "booking": true,
+      "mapsQuery": "Keva Ayurveda BTM Layout Bengaluru"
+    },
+    {
+      "id": "hsr-layout",
+      "slug": "ayurvedic-clinic-hsr-layout-bangalore",
+      "name": "HSR Layout",
+      "short": "HSR",
+      "label": "Bangalore - HSR Layout",
+      "group": "karnataka",
+      "street": "#600, 15th Cross, 14th Main, HSR Layout Sector 4",
+      "city": "Bengaluru",
+      "state": "Karnataka",
+      "pin": "560102",
+      "landmark": "Near HSR Layout BDA Complex",
+      "phones": [
+        "+91 90712 08079",
+        "+91 80508 01515"
+      ],
+      "opened": 2013,
+      "booking": true,
+      "mapsQuery": "Keva Ayurveda HSR Layout Bengaluru"
+    },
+    {
+      "id": "indiranagar",
+      "slug": "ayurvedic-clinic-indiranagar-bangalore",
+      "name": "Indiranagar",
+      "short": "Indiranagar",
+      "label": "Bangalore - Indiranagar",
+      "group": "karnataka",
+      "street": "#138, Ground Floor, 2nd Main, 2nd Stage, Domlur, Indiranagar",
+      "city": "Bengaluru",
+      "state": "Karnataka",
+      "pin": "560071",
+      "landmark": "Near Inventory",
+      "phones": [
+        "+91 80 4160 5253",
+        "+91 80508 01515"
+      ],
+      "opened": 2015,
+      "booking": true,
+      "mapsQuery": "Keva Ayurveda Indiranagar Bengaluru"
+    },
+    {
+      "id": "marathahalli",
+      "slug": "ayurvedic-clinic-marathahalli-bangalore",
+      "name": "Marathahalli",
+      "short": "Marathahalli",
+      "label": "Bangalore - Marathahalli",
+      "group": "karnataka",
+      "street": "No. 386/A, 5th A Cross, 8th Main, BEML Layout, Thubarahalli, Varthur Hobli, Whitefield Post",
+      "city": "Bengaluru",
+      "state": "Karnataka",
+      "pin": "560066",
+      "landmark": "Opposite Ramdev Sagar Restaurant",
+      "phones": [
+        "+91 80 4094 5508",
+        "+91 80508 01515"
+      ],
+      "opened": 2017,
+      "booking": true,
+      "mapsQuery": "Keva Ayurveda Marathahalli Bengaluru"
+    },
+    {
+      "id": "whitefield-itpl",
+      "slug": "ayurvedic-clinic-whitefield-bangalore",
+      "name": "Whitefield (ITPL)",
+      "short": "Whitefield",
+      "label": "Bangalore - Whitefield / ITPL",
+      "group": "karnataka",
+      "street": "#98, 2nd Cross, Gandhipuram, Whitefield",
+      "city": "Bengaluru",
+      "state": "Karnataka",
+      "pin": "560066",
+      "landmark": "Beside OSSR Kids Pre School",
+      "phones": [
+        "+91 90698 22999",
+        "+91 90698 55999"
+      ],
+      "opened": 2019,
+      "booking": true,
+      "mapsQuery": "Keva Ayurveda Whitefield Bengaluru"
+    },
+    {
+      "id": "jp-nagar",
+      "slug": "ayurvedic-clinic-jp-nagar-bangalore",
+      "name": "JP Nagar",
+      "short": "JP Nagar",
+      "label": "Bangalore - JP Nagar",
+      "group": "karnataka",
+      "street": "No. 472, 1st Floor, Kothanur Main Road, RBI Layout, JP Nagar 7th Phase",
+      "city": "Bengaluru",
+      "state": "Karnataka",
+      "pin": "560078",
+      "landmark": "Opposite Neighbourhood Hospital",
+      "phones": [
+        "+91 80885 91110",
+        "+91 80508 01515"
+      ],
+      "opened": 2021,
+      "booking": true,
+      "mapsQuery": "Keva Ayurveda JP Nagar Bengaluru"
+    },
+    {
+      "id": "hesarghatta",
+      "slug": "ayurvedic-clinic-hesaraghatta-bangalore",
+      "name": "Hesaraghatta",
+      "short": "Hesaraghatta",
+      "label": "Bangalore - Hesaraghatta",
+      "aka": [
+        "Hesarghatta"
+      ],
+      "group": "karnataka",
+      "street": "#4 & 5, MM Heights, Opposite Sapthagiri NPS University, Chikkasandra, Hesaraghatta Main Road",
+      "city": "Bengaluru",
+      "state": "Karnataka",
+      "pin": "560090",
+      "landmark": "Highland Hotel",
+      "phones": [
+        "+91 90350 34425",
+        "+91 80 2839 6918"
+      ],
+      "opened": 2024,
+      "booking": true,
+      "mapsQuery": "Keva Ayurveda Hesaraghatta Bengaluru"
+    },
+    {
+      "id": "balkatmane-udupi",
+      "name": "Balkatmane – Udupi",
+      "short": "Balkatmane",
+      "label": "Balkatmane - Udupi",
+      "group": "karnataka",
+      "street": "#314, Beloor Village, Malladi, Kundapur Taluk",
+      "city": "Udupi",
+      "state": "Karnataka",
+      "pin": "576221",
+      "phones": [
+        "+91 80500 80058"
+      ],
+      "page": {
+        "label": "View the retreat",
+        "href": "/keva-ayurveda-balkatmane-ayurveda-retreat-udupi"
+      },
+      "opened": 2024,
+      "booking": false
+    },
+    {
+      "id": "nagpur",
+      "slug": "ayurvedic-clinic-nagpur-maharashtra",
+      "name": "Maharashtra – Nagpur",
+      "short": "Nagpur",
+      "label": "Nagpur",
+      "group": "other-states",
+      "street": "Mouza Chikhali, Gruhnirman Niwasi Sangh, Kachimet, Amravati Road",
+      "city": "Nagpur",
+      "state": "Maharashtra",
+      "pin": "440033",
+      "phones": [
+        "+91 90221 47584",
+        "+91 80555 88064"
+      ],
+      "opened": 2026,
+      "booking": true,
+      "mapsUrl": "https://maps.app.goo.gl/vzYcu2B1ahQ5BcFn8"
+    },
+    {
+      "id": "nagarbhavi",
+      "name": "Nagarabhavi",
+      "short": "Nagarbhavi",
+      "label": "Bangalore - Nagarbhavi",
+      "group": "network",
+      "partner": "Dhanwantareeyam Chikitsalaya",
+      "street": "#275, 2nd Main, 4th Cross, NGEF Layout, Mallathalli",
+      "city": "Bengaluru",
+      "state": "Karnataka",
+      "pin": "560056",
+      "phones": [
+        "+91 80 4151 0441",
+        "+91 80508 01515"
+      ],
+      "booking": true
+    },
+    {
+      "id": "mysore",
+      "name": "Mysore",
+      "short": "Mysore",
+      "label": "Mysore",
+      "group": "network",
+      "partner": "Prajwal Ayurveda Center",
+      "street": "#44, Near Lion's School, 2nd Stage, HUDCO, Bannimantap",
+      "city": "Mysuru",
+      "state": "Karnataka",
+      "pin": "570015",
+      "phones": [
+        "+91 80 4151 0441",
+        "+91 80508 01515"
+      ],
+      "booking": true
+    }
+  ]
+}
