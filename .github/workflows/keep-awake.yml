@@ -1,0 +1,47 @@
+# Keeps Keva's API on Render awake (the website itself is on Vercel, which does not sleep). The free Render plan puts a service to sleep after 15 minutes without
+# requests, and the first visitor after that waits up to a minute (and the site's chat falls back to WhatsApp).
+# This calls each address every 10 minutes so none reaches 15 idle minutes.
+#
+# Mind Render's free allowance: 750 instance hours per workspace per month, shared by all free services.
+# One service awake all month uses about 744 hours, so keep at most ONE free service in this list; two would
+# use the allowance up mid-month and Render would suspend every free service until the 1st.
+# A service on a paid plan never sleeps and does not need to be listed.
+#
+# The addresses can be changed without editing this file: set a repository variable named KEEP_AWAKE_URLS
+# (Settings → Secrets and variables → Actions → Variables), one address per line.
+name: Keep Render awake
+
+on:
+  schedule:
+    # every 10 minutes, off the top of the hour (GitHub delays runs most at :00)
+    - cron: "3,13,23,33,43,53 * * * *"
+  workflow_dispatch: {}
+
+permissions: {}
+
+concurrency:
+  group: keep-awake
+  cancel-in-progress: true
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Call each address
+        env:
+          URLS: ${{ vars.KEEP_AWAKE_URLS || 'https://keva-ayurveda-api.onrender.com/health' }}
+        run: |
+          # a sleeping service can take about a minute to wake, so allow 90 s and retry a few times
+          failed=0
+          for url in $URLS; do
+            ok=0
+            for attempt in 1 2 3; do
+              code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 90 "$url" || true)
+              echo "$url attempt $attempt: HTTP $code"
+              if [ "$code" = "200" ]; then ok=1; break; fi
+              sleep 15
+            done
+            if [ "$ok" = "0" ]; then echo "::warning::$url did not answer 200 after 3 attempts"; failed=1; fi
+          done
+          exit $failed
