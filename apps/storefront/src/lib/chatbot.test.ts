@@ -199,32 +199,11 @@ test("after pay at centre the menu's thank-you follows the confirmation, as bot 
   assert.ok(added.every((m) => m.from === "bot" && !m.settled), "each plays with the typing dots");
 });
 
-test("after pay at centre the chat asks how the visitor heard of us, once, after the thank-you", () => {
-  let s = offered();
-  s = chatReducer(s, { type: "offerChosen", text: "Booked.", question: "How did you hear about us?" });
-  const last = s.messages[s.messages.length - 1]!;
-  assert.equal(last.from === "bot" && last.type === "text" && last.text, "How did you hear about us?");
-  assert.deepEqual(s.heardFor, { appointmentId: offer.appointmentId, token: offer.token });
-
-  const before = s.messages.length;
-  s = chatReducer(s, { type: "heardChosen", choice: "Google", text: "Thanks for letting us know." });
-  assert.deepEqual(
-    s.messages.slice(before).map((m) => [m.from, m.from === "user" ? m.text : m.type === "text" ? m.text : ""]),
-    [
-      ["user", "Google"],
-      ["bot", "Thanks for letting us know."],
-    ],
-  );
-  assert.equal(s.heardFor, null);
-  // Answered: a second tap adds nothing.
-  assert.equal(chatReducer(s, { type: "heardChosen", choice: "Others", text: "x" }), s);
-});
-
-test("without a question, pay at centre asks nothing; restart forgets a question left open", () => {
-  const plain = chatReducer(offered(), { type: "offerChosen", text: "Booked." });
-  assert.equal(plain.heardFor, null);
-  const asked = chatReducer(offered(), { type: "offerChosen", text: "Booked.", question: "How?" });
-  assert.equal(chatReducer(asked, { type: "restart" }).heardFor, null);
+test("pay at centre never asks how the visitor heard of us: that is the booking success screen's question", () => {
+  const s = chatReducer(offered(), { type: "offerChosen", text: "Booked." });
+  const texts = s.messages.filter((m) => m.from === "bot").map((m) => (m.type === "text" ? m.text : ""));
+  assert.ok(!texts.some((t) => /hear about us/i.test(t)), "no survey question in the chat");
+  assert.equal(s.offer, null);
 });
 
 test("restart forgets an offer", () => {
@@ -302,17 +281,16 @@ test("pay at centre on a booking already paid says so, instead of asking for the
   assert.equal(payAtCentreReply(offer, undefined), booked);
 });
 
-test("a booking saved with no payment offer asks how the visitor heard of us after the thank-you", () => {
+test("a booking saved with no payment offer asks nothing more in the chat, even when the API sends ask", () => {
   let s = chatReducer(started(), { type: "send", request: { contact: { name: "Asha", phone: "9876543210" } }, label: "Asha" });
   const ask = { appointmentId: offer.appointmentId, token: offer.token };
   s = chatReducer(s, {
     type: "received",
     turn: { state: "t2", messages: [{ type: "text", text: "Thank you 🙏" }], reply: { kind: "none" }, ask },
-    heardQuestion: "How did you hear about us?",
   });
   const texts = s.messages.filter((m) => m.from === "bot").map((m) => (m.type === "text" ? m.text : ""));
-  assert.deepEqual(texts.slice(-2), ["Thank you 🙏", "How did you hear about us?"]);
-  assert.deepEqual(s.heardFor, ask);
+  assert.equal(texts[texts.length - 1], "Thank you 🙏");
+  assert.ok(!texts.some((t) => /hear about us/i.test(t)));
 });
 
 test("postChat keeps a well-formed ask and drops a malformed one", async (t) => {

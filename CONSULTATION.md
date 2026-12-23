@@ -169,8 +169,7 @@ saving shown) or **Pay at centre** (the clinic fee). Design: `docs/superpowers/s
   (`askAfterBooking` on `consult_heard`, see `brand/whatsapp/README.md`). It is the last message once the booking is
   confirmed, after the thank-you, as one optional tap: on WhatsApp after Pay at centre, once the payment is received
   (with the thank-you, same window rules) or straight away when no payment is offered, the answer saved from the tap;
-  in the website chat after Pay at centre or, with no offer, after the thank-you (`ask` in the chat answer); and on
-  the booking page's done screen for every booking whose source is not known yet (`heard: true` in the link answer).
+  never in the website chat (it ignores `ask` in the chat answer); and on the booking page's success screen for every booking whose source is not known yet (`heard: true` in the link answer).
   The offer state records the question in `_consultation.ask`. `POST /v1/consultation/heard`
   `{ appointmentId, token, heard }` keeps the first answer in `heard_from` (only while it is empty). The token is the
   booking's link token (chat bookings, and now also returned by `book` as `{ ok, appointmentId, token }`) or its

@@ -19,7 +19,6 @@ import type { ChatOffer } from "@store/storefront-kit";
 import { formatInr } from "@/components/store/cart/money";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { chatbot, type ChatDoneAction } from "@/content/chatbot";
-import { consultationCopy } from "@/content/consultation";
 import { ctaHref, site, tel } from "@/content/site";
 import {
   MENU_ID,
@@ -84,12 +83,10 @@ interface StepProps {
   onRetry: () => void;
   /** "Pay at centre" on the offer card; false when it did not go through. */
   onPayAtCentre: () => Promise<boolean>;
-  /** An answer to "How did you hear about us?", asked after Pay at centre. */
-  onHeard: (choice: string) => void;
   onClose: () => void;
 }
 
-export function ChatStepControls({ state, onChoose, onType, onContact, onRetry, onPayAtCentre, onHeard, onClose }: StepProps) {
+export function ChatStepControls({ state, onChoose, onType, onContact, onRetry, onPayAtCentre, onClose }: StepProps) {
   const menuButton = (focus: boolean) => (
     <Button
       data-chat-focus={focus ? "" : undefined}
@@ -153,26 +150,6 @@ export function ChatStepControls({ state, onChoose, onType, onContact, onRetry, 
         return (
           <>
             <PayOffer key={state.offer.appointmentId} offer={state.offer} onPayAtCentre={onPayAtCentre} />
-            <div className="mt-2 flex">{menuButton(false)}</div>
-          </>
-        );
-      // After Pay at centre: one optional last question; the usual end buttons stay below it.
-      if (state.heardFor)
-        return (
-          <>
-            <OptionGroup label={chatbot.offer.heardGroup}>
-              {consultationCopy.heard.options.map((title, i) => (
-                <Button
-                  key={title}
-                  data-chat-focus={i === 0 ? "" : undefined}
-                  onClick={() => onHeard(title)}
-                  className={chip}
-                >
-                  {title}
-                </Button>
-              ))}
-            </OptionGroup>
-            <DoneActions onClose={onClose} />
             <div className="mt-2 flex">{menuButton(false)}</div>
           </>
         );

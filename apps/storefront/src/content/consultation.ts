@@ -133,7 +133,7 @@ export const consultationCopy = {
   },
 
   /**
-   * "How did you hear about us?", asked after the booking (the done screen, and the chat after Pay at centre). The
+   * "How did you hear about us?", asked only on the booking success screen (never in the website chat). The
    * answers are WhatsApp's menu's own, in its order (brand/whatsapp/flow.json, `consult_heard`); a test checks it.
    */
   heard: {
