@@ -18,6 +18,11 @@ export const site = {
   /** Social profiles shown in the footer; an empty string hides that icon until the real URL is added. */
   social: { facebook: "", instagram: "https://www.instagram.com/kevaayurveda/", twitter: "", youtube: "https://www.youtube.com/channel/UCBdIflvPYc4fmk7wXO6X6rA" },
   youtubeVideos: "https://www.youtube.com/@kevaayurveda6054/videos",
+  /**
+   * Keva's app on the stores. Empty while the app is "coming soon": the footer's store buttons then open a WhatsApp chat
+   * asking to be told when it launches. Put the listing URL here once the app is live and the button opens the store.
+   */
+  apps: { playStore: "", appStore: "" },
   yoga: YOGA_URL,
   /** Who delivers the yoga courses Keva sells: the partner's own site, opened in a new tab. */
   yogaProvider: { name: "Aureva Yoga", url: YOGA_URL },
