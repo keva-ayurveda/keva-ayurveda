@@ -52,12 +52,12 @@ export function FooterTrust() {
               <Image src={m.src} alt={m.name} width={m.width} height={m.height} className="h-auto w-auto" style={{ height: m.height }} />
             </li>
           ))}
-          <li className="flex items-center gap-2.5 sm:ml-2">
-            <span className="inline-flex items-center gap-1.5 text-[13px] text-ivory/70">
-              <LockKeyhole aria-hidden className="size-3.5 text-sage" strokeWidth={1.8} />
-              Payments secured by
-            </span>
-            <span className={chip}>
+          {/* a divider, then one "Secured by Razorpay" seal: the gateway is a guarantee, not a fifth way to pay */}
+          <li aria-hidden className="mx-1.5 hidden h-7 w-px bg-ivory/15 sm:block" />
+          <li>
+            <span className={`${chip} gap-2.5`}>
+              <LockKeyhole aria-hidden className="size-4 text-forest-700" strokeWidth={2} />
+              <span className="text-[12px] font-medium leading-tight text-forest-950/70">Secured by</span>
               <Image src="/payments/razorpay.webp" alt="Razorpay" width={85} height={18} className="h-auto w-auto" style={{ height: 18 }} />
             </span>
           </li>
