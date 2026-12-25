@@ -87,18 +87,39 @@ export default function TabAccessPicker({
   );
 }
 
-/** A member's access as short chips for the Staff table. */
-export function TabChips({ tabs, owner }: { tabs: AdminTabId[] | null; owner: boolean }) {
-  if (owner) return <span className="muted">Every tab (owner)</span>;
-  if (tabs === null) return <span className="badge plain">All tabs</span>;
-  if (!tabs.length) return <span className="badge archived">No tabs</span>;
+/**
+ * A member's access as a one-line summary for the Staff table: "All tabs" when nothing is left
+ * out, otherwise the first `limit` tabs in sidebar order and a "+N more" chip that names the rest
+ * on hover and to screen readers.
+ */
+export function TabChips({
+  tabs,
+  owner,
+  limit = 2,
+}: {
+  tabs: AdminTabId[] | null;
+  owner: boolean;
+  limit?: number;
+}) {
+  if (owner) return <span className="badge plain">All tabs</span>;
+  const picked = tabs === null ? ADMIN_TABS : ADMIN_TABS.filter((t) => tabs.includes(t.id));
+  if (picked.length === ADMIN_TABS.length) return <span className="badge plain">All tabs</span>;
+  if (!picked.length) return <span className="badge archived">No tabs</span>;
+  const shown = picked.slice(0, limit);
+  const rest = picked.slice(limit);
   return (
     <span className="tab-chips">
-      {ADMIN_TABS.filter((t) => tabs.includes(t.id)).map((t) => (
+      {shown.map((t) => (
         <span key={t.id} className="badge plain">
           {t.label}
         </span>
       ))}
+      {rest.length > 0 && (
+        <span className="badge plain tab-chips-more" title={rest.map((t) => t.label).join(', ')}>
+          +{rest.length} more
+          <span className="sr-only">: {rest.map((t) => t.label).join(', ')}</span>
+        </span>
+      )}
     </span>
   );
 }

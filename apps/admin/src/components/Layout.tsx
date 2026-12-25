@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useIsFetching } from '@tanstack/react-query';
 import {
   BadgePercent,
+  Bell,
   CalendarCheck,
   FileHeart,
   FileText,
@@ -31,7 +32,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useAuth } from '../lib/auth';
-import { APPOINTMENT_FLAGS, useFeatureFlags } from '../lib/queries';
+import { APPOINTMENT_FLAGS, useBellFeed, useFeatureFlags } from '../lib/queries';
 import GlobalSearch from './GlobalSearch';
 import ChangePasswordModal from './ChangePasswordModal';
 import NotificationBell from './NotificationBell';
@@ -148,6 +149,8 @@ export default function Layout({ children }: { children: ReactNode }) {
   const fetching = useIsFetching();
   const path = location.pathname;
   const email = session?.user.email ?? '';
+  // Same query the bell polls, so the sidebar count costs no extra request.
+  const unread = useBellFeed().data?.unread ?? 0;
 
   // Navigating from the drawer closes it.
   useEffect(() => setNavOpen(false), [path]);
@@ -226,6 +229,31 @@ export default function Layout({ children }: { children: ReactNode }) {
         </div>
         {tabs?.some((t) => SEARCH_TABS.includes(t)) && <GlobalSearch />}
         <nav className="side-nav" aria-label="Main">
+          {/* Open to every member (the page has no tab), so it sits above the tab-gated groups.
+              The count stays until each item is opened or "Mark all read" is used. */}
+          {tabs && (
+            <div className="side-group">
+              <NavLink
+                to="/notifications"
+                className={() =>
+                  `side-link${path === '/notifications' ? ' active' : ''}${unread ? ' has-unread' : ''}`
+                }
+                aria-current={path === '/notifications' ? 'page' : undefined}
+              >
+                <Bell size={17} aria-hidden="true" />
+                <span className="side-label">Notifications</span>
+                {unread > 0 && (
+                  <>
+                    <span className="sr-only">, {unread} unread</span>
+                    {/* Keyed on the count so the pop replays when new activity lands. */}
+                    <span key={unread} className="side-count" aria-hidden="true">
+                      {unread > 99 ? '99+' : unread}
+                    </span>
+                  </>
+                )}
+              </NavLink>
+            </div>
+          )}
           {NAV.map((group, gi) => {
             const entries = group.filter(visible);
             if (!entries.length) return null;

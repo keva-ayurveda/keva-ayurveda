@@ -1,6 +1,6 @@
-import { Fragment, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { AdminTabId, TabTemplate } from '@store/core';
-import { Plus, X } from 'lucide-react';
+import { KeyRound, Plus, SlidersHorizontal, Trash2, UserCheck, UserX, X } from 'lucide-react';
 import { type AdminStaffMember, type StaffRole } from '../lib/api';
 import {
   useChangeStaffRole,
@@ -44,6 +44,8 @@ export default function Staff() {
     role: StaffRole;
     tabs: AdminTabId[] | null;
   } | null>(null);
+
+  const editingMember = editing ? items.find((m) => m.userId === editing.userId) : undefined;
 
   function applyInviteTemplate(t: TabTemplate) {
     setRole(t.role);
@@ -265,7 +267,7 @@ export default function Staff() {
         <TableCardSkeleton headers={['Name', 'Role', 'Access', 'Status', 'Joined']} rows={4} />
       ) : (
         <div className="card table-scroll">
-          <table>
+          <table className="staff-table">
             <thead>
               <tr>
                 <th>Name</th>
@@ -280,19 +282,26 @@ export default function Staff() {
               {items.map((m) => {
                 const isMe = m.userId === session?.user.id;
                 const busy = busyId === m.userId;
-                const isEditing = editing?.userId === m.userId;
                 const canEditAccess = isOwner && !isMe && m.role !== 'owner';
                 return (
-                  <Fragment key={m.userId}>
-                    <tr>
+                  <tr key={m.userId}>
                       <td>
-                        <b>{m.name}</b>
-                        {isMe && <span className="muted"> (you)</span>}
-                        {m.email && <div className="muted">{m.email}</div>}
+                        <div className="staff-who">
+                          <span className="staff-avatar" aria-hidden="true">
+                            {(m.name || m.email || '?').charAt(0).toUpperCase()}
+                          </span>
+                          <div className="staff-who-text">
+                            <b>{m.name}</b>
+                            {isMe && <span className="muted"> (you)</span>}
+                            {m.email && m.email !== m.name && <div className="muted">{m.email}</div>}
+                          </div>
+                        </div>
                       </td>
                       <td>
                         {isOwner && !isMe ? (
                           <select
+                            className="staff-role"
+                            aria-label={`Role for ${m.name}`}
                             value={m.role}
                             disabled={busy}
                             onChange={(e) => changeRole(m, e.target.value as StaffRole)}
@@ -308,25 +317,21 @@ export default function Staff() {
                         )}
                       </td>
                       <td>
-                        <TabChips tabs={m.tabs} owner={m.role === 'owner'} />
-                        {canEditAccess && !isEditing && (
-                          <div>
+                        <div className="staff-access">
+                          <TabChips tabs={m.tabs} owner={m.role === 'owner'} />
+                          {canEditAccess && (
                             <button
                               type="button"
-                              className="btn btn-ghost btn-sm"
+                              className="btn btn-sm staff-access-btn"
+                              aria-haspopup="dialog"
                               disabled={busy}
-                              onClick={() =>
-                                setEditing({
-                                  userId: m.userId,
-                                  role: m.role,
-                                  tabs: m.tabs,
-                                })
-                              }
+                              onClick={() => setEditing({ userId: m.userId, role: m.role, tabs: m.tabs })}
                             >
+                              <SlidersHorizontal size={14} aria-hidden="true" />
                               Edit access
                             </button>
-                          </div>
-                        )}
+                          )}
+                        </div>
                       </td>
                       <td>
                         <span className={`badge ${m.isActive ? 'active' : 'archived'}`}>
@@ -349,6 +354,7 @@ export default function Staff() {
                                 disabled={busy}
                                 onClick={() => resetPassword(m)}
                               >
+                                <KeyRound size={14} aria-hidden="true" />
                                 Reset password
                               </button>
                               <button
@@ -356,69 +362,123 @@ export default function Staff() {
                                 disabled={busy}
                                 onClick={() => toggleActive(m)}
                               >
+                                {m.isActive ? (
+                                  <UserX size={14} aria-hidden="true" />
+                                ) : (
+                                  <UserCheck size={14} aria-hidden="true" />
+                                )}
                                 {m.isActive ? 'Deactivate' : 'Reactivate'}
                               </button>
                               <button
-                                className="btn btn-danger btn-sm"
+                                className="btn btn-danger btn-ghost btn-sm"
                                 disabled={busy}
                                 onClick={() => remove(m)}
                               >
+                                <Trash2 size={14} aria-hidden="true" />
                                 Remove
                               </button>
                             </div>
                           )}
                         </td>
                       )}
-                    </tr>
-                    {isEditing && editing && (
-                      <tr className="access-editor">
-                        <td colSpan={isOwner ? 6 : 5}>
-                          <h3 style={{ margin: '4px 0 12px' }}>Access for {m.name}</h3>
-                          {editing.role !== m.role && (
-                            <p className="muted" style={{ marginTop: 0 }}>
-                              Role will change to <b>{editing.role}</b> when you save.
-                            </p>
-                          )}
-                          <TabAccessPicker
-                            value={editing.tabs}
-                            disabled={busy}
-                            onChange={(tabs) => setEditing({ ...editing, tabs })}
-                            onTemplate={(t) =>
-                              setEditing({
-                                ...editing,
-                                role: t.role,
-                                tabs: [...t.tabs],
-                              })
-                            }
-                          />
-                          <div className="access-editor-actions">
-                            <button
-                              type="button"
-                              className="btn btn-primary btn-sm"
-                              disabled={busy}
-                              onClick={() => saveAccess(m)}
-                            >
-                              {busy ? 'Saving…' : 'Save access'}
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-ghost btn-sm"
-                              disabled={busy}
-                              onClick={() => setEditing(null)}
-                            >
-                              Cancel
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    )}
-                  </Fragment>
+                  </tr>
                 );
               })}
             </tbody>
           </table>
         </div>
       )}
+
+      {editing && editingMember && (
+        <AccessDialog
+          member={editingMember}
+          role={editing.role}
+          tabs={editing.tabs}
+          busy={busyId === editingMember.userId}
+          error={err}
+          onChange={(tabs) => setEditing({ ...editing, tabs })}
+          onTemplate={(t) => setEditing({ ...editing, role: t.role, tabs: [...t.tabs] })}
+          onSave={() => saveAccess(editingMember)}
+          onClose={() => setEditing(null)}
+        />
+      )}
     </>
+  );
+}
+
+/** The access editor for one member, in a dialog over the table. Escape or the scrim closes it. */
+function AccessDialog({
+  member,
+  role,
+  tabs,
+  busy,
+  error,
+  onChange,
+  onTemplate,
+  onSave,
+  onClose,
+}: {
+  member: AdminStaffMember;
+  role: StaffRole;
+  tabs: AdminTabId[] | null;
+  busy: boolean;
+  error: string;
+  onChange: (tabs: AdminTabId[] | null) => void;
+  onTemplate: (t: TabTemplate) => void;
+  onSave: () => void;
+  onClose: () => void;
+}) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !busy) onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [busy, onClose]);
+
+  return (
+    <div
+      className="modal-overlay"
+      onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}
+    >
+      <div
+        className="modal-panel modal-panel-wide"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="access-dialog-title"
+      >
+        <div className="access-dialog-head">
+          <div>
+            <h3 id="access-dialog-title">Edit access</h3>
+            <p className="muted access-dialog-who">
+              <b>{member.name}</b>
+              {member.email && member.email !== member.name && <> · {member.email}</>}
+            </p>
+          </div>
+          <button type="button" className="icon-btn" aria-label="Close" onClick={onClose} disabled={busy}>
+            <X size={18} aria-hidden="true" />
+          </button>
+        </div>
+        {error && (
+          <div className="err" role="alert">
+            {error}
+          </div>
+        )}
+        {role !== member.role && (
+          <p className="muted" style={{ marginTop: 0 }}>
+            Role will change to <b>{role}</b> when you save.
+          </p>
+        )}
+        <TabAccessPicker value={tabs} disabled={busy} onChange={onChange} onTemplate={onTemplate} />
+        <div className="modal-actions">
+          <button type="button" className="btn btn-ghost" disabled={busy} onClick={onClose}>
+            Cancel
+          </button>
+          <button type="button" className="btn btn-primary" disabled={busy} onClick={onSave}>
+            {busy ? 'Saving…' : 'Save access'}
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
