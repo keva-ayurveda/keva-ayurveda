@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { BellDot, CalendarClock, Inbox, Mail, MessageCircleQuestion, Search, SearchX, X, type LucideIcon } from 'lucide-react';
+import { BellDot, CalendarClock, Inbox, Mail, Search, SearchX, X, type LucideIcon } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { PhoneIcon, WhatsAppIcon } from '../components/ContactIcons';
 import { ConsultationBadge } from './consultation/ConsultationBadge'; // consultation (client module, see CONSULTATION.md)
@@ -15,22 +15,27 @@ import { useAuth } from '../lib/auth';
 import { TableCardSkeleton } from '../components/Skeleton';
 import EmptyState from '../components/EmptyState';
 import { useDebounced } from './blog/useDebounced';
+// appointments (Keva-owned module, see APPOINTMENTS.md)
+import { DATE_PRESETS, LOCATION_OPTIONS, dateRange, isDatePreset, isIsoDate, locationParam } from './appointments/filters';
+import { ConsentRows } from './appointments/ConsentRows';
 
 /**
- * Bookings, enquiries and call-back requests from the WhatsApp menu, the website form and the
- * website chat.
+ * Bookings from the WhatsApp menu, the website form and the website chat. Enquiries and call-back
+ * requests have their own page (Appointments → Enquiries in the sidebar) and are not listed here.
  * Every role can see them (to call a customer back); owners and managers confirm, reschedule and
  * close them. Confirming tells the customer on WhatsApp when it can, and says "Call the customer"
  * when it can't.
  */
 
-const FILTERS: { label: string; key: string; status?: string; kind?: string; icon: LucideIcon }[] = [
+const FILTERS: { label: string; key: string; status?: string; icon: LucideIcon }[] = [
   // Nobody has acted on these yet: the admin's inbox, and where the page opens.
   { label: 'New', key: 'new', status: 'new', icon: BellDot },
   { label: 'Upcoming', key: 'upcoming', status: 'new,confirmed', icon: CalendarClock },
-  { label: 'Enquiries', key: 'enquiries', kind: 'enquiry,callback', icon: MessageCircleQuestion },
   { label: 'All', key: 'all', icon: Inbox },
 ];
+
+/** Bookings only: enquiries and call-backs are on the Enquiries page. */
+const KIND = 'appointment';
 
 const KIND_LABELS: Record<AppointmentKind, string> = {
   appointment: 'Appointment',
@@ -269,6 +274,8 @@ function Detail({ appt, canManage, onClose }: { appt: AdminAppointment; canManag
               </dd>
             </>
           )}
+          {/* appointments (Keva-owned module, see APPOINTMENTS.md) */}
+          <ConsentRows item={appt} />
         </dl>
       </div>
 
@@ -389,6 +396,16 @@ export default function Appointments() {
   const sourceParam = params.get('source') ?? '';
   const source = (SOURCES as string[]).includes(sourceParam) ? sourceParam : '';
   const filter = FILTERS.find((f) => f.key === filterKey) ?? FILTERS[0]!;
+  // Location (a branch id) and Date (a preset, with `from`/`to` for chosen dates), kept in the URL like Source.
+  const locParam = params.get('location') ?? '';
+  const locId = LOCATION_OPTIONS.some((o) => o.id === locParam) ? locParam : '';
+  const location = locationParam(locId);
+  const dateParam = params.get('date') ?? '';
+  const datePreset = isDatePreset(dateParam) ? dateParam : '';
+  const customFrom = params.get('from') ?? '';
+  const customTo = params.get('to') ?? '';
+  const range = dateRange(datePreset, { from: customFrom, to: customTo });
+  const filtered = !!(source || locId || datePreset);
   // Shown while the website form (`appointments`) or the WhatsApp menu (`whatsapp_bot`) is on.
   const { data: flags, error: flagsError } = useFeatureFlags();
   const featureOn = flags
@@ -424,15 +441,28 @@ export default function Appointments() {
     setQ('');
     writeParam('q', null);
   };
+  const writeParams = (values: Record<string, string | null>) =>
+    setParams(
+      (prev) => {
+        const p = new URLSearchParams(prev);
+        for (const [k, v] of Object.entries(values)) {
+          if (v) p.set(k, v);
+          else p.delete(k);
+        }
+        return p;
+      },
+      { replace: true },
+    );
+  const clearFilters = () => writeParams({ source: null, location: null, date: null, from: null, to: null });
 
   const {
     data: items = [],
     isLoading: loading,
     isPlaceholderData,
     error,
-  } = useAppointments({ status: filter.status, kind: filter.kind, source, q: urlQ }, featureOn === true);
+  } = useAppointments({ status: filter.status, kind: KIND, source, location, ...range, q: urlQ }, featureOn === true);
   // The count on the New tab (the same request as the tab itself when it is open).
-  const { data: newItems } = useAppointments({ status: 'new', source }, featureOn === true);
+  const { data: newItems } = useAppointments({ status: 'new', kind: KIND, source, location, ...range }, featureOn === true);
   const newCount = newItems?.length ?? 0;
   const { role } = useAuth();
   const canManage = role === 'owner' || role === 'manager';
@@ -440,14 +470,14 @@ export default function Appointments() {
   const selected = useMemo(() => items.find((a) => a.id === selectedId) ?? null, [items, selectedId]);
   const select = (id: string | null) => writeParam('id', id);
 
-  // Opened from the bell on a booking this tab doesn't list (a closed one, an enquiry): show All.
+  // Opened from the bell on a booking this tab or these filters don't list (a closed one): show All, unfiltered.
   useEffect(() => {
     // Not while searching: a search that leaves the open row out must not change the tab.
-    if (selectedId && !loading && !isPlaceholderData && !selected && !urlQ && (filterKey !== 'all' || source)) {
+    if (selectedId && !loading && !isPlaceholderData && !selected && !urlQ && (filterKey !== 'all' || filtered)) {
       setFilterKey('all');
-      writeParam('source', null);
+      clearFilters();
     }
-  }, [selectedId, loading, isPlaceholderData, selected, urlQ, filterKey, source]);
+  }, [selectedId, loading, isPlaceholderData, selected, urlQ, filterKey, filtered]);
 
   const table = (
     <div className="card">
@@ -550,9 +580,11 @@ export default function Appointments() {
 
   return (
     <>
-      <div className="topbar">
+      <div className="topbar appt-topbar">
         <h1>Appointments</h1>
-        <div className="topbar-actions" style={{ flex: '1 1 320px' }}>
+        {/* The heading on its own line; search, filters and tabs on one line below it.
+            appointments (Keva-owned module, see APPOINTMENTS.md) */}
+        <div className={`topbar-actions appt-toolbar${datePreset === 'custom' ? ' has-dates' : ''}`}>
           <div className="search-field">
             <Search size={15} aria-hidden="true" />
             {/* Not type="search": its built-in clear button would sit beside the one below. */}
@@ -597,6 +629,70 @@ export default function Appointments() {
               </option>
             ))}
           </select>
+          {/* appointments (Keva-owned module, see APPOINTMENTS.md) */}
+          <label htmlFor="appt-location" className="sr-only">
+            Location
+          </label>
+          <select
+            id="appt-location"
+            className="appt-source"
+            value={locId}
+            onChange={(e) => writeParam('location', e.target.value || null)}
+          >
+            <option value="">All locations</option>
+            {LOCATION_OPTIONS.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+          <label htmlFor="appt-date" className="sr-only">
+            Date
+          </label>
+          <select
+            id="appt-date"
+            className="appt-source"
+            value={datePreset}
+            onChange={(e) => {
+              const v = e.target.value;
+              // Chosen dates start from today, so the two boxes are never empty and confusing.
+              if (v === 'custom') writeParams({ date: v, from: isIsoDate(customFrom) ? customFrom : range.from ?? null, to: isIsoDate(customTo) ? customTo : range.to ?? null });
+              else writeParams({ date: v || null, from: null, to: null });
+            }}
+          >
+            {DATE_PRESETS.map((p) => (
+              <option key={p.key} value={p.key}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+          {datePreset === 'custom' && (
+            <div className="appt-dates" role="group" aria-label="Dates">
+              <label className="sr-only" htmlFor="appt-from">
+                From
+              </label>
+              <input
+                id="appt-from"
+                className="input"
+                type="date"
+                value={customFrom}
+                max={customTo || undefined}
+                onChange={(e) => writeParam('from', e.target.value || null)}
+              />
+              <span aria-hidden="true">–</span>
+              <label className="sr-only" htmlFor="appt-to">
+                To
+              </label>
+              <input
+                id="appt-to"
+                className="input"
+                type="date"
+                value={customTo}
+                min={customFrom || undefined}
+                onChange={(e) => writeParam('to', e.target.value || null)}
+              />
+            </div>
+          )}
           <div className="filters" role="group" aria-label="Filter appointments">
             {FILTERS.map((f) => (
               <button
@@ -616,6 +712,15 @@ export default function Appointments() {
               </button>
             ))}
           </div>
+        </div>
+        {/* A line of its own under the bar, always the same height, so turning a filter on or off moves nothing. */}
+        <div className="appt-clear-row">
+          {filtered && (
+            <button type="button" className="appt-clear" onClick={clearFilters}>
+              <X size={12} aria-hidden="true" />
+              Clear filters
+            </button>
+          )}
         </div>
       </div>
       {error && <div className="err">{String(error)}</div>}
@@ -643,10 +748,25 @@ export default function Appointments() {
             Nothing in “{filter.label}” matches “{urlQ}”. Try a mobile number or a name.
           </EmptyState>
         )
+      ) : items.length === 0 && filtered ? (
+        !error && (
+          <EmptyState
+            card
+            icon={SearchX}
+            title="No appointments match these filters"
+            action={
+              <button type="button" className="btn" onClick={clearFilters}>
+                Clear filters
+              </button>
+            }
+          >
+            Nothing in “{filter.label}” for the chosen source, location or dates.
+          </EmptyState>
+        )
       ) : items.length === 0 ? (
         <p className="muted">
           {filterKey === 'new'
-            ? 'No new requests. You’re all caught up.'
+            ? 'No new bookings. You’re all caught up.'
             : filterKey === 'upcoming'
               ? 'No appointments waiting.'
               : 'Nothing here.'}

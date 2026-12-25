@@ -91,9 +91,11 @@ export function toConsultationInput(
   values: ConsultationValues,
   website = "",
   whatsappUpdates = true,
-): ConsultationInput & { website: string } {
+  contactConsent = true,
+): ConsultationInput & { website: string; contactConsent: boolean } {
   const opt = (v: string) => (v.trim() ? v.trim() : undefined);
-  const input: ConsultationInput & { website: string } = {
+  // contactConsent: the "authorise Keva to contact me" tick box, saved with the booking (not in the kit's type yet)
+  const input: ConsultationInput & { website: string; contactConsent: boolean } = {
     name: values.name.trim(),
     phone: fullPhone(values),
     visitType: values.visitType === "followup" ? "followup" : "new",
@@ -101,6 +103,7 @@ export function toConsultationInput(
     location: values.location.trim(),
     preferredDate: values.preferredDate,
     whatsappUpdates,
+    contactConsent,
     website,
   };
   const email = opt(values.email);

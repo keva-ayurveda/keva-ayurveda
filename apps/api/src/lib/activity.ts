@@ -388,7 +388,9 @@ export async function buildActivityFeed(
           ? new Date(`${a.preferredDate}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })
           : null,
       ),
-      href: `/appointments?id=${a.id}`,
+      // Enquiries and call-backs have their own admin page; Appointments lists bookings only.
+      // appointments (Keva-owned module, see APPOINTMENTS.md)
+      href: a.kind === 'appointment' ? `/appointments?id=${a.id}` : `/appointments/enquiries?id=${a.id}`,
       // Until someone confirms, cancels or closes it.
       attention: a.status === 'new',
     });

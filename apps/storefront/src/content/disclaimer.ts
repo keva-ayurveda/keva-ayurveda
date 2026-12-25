@@ -3,7 +3,7 @@
  * Wording is Keva's own, from the "Disclaimer" tab of the website content document (Dec 2026).
  * Change the wording there first, then here; do not reword it in code.
  */
-import type { TermsSection } from "@/content/terms";
+import { imagesNotice, type TermsSection } from "@/content/terms";
 
 export const disclaimerCompany = "Keva Ayurveda Healthcare Private Limited";
 
@@ -96,8 +96,13 @@ export const disclaimerSections: TermsSection[] = [
     ],
   },
   {
+    id: "images-and-illustrations",
+    title: "8. Images and Illustrations",
+    blocks: imagesNotice,
+  },
+  {
     id: "third-party-websites-and-external-links",
-    title: "8. Third-Party Websites and External Links",
+    title: "9. Third-Party Websites and External Links",
     blocks: [
       "Our website and mobile application may contain links to third-party websites, payment gateways, service providers, healthcare resources or external platforms for the convenience of users.",
       "Keva Ayurveda does not own or control such third-party platforms and does not necessarily endorse or guarantee the accuracy, security, availability, privacy practices or content of those websites.",
@@ -106,7 +111,7 @@ export const disclaimerSections: TermsSection[] = [
   },
   {
     id: "insurance-and-reimbursement-disclaimer",
-    title: "9. Insurance and Reimbursement Disclaimer",
+    title: "10. Insurance and Reimbursement Disclaimer",
     blocks: [
       "Keva Ayurveda may provide assistance and information regarding insurance empanelment, cashless facilities, reimbursement processes and other healthcare-related insurance services.",
       "The availability of such facilities is subject to the terms and conditions of the respective insurance company, Third Party Administrator (TPA), policy coverage, medical eligibility, pre-authorisation and other applicable requirements.",
@@ -116,7 +121,7 @@ export const disclaimerSections: TermsSection[] = [
   },
   {
     id: "website-and-mobile-application-availability",
-    title: "10. Website and Mobile Application Availability",
+    title: "11. Website and Mobile Application Availability",
     blocks: [
       "Keva Ayurveda endeavours to maintain the availability, security and proper functioning of its website and mobile application.",
       "However, uninterrupted or error-free access cannot be guaranteed. Access may occasionally be restricted, interrupted or unavailable due to maintenance, upgrades, technical failures, connectivity issues, cyber incidents, third-party service failures or circumstances beyond our reasonable control.",
@@ -125,7 +130,7 @@ export const disclaimerSections: TermsSection[] = [
   },
   {
     id: "no-professional-relationship-through-website-content",
-    title: "11. No Professional Relationship Through Website Content",
+    title: "12. No Professional Relationship Through Website Content",
     blocks: [
       "Accessing or browsing our website, downloading our mobile application, reading articles, viewing treatment information or submitting a general enquiry does not, by itself, establish a doctor-patient relationship or create a professional healthcare relationship with Keva Ayurveda or any of its practitioners.",
       "A professional relationship is established only through an appropriate consultation or engagement in accordance with the applicable clinical and operational procedures.",
@@ -133,7 +138,7 @@ export const disclaimerSections: TermsSection[] = [
   },
   {
     id: "intellectual-property",
-    title: "12. Intellectual Property",
+    title: "13. Intellectual Property",
     blocks: [
       "All content, text, photographs, graphics, logos, designs, videos, educational materials, trademarks and other intellectual property appearing on the Keva Ayurveda website and mobile application are owned by or lawfully licensed to Keva Ayurveda Healthcare Private Limited, unless otherwise stated.",
       "No content may be copied, reproduced, distributed, modified, republished or commercially exploited without prior written permission from the Company, except as permitted by applicable law.",
@@ -141,7 +146,7 @@ export const disclaimerSections: TermsSection[] = [
   },
   {
     id: "indemnification",
-    title: "13. Indemnification",
+    title: "14. Indemnification",
     blocks: [
       "To the extent permitted by applicable law, users agree to indemnify and hold harmless Keva Ayurveda Healthcare Private Limited, its directors, officers, employees, representatives and authorised associates against third-party claims, losses, liabilities, damages and reasonable legal expenses arising directly from:",
       [
@@ -155,7 +160,7 @@ export const disclaimerSections: TermsSection[] = [
   },
   {
     id: "governing-law-and-jurisdiction",
-    title: "14. Governing Law and Jurisdiction",
+    title: "15. Governing Law and Jurisdiction",
     blocks: [
       "This Disclaimer shall be governed by and interpreted in accordance with the laws of India.",
       "Subject to applicable consumer protection laws and other mandatory statutory rights, disputes arising in connection with this Disclaimer shall be subject to the jurisdiction of competent courts in Bengaluru, Karnataka.",
@@ -164,7 +169,7 @@ export const disclaimerSections: TermsSection[] = [
   },
   {
     id: "changes-to-this-disclaimer",
-    title: "15. Changes to This Disclaimer",
+    title: "16. Changes to This Disclaimer",
     blocks: [
       "Keva Ayurveda reserves the right to revise, amend or update this Disclaimer from time to time to reflect changes in applicable laws, healthcare practices, services, technology or business operations.",
       "Any revised Disclaimer will be published on our website and mobile application with the updated effective date. Users are encouraged to review this page periodically.",

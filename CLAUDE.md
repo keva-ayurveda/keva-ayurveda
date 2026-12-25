@@ -27,6 +27,12 @@ Rules for working in this repo and in any client repo created from it.
 - Engine folders (`apps/api`, `apps/admin`, `apps/mcp`, `packages/*`) are **read-only**. Edit them only here,
   in the engine, then pull the change into clients with `git fetch engine && git merge engine/main`.
 - Client work lives in `apps/storefront/` and the client's `brand/` assets.
+- Keva: appointments are Keva-owned, not engine (decided 24 Dec 2026). Change them here and mark the change; see
+  `APPOINTMENTS.md`.
+- Keva: consent recording (the `consents` table, codes on bookings and orders, WhatsApp STOP/START) is Keva-owned
+  too (24 Dec 2026). Mark changes; see `CONSENT.md`.
+- Keva: the Swarnabindu dates editor (admin Content > Swarnabindu, `/v1/swarnabindu`) is Keva-owned (25 Dec 2026);
+  see `SWARNABINDU.md`.
 - Third-party accounts (Razorpay, Shiprocket/Delhivery, domain, email, Meta, WhatsApp) belong to the client's own
   business from day one; secrets are never committed.
 

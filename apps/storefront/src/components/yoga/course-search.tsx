@@ -7,6 +7,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { Input } from "@/components/ui/input";
 import { TreatmentIcon } from "@/components/treatments/treatment-parts";
 import { CourseCard } from "@/components/yoga/course-card";
+import { useSearchTracked } from "@/lib/journey";
 import { categoryIcon } from "@/components/yoga/yoga-icons";
 
 const haystack = (c: YogaCourseSummary) =>
@@ -57,6 +58,7 @@ export function CourseSearch({ categories }: { categories: YogaCatalogCategory[]
     }))
     .filter((cat) => cat.courses.length > 0);
   const total = shown.reduce((n, cat) => n + cat.courses.length, 0);
+  useSearchTracked("yoga_course_search_used", query, total);
   const fallback = hashSlug ? [hashSlug] : categories[0] ? [categories[0].slug] : [];
   const open = terms.length > 0 ? shown.map((cat) => cat.slug) : chosen && chosen.hash === hash ? chosen.open : fallback;
 

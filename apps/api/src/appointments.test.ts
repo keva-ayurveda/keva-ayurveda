@@ -24,6 +24,7 @@ import {
   type AppointmentNotificationEntry,
 } from './lib/appointments';
 import { appointmentListQuery, appointmentPatchSchema } from './routes/admin-appointments';
+import { APPOINTMENT_LOCATION_TERMS, parseLocationFilter } from './lib/appointments';
 
 /** Pure parts of appointments: the website form, the confirm channel, wording, reminders. */
 
@@ -172,6 +173,40 @@ test('the admin list takes q, trimmed and at most 80 characters, alongside the o
   });
   assert.equal(appointmentListQuery.safeParse({ q: 'x'.repeat(80) }).success, true);
   assert.equal(appointmentListQuery.safeParse({ q: 'x'.repeat(81) }).success, false);
+});
+
+test('the location filter: comma-separated place names, each matched inside the stored text', () => {
+  assert.deepEqual(parseLocationFilter(undefined), []);
+  assert.deepEqual(parseLocationFilter(' , '), []);
+  assert.deepEqual(parseLocationFilter('JP Nagar'), ['%JP Nagar%']);
+  // a branch and its older spelling, with duplicates and blanks dropped
+  assert.deepEqual(parseLocationFilter('Hesaraghatta, Hesarghatta,,Hesaraghatta'), ['%Hesaraghatta%', '%Hesarghatta%']);
+  // wildcards match themselves only
+  assert.deepEqual(parseLocationFilter('50%_off'), ['%50\\%\\_off%']);
+  assert.equal(parseLocationFilter('a,b,c,d,e,f,g,h').length, APPOINTMENT_LOCATION_TERMS);
+  assert.deepEqual(parseLocationFilter('x'.repeat(61)), []);
+});
+
+test('the admin list takes location and a from/to date range', () => {
+  assert.deepEqual(appointmentListQuery.parse({ location: 'BTM', from: '2026-12-01', to: '2026-12-31' }), {
+    location: 'BTM',
+    from: '2026-12-01',
+    to: '2026-12-31',
+  });
+  assert.equal(appointmentListQuery.safeParse({ from: '01-12-2026' }).success, false);
+  assert.equal(appointmentListQuery.safeParse({ location: 'x'.repeat(401) }).success, false);
+});
+
+test('the website form takes both tick boxes; anything else stays refused', () => {
+  const base = { name: 'Asha', phone: '9876543210', kind: 'enquiry' };
+  const ok = parseWebsiteAppointment({ ...base, contactConsent: true, whatsappUpdates: false });
+  assert.equal(ok.kind, 'ok');
+  if (ok.kind === 'ok') {
+    assert.equal(ok.data.contactConsent, true);
+    assert.equal(ok.data.whatsappUpdates, false);
+  }
+  assert.equal(parseWebsiteAppointment({ ...base, contactConsent: 'yes' }).kind, 'invalid');
+  assert.equal(parseWebsiteAppointment({ ...base, marketing: true }).kind, 'invalid');
 });
 
 // ---- admin PATCH body ----

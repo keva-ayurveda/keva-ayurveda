@@ -426,6 +426,7 @@ export default function OrderDetail() {
           <OrderNotifications
             orderId={id}
             optedOut={!!order.customerOptedOutOfWhatsapp}
+            consent={order.consent ?? null}
             onResend={resendNotification}
             busy={orderAction.isPending}
           />

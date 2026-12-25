@@ -27,7 +27,11 @@ test("remainingDelay: counts from the session's first page, not from each page",
 });
 
 test("validateEnquiry: name, a 10-digit Indian mobile and the consent tick are required; clinic and message are not", () => {
-  assert.deepEqual(Object.keys(validateEnquiry(EMPTY_ENQUIRY)).sort(), ["consent", "name", "phone"]);
+  // both tick boxes start ticked; the contact one is required
+  assert.equal(EMPTY_ENQUIRY.consent, true);
+  assert.equal(EMPTY_ENQUIRY.updates, true);
+  assert.deepEqual(Object.keys(validateEnquiry(EMPTY_ENQUIRY)).sort(), ["name", "phone"]);
+  assert.deepEqual(Object.keys(validateEnquiry({ ...EMPTY_ENQUIRY, consent: false })).sort(), ["consent", "name", "phone"]);
   const ok = { ...EMPTY_ENQUIRY, name: "Asha", phone: "9876543210", consent: true };
   assert.deepEqual(validateEnquiry(ok), {});
   assert.ok(validateEnquiry({ ...ok, phone: "1234567890" }).phone);
@@ -36,20 +40,31 @@ test("validateEnquiry: name, a 10-digit Indian mobile and the consent tick are r
 });
 
 test("toEnquiryInput: saved as an enquiry, +91 phone, empty optional fields left out, honeypot passed on", () => {
-  const v = { name: " Asha ", phone: "9876543210", clinic: "", message: "  ", consent: true };
-  assert.deepEqual(toEnquiryInput(v), { kind: "enquiry", name: "Asha", phone: "+919876543210", website: "" });
+  const v = { name: " Asha ", phone: "9876543210", clinic: "", message: "  ", consent: true, updates: true };
+  assert.deepEqual(toEnquiryInput(v), {
+    kind: "enquiry",
+    name: "Asha",
+    phone: "+919876543210",
+    contactConsent: true,
+    whatsappUpdates: true,
+    website: "",
+  });
   assert.deepEqual(toEnquiryInput({ ...v, clinic: "Indiranagar", message: " Back pain " }, "bot"), {
     kind: "enquiry",
     name: "Asha",
     phone: "+919876543210",
     topic: "Back pain",
     location: "Indiranagar",
+    contactConsent: true,
+    whatsappUpdates: true,
     website: "bot",
   });
+  // the updates box unticked is sent as false, so the API saves it as not agreed
+  assert.equal(toEnquiryInput({ ...v, updates: false }).whatsappUpdates, false);
 });
 
 test("enquiryWhatsappHref: carries the details to the clinic's number", () => {
-  const href = enquiryWhatsappHref({ name: "Asha", phone: "9876543210", clinic: "Indiranagar", message: "Fees", consent: true }, "918050080058");
+  const href = enquiryWhatsappHref({ name: "Asha", phone: "9876543210", clinic: "Indiranagar", message: "Fees", consent: true, updates: true }, "918050080058");
   assert.ok(href.startsWith("https://api.whatsapp.com/send?phone=918050080058&text="));
   const text = decodeURIComponent(href.split("text=")[1]!);
   assert.ok(text.includes("Name: Asha") && text.includes("+919876543210") && text.includes("Indiranagar") && text.includes("Enquiry: Fees"));

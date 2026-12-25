@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { ctaHref, site } from "@/content/site";
 import { yogaLearn } from "@/content/yoga";
 import { LOGIN_PATH } from "@/lib/auth";
+import { rupees, track } from "@/lib/journey";
 import { storeApi } from "@/lib/store";
 import { formatYogaPrice } from "@/lib/yoga-format";
 import {
@@ -126,6 +127,7 @@ export function EnrolButton({
     setError(null);
     setNotice(null);
     setDialogOpen(true);
+    track("yoga_enrol_opened", { amount: rupees(price) });
   };
 
   /** True once this course shows as enrolled for the customer. */
@@ -148,7 +150,8 @@ export function EnrolButton({
   );
 
   /** Payment is confirmed server-side: tell the parent to re-read, and keep the "all set" message on screen. */
-  const finish = useCallback(async () => {
+  const finish = useCallback(async (via: "payment" | "already_enrolled" | "late_confirmation" = "payment") => {
+    track("yoga_enrolled", { via });
     setPhase("confirmed");
     await onEnrolled().catch(() => false);
   }, [onEnrolled, setPhase]);
@@ -234,7 +237,7 @@ export function EnrolButton({
             // show the confirmed state, not an error.
             engagement.servicePaymentSkipped({ service: SERVICE, form: FORM, reason: "already_paid" });
             setDialogOpen(false);
-            await finish();
+            await finish("already_enrolled");
             return;
           }
           engagement.servicePaymentFailed({ service: SERVICE, form: FORM, reason: "create_failed" });
@@ -245,6 +248,7 @@ export function EnrolButton({
         engagement.servicePaymentStarted({ service: SERVICE, form: FORM, value: order.amount });
         // The Razorpay window sits above everything: close the form first so focus is not fought over.
         setDialogOpen(false);
+        track("yoga_payment_opened", { amount: rupees(order.amount) });
         let outcome;
         try {
           outcome = await openRazorpay({

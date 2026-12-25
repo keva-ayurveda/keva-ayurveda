@@ -37,6 +37,7 @@ import {
   type PrescriptionMode,
   type PrescriptionRejection,
 } from '../lib/prescriptions';
+import { honourFormConsent, recordConsent, requestEvidence } from '../lib/consent'; // consent (Keva-owned, see CONSENT.md)
 
 class OutOfStockError extends Error {}
 
@@ -331,6 +332,20 @@ export async function checkoutRoutes(app: FastifyInstance) {
 
     let orderId = '';
     let providerOrderId: string | null = null;
+    // The WhatsApp box as a consent record with its own code, saved before the transaction (a failed insert inside
+    // it would abort the checkout) and never stopping it. consent (Keva-owned, see CONSENT.md)
+    let consentCode: string | null = null;
+    try {
+      consentCode = await recordConsent({
+        phone: input.phone,
+        source: 'checkout',
+        updates: input.whatsappOptIn ?? true,
+        userId: customerId ?? null,
+        ...requestEvidence(req),
+      });
+    } catch (err) {
+      req.log.warn({ err }, 'checkout consent not recorded');
+    }
     try {
       await db.transaction(async (tx) => {
         // A previous attempt on this cart may still be sitting unpaid (modal dismissed, card
@@ -404,6 +419,7 @@ export async function checkoutRoutes(app: FastifyInstance) {
             fbp: input.fbp ?? null,
             fbc: input.fbc ?? null,
             whatsappOptIn: input.whatsappOptIn ?? true,
+            consentCode,
             placedAt: input.paymentMethod === 'cod' && !codAdvanceRequired ? new Date() : null,
           })
           .returning();
@@ -541,6 +557,8 @@ export async function checkoutRoutes(app: FastifyInstance) {
     }
 
     const [order] = await db.select().from(schema.orders).where(eq(schema.orders.id, orderId)).limit(1);
+    // A ticked WhatsApp box is consent again: it lifts an earlier STOP for this number (see CONSENT.md).
+    await honourFormConsent(input.phone, input.whatsappOptIn ?? true);
 
     // File the address (and any contact detail we didn't have) onto the customer's profile, so
     // Account → Saved addresses fills itself and the next checkout isn't retyped from scratch.

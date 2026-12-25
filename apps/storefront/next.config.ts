@@ -44,7 +44,8 @@ const FULL_CSP = [
   `img-src 'self' blob: data: https://i.ytimg.com ${SUPABASE} ${MEDIA}`.replace(/\s+/g, " ").trim(),
   "font-src 'self'",
   `connect-src 'self' ${API} ${SUPABASE} ${SUPABASE_WS} https://lumberjack.razorpay.com`.replace(/\s+/g, " ").trim(),
-  "frame-src https://www.youtube-nocookie.com https://api.razorpay.com https://checkout.razorpay.com",
+  // www.google.com: the live Google map on each branch page (/locations/<slug>).
+  "frame-src https://www.youtube-nocookie.com https://www.google.com https://api.razorpay.com https://checkout.razorpay.com",
   "frame-ancestors 'self'",
   "object-src 'none'",
   "base-uri 'self'",

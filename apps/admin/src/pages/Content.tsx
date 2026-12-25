@@ -11,6 +11,7 @@ import {
   useToggleContentBlock,
 } from '../lib/queries';
 import { TableCardSkeleton } from '../components/Skeleton';
+import SwarnabinduTab from './swarnabindu/SwarnabinduTab'; // swarnabindu (Keva-owned; see SWARNABINDU.md)
 
 function PagesTab() {
   const { data: items = [], isLoading: loading, error: loadError } = usePages();
@@ -109,7 +110,9 @@ function PagesTab() {
 const BLOCK_TYPES = ['hero', 'faq', 'founder_note', 'newsletter', 'banner', 'custom'];
 
 function BlocksTab() {
-  const { data: items = [], isLoading: loading, error: loadError } = useContentBlocks();
+  const { data: allBlocks = [], isLoading: loading, error: loadError } = useContentBlocks();
+  // The Swarnabindu dates are a content block too, edited in their own tab (Keva-owned; see SWARNABINDU.md).
+  const items = allBlocks.filter((b) => b.key !== 'swarnabindu');
   const saveBlock = useSaveContentBlock();
   const toggleBlock = useToggleContentBlock();
   const deleteBlock = useDeleteContentBlock();
@@ -358,6 +361,13 @@ export default function Content() {
         </div>
       </div>
       {tab === 'pages' ? <PagesTab /> : <BlocksTab />}
+      {/* swarnabindu (Keva-owned; see SWARNABINDU.md): its own section below the pages and blocks, not a tab */}
+      <section aria-labelledby="swarnabindu-section" style={{ marginTop: 32 }}>
+        <h2 id="swarnabindu-section" className="sec-title">
+          Swarnabindu
+        </h2>
+        <SwarnabinduTab />
+      </section>
     </>
   );
 }

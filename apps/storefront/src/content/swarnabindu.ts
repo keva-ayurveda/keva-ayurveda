@@ -59,38 +59,36 @@ export const swarnabindu = {
   },
 
   dates: {
-    heading: "Swarnabindu Prashana Dates for 2026",
+    heading: (year: number) => `Swarnabindu Prashana Dates for ${year}`,
     columns: ["Month", "Date", "Day"],
     /*
-     * As on the live page, except 1 February: the live table says Monday, the poster (and the calendar) say
-     * Sunday, so Sunday is used.
+     * The dates built into the site, used until they are saved in the admin (Content > Swarnabindu; Keva-owned, see
+     * SWARNABINDU.md). From Keva's 2027 poster (Dec 2026); every weekday checked against the calendar. The month and
+     * weekday shown are worked out from each date (lib/swarnabindu.ts).
      */
-    rows: [
-      ["January", "04", "Sunday"],
-      ["January", "05", "Monday"],
-      ["February", "01", "Sunday"],
-      ["February", "28", "Saturday"],
-      ["March", "27", "Friday"],
-      ["March", "28", "Saturday"],
-      ["April", "24", "Friday"],
-      ["May", "21", "Thursday"],
-      ["June", "17", "Wednesday"],
-      ["July", "15", "Wednesday"],
-      ["August", "11", "Tuesday"],
-      ["September", "08", "Tuesday"],
-      ["October", "05", "Monday"],
-      ["November", "01", "Sunday"],
-      ["November", "28", "Saturday"],
-      ["December", "26", "Saturday"],
+    builtIn: [
+      "2027-01-23",
+      "2027-02-19",
+      "2027-03-18",
+      "2027-04-15",
+      "2027-05-12",
+      "2027-06-08",
+      "2027-07-06",
+      "2027-08-02",
+      "2027-08-30",
+      "2027-09-26",
+      "2027-10-23",
+      "2027-11-19",
+      "2027-12-17",
     ],
     poster: {
-      src: "/swarnabindu/dates-2026.jpeg",
-      alt: "Keva Ayurveda Swarna Bindu 2026 poster with the sixteen dates of the year",
-      width: 1130,
-      height: 1600,
+      src: "/swarnabindu/dates-2027.webp",
+      alt: "Keva Ayurveda Swarnabindu 2027 poster: the thirteen dates of the year, with what the drops help with",
+      width: 1149,
+      height: 1626,
     },
     /** The live page's "Download Now": saves the poster. */
-    download: "Download the 2026 dates",
-    downloadName: "keva-ayurveda-swarnabindu-2026.jpeg",
+    download: (year: number) => `Download the ${year} dates`,
+    downloadName: (year: number, src: string) => `keva-ayurveda-swarnabindu-${year}.${src.split("?")[0]?.split(".").pop() || "webp"}`,
   },
 } as const;

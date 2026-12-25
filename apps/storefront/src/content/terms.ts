@@ -7,6 +7,15 @@
 export type TermsBlock = string | string[] | { heading: string };
 export type TermsSection = { id: string; title: string; blocks: TermsBlock[] };
 
+/**
+ * The AI-generated images notice: the Disclaimer's "Images and Illustrations" wording (Keva's own), shown on both the
+ * Disclaimer and the Terms page so the two never drift apart.
+ */
+export const imagesNotice: TermsBlock[] = [
+  "Certain images and illustrations displayed on this website are AI-generated or digitally created and are used for illustrative and representational purposes only. Actual services, facilities and treatment experiences may vary across locations.",
+  "For authentic information about our clinics, doctors and services, please contact Keva Ayurveda directly.",
+];
+
 export const termsSections: TermsSection[] = [
   {
     id: "terms-and-conditions",
@@ -71,4 +80,5 @@ export const termsSections: TermsSection[] = [
       "Late arrivals may result in a reduction in treatment time to avoid delays in subsequent appointments. We appreciate your cooperation and understanding.",
     ],
   },
+  { id: "images-and-illustrations", title: "Images and Illustrations", blocks: imagesNotice },
 ];

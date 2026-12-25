@@ -26,7 +26,8 @@
       "headOffice": true,
       "opened": 2011,
       "booking": true,
-      "mapsQuery": "Keva Ayurveda BTM Layout Bengaluru"
+      "mapsQuery": "Keva Ayurveda BTM Layout Bengaluru",
+      "streetView": { "lat": 12.9142837, "lng": 77.6183541 }
     },
     {
       "id": "hsr-layout",
@@ -46,7 +47,8 @@
       ],
       "opened": 2013,
       "booking": true,
-      "mapsQuery": "Keva Ayurveda HSR Layout Bengaluru"
+      "mapsQuery": "Keva Ayurveda HSR Layout Bengaluru",
+      "streetView": { "lat": 12.9144388, "lng": 77.6405492 }
     },
     {
       "id": "indiranagar",
@@ -176,7 +178,7 @@
       "slug": "ayurvedic-clinic-nagpur-maharashtra",
       "name": "Maharashtra – Nagpur",
       "short": "Nagpur",
-      "label": "Nagpur",
+      "label": "Nagpur - Maharashtra",
       "group": "other-states",
       "street": "Mouza Chikhali, Gruhnirman Niwasi Sangh, Kachimet, Amravati Road",
       "city": "Nagpur",

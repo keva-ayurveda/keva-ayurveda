@@ -4,13 +4,14 @@ import { Container } from "@/components/ui/container";
 import { Icon } from "@/components/ui/icon";
 import { Reveal } from "@/components/ui/reveal";
 import { cn } from "@/lib/cn";
-import { aboutPage, journey } from "@/content/home";
-import { AboutJourney } from "./about-journey";
+import { aboutPage } from "@/content/home";
+import { GrowthJourney } from "@/components/spotlight/growth-journey";
+import { spotlightIntro } from "@/content/spotlight";
 
 /**
  * About Us page, built from kevaayurveda.com/about-us:
- * intro → story + registration → journey (scroll-driven) → why choose → explore lists.
- * overflow-clip (not hidden) keeps the journey's sticky rail working.
+ * intro → story + registration → journey year by year (scroll-driven) → why choose → explore lists.
+ * overflow-clip (not hidden) is kept from the earlier pinned journey; harmless.
  */
 export function About() {
   return (
@@ -52,10 +53,17 @@ export function About() {
         </Container>
       </section>
 
-      {/* Journey */}
-      <section aria-label="Our journey" className="relative overflow-clip py-10 lg:py-14">
+      {/* Journey, year by year */}
+      <section aria-labelledby="journey-title" className="relative overflow-clip py-10 lg:py-14">
         <Container>
-          <AboutJourney steps={journey} />
+          <Reveal>
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gold-700">{spotlightIntro.eyebrow}</p>
+            <h2 id="journey-title" className="mt-2 max-w-3xl text-balance text-[1.65rem] leading-tight text-forest-900 sm:text-4xl lg:text-5xl">{spotlightIntro.title}</h2>
+            <p className="mt-3 max-w-3xl leading-relaxed text-ink-soft">{spotlightIntro.lead}</p>
+          </Reveal>
+          <div className="mt-8 lg:mt-12">
+            <GrowthJourney />
+          </div>
         </Container>
       </section>
 
@@ -67,7 +75,7 @@ export function About() {
 
 const HEADING = "text-balance text-center text-[1.65rem] leading-tight text-forest-900 sm:text-4xl lg:text-5xl";
 
-/** Icon tiles on the sage band ("Why Choose Keva Ayurveda"). Also used on /holistic-care. `wide` lays four tiles in one row on desktop. */
+/** Icon tiles on the sage band ("Why Choose Keva Ayurveda"). Also used on /best-ayurveda-hospital-in-india. `wide` lays four tiles in one row on desktop. */
 export function WhyTiles({ id, title, items, wide = false, hideTitle = false, className }: { id: string; title: string; items: readonly { title: string; icon: string }[]; wide?: boolean; hideTitle?: boolean; className?: string }) {
   return (
     <section aria-labelledby={id} className={cn("bg-sage/25 py-12 lg:py-16", className)}>
@@ -94,7 +102,7 @@ export function WhyTiles({ id, title, items, wide = false, hideTitle = false, cl
 
 export type ExploreItem = string | { label: string; href?: string };
 
-/** Three cards of lists ("Explore Keva Ayurveda"). An item with `href` links to its own page. Also used on /holistic-care. */
+/** Three cards of lists ("Explore Keva Ayurveda"). An item with `href` links to its own page. Also used on /best-ayurveda-hospital-in-india. */
 export function ExploreLists({ id, title, groups }: { id: string; title: string; groups: readonly { title: string; items: readonly ExploreItem[] }[] }) {
   return (
     <section aria-labelledby={id} className="py-12 lg:py-16">

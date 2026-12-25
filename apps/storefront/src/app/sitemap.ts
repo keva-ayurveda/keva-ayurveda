@@ -1,3 +1,4 @@
+import { integratedCareSeo } from "@/content/integrated-care";
 import type { MetadataRoute } from "next";
 import { getBlogCategories, getBlogSlugs } from "@/lib/blog";
 import { covidSeo } from "@/content/covid";
@@ -5,8 +6,10 @@ import { franchiseSeo } from "@/content/franchise";
 import { franchiseApplicationSeo } from "@/content/franchise-application";
 import { homeCareSeo } from "@/content/home-care";
 import { swarnabinduSeo } from "@/content/swarnabindu";
+import { homeRemediesSeo } from "@/content/home-remedies";
 import { facialsSeo } from "@/content/ayurveda-facials";
 import { bodyAnalysisSeo } from "@/content/body-analysis";
+import { medicinesSeo } from "@/content/medicines";
 import { caseStudiesSeo } from "@/content/case-studies";
 import { diseaseLinks, diseasePath } from "@/content/disease-links";
 import { additionalSeo, diseasesSeo } from "@/content/diseases-index";
@@ -37,7 +40,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${base}/` },
     { url: `${base}/faqs` },
     { url: `${base}${bookingHref}` },
-    { url: `${base}/holistic-care` },
+    { url: `${base}${integratedCareSeo.path}`, lastModified: integratedCareSeo.modifiedAt },
     // Healing stories: every speciality on the one page.
     { url: `${base}/testimonials` },
     { url: `${base}/terms-privacy-policy` },
@@ -62,7 +65,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${base}${franchiseSeo.path}`, lastModified: franchiseSeo.modifiedAt },
     { url: `${base}${franchiseApplicationSeo.path}`, lastModified: franchiseApplicationSeo.modifiedAt },
     { url: `${base}${homeCareSeo.path}`, lastModified: homeCareSeo.modifiedAt },
-    ...[swarnabinduSeo, facialsSeo, bodyAnalysisSeo, caseStudiesSeo].map((p) => ({ url: `${base}${p.path}`, lastModified: p.modifiedAt })),
+    ...[swarnabinduSeo, facialsSeo, bodyAnalysisSeo, caseStudiesSeo, medicinesSeo, homeRemediesSeo].map((p) => ({ url: `${base}${p.path}`, lastModified: p.modifiedAt })),
     // The two disease lists and every disease's own page.
     { url: `${base}${diseasesSeo.path}`, lastModified: diseasesSeo.modifiedAt },
     { url: `${base}${additionalSeo.path}`, lastModified: additionalSeo.modifiedAt },

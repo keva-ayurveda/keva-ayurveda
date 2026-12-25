@@ -1,23 +1,35 @@
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight, Clock, MapPin, Navigation, Phone, Sprout } from "lucide-react";
 import { Breadcrumbs } from "@/components/store/catalog/breadcrumbs";
-import { TreatmentCta } from "@/components/treatments/treatment-parts";
 import { Container } from "@/components/ui/container";
 import { CtaLink } from "@/components/ui/cta-link";
-import { Icon } from "@/components/ui/icon";
+import { SpecialityGrid } from "@/components/sections/home/speciality-grid";
 import { branchPages, branchPath, type Branch } from "@/content/branches";
-import { specialities } from "@/content/home";
-import { branchCopy as copy, branchPlace, branchTitle, contactCopy, contactSeo, directionsHref, formatAddress } from "@/content/locations";
+import { branchCopy as copy, branchPlace, branchTitle, contactCopy, contactSeo, directionsHref, formatAddress, mapEmbedSrc, streetViewEmbedSrc } from "@/content/locations";
 import { bookingHref, site, tel } from "@/content/site";
+import { branchWriteupCommon, branchWriteups } from "@/content/branch-writeups";
+import { doctorProfiles } from "@/content/doctor-profiles";
+import { doctors, specialities } from "@/content/home";
 
 /*
- * A branch's own page (/locations/<slug>): who and where on the left, the numbers and the booking button in a
- * tinted panel on the right (the Contact us card, grown to a page), then what Keva treats and the other branches.
+ * A branch's own page (/locations/<slug>). The banner is a live Google map of the branch with the page's heading and
+ * the two things to do next on a card over its right side (desktop; Google's own info box sits top left) or under it
+ * (phones and tablets). Then the address, landmark
+ * and hours beside the phone numbers, what Keva treats, and the other branches.
  * Everything particular to the branch comes from content/branches.ts; nothing here is written per branch.
  */
 export function BranchPage({ branch: b }: { branch: Branch }) {
   const title = branchTitle(b);
   const others = branchPages.filter((o) => o.id !== b.id);
+  // A 360° street view of the door when the branch has one checked; otherwise the map is the banner.
+  const streetView = streetViewEmbedSrc(b);
+  const writeup = branchWriteups[b.id];
+  // The doctors whose profile names this branch (by its name or another spelling), in the site's doctor order.
+  const names = [b.name, ...(b.aka ?? [])].map((n) => n.toLowerCase());
+  const branchDoctors = doctors.filter((d) =>
+    (doctorProfiles[d.slug]?.visit.locations ?? []).some((loc) => names.some((n) => loc.toLowerCase().includes(n))),
+  );
   const facts = [
     { icon: MapPin, label: copy.facts.address, value: formatAddress(b) },
     ...(b.landmark ? [{ icon: Navigation, label: copy.facts.landmark, value: b.landmark }] : []),
@@ -26,88 +38,171 @@ export function BranchPage({ branch: b }: { branch: Branch }) {
 
   return (
     <>
-      <section aria-labelledby="branch-title" className="py-8 lg:py-12">
-        <Container>
-          <Breadcrumbs
-            items={[
-              { name: "Home", href: "/" },
-              { name: contactSeo.title, href: contactSeo.path },
-              { name: branchPlace(b), href: branchPath(b) },
-            ]}
+      <Container className="pt-5 lg:pt-6">
+        <Breadcrumbs
+          items={[
+            { name: "Home", href: "/" },
+            { name: contactSeo.title, href: contactSeo.path },
+            { name: branchPlace(b), href: branchPath(b) },
+          ]}
+        />
+      </Container>
+
+      {/* banner: the 360° street view, or the live map. Google's embed asks for two fingers (phones) or Ctrl + scroll (desktop) to move it, so it never traps the page's scroll. */}
+      <section aria-labelledby="branch-title" className="relative mt-4">
+        <div className="relative h-64 w-full overflow-hidden bg-sage-100 sm:h-80 lg:h-[30rem]">
+          <iframe
+            src={streetView ?? mapEmbedSrc(b)}
+            title={streetView ? copy.streetViewTitle(b.name) : copy.mapTitle(b.name)}
+            referrerPolicy="no-referrer-when-downgrade"
+            allowFullScreen
+            className="absolute inset-0 size-full border-0"
           />
-
-          <div className="mt-6 grid gap-6 lg:mt-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:gap-10">
-            <div>
-              <p className="flex flex-wrap items-center gap-2 text-xs font-medium uppercase tracking-[0.22em] text-gold-700">
-                {copy.eyebrow}
-                {b.headOffice && (
-                  <span className="rounded-full bg-sage-100 px-2.5 py-0.5 text-xs font-semibold normal-case tracking-normal text-forest-900">
-                    {contactCopy.headOffice}
-                  </span>
-                )}
-              </p>
-              <h1 id="branch-title" className="mt-3 text-balance text-3xl font-semibold text-forest-900 sm:text-5xl lg:text-6xl">
-                {title}
-              </h1>
-              {b.opened && (
-                <p className="mt-4 inline-flex items-center gap-2 rounded-full bg-sage/40 px-3.5 py-1.5 text-sm font-medium text-forest-950">
-                  <Sprout aria-hidden className="size-4" strokeWidth={1.75} />
-                  {copy.since(b.opened)}
-                </p>
+        </div>
+        <Container className="relative lg:pointer-events-none lg:absolute lg:inset-0 lg:flex lg:items-center lg:justify-end">
+          <div className="pointer-events-auto relative -mt-10 rounded-3xl border border-forest-900/10 bg-ivory p-5 shadow-lift sm:p-6 lg:mt-0 lg:w-full lg:max-w-[17.5rem] xl:max-w-[19rem]">
+            <p className="flex flex-wrap items-center gap-2 text-[0.6875rem] font-medium uppercase tracking-[0.2em] text-gold-700">
+              {copy.eyebrow}
+              {b.headOffice && (
+                <span className="rounded-full bg-sage-100 px-2.5 py-0.5 text-xs font-semibold normal-case tracking-normal text-forest-900">
+                  {contactCopy.headOffice}
+                </span>
               )}
-
-              <dl className="mt-7 divide-y divide-forest-900/10 border-y border-forest-900/10">
-                {facts.map(({ icon: FactIcon, label, value }) => (
-                  <div key={label} className="flex gap-4 py-4">
-                    <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-sage-100 text-forest-800">
-                      <FactIcon className="size-5" strokeWidth={1.75} />
-                    </span>
-                    <div className="min-w-0">
-                      <dt className="text-xs font-medium uppercase tracking-[0.14em] text-ink-soft">{label}</dt>
-                      <dd className="mt-0.5 text-pretty text-base leading-relaxed text-forest-900 sm:text-lg">
-                        {label === copy.facts.address ? <address className="not-italic">{value}</address> : value}
-                      </dd>
-                    </div>
-                  </div>
-                ))}
-              </dl>
+            </p>
+            <h1 id="branch-title" className="mt-2 text-balance text-2xl font-semibold leading-tight text-forest-900 sm:text-[1.75rem]">
+              {title}
+            </h1>
+            {b.opened && (
+              <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-sage/40 px-3 py-1 text-xs font-medium text-forest-950">
+                <Sprout aria-hidden className="size-3.5" strokeWidth={1.75} />
+                {copy.since(b.opened)}
+              </p>
+            )}
+            <div className="mt-4 flex flex-col gap-2.5 sm:flex-row lg:flex-col">
+              <CtaLink href={`${bookingHref}?from=branch-page`} className="min-h-11 w-full sm:w-auto lg:w-full">
+                {copy.book}
+              </CtaLink>
+              <a
+                href={directionsHref(b)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full border border-forest-900/25 px-6 text-sm font-semibold tracking-wide text-forest-900 transition-colors duration-300 hover:bg-sage focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest-900"
+              >
+                <Navigation aria-hidden className="size-4" />
+                {copy.directions}
+                <span className="sr-only"> to {b.name} (opens Google Maps in a new tab)</span>
+              </a>
             </div>
+          </div>
+        </Container>
+      </section>
 
-            {/* the numbers and the two things to do next */}
-            <aside aria-label={`Contact ${site.name} ${b.name}`} className="self-start rounded-3xl bg-forest-900 p-5 text-white shadow-soft sm:p-7 lg:sticky lg:top-28">
-              <p className="text-xs font-medium uppercase tracking-[0.18em] text-sage">{contactCopy.call}</p>
-              <ul className="mt-3 space-y-2">
+      {/* the address, landmark and hours, beside the numbers to call */}
+      <section aria-labelledby="branch-details-title" className="py-10 lg:py-14">
+        <Container>
+          <h2 id="branch-details-title" className="sr-only">{copy.details}</h2>
+          {/* one card: the facts on the left, the numbers to call on the right (below them on phones) */}
+          <div className="grid overflow-hidden rounded-3xl border border-forest-900/10 bg-white/80 shadow-soft lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+            <dl className="px-5 py-2 sm:px-7 sm:py-3">
+              {facts.map(({ icon: FactIcon, label, value }) => (
+                <div key={label} className="flex gap-4 py-3 sm:py-4">
+                  <FactIcon aria-hidden className="mt-0.5 size-7 shrink-0 text-gold-500" strokeWidth={1.5} />
+                  <div className="min-w-0">
+                    <dt className="text-xs font-medium uppercase tracking-[0.14em] text-ink-soft">{label}</dt>
+                    <dd className="mt-1 text-pretty text-base leading-relaxed text-forest-900 sm:text-lg">
+                      {label === copy.facts.address ? (
+                        // two lines: the street, then city, state and PIN
+                        <address className="not-italic">
+                          {b.street},
+                          <br />
+                          {`${b.city}, ${b.state}\u00a0–\u00a0${b.pin}`}
+                        </address>
+                      ) : (
+                        value
+                      )}
+                    </dd>
+                  </div>
+                </div>
+              ))}
+            </dl>
+
+            {/* the numbers, after a grey rule (above them on phones, beside them from lg) */}
+            <div className="mx-5 border-t border-gray-200 py-5 sm:mx-7 lg:mx-0 lg:my-6 lg:border-t-0 lg:border-l lg:px-7 lg:py-0">
+              <ul aria-label={`Call ${site.name} ${b.name}`} className="space-y-2">
                 {b.phones.map((p) => (
                   <li key={p}>
                     <a
                       href={tel(p)}
-                      className="flex min-h-12 items-center gap-3 rounded-2xl bg-white/10 px-4 text-lg font-semibold tabular-nums transition-colors duration-200 hover:bg-white/20"
+                      className="flex min-h-12 items-center gap-3 rounded-2xl border border-forest-900/10 bg-white px-4 text-lg font-semibold tabular-nums text-forest-900 transition-colors duration-200 hover:border-sage hover:bg-sage/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest-900"
                     >
-                      <Phone aria-hidden className="size-4 text-sage" />
+                      <Phone aria-hidden className="size-4 text-gold-700" />
                       {p}
                     </a>
                   </li>
                 ))}
               </ul>
-              <div className="mt-5 flex flex-col gap-3">
-                <CtaLink href={`${bookingHref}?from=branch-page`} className="w-full">
-                  {copy.book}
-                </CtaLink>
-                <a
-                  href={directionsHref(b)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-white/30 px-7 text-sm font-semibold tracking-wide text-white transition-colors duration-300 hover:bg-white/10"
-                >
-                  <Navigation aria-hidden className="size-4" />
-                  {copy.directions}
-                  <span className="sr-only"> to {b.name} (opens Google Maps in a new tab)</span>
-                </a>
-              </div>
-            </aside>
+            </div>
           </div>
+
         </Container>
       </section>
+
+      {/* About this clinic (content/branch-writeups.ts), beside the doctors who consult here */}
+      {writeup && (
+        <section aria-labelledby="branch-about-title" className="pb-12 lg:pb-16">
+          <Container>
+            <div className={`grid gap-8 ${branchDoctors.length ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:gap-12" : ""}`}>
+              <div className="max-w-3xl">
+                <h2 id="branch-about-title" className="text-2xl text-forest-900 sm:text-3xl lg:text-4xl">
+                  {writeup.title}
+                </h2>
+                <div className="mt-4 space-y-4 text-base leading-relaxed text-ink-soft sm:text-lg">
+                  {[...writeup.body, branchWriteupCommon].map((para) => (
+                    <p key={para}>{para}</p>
+                  ))}
+                </div>
+                {writeup.nearby && writeup.nearby.length > 1 && (
+                  <div className="mt-6">
+                    <h3 className="text-xs font-medium uppercase tracking-[0.14em] text-ink-soft">{copy.nearby}</h3>
+                    <ul className="mt-3 flex flex-wrap gap-2">
+                      {writeup.nearby.map((area) => (
+                        <li key={area} className="rounded-full border border-forest-900/10 bg-white/75 px-3.5 py-1.5 text-sm text-forest-900">
+                          {area}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+
+              {branchDoctors.length > 0 && (
+                <div className="self-start rounded-3xl border border-forest-900/10 bg-white/80 p-5 shadow-soft sm:p-6">
+                  <h3 className="text-xs font-medium uppercase tracking-[0.14em] text-ink-soft">{copy.doctors}</h3>
+                  <ul className="mt-4 space-y-3">
+                    {branchDoctors.map((d) => (
+                      <li key={d.slug}>
+                        <Link
+                          href={`/doctors/${d.slug}`}
+                          className="group flex min-h-16 cursor-pointer items-center gap-4 rounded-2xl p-2 transition-colors duration-200 hover:bg-sage/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest-900"
+                        >
+                          <span className="relative size-14 shrink-0 overflow-hidden rounded-full bg-sage-100">
+                            <Image src={d.photo} alt="" fill sizes="3.5rem" className="object-cover object-top" />
+                          </span>
+                          <span className="min-w-0">
+                            <span className="block font-semibold text-forest-900 group-hover:underline">{d.name}</span>
+                            <span className="block text-sm text-ink-soft">{d.role}</span>
+                          </span>
+                          <ArrowUpRight aria-hidden className="ml-auto size-4 shrink-0 text-gold-700" />
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          </Container>
+        </section>
+      )}
 
       {/* What Keva treats: the site's specialities, each linking to its page */}
       <section aria-labelledby="branch-specialities-title" className="bg-sage/25 py-12 lg:py-16">
@@ -116,21 +211,7 @@ export function BranchPage({ branch: b }: { branch: Branch }) {
             {copy.specialities.title}
           </h2>
           <p className="mt-3 max-w-3xl text-base leading-relaxed text-ink-soft sm:text-lg">{copy.specialities.text}</p>
-          <ul className="mt-7 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
-            {specialities.map((s) => (
-              <li key={s.href}>
-                <Link
-                  href={s.href}
-                  className="group flex h-full min-h-14 cursor-pointer items-center gap-3 rounded-2xl border border-forest-900/10 bg-ivory px-3.5 py-3 shadow-soft transition-colors duration-200 hover:border-sage hover:bg-white"
-                >
-                  <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-sage/60 text-forest-900">
-                    <Icon name={s.icon} className="size-5" />
-                  </span>
-                  <span className="text-sm font-medium leading-snug text-forest-900 sm:text-base">{s.title}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <SpecialityGrid items={specialities} compact />
         </Container>
       </section>
 
@@ -166,7 +247,27 @@ export function BranchPage({ branch: b }: { branch: Branch }) {
         </Container>
       </section>
 
-      <TreatmentCta eyebrow={copy.cta.eyebrow} title={`Visit ${site.name} ${b.name}`} text={copy.cta.text} />
+
+      {/* with the street view as the banner, the map sits last, just above the footer */}
+      {streetView && (
+        <section aria-labelledby="branch-map-title" className="py-12 lg:py-16">
+          <Container>
+            <h2 id="branch-map-title" className="text-2xl text-forest-900 sm:text-3xl lg:text-4xl">
+              {copy.findUs}
+            </h2>
+            <div className="relative mt-6 h-72 overflow-hidden rounded-3xl border border-forest-900/10 bg-sage-100 shadow-soft sm:h-96">
+              <iframe
+                src={mapEmbedSrc(b)}
+                title={copy.mapTitle(b.name)}
+                loading="lazy"
+                referrerPolicy="no-referrer-when-downgrade"
+                allowFullScreen
+                className="absolute inset-0 size-full border-0"
+              />
+            </div>
+          </Container>
+        </section>
+      )}
     </>
   );
 }

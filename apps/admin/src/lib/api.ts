@@ -332,6 +332,16 @@ export interface AppointmentNotificationEntry {
 }
 
 /** A booking, enquiry or call-back request from the WhatsApp menu, the website form or the website chat. */
+/** One consent record (consent, Keva-owned, see CONSENT.md). Null box = that source did not ask it. */
+export interface ConsentView {
+  code: string;
+  source: string;
+  contact: boolean | null;
+  updates: boolean | null;
+  wordingVersion: string | null;
+  createdAt: string;
+}
+
 export interface AdminAppointment {
   id: string;
   kind: AppointmentKind;
@@ -351,6 +361,9 @@ export interface AdminAppointment {
    * health concern: shown to staff only.
    */
   answers: Record<string, unknown> | null;
+  /** consent (Keva-owned, see CONSENT.md): the consent saved with this request, if any. */
+  consentCode?: string | null;
+  consent?: ConsentView | null;
   /** ISO, set once confirmed. */
   confirmedFor: string | null;
   assignedTo: string | null;

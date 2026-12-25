@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { useSearchTracked } from "@/lib/journey";
 
 export type DiseaseEntry = { anchor: string; aliases?: string[]; label: string; href: string; intro?: string };
 export type DiseaseGroup = { id: string; label?: string; items: DiseaseEntry[] };
@@ -29,6 +30,7 @@ export function DiseaseList({ title, intro, groups }: { title: string; intro: st
     }))
     .filter((g) => g.items.length > 0);
   const total = shown.reduce((n, g) => n + g.items.length, 0);
+  useSearchTracked("disease_search_used", query, total);
 
   return (
     <>

@@ -7,10 +7,11 @@ import { Container } from "@/components/ui/container";
 import { CtaLink } from "@/components/ui/cta-link";
 import { whatsappHref } from "@/content/site";
 import { swarnabindu, type SwarnabinduIcon } from "@/content/swarnabindu";
+import type { SwarnabinduDates } from "@/lib/swarnabindu";
 
 /*
  * The Swarnabindu Prashana page: the live page's opening beside its picture, what the drops do, their general
- * features, and the year's dates as a table beside the poster. "Check dates" jumps to the table (`#swarnabindu`,
+ * features, and the year's dates as a table beside the poster (from the admin, or built in: lib/swarnabindu.ts). "Check dates" jumps to the table (`#swarnabindu`,
  * the live page's anchor); "Enquire now" opens the enquiry popup. Server-rendered.
  */
 
@@ -25,8 +26,9 @@ const icons: Record<SwarnabinduIcon, LucideIcon> = {
 const body = "text-pretty text-base leading-relaxed text-forest-900/85 sm:text-[1.0625rem]";
 const h2 = "text-balance font-display text-2xl font-semibold leading-tight text-forest-900 sm:text-3xl";
 
-export function SwarnabinduPage() {
+export function SwarnabinduPage({ year }: { year: SwarnabinduDates }) {
   const { features, general, dates } = swarnabindu;
+  const poster = year.poster;
   return (
     <>
       <PageHero id="swarnabindu-title" title={swarnabindu.title} paragraphs={swarnabindu.intro} image={swarnabindu.image}>
@@ -73,7 +75,7 @@ export function SwarnabinduPage() {
         {/* `swarnabindu` is the live page's anchor for the dates; scroll-mt keeps the heading clear of the fixed header. */}
         <section id="swarnabindu" aria-labelledby="swarnabindu-dates" className="mt-12 scroll-mt-28 lg:mt-16">
           <h2 id="swarnabindu-dates" className={h2}>
-            {dates.heading}
+            {dates.heading(year.year)}
           </h2>
           <div className="mt-6 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:gap-12">
             <div className="overflow-x-auto rounded-lg border border-forest-900/15 bg-white shadow-soft">
@@ -88,7 +90,7 @@ export function SwarnabinduPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {dates.rows.map(([month, date, day]) => (
+                  {year.rows.map(({ month, date, day }) => (
                     <tr key={`${month}-${date}`} className="border-t border-forest-900/12">
                       <th scope="row" className="px-4 py-3.5 text-base font-semibold text-forest-900 sm:px-6">
                         {month}
@@ -103,20 +105,20 @@ export function SwarnabinduPage() {
 
             <div>
               <Image
-                src={dates.poster.src}
-                alt={dates.poster.alt}
-                width={dates.poster.width}
-                height={dates.poster.height}
+                src={poster.src}
+                alt={poster.alt}
+                width={poster.width}
+                height={poster.height}
                 sizes="(min-width: 1024px) 24rem, (min-width: 640px) 28rem, 100vw"
                 className="mx-auto h-auto w-full max-w-md rounded-lg border border-forest-900/15 shadow-soft lg:max-w-none"
               />
               <a
-                href={dates.poster.src}
-                download={dates.downloadName}
+                href={poster.src}
+                download={dates.downloadName(year.year, poster.src)}
                 className="mt-4 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-forest-900 underline-offset-4 hover:underline focus-visible:underline"
               >
                 <Download aria-hidden className="size-4 text-gold-700" />
-                {dates.download}
+                {dates.download(year.year)}
               </a>
             </div>
           </div>

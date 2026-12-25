@@ -69,7 +69,11 @@ export type Doctor = {
 export type FeatureBannerContent = {
   title: string;
   subtitle: string;
-  cta: { label: string; href: string; external?: boolean };
+  /**
+   * The button. With `enquiry` it opens the site's enquiry popup, message filled in with `enquiry.about`, and
+   * `href` (a WhatsApp chat) is where it goes when website bookings are off.
+   */
+  cta: { label: string; href: string; external?: boolean; enquiry?: { about: string } };
   /** Flat illustration, 3:2, drawn on its own vertical gradient. Decorative: the text carries the message. */
   image: { src: string; width: number; height: number };
   /**

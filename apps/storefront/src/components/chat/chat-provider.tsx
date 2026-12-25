@@ -17,6 +17,7 @@ import {
   type ChatState,
   type ContactDetails,
 } from "@/lib/chatbot";
+import { track } from "@/lib/journey";
 import { announcePanelOpen, onOtherPanelOpen } from "@/lib/panel-events";
 import { API_URL, storeApi } from "@/lib/store";
 
@@ -108,6 +109,13 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       if (next === prev) return;
       // The first answer of a conversation counts as starting the form, as the booking form does.
       if (label && !prev.messages.some((m) => m.from === "user")) engagement.appointmentFormStarted({ form: FORM });
+      // Which answer, or what was typed, is never sent: only how far into the conversation this reply is.
+      if (label) {
+        track("chat_reply_sent", {
+          turn: prev.messages.filter((m) => m.from === "user").length + 1,
+          kind: input.contact ? "contact" : input.input && "replyId" in input.input ? "option" : "typed",
+        });
+      }
       void flush();
     },
     [commit, flush],

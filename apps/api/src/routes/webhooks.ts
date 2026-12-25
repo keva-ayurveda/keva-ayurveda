@@ -28,6 +28,7 @@ import {
   syncByWaybill,
   webhookTokenMatches,
 } from '../lib/shipping-webhook';
+import { recordWhatsappConsent } from '../lib/consent'; // consent (Keva-owned, see CONSENT.md)
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 function rawBodyOf(req: FastifyRequest): string | undefined {
@@ -345,6 +346,8 @@ export async function whatsappWebhookRoutes(app: FastifyInstance) {
             if (OPT_OUT_KEYWORDS.includes(normalized)) {
               if (from) {
                 const applied = await applyOptOut(from);
+                // and a consent record with its own code (consent, Keva-owned, see CONSENT.md)
+                await recordWhatsappConsent(from, 'stop');
                 req.log.info({ from: maskPhone(from), applied }, 'whatsapp opt-out received');
               } else {
                 req.log.info({ user: maskId(message.from_user_id) }, 'whatsapp opt-out without a phone; nothing to apply');
@@ -357,6 +360,7 @@ export async function whatsappWebhookRoutes(app: FastifyInstance) {
             if (OPT_IN_KEYWORDS.includes(normalized)) {
               if (from) {
                 const applied = await applyOptIn(from);
+                await recordWhatsappConsent(from, 'start');
                 req.log.info({ from: maskPhone(from), applied }, 'whatsapp opt-in received');
               } else {
                 req.log.info({ user: maskId(message.from_user_id) }, 'whatsapp opt-in without a phone; nothing to apply');

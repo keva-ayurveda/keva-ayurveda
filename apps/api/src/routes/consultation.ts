@@ -8,6 +8,7 @@ import { isFeatureEnabled } from '../lib/feature-flags';
 import { fetchPayment, razorpay, razorpayConfigured, razorpayKeyId, verifyPaymentSignature } from '../lib/razorpay';
 import { safeError } from '../lib/whatsapp-bot/inbound';
 import { hashToken, newToken, parseConsultation, phoneTail, toMyConsultation, type ConsultationInput } from '../lib/consultation';
+import { recordFormConsent } from '../lib/consent';
 import { isLinkExpired, linkAnswer, parseHeard, payLinkToken, payLinkTokenOpens } from '../lib/consultation-offer';
 import { choosePayAtCentre, loadLinkBooking, startLinkOrder } from '../lib/consultation-link';
 import { loadWhatsappBotFlow } from '../lib/whatsapp-bot/flow';
@@ -97,12 +98,16 @@ function splitRetry(body: unknown): { form: unknown; retry: unknown } {
 
 /** The booking with the signed-in customer's id, when the request carries a valid sign-in. A guest is unchanged. */
 async function withCustomer(req: FastifyRequest, data: ConsultationInput): Promise<ConsultationInput> {
+  let input = data;
   try {
     const user = await getAuthUser(req);
-    return user ? { ...data, userId: user.id } : data;
+    if (user) input = { ...data, userId: user.id };
   } catch {
-    return data; // a sign-in that cannot be checked never stops a booking
+    // a sign-in that cannot be checked never stops a booking
   }
+  // The form's two tick boxes, as a consent record with its own code (consent, Keva-owned, see CONSENT.md).
+  const consentCode = await recordFormConsent(req, input, 'consultation_form');
+  return consentCode ? { ...input, consentCode } : input;
 }
 
 export async function consultationRoutes(app: FastifyInstance) {

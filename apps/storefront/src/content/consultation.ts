@@ -5,6 +5,8 @@
  * fields by length only, so a change here needs no API deploy. No health claims on this page.
  */
 
+import { consentCopy } from "./consent";
+
 /** The `clinics` entry (content/branches.ts) that is not a place. This page books clinic visits only, so it is left out. */
 export const ONLINE_LOCATION = "Online Consultation";
 
@@ -37,10 +39,9 @@ export const consultationCopy = {
   /** The shop checkout's sign-in line, word for word. Signing in fills name, email and phone. */
   signIn: { before: "Have an account?", link: "Sign in", after: "to fill in your details and keep this order in your account." },
   /** The same choice as the shop checkout's order updates. Unticked: no WhatsApp message for this booking. */
-  whatsappUpdates: {
-    label: "Send me booking updates on WhatsApp",
-    text: "Booking and payment confirmations to this number. You can stop them at any time.",
-  },
+  whatsappUpdates: { label: consentCopy.updates },
+  /** "Authorise Keva to contact me (overrides DND)": required, ticked to start with. */
+  contactConsent: { label: consentCopy.contact, required: consentCopy.required },
 
   fields: {
     name: { label: "Full name", placeholder: "Your name" },

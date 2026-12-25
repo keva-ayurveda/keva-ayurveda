@@ -110,7 +110,7 @@ test('website and WhatsApp save the same booking for the same taps', () => {
   assert.deepEqual(payment, { visitType: 'new', node: 'consult_booked', thanks: toWebMessages(wa.payment!.thanks) });
   assert.deepEqual(contact, CONTACT);
   assert.equal(draft.kind, 'appointment');
-  assert.equal(draft.location, 'Nagpur');
+  assert.equal(draft.location, 'Nagpur - Maharashtra');
   assert.equal(draft.preferredDate, firstDay);
   // A consultation offered for payment keeps its thank-you for after the choice; the chat then offers "back to menu".
   assert.equal(done.messages.length, 0);

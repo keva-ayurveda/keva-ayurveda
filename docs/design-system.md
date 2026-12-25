@@ -121,3 +121,16 @@ with one fixed layout on every doctor's page (`components/doctors/doctor-profile
 - **Treatment approach**: numbered steps under a gold rule. **Why consult**: text left, ticked tiles right. **Reviews**: quote cards.
 - **Where to consult**: clinic pins and short facts in one soft-green card. **Questions**: `FaqList`, numbered. **Booking**: the dark band with
   "Book now" and the call button. Physician and FAQPage JSON-LD come from `lib/doctor-seo.ts`, built from the same arrays the page prints.
+
+## Spotlight page (`/about-us`, menu name "Spotlight")
+
+The page is the About Us page as before; only the journey section changed (22 Dec 2026). Words and years come from Keva's feedback
+document and are kept in `content/spotlight.ts`.
+
+- **Journey, year by year** (`components/spotlight/growth-journey.tsx`): one straight line with a stop per year (icon in a circle), dashed
+  and faint until the scroll reaches it, then solid `forest-900` with `sage` stops. From `lg` the line is in the middle and the years sit on
+  alternate sides of it (left-side years right-align their numeral and title); below `lg` the line is on the left. A year is its numeral,
+  title, tag and its points as small `ivory` cards that slide in from that year's side one after another, plus an optional photo with a
+  `sage` offset block. Nothing is pinned.
+
+A year's photo is optional (`image` on the year); add one only when it is known to belong to that year.

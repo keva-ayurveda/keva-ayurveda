@@ -57,6 +57,12 @@ export interface Branch {
    */
   mapsUrl?: string;
   mapsQuery?: string;
+  /**
+   * Where Google's Street View stands in front of the branch (the coordinates of its Google listing). Set only after
+   * looking at the result: Google shows the panorama nearest this point, which for some branches is another shop's
+   * photo. A branch with this gets a 360° street view as its page banner; without it, the banner is the map.
+   */
+  streetView?: { lat: number; lng: number };
 }
 
 export const branches: Branch[] = data.branches as Branch[];

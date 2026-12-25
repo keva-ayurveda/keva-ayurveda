@@ -4,14 +4,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Check, ShieldCheck } from "lucide-react";
 import { JsonLd } from "@/components/store/catalog/product-notes";
-import { TreatmentCta, TreatmentIcon } from "@/components/treatments/treatment-parts";
+import { TreatmentIcon } from "@/components/treatments/treatment-parts";
 import { FaqList } from "@/components/faq/faq-list";
 import { Container } from "@/components/ui/container";
 import { CtaLink } from "@/components/ui/cta-link";
 import { SectionTitle } from "@/components/ui/section-title";
 import { YogaHero } from "@/components/yoga/yoga-hero";
 import { categoryIcon, stepIcons } from "@/components/yoga/yoga-icons";
-import { howItWorks, safety, therapist, yogaCta, yogaFaqs, yogaHub } from "@/content/yoga";
+import { howItWorks, safety, therapist, yogaFaqs, yogaHub } from "@/content/yoga";
 import { site } from "@/content/site";
 import { serializeJsonLd } from "@/lib/blog-seo";
 import { getYogaCatalog, getYogaEnabled } from "@/lib/yoga";
@@ -222,7 +222,6 @@ export default async function YogaHubPage() {
         </Container>
       </section>
 
-      <TreatmentCta title={yogaCta.title} text={yogaCta.text} />
     </>
   );
 }

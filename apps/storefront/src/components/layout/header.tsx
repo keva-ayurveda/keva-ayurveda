@@ -9,7 +9,7 @@ import { NavIcon } from "@/components/ui/nav-icon";
 import { CtaLink } from "@/components/ui/cta-link";
 import { Container } from "@/components/ui/container";
 import { cn } from "@/lib/cn";
-import { BLOG_LABEL, bookingHref, ctaHref, navFor, site, tel } from "@/content/site";
+import { SHOP_BEFORE_LABEL, bookingHref, ctaHref, navFor, site, tel } from "@/content/site";
 import type { NavGroup, NavLink, NavSection } from "@/types";
 import { STORE_ENABLED } from "@/lib/store";
 import { CartButton } from "@/components/store/cart/cart-button";
@@ -19,10 +19,10 @@ import { WhatsAppIcon } from "@/components/layout/whatsapp-fab";
 
 /** The online shop's nav entry. Only shown while the shop is switched on (see lib/store). */
 const shopNav: NavGroup = { label: "Shop", href: "/shop" };
-/** The menu in order; with the shop on, "Shop" sits just before Blog. */
+/** The menu in order; with the shop on, "Shop" sits just before Our Locations. */
 const withShop = (nav: NavGroup[]): NavGroup[] => {
   if (!STORE_ENABLED) return nav;
-  const at = nav.findIndex((item) => item.label === BLOG_LABEL);
+  const at = nav.findIndex((item) => item.label === SHOP_BEFORE_LABEL);
   return at < 0 ? [...nav, shopNav] : [...nav.slice(0, at), shopNav, ...nav.slice(at)];
 };
 

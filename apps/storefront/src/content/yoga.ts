@@ -133,12 +133,6 @@ export const yogaFaqs: { q: string; a: string }[] = [
   },
 ];
 
-/** The closing "talk to a doctor" block on the yoga pages (TreatmentCta). No cure claims. */
-export const yogaCta = {
-  title: "Not sure which course suits you?",
-  text: "Our doctors can advise you before you start.",
-};
-
 /** Words for the Enrol button, its form and the enrolled view. No prices here: those come from the API. */
 export const yogaLearn = {
   enrol: "Enrol",

@@ -122,14 +122,13 @@ test("bad ?page values on /blog are caught", () => {
 const LEGACY_PAGES: Record<string, string> = {
   "/ayurveda-facials-details": "/ayurveda-facials",
   "/ayurveda-recipes": "/category/ayurveda-recipes",
-  "/ayurveda-treatment-centre-india": "/holistic-care",
+  "/ayurveda-treatment-centre-india": "/best-ayurveda-hospital-in-india",
   "/ayurveda-treatments": "/treatment",
   "/best-ayurveda-doctor-in-bangalore": "/doctors",
   "/home-2": "/",
-  "/home-remedies": "/category/general-health",
   "/landing": "/book-consultation",
-  "/medical-tourism": "/holistic-care",
-  "/naturopathy": "/holistic-care",
+  "/medical-tourism": "/best-ayurveda-hospital-in-india",
+  "/naturopathy": "/best-ayurveda-hospital-in-india",
   "/online-consultation": "/book-consultation",
   "/rejuvenative-treatments": "/rejuvenative-treatments-details",
   "/thank-you": "/",
@@ -149,7 +148,7 @@ test("a page rebuilt at its old address is no longer redirected", () => {
   assert.equal(resolveRedirect("/best-franchisee-in-india"), null);
   assert.equal(resolveRedirect("/home-care-services"), null);
   assert.equal(resolveRedirect("/franchise-application"), null);
-  for (const path of ["/swarnabindu", "/ayurveda-facials", "/body-analysis", "/case-studies"]) {
+  for (const path of ["/swarnabindu", "/ayurveda-facials", "/body-analysis", "/case-studies", "/best-ayurveda-hospital-in-india", "/ayurveda-medicines", "/home-remedies"]) {
     assert.equal(resolveRedirect(path), null, path);
   }
 });
@@ -159,9 +158,8 @@ test("a speciality's old healing stories page goes to the one page", () => {
   assert.equal(resolveRedirect("/testimonials"), null);
 });
 
-test("the old medicines page goes to the shop only while the shop is open", () => {
-  assert.deepEqual(createRedirectResolver(legacyPageRedirects(true))("/ayurveda-medicines/"), { to: "/shop", status: 301 });
-  assert.deepEqual(createRedirectResolver(legacyPageRedirects(false))("/ayurveda-medicines/"), { to: "/treatment", status: 301 });
+test("the medicines page is rebuilt at its old address", () => {
+  assert.equal(createRedirectResolver(legacyPageRedirects())("/ayurveda-medicines"), null);
 });
 
 test("the slider plugin's preview page is gone", () => {

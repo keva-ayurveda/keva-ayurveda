@@ -5,6 +5,7 @@ import { browser } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import { CircleAlert, ExternalLink, Loader2, Search, Truck } from "lucide-react";
 import type { ApiError, TrackingResult } from "@store/storefront-kit";
+import { track } from "@/lib/journey";
 import { storeApi } from "@/lib/store";
 import { site, tel } from "@/content/site";
 import { cn } from "@/lib/cn";
@@ -59,8 +60,14 @@ export function TrackView() {
     let alive = true;
     storeApi.orders
       .track(query.number, query.contact)
-      .then((order) => alive && setResult({ state: "found", order }))
-      .catch((err: unknown) => alive && setResult({ state: "error", message: errorMessage(err) }));
+      .then((order) => {
+        track("order_track_result", { found: true });
+        if (alive) setResult({ state: "found", order });
+      })
+      .catch((err: unknown) => {
+        track("order_track_result", { found: false });
+        if (alive) setResult({ state: "error", message: errorMessage(err) });
+      });
     return () => {
       alive = false;
     };
@@ -82,6 +89,7 @@ export function TrackView() {
             setResult({ state: "error", message: "Enter both your order number and the email or mobile number you used." });
             return;
           }
+          track("order_track_submitted", { prefilled: initialNumber !== "" && n === initialNumber.toUpperCase() });
           setResult({ state: "loading" });
           setQuery((q) => ({ number: n, contact: c, n: (q?.n ?? 0) + 1 }));
         }}

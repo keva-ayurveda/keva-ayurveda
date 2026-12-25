@@ -26,7 +26,8 @@ import { heldUnits, orderStockState } from '../lib/inventory-rules';
 import { razorpay, razorpayConfigured } from '../lib/razorpay';
 import { activeCarrier, carrierByName, carrierCanBook, trackableCarrierNames } from '../lib/carrier';
 import { syncOrderTracking } from '../lib/tracking';
-import { listOrderNotifications, notifyOrderEvent, notifyOrderEventDetached } from '../lib/notifications';
+import { isPhoneOptedOut, listOrderNotifications, notifyOrderEvent, notifyOrderEventDetached } from '../lib/notifications';
+import { consentsByCode } from '../lib/consent'; // consent (Keva-owned, see CONSENT.md)
 import { mailDetached } from '../lib/emails/context';
 import { sendOrderShipped } from '../lib/emails/order-shipped';
 import { sendOrderDelivered } from '../lib/emails/order-delivered';
@@ -1183,9 +1184,14 @@ export async function adminRoutes(app: FastifyInstance) {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
     const order = await serializeOrder(req.params.id);
     if (!order) return reply.code(404).send({ error: 'not found' });
+    // consent (Keva-owned, see CONSENT.md): the consent given at checkout, and whether the number sent STOP since.
+    const consent = order.consentCode ? ((await consentsByCode([order.consentCode])).get(order.consentCode) ?? null) : null;
+    const phoneStopped = order.phone ? await isPhoneOptedOut(order.phone) : false;
     // What the fulfilment routes would refuse with right now (null when the order may ship).
     return {
       ...order,
+      consent,
+      customerOptedOutOfWhatsapp: order.customerOptedOutOfWhatsapp || phoneStopped,
       fulfilmentHold: await fulfilmentHold(order.id),
       // Which carrier "Book shipment" uses, and which stored carrier names have an API behind them
       // (tracking refresh, label, cancel). Manual entries never do.
