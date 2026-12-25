@@ -1,0 +1,29 @@
+# Appointments (Keva-owned)
+
+Decided 24 Dec 2026: appointments are Keva's module, not part of the commerce engine. Keva changes them here, in
+this repo, even though the files sit inside engine folders (`apps/api`, `apps/admin`, `packages/db`). Taking
+appointments out of the engine itself is done in the engine repo; until then an engine merge can touch these files,
+and Keva's version wins.
+
+Changes made here carry the marker `appointments (Keva-owned module, see APPOINTMENTS.md)`, so they can be found
+and re-applied after a merge conflict.
+
+## Files
+
+API: `apps/api/src/routes/appointments.ts` (website form), `routes/admin-appointments.ts` (admin list and update),
+`lib/appointments.ts`, `lib/appointment-notify.ts`, `jobs/appointment-reminders.ts`, `appointments.test.ts`.
+Admin: `apps/admin/src/pages/Appointments.tsx`, `pages/appointments/filters.ts`.
+Database: the `appointments` table in `packages/db/src/schema.ts`, migration `0008_appointments_flag.sql`.
+Related Keva modules: enquiries and franchise (see FRANCHISE.md), consultation (see CONSULTATION.md).
+
+## Keva changes so far
+
+- **Bookings only on the Appointments page.** Its tabs are New, Upcoming and All, and every list asks for
+  `kind=appointment`. Enquiries and call-back requests are on Appointments → Enquiries. The bell links an
+  enquiry or call-back to that page (`lib/activity.ts`).
+- **Location filter.** `GET /v1/admin/appointments?location=` takes comma-separated place names, any of which may
+  appear in the stored location (case-insensitive). The admin's options come from `brand/branches.json`
+  (each branch's short name, other spellings and full name when spelt differently) plus Online consultation.
+- **Date filter.** `from` / `to` (YYYY-MM-DD) filter the day the list shows: the confirmed day in India time, else
+  the preferred date. The admin offers Any date, Today, Tomorrow, Next 7 days, Last 7 days and chosen dates.
+- Location, date and source are kept in the page address (`?location=&date=&from=&to=&source=`).

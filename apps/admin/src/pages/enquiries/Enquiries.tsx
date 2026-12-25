@@ -7,6 +7,7 @@ import { useAuth } from '../../lib/auth';
 import { TableCardSkeleton } from '../../components/Skeleton';
 import EmptyState from '../../components/EmptyState';
 import { useDebounced } from '../blog/useDebounced';
+import { ConsentRows } from '../appointments/ConsentRows';
 import type { AdminAppointment, AppointmentStatus, AppointmentUpdate } from '../../lib/api';
 
 /**
@@ -168,6 +169,8 @@ function Detail({ item, canManage, onClose }: { item: AdminAppointment; canManag
               <dd style={{ whiteSpace: 'pre-wrap' }}>{v}</dd>
             </Fragment>
           ))}
+          {/* the form's two tick boxes (appointments, Keva-owned module, see APPOINTMENTS.md) */}
+          <ConsentRows item={item} />
         </dl>
         {!item.topic && !item.location && !item.heardFrom && answers.length === 0 && (
           <p className="muted" style={{ margin: 0 }}>

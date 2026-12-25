@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { MessageCircle } from 'lucide-react';
 import { useOrderNotifications, type OrderNotification } from '../lib/queries';
 import { EVENT_LABELS } from '../lib/status';
+import type { ConsentView } from '../lib/api';
 
 /**
  * Customer-notification panel for the order detail page.
@@ -55,11 +56,14 @@ function stampOf(n: OrderNotification): string {
 export default function OrderNotifications({
   orderId,
   optedOut,
+  consent,
   onResend,
   busy,
 }: {
   orderId: string | undefined;
   optedOut: boolean;
+  /** consent (Keva-owned, see CONSENT.md): the WhatsApp choice made at checkout. */
+  consent?: ConsentView | null;
   onResend: (event: string, label: string) => Promise<void>;
   busy: boolean;
 }) {
@@ -77,6 +81,12 @@ export default function OrderNotifications({
       {optedOut && (
         <p className="notif-note">
           This customer has opted out of WhatsApp updates. New messages will be skipped.
+        </p>
+      )}
+
+      {consent && (
+        <p className="muted" style={{ margin: '0 0 12px' }}>
+          At checkout: confirmations {consent.updates ? 'ticked' : 'not ticked'} · {consent.code}
         </p>
       )}
 

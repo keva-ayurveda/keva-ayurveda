@@ -258,6 +258,8 @@ export function bookingValues(d: ConsultationInput, payment: 'pending' | 'unpaid
     location: d.location,
     preferredDate: d.preferredDate,
     heardFrom: d.heardFrom ?? null,
+    // the consent given with the form (consent, Keva-owned, see CONSENT.md)
+    consentCode: d.consentCode ?? null,
     answers: {
       visitType: d.visitType,
       ...(d.note ? { note: d.note } : {}),

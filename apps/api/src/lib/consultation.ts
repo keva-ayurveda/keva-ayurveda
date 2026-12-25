@@ -61,6 +61,8 @@ export function consultationSchema(now: Date = new Date()) {
         .refine((d) => d >= today && d <= last, `must be between ${today} and ${last}`),
       heardFrom: optionalText(80),
       whatsappUpdates: z.boolean().optional(),
+      // The contact / DND tick box (consultation, Keva-owned; saved as answers._consent, see APPOINTMENTS.md)
+      contactConsent: z.boolean().optional(),
       website: z.literal('').optional(),
     })
     .strict();
@@ -78,6 +80,10 @@ export interface ConsultationInput {
   heardFrom?: string;
   /** The form's WhatsApp tick box. Only `false` changes anything: no WhatsApp message for this booking. */
   whatsappUpdates?: boolean;
+  /** The form's "authorise Keva to contact me (overrides DND)" tick box; saved with the booking as answers._consent. */
+  contactConsent?: boolean;
+  /** Set by the route, never read from the body: the consent recorded with this submission (consents.code). */
+  consentCode?: string | null;
   /** Set by the route from the bearer token, never read from the body: the signed-in customer who booked. */
   userId?: string;
 }

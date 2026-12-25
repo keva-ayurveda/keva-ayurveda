@@ -20,6 +20,7 @@ import {
   check,
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
+import { consents } from './schema-consent'; // consent (Keva-owned, see CONSENT.md)
 
 // ---------- enums ----------
 export const staffRole = pgEnum('staff_role', ['owner', 'manager', 'staff']);
@@ -505,6 +506,8 @@ export const orders = pgTable(
      * what the customer consented to at the time they ordered.
      */
     whatsappOptIn: boolean('whatsapp_opt_in').notNull().default(true),
+    /** The consent recorded at checkout (consents.code). consent (Keva-owned, see CONSENT.md) */
+    consentCode: text('consent_code').references(() => consents.code, { onDelete: 'set null' }),
     notes: text('notes'),
     /**
      * The prescription checkout accepted for this order (store-operations §4). Kept on the order
@@ -941,6 +944,8 @@ export const appointments = pgTable(
     topic: text('topic'),
     heardFrom: text('heard_from'),
     answers: jsonb('answers'),
+    /** The consent given with this request (consents.code); null for chat and WhatsApp bookings. consent (Keva-owned, see CONSENT.md) */
+    consentCode: text('consent_code').references(() => consents.code, { onDelete: 'set null' }),
     confirmedFor: timestamp('confirmed_for', { withTimezone: true }),
     assignedTo: uuid('assigned_to').references(() => staffMembers.userId, { onDelete: 'set null' }),
     note: text('note'),
@@ -1189,3 +1194,5 @@ export * from './schema-consultation';
 
 // Franchise applications: franchise (client module, see FRANCHISE.md).
 export * from './schema-franchise';
+// consent (Keva-owned, see CONSENT.md)
+export * from './schema-consent';

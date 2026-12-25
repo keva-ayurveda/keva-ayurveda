@@ -121,6 +121,9 @@ export function websiteAppointmentSchema(now: Date = new Date()) {
       /** Which part of the site sent it. Left out by the booking form, which is 'website'. */
       source: z.enum(WEBSITE_APPOINTMENT_SOURCES).default('website'),
       kind: z.enum(WEBSITE_APPOINTMENT_KINDS).default('appointment'),
+      // The form's two tick boxes, saved as a consent record (lib/consent.ts; consent, Keva-owned, see CONSENT.md)
+      contactConsent: z.boolean().optional(),
+      whatsappUpdates: z.boolean().optional(),
     })
     .strict();
 }
@@ -181,6 +184,26 @@ export function parseAppointmentSearch(q: string | undefined | null): Appointmen
     return { kind: 'phone', pattern: `%${digits}%` };
   }
   return { kind: 'text', pattern: likePattern(term) };
+}
+
+// ---- Admin location filter (GET /v1/admin/appointments?location=) ----
+// appointments (Keva-owned module, see APPOINTMENTS.md)
+
+/** Most place names one location filter takes (a branch and its other spellings). */
+export const APPOINTMENT_LOCATION_TERMS = 6;
+
+/**
+ * The admin's location filter: comma-separated place names, any of which may appear in the stored
+ * location. Locations are free text written by several sources ("JP Nagar", "Bangalore - JP Nagar"),
+ * so each name is matched as a part of the text, case-insensitive. Returns ILIKE patterns, at most
+ * APPOINTMENT_LOCATION_TERMS of them; empty when there is nothing to filter by.
+ */
+export function parseLocationFilter(raw: string | undefined | null): string[] {
+  const terms = (raw ?? '')
+    .split(',')
+    .map((t) => t.trim())
+    .filter((t) => t.length > 0 && t.length <= 60);
+  return [...new Set(terms)].slice(0, APPOINTMENT_LOCATION_TERMS).map(likePattern);
 }
 
 // ---- Confirming: which channel tells the customer ----

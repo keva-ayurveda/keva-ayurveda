@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { and, asc, desc, eq, gte, ilike, inArray, lte, or } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, ilike, inArray, lte, or, sql } from 'drizzle-orm';
 import { db, schema } from '@store/db';
 import { perm } from '../lib/admin-route';
 import { auditInTx } from '../lib/audit';
@@ -11,19 +11,23 @@ import {
   APPOINTMENT_STATUSES,
   outboxIdsOf,
   parseAppointmentSearch,
+  parseLocationFilter,
   withOutboxOutcomes,
   type AppointmentStatus,
 } from '../lib/appointments';
 import { notifyAppointmentConfirmed, type ConfirmNotifyResult } from '../lib/appointment-notify';
 import { captureAppointmentStatusChanged } from '../lib/posthog';
+import { consentsByCode, type ConsentView } from '../lib/consent';
 
 /**
  * Admin → Appointments: bookings, enquiries and call-back requests from the WhatsApp menu and the
  * website form. Registered inside adminRoutes. API-only data (no RLS policy): `topic` and
  * `answers` can describe a health concern.
  *
- * GET   /v1/admin/appointments?status=&kind=&source=&from=&to=&q=   appointment.read
- *       Newest first. status, kind and source take comma-separated lists; from/to (YYYY-MM-DD) filter the preferred date.
+ * GET   /v1/admin/appointments?status=&kind=&source=&location=&from=&to=&q=   appointment.read
+ *       Newest first. status, kind and source take comma-separated lists. location takes comma-separated
+ *       place names, any of which may appear in the stored location. from/to (YYYY-MM-DD, India) filter the
+ *       day the list shows: the confirmed day (in India time) when there is one, else the preferred date.
  *       q is one search box: digits search the phone, anything else name, email, location and topic.
  * PATCH /v1/admin/appointments/:id                        appointment.manage — audited
  *       { status?, confirmedFor?, location?, note?, assignedTo? }. Confirming (or moving a
@@ -39,6 +43,8 @@ const listQuery = z.object({
   source: z.string().max(200).optional(),
   from: z.string().regex(ISO_DATE).optional(),
   to: z.string().regex(ISO_DATE).optional(),
+  // appointments (Keva-owned module, see APPOINTMENTS.md)
+  location: z.string().max(400).optional(),
   q: z.string().trim().max(APPOINTMENT_SEARCH_MAX).optional(),
 });
 
@@ -86,6 +92,20 @@ async function withLiveOutcomes<R extends { answers: unknown }>(rows: R[]): Prom
   }
 }
 
+/**
+ * Each row with the consent its code points at (consent, Keva-owned, see CONSENT.md). Older rows have no code;
+ * a consent that cannot be read leaves `consent` null rather than failing the list.
+ */
+async function withConsents<R extends { consentCode: string | null }>(rows: R[]): Promise<(R & { consent: ConsentView | null })[]> {
+  let found = new Map<string, ConsentView>();
+  try {
+    found = await consentsByCode(rows.map((r) => r.consentCode));
+  } catch {
+    // the list still loads
+  }
+  return rows.map((r) => ({ ...r, consent: (r.consentCode && found.get(r.consentCode)) || null }));
+}
+
 /** The fields an audit row records (never `answers`, which can hold health details). */
 function auditable(row: Pick<AppointmentRow, 'status' | 'confirmedFor' | 'location' | 'note' | 'assignedTo'>) {
   return {
@@ -110,6 +130,9 @@ export async function appointmentAdminRoutes(app: FastifyInstance) {
       const kinds = listOf(q.data.kind, APPOINTMENT_KINDS);
       const sources = listOf(q.data.source, APPOINTMENT_SOURCES);
       const search = parseAppointmentSearch(q.data.q);
+      const places = parseLocationFilter(q.data.location);
+      // The day the admin list shows: confirmed day in India time, else the day the customer asked for.
+      const day = sql`coalesce((${a.confirmedFor} at time zone 'Asia/Kolkata')::date, ${a.preferredDate})`;
       const filters = [
         search?.kind === 'phone' ? ilike(a.phone, search.pattern) : undefined,
         search?.kind === 'text'
@@ -123,8 +146,9 @@ export async function appointmentAdminRoutes(app: FastifyInstance) {
         statuses.length ? inArray(a.status, statuses) : undefined,
         kinds.length ? inArray(a.kind, kinds) : undefined,
         sources.length ? inArray(a.source, sources) : undefined,
-        q.data.from ? gte(a.preferredDate, q.data.from) : undefined,
-        q.data.to ? lte(a.preferredDate, q.data.to) : undefined,
+        places.length ? or(...places.map((p) => ilike(a.location, p))) : undefined,
+        q.data.from ? sql`${day} >= ${q.data.from}::date` : undefined,
+        q.data.to ? sql`${day} <= ${q.data.to}::date` : undefined,
       ].filter((f) => f !== undefined);
       const rows = await db
         .select()
@@ -133,7 +157,7 @@ export async function appointmentAdminRoutes(app: FastifyInstance) {
         // Newest request first (Keva: staff work the inbox top-down), so the 200 cap drops the oldest.
         .orderBy(desc(a.createdAt), asc(a.id))
         .limit(200);
-      return withLiveOutcomes(rows);
+      return withConsents(await withLiveOutcomes(rows));
     },
   );
 
@@ -219,7 +243,7 @@ export async function appointmentAdminRoutes(app: FastifyInstance) {
       const result: ConfirmNotifyResult = await notifyAppointmentConfirmed(after, req.log);
       // Re-read so the response carries the `_notifications` entry just logged.
       const [fresh] = await db.select().from(a).where(eq(a.id, after.id)).limit(1).catch(() => [after]);
-      const [appointment] = await withLiveOutcomes([fresh ?? after]);
+      const [appointment] = await withConsents(await withLiveOutcomes([fresh ?? after]));
       return { appointment, ...result };
     },
   );

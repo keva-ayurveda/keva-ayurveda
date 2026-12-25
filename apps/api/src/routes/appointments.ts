@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { db, schema } from '@store/db';
 import { parseWebsiteAppointment } from '../lib/appointments';
+import { recordFormConsent } from '../lib/consent';
 import { isFeatureEnabled } from '../lib/feature-flags';
 import { captureAppointmentCreated } from '../lib/posthog';
 
@@ -29,6 +30,8 @@ export async function appointmentRoutes(app: FastifyInstance) {
     if (parsed.kind === 'honeypot') return { ok: true };
     if (parsed.kind === 'invalid') return reply.code(400).send({ error: 'invalid', fields: parsed.fields });
     const d = parsed.data;
+    // The two tick boxes, as a consent record with its own code (consent, Keva-owned, see CONSENT.md)
+    const consentCode = await recordFormConsent(req, d, d.kind === 'appointment' ? 'consultation_form' : 'enquiry_form');
     const [row] = await db
       .insert(schema.appointments)
       .values({
@@ -42,6 +45,7 @@ export async function appointmentRoutes(app: FastifyInstance) {
         location: d.location ?? null,
         preferredDate: d.preferredDate ?? null,
         answers: {},
+        consentCode,
       })
       .returning({ id: schema.appointments.id });
     if (row) {

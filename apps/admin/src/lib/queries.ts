@@ -550,13 +550,17 @@ const APPOINTMENT_POLL_MS = 30_000;
  * already shown stay on screen while a new filter or search loads.
  */
 export function useAppointments(
-  filter: { status?: string; kind?: string; source?: string; q?: string },
+  // location, from and to: appointments (Keva-owned module, see APPOINTMENTS.md)
+  filter: { status?: string; kind?: string; source?: string; location?: string; from?: string; to?: string; q?: string },
   enabled = true,
 ) {
   const q = new URLSearchParams();
   if (filter.status) q.set('status', filter.status);
   if (filter.kind) q.set('kind', filter.kind);
   if (filter.source) q.set('source', filter.source);
+  if (filter.location) q.set('location', filter.location);
+  if (filter.from) q.set('from', filter.from);
+  if (filter.to) q.set('to', filter.to);
   if (filter.q) q.set('q', filter.q);
   const qs = q.toString();
   return useQuery({

@@ -189,6 +189,7 @@ export function linkUpdateValues(
   location: string;
   preferredDate: string;
   phone?: string;
+  consentCode?: string;
   answers: Record<string, unknown>;
 } {
   const base =
@@ -208,6 +209,8 @@ export function linkUpdateValues(
     location: input.location,
     preferredDate: input.preferredDate,
     ...(opts.phoneLocked ? {} : { phone: input.phone }),
+    // the consent given with the form this time (consent, Keva-owned, see CONSENT.md)
+    ...(input.consentCode ? { consentCode: input.consentCode } : {}),
     answers: { ...base, visitType: input.visitType, _consultation: state },
   };
 }
