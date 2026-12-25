@@ -12,6 +12,12 @@ interface ImportMetaEnv {
   readonly VITE_MEDIA_MAX_UPLOAD_MB?: string;
   /** Public CDN base for product images, if not served straight from the Supabase bucket. Same value as the API's MEDIA_CDN_URL. */
   readonly VITE_MEDIA_CDN_URL?: string;
+  /** Sentry DSN of this store's admin project. Unset = Sentry off. */
+  readonly VITE_SENTRY_DSN?: string;
+  /** Sentry environment name (default: the Vite mode, i.e. development / production). */
+  readonly VITE_SENTRY_ENVIRONMENT?: string;
+  /** 'true' sends trace headers to the API, which must allow them in CORS first (apps/api/src/server.ts). */
+  readonly VITE_SENTRY_TRACE_API?: string;
 }
 interface ImportMeta {
   readonly env: ImportMetaEnv;

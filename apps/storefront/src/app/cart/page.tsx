@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { STORE_ENABLED } from "@/lib/store";
 import { CartView } from "@/components/store/cart/cart-view";
+import { CheckoutReplay } from "@/components/analytics/checkout-replay";
 
 export const metadata: Metadata = {
   title: "Your cart",
@@ -20,6 +21,7 @@ export default function CartPage() {
       {/* Marker: hides the floating call/chat buttons on mobile, where this page has its own bottom bar (globals.css). */}
       <span hidden data-hide-floating-actions />
       <CartView />
+      <CheckoutReplay />
     </>
   );
 }

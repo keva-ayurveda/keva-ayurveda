@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import type { ReactNode } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import * as Sentry from '@sentry/react';
 import { AuthProvider, useAuth } from './lib/auth';
 import Layout from './components/Layout';
 import PageFallback from './components/PageFallback';
@@ -15,6 +16,9 @@ import { franchiseRoutes } from './pages/franchise/routes'; // franchise (client
 import { yogaRoutes } from './pages/yoga/routes'; // yoga (client module, see YOGA.md)
 import { BRAND_NAME } from './lib/brand';
 import { ADMIN_TABS, type AdminTabId } from '@store/core';
+
+// Sentry names a page load or navigation by its route pattern (/orders/:id), not by the URL.
+const SentryRoutes = Sentry.withSentryReactRouterV6Routing(Routes);
 
 // Every other page is its own chunk, fetched the first time it is opened. Login, Mfa, the Layout
 // shell and Products (the `/` home page) stay eager so the first screen never waits on a second
@@ -104,7 +108,7 @@ export default function App() {
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <BrowserRouter>
-          <Routes>
+          <SentryRoutes>
             <Route path="/login" element={<Login />} />
             <Route path="/mfa" element={<Mfa />} />
             <Route
@@ -347,7 +351,7 @@ export default function App() {
               }
             />
             <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+          </SentryRoutes>
         </BrowserRouter>
       </AuthProvider>
     </QueryClientProvider>

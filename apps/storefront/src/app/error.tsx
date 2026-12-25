@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { Phone, RotateCcw } from "lucide-react";
+import * as Sentry from "@sentry/nextjs";
 import { failures } from "@store/analytics";
 import { Container } from "@/components/ui/container";
 import { CtaLink } from "@/components/ui/cta-link";
@@ -13,6 +14,8 @@ import { site, tel } from "@/content/site";
  */
 export default function RouteError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
+    // React caught this error for the boundary, so Sentry's global handlers never saw it.
+    Sentry.captureException(error);
     failures.pageCrashed({ boundary: "route", message: error.message, digest: error.digest });
   }, [error]);
 
