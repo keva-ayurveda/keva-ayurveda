@@ -487,7 +487,7 @@ export const associations = [
 ];
 
 export const essentials = [
-  { title: "Swarna Bindu", text: "Get your children immunised now using Swarnabindu Prashana, one of the most comprehensive immunizing…", href: "/treatment" },
+  { title: "Swarna Bindu", text: "Get your children immunised now using Swarnabindu Prashana, one of the most comprehensive immunizing…", href: "/swarnabindu" },
   { title: "Home Remedies", text: "Almost everybody always prefers to first give home remedies a try before visiting a physician. Our kitchen and its cabinets…", href: "/category/general-health" },
   { title: "Ayurveda Recipes", text: "Here, you will find easy to cook recipes that are light and easily digestible. These recipes will maintain health and prevent…", href: "/category/ayurveda-recipes" },
   { title: "Medicines", text: "The science of Ayurveda encompasses within itself medicines given in various forms. The herbs are processed…", href: "/ayurveda-medicines" },
