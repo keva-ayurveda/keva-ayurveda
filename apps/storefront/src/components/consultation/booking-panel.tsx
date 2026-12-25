@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { Clock, MapPin, PhoneCall, X } from "lucide-react";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
@@ -40,7 +40,6 @@ const pushPanelEntry = () =>
  * the panel, so while it is open the panel stops trapping focus and ignores outside presses (the checkout is outside it).
  */
 export function BookingPanel() {
-  const pathname = usePathname();
   const [open, setOpen] = useState(false);
   /** Mounted on the first open only: no fee request and no "form opened" event on pages where nobody books. */
   const [used, setUsed] = useState(false);
@@ -105,10 +104,9 @@ export function BookingPanel() {
     };
   }, [shut]);
 
-  // A link followed from inside the panel (sign in, the privacy policy) leaves the page: the panel goes with it.
-  useEffect(() => {
+  const onNavigate = useCallback(() => {
     if (openRef.current) shut();
-  }, [pathname, shut]);
+  }, [shut]);
 
   const hooks = useMemo<PanelHooks>(
     () => ({
@@ -124,65 +122,89 @@ export function BookingPanel() {
 
   if (!used) return null;
   return (
-    <Sheet open={open} onOpenChange={(next) => !next && close()} modal={!paying} disablePointerDismissal={paying}>
-      <SheetContent
-        side="right"
-        initialFocus={titleRef}
-        // Its own close button, in the header (white on the dark band).
-        showCloseButton={false}
-        // A floating card: set in from the screen edges, rounded. Same modifiers as the sheet's own classes
-        // (full height, edge to edge, 448px cap), so these replace them.
-        className={cn(
-          "group overflow-hidden bg-white",
-          "data-[side=right]:inset-y-3 data-[side=right]:right-3 data-[side=right]:h-auto data-[side=right]:w-[calc(100%-1.5rem)]",
-          "data-[side=right]:rounded-2xl data-[side=right]:border-0",
-          "data-[side=right]:sm:max-w-2xl data-[side=right]:lg:max-w-[max(50vw,42rem)]",
-          "data-[side=right]:data-starting-style:translate-x-[calc(100%+1rem)] data-[side=right]:data-ending-style:translate-x-[calc(100%+1rem)]",
-        )}
-      >
-        {/* Header: the site's dark green (the top bar, the hero's stats bar), so the panel reads as part of it.
-            Once booked, the confirmation is the panel: the band gives way to it. */}
-        <div className="relative shrink-0 bg-forest-950 px-6 pt-6 pb-6 text-white group-has-[[data-booking-done]]:bg-transparent group-has-[[data-booking-done]]:pb-0 group-has-[[data-booking-done]]:text-forest-900 sm:px-8">
-          {/* Focus starts on the title, not the first link: no focus ring on "Sign in". */}
-          <SheetTitle
-            ref={titleRef}
-            tabIndex={-1}
-            className="pr-12 font-display text-3xl font-semibold text-white outline-none group-has-[[data-booking-done]]:sr-only sm:text-[2rem]"
-          >
-            {copy.title}
-          </SheetTitle>
-          <div className="group-has-[[data-booking-done]]:hidden">
-            <SheetDescription className="mt-1.5 text-base text-white/75">{copy.panel.lead}</SheetDescription>
-            <ul className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-sm text-white/90">
-              <li className="flex items-center gap-2">
-                <Clock aria-hidden strokeWidth={1.75} className="size-4 text-sage" />
-                {copy.panel.facts.quick}
-              </li>
-              <li className="flex items-center gap-2">
-                <PhoneCall aria-hidden strokeWidth={1.75} className="size-4 text-sage" />
-                {copy.panel.facts.call}
-              </li>
-              <li className="flex items-center gap-2">
-                <MapPin aria-hidden strokeWidth={1.75} className="size-4 text-sage" />
-                {copy.panel.facts.clinics(CLINIC_COUNT)}
-              </li>
-            </ul>
-          </div>
-          <SheetClose
-            aria-label="Close"
-            className="absolute top-4 right-4 grid size-11 cursor-pointer place-items-center rounded-full transition-colors duration-200 hover:bg-white/10 focus-visible:bg-white/10 focus-visible:outline-2 focus-visible:outline-sage group-has-[[data-booking-done]]:hover:bg-sage-100 sm:right-5"
-          >
-            <X aria-hidden className="size-5" />
-          </SheetClose>
-        </div>
-        {/* Body: the fields scroll; the form's own footer (consents, fee, buttons) sticks to the bottom of this area. */}
-        <div
-          data-lenis-prevent
-          className="@container flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-6 pt-6 sm:px-8"
+    <>
+      <Suspense fallback={null}>
+        <CloseOnNavigate onNavigate={onNavigate} />
+      </Suspense>
+      <Sheet open={open} onOpenChange={(next) => !next && close()} modal={!paying} disablePointerDismissal={paying}>
+        <SheetContent
+          side="right"
+          initialFocus={titleRef}
+          // Its own close button, in the header (white on the dark band).
+          showCloseButton={false}
+          // A floating card: set in from the screen edges, rounded. Same modifiers as the sheet's own classes
+          // (full height, edge to edge, 448px cap), so these replace them.
+          className={cn(
+            "group overflow-hidden bg-white",
+            "data-[side=right]:inset-y-3 data-[side=right]:right-3 data-[side=right]:h-auto data-[side=right]:w-[calc(100%-1.5rem)]",
+            "data-[side=right]:rounded-2xl data-[side=right]:border-0",
+            "data-[side=right]:sm:max-w-2xl data-[side=right]:lg:max-w-[max(50vw,42rem)]",
+            "data-[side=right]:data-starting-style:translate-x-[calc(100%+1rem)] data-[side=right]:data-ending-style:translate-x-[calc(100%+1rem)]",
+          )}
         >
-          <ConsultationForm key={round} panel={hooks} />
-        </div>
-      </SheetContent>
-    </Sheet>
+          {/* Header: the site's dark green (the top bar, the hero's stats bar), so the panel reads as part of it.
+            Once booked, the confirmation is the panel: the band gives way to it. */}
+          <div className="relative shrink-0 bg-forest-950 px-6 pt-6 pb-6 text-white group-has-[[data-booking-done]]:bg-transparent group-has-[[data-booking-done]]:pb-0 group-has-[[data-booking-done]]:text-forest-900 sm:px-8">
+            {/* Focus starts on the title, not the first link: no focus ring on "Sign in". */}
+            <SheetTitle
+              ref={titleRef}
+              tabIndex={-1}
+              className="pr-12 font-display text-3xl font-semibold text-white outline-none group-has-[[data-booking-done]]:sr-only sm:text-[2rem]"
+            >
+              {copy.title}
+            </SheetTitle>
+            <div className="group-has-[[data-booking-done]]:hidden">
+              <SheetDescription className="mt-1.5 text-base text-white/75">{copy.panel.lead}</SheetDescription>
+              <ul className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-sm text-white/90">
+                <li className="flex items-center gap-2">
+                  <Clock aria-hidden strokeWidth={1.75} className="size-4 text-sage" />
+                  {copy.panel.facts.quick}
+                </li>
+                <li className="flex items-center gap-2">
+                  <PhoneCall aria-hidden strokeWidth={1.75} className="size-4 text-sage" />
+                  {copy.panel.facts.call}
+                </li>
+                <li className="flex items-center gap-2">
+                  <MapPin aria-hidden strokeWidth={1.75} className="size-4 text-sage" />
+                  {copy.panel.facts.clinics(CLINIC_COUNT)}
+                </li>
+              </ul>
+            </div>
+            <SheetClose
+              aria-label="Close"
+              className="absolute top-4 right-4 grid size-11 cursor-pointer place-items-center rounded-full transition-colors duration-200 hover:bg-white/10 focus-visible:bg-white/10 focus-visible:outline-2 focus-visible:outline-sage group-has-[[data-booking-done]]:hover:bg-sage-100 sm:right-5"
+            >
+              <X aria-hidden className="size-5" />
+            </SheetClose>
+          </div>
+          {/* Body: the fields scroll; the form's own footer (consents, fee, buttons) sticks to the bottom of this area. */}
+          <div
+            data-lenis-prevent
+            className="@container flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-6 pt-6 sm:px-8"
+          >
+            <ConsultationForm key={round} panel={hooks} />
+          </div>
+        </SheetContent>
+      </Sheet>
+    </>
   );
+}
+
+/**
+ * A link followed from inside the panel (sign in, the privacy policy) leaves the page: the panel goes with it.
+ * Its own component under <Suspense>: usePathname() is request data on a route with params (for example
+ * /checkout/confirmation/[orderNumber]), and with Cache Components that may only be read under <Suspense>, or the
+ * build fails (as in the header). Rendered only once the panel has been used.
+ */
+function CloseOnNavigate({ onNavigate }: { onNavigate: () => void }) {
+  const pathname = usePathname();
+  // Compared with the last address seen, not "skip the first run": React's development double mount runs the
+  // effect twice, and that must not close a panel that has just opened.
+  const last = useRef(pathname);
+  useEffect(() => {
+    if (last.current === pathname) return;
+    last.current = pathname;
+    onNavigate();
+  }, [pathname, onNavigate]);
+  return null;
 }
