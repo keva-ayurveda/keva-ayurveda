@@ -4,6 +4,7 @@ import { ArrowUpRight, Clock, Mail, MapPin, Phone } from "lucide-react";
 import { Container } from "@/components/ui/container";
 import { FacebookIcon, InstagramIcon, XIcon, YoutubeIcon } from "@/components/ui/social-icons";
 import { Logo } from "@/components/ui/logo";
+import { FooterTrust } from "@/components/layout/footer-trust";
 import { footerBranches, headOfficeMapsUrl } from "@/content/branches";
 import { bookingHref, footerNav, site, tel } from "@/content/site";
 
@@ -152,6 +153,9 @@ export function Footer() {
             </ul>
           </div>
         </div>
+
+        {/* ways to pay, and the app */}
+        <FooterTrust />
 
         {/* legal */}
         <div className="flex flex-col gap-3 border-t border-ivory/10 py-8 text-[13px] text-ivory/55 sm:flex-row sm:items-center sm:justify-between">
