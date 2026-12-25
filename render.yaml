@@ -128,6 +128,12 @@ services:
         sync: false
       - key: BRAND_LOGO_URL
         sync: false
+      - key: BRAND_LOGO_SIZE
+        sync: false
+      - key: BRAND_LOGO_HAS_NAME
+        sync: false
+      - key: STAFF_ALERT_EMAILS # Keva: staff alert for every new enquiry and booking (APPOINTMENTS.md)
+        sync: false
       - key: WHATSAPP_PHONE_NUMBER_ID
         sync: false
       - key: WHATSAPP_WABA_ID

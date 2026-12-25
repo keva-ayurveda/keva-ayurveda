@@ -15,6 +15,7 @@ import { loadWhatsappBotFlow } from '../lib/whatsapp-bot/flow';
 import { thanksTexts, webChatSecret } from '../lib/whatsapp-bot/web';
 import { notifyConsultation } from '../lib/consultation-notify';
 import { captureAppointmentCreated } from '../lib/posthog';
+import { alertStaff } from '../lib/staff-alert'; // appointments (Keva-owned module, see APPOINTMENTS.md)
 import { fetchOrderPayments, type OrderPayment } from '../lib/consultation-razorpay';
 import {
   bookingPaymentState,
@@ -178,6 +179,8 @@ export async function consultationRoutes(app: FastifyInstance) {
       req.log,
     );
     void notifyConsultation(row.id, 'booking_received', req.log);
+    // appointments (Keva-owned module, see APPOINTMENTS.md): email the staff about the new request
+    void alertStaff(row.id, req.log);
     // Lets the done screen send "How did you hear about us?" for this booking only.
     return { ok: true, appointmentId: row.id, token: payLinkToken(row.id, webChatSecret()) };
   });
@@ -223,6 +226,8 @@ export async function consultationRoutes(app: FastifyInstance) {
         { payment: 'pending', via: 'pay' },
         req.log,
       );
+      // appointments (Keva-owned module, see APPOINTMENTS.md): email the staff about the new request
+      void alertStaff(appointmentId, req.log);
       return payAnswer(appointmentId, token, { providerOrderId, amount: fee, currency: 'INR' });
     }
 

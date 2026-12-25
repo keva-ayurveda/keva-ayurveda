@@ -18,6 +18,7 @@ import { and, asc, eq, gt, lt, sql } from 'drizzle-orm';
 import { db, schema } from '@store/db';
 import { normalizePhone } from '../phone';
 import { captureAppointmentCreated } from '../posthog';
+import { alertStaff } from '../staff-alert'; // appointments (Keva-owned module, see APPOINTMENTS.md)
 import type { DbTx } from '../inventory';
 import { loadWhatsappBotFlowOrThrow, type WhatsappBotFlow } from './flow';
 import { messagesOf, step, type Answer, type BotSession } from './runner';
@@ -118,7 +119,7 @@ export async function processInbound(eventRowId: string, log: BotLog): Promise<v
   const markProcessed = (q: DbTx | typeof database) =>
     q.update(ev).set({ status: 'processed', processedAt: new Date() }).where(eq(ev.id, eventRowId));
 
-  let result: { userId: string; queued: number } | null = null;
+  let result: { userId: string; queued: number; saved?: string[] } | null = null;
   try {
     // A database error throws into the catch below, so the event stays `received` for a retry.
     const flow = await loadWhatsappBotFlowOrThrow(log);
@@ -153,6 +154,9 @@ export async function processInbound(eventRowId: string, log: BotLog): Promise<v
     return;
   }
 
+  // appointments (Keva-owned module, see APPOINTMENTS.md): email the staff about each request saved, after the commit
+  for (const id of result?.saved ?? []) void alertStaff(id, log);
+
   if (result?.queued) {
     await sendNextOutbox(result.userId, log).catch((err) =>
       log.warn({ user: maskId(result?.userId), err: safeError(err) }, 'whatsapp bot: reply left queued for the job'),
@@ -166,7 +170,7 @@ async function handle(
   flow: WhatsappBotFlow,
   stored: StoredInbound,
   log: BotLog,
-): Promise<{ userId: string; queued: number } | null> {
+): Promise<{ userId: string; queued: number; saved?: string[] } | null> {
   const message = stored.message ?? {};
   const key = sessionKeyOf(message);
   if (!key) return null;
@@ -264,6 +268,8 @@ async function handle(
   // Fees for a payment offer, read once and only when a save may be paid for (undefined: not read yet).
   let fees: ConsultationFees | null | undefined;
   const offers: WhatsAppMessageBody[] = [];
+  // The requests saved by this message, for the staff alert after the commit (appointments, Keva-owned module).
+  const saved: string[] = [];
   for (const effect of result.effects) {
     if (effect.type === 'save') {
       if (effect.payment && fees === undefined) fees = await offerFees();
@@ -273,6 +279,7 @@ async function handle(
         ? offeredAnswers(effect.answers, effect.payment?.visitType, effect.payment?.node, effect.ask)
         : effect.answers;
       const id = await saveAppointment(tx, draft, effect.answers, contact, now, log, stored);
+      if (id) saved.push(id);
       if (id && offered) {
         const url = payLinkUrl(brand.siteUrl, id, payLinkToken(id, webChatSecret()));
         offers.push(
@@ -289,13 +296,14 @@ async function handle(
       }
     } else {
       const callback: AppointmentDraft = { kind: 'callback', preferredDate: null, location: null, topic: null, heardFrom: null };
-      await saveAppointment(tx, callback, callbackAnswers(session?.answers, result.session.answers), contact, now, log);
+      const id = await saveAppointment(tx, callback, callbackAnswers(session?.answers, result.session.answers), contact, now, log);
+      if (id) saved.push(id);
     }
   }
 
   // After the menu's own messages, so the outbox sends them in that order. An offer's thank-you waits for the choice.
   if (offers.length) await enqueueOutbox(tx, userId, offers);
-  return { userId, queued: result.outgoing.length + offers.length };
+  return { userId, queued: result.outgoing.length + offers.length, saved };
 }
 
 /**

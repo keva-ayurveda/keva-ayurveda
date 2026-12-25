@@ -217,9 +217,9 @@ export function shell(opts: ShellOptions): string {
           clients block remote images by default, so the alt text and the wordmark below both
           have to carry the brand on their own. -->
      <a href="${esc(SITE_URL)}" style="text-decoration:none">
-       ${LOGO_URL ? `<img src="${esc(LOGO_URL)}" width="56" height="56" alt="${esc(brand.name)}"
-            style="display:block;margin:0 auto 12px;border:0;outline:none;width:56px;height:56px">` : ''}
-       <span style="font-family:Georgia,'Times New Roman',serif;font-size:22px;letter-spacing:.22em;color:${BRAND.ink};font-weight:600">${esc(brand.name.toUpperCase())}</span>
+       ${LOGO_URL ? `<img src="${esc(LOGO_URL)}" width="${brand.logoSize.width}" height="${brand.logoSize.height}" alt="${esc(brand.name)}"
+            style="display:block;margin:0 auto ${brand.logoHasName ? 0 : 12}px;border:0;outline:none;width:${brand.logoSize.width}px;height:${brand.logoSize.height}px">` : ''}
+       ${LOGO_URL && brand.logoHasName ? '' : `<span style="font-family:Georgia,'Times New Roman',serif;font-size:22px;letter-spacing:.22em;color:${BRAND.ink};font-weight:600">${esc(brand.name.toUpperCase())}</span>`}
      </a>
    </td></tr>
 
@@ -227,7 +227,7 @@ ${opts.body}
 
    <tr><td style="padding:26px 36px 34px;text-align:center">
      <p style="font-size:12.5px;line-height:1.65;color:${BRAND.faint};margin:0 0 14px">
-       ${opts.footerNote ? `${esc(opts.footerNote)}<br>` : ''}Questions? Just reply to this email — a real person reads it.${brand.emailTagline ? `<br>
+       ${opts.footerNote ? `${esc(opts.footerNote)}<br>` : ''}Questions? Just reply to this email.${brand.emailTagline ? `<br>
        ${esc(brand.emailTagline)}` : ''}
      </p>
      <a href="${esc(SITE_URL)}" style="font-size:12.5px;font-weight:600;color:${BRAND.accent};text-decoration:none">${esc(SITE_LABEL)}</a>

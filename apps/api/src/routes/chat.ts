@@ -3,6 +3,7 @@ import { and, eq, gt } from 'drizzle-orm';
 import { db, schema } from '@store/db';
 import { isFeatureEnabled } from '../lib/feature-flags';
 import { captureAppointmentCreated } from '../lib/posthog';
+import { alertStaff } from '../lib/staff-alert'; // appointments (Keva-owned module, see APPOINTMENTS.md)
 import { loadWhatsappBotFlow } from '../lib/whatsapp-bot/flow';
 import { isDuplicateSave, SAVE_DEDUPE_MS } from '../lib/whatsapp-bot/inbound';
 import { offeredAnswers, payLinkToken, type ChatOffer } from '../lib/consultation-offer';
@@ -96,7 +97,7 @@ async function saveWebBooking(
   save: WebSave,
   fees: ConsultationFees | null,
   now: Date,
-  log: { info: (o: object, m: string) => void },
+  log: { info: (o: object, m: string) => void; warn: (o: object, m: string) => void },
 ): Promise<{ id: string | null; offer: ChatOffer | null }> {
   if (!db) return { id: null, offer: null };
   const a = schema.appointments;
@@ -138,6 +139,8 @@ async function saveWebBooking(
       { id: row.id, kind: draft.kind, source: 'chatbot', location: draft.location, preferredDate: draft.preferredDate },
       { payment: offered ? 'offered' : null, via: 'chat' },
     );
+    // appointments (Keva-owned module, see APPOINTMENTS.md): email the staff about the new request
+    void alertStaff(row.id, log);
   }
   if (!row || !offered) return { id: row?.id ?? null, offer: null };
   const offer: ChatOffer = {
