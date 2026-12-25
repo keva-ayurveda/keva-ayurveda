@@ -17,11 +17,11 @@ import {
   Wallet,
   type LucideIcon,
 } from "lucide-react";
-import { BookConsultationCard } from "@/components/consultation/book-consultation-card";
+import { EnquiryButton } from "@/components/enquiry/enquiry-button";
 import { Container } from "@/components/ui/container";
 import { CtaLink } from "@/components/ui/cta-link";
 import { insurance, type Logo } from "@/content/insurance";
-import { tel } from "@/content/site";
+import { tel, whatsappHref } from "@/content/site";
 
 /*
  * The insurance page: what the empanelment means, where cashless / reimbursement applies, the insurer
@@ -123,7 +123,10 @@ export function InsurancePage() {
               ))}
             </ul>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <CtaLink href="#enquire">Enquire now</CtaLink>
+              {/* Opens the enquiry popup (Keva, 26 Dec 2026); WhatsApp when website enquiries are off. */}
+              <EnquiryButton href={whatsappHref(hero.enquiry.whatsapp)} about={hero.enquiry.about}>
+                Enquire now
+              </EnquiryButton>
               <CtaLink
                 href={tel(coverage.phone)}
                 variant="outline"
@@ -256,16 +259,18 @@ export function InsurancePage() {
         </Container>
       </section>
 
-      {/* enquiry: who to ask, then the booking card */}
+      {/* enquiry: who to ask (the booking card was removed, Keva 26 Dec 2026: the hero's "Enquire now" opens the popup) */}
       <section id="enquire" aria-labelledby="enquire-title" className="bg-sage/25 py-12 sm:py-16">
-        <Container className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-16">
-          <div className="max-w-2xl">
+        <Container>
+          <div>
             <h2 id="enquire-title" className={h2}>
               {enquiry.heading}
             </h2>
             <Paragraphs items={[enquiry.paragraphs[0]]} />
             <p className={`${body} mt-4`}>{enquiry.unsure}</p>
-            <ul className="mt-4 flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:gap-x-8">
+            <Paragraphs items={[enquiry.paragraphs[1]]} className="mt-4" />
+            {/* Phone and email on one row; the motto is left to the footer (Keva, 26 Dec 2026). */}
+            <ul className="mt-6 flex flex-wrap gap-x-8">
               <li>
                 <a
                   href={tel(enquiry.phone)}
@@ -283,15 +288,6 @@ export function InsurancePage() {
                 </a>
               </li>
             </ul>
-            <Paragraphs items={[enquiry.paragraphs[1]]} className="mt-4" />
-            <p className="mt-8 font-display text-xl font-semibold leading-snug text-forest-900">{enquiry.motto}</p>
-          </div>
-
-          <div>
-            <p className="mb-3 font-display text-2xl font-semibold text-forest-900">
-              {enquiry.bookHeading}
-            </p>
-            <BookConsultationCard variant="solid" from="insurance" />
           </div>
         </Container>
       </section>

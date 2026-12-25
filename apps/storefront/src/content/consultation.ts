@@ -36,6 +36,15 @@ export const consultationCopy = {
   title: "Book your consultation",
   intro: "Tell us a little about yourself and pick a day that suits you. Our team calls you to confirm the time.",
   formTitle: "Booking details",
+  /** The side panel on wide screens (components/consultation/booking-panel.tsx). */
+  panel: {
+    lead: "Our team calls you to confirm the time.",
+    facts: {
+      quick: "Book in 60 seconds",
+      call: "We call to confirm",
+      clinics: (n: number) => `${n} clinics`,
+    },
+  },
   /** The shop checkout's sign-in line, word for word. Signing in fills name, email and phone. */
   signIn: { before: "Have an account?", link: "Sign in", after: "to fill in your details and keep this order in your account." },
   /** The same choice as the shop checkout's order updates. Unticked: no WhatsApp message for this booking. */
@@ -43,12 +52,13 @@ export const consultationCopy = {
   /** "Authorise Keva to contact me (overrides DND)": required, ticked to start with. */
   contactConsent: { label: consentCopy.contact, required: consentCopy.required },
 
+  /** Each title sits on its box's top border line, * on what is required; the box shows an example (Keva, 26 Dec 2026). */
   fields: {
     name: { label: "Full name", placeholder: "Your name" },
-    phone: { label: "Mobile number", prefix: "+91", placeholder: "98765 43210" },
-    email: { label: "Email" },
-    visitType: { label: "Is this a new consultation or a follow-up?" },
-    concern: { label: "What would you like to consult for?", placeholder: "Choose one" },
+    phone: { label: "Mobile number", placeholder: "98765 43210", country: "Country code" },
+    email: { label: "Email", placeholder: "you@example.com" },
+    visitType: { label: "Visit type", question: "Is this a new consultation or a follow-up?" },
+    concern: { label: "Reason for consultation", placeholder: "Choose one" },
     location: { label: "Clinic", placeholder: "Choose a clinic" },
     preferredDate: { label: "Preferred date" },
   },
@@ -57,6 +67,7 @@ export const consultationCopy = {
     name: "Please enter your name.",
     nameLong: "Please keep your name under 80 characters.",
     phone: "Please enter a valid 10-digit mobile number starting with 6, 7, 8 or 9.",
+    phoneIntl: "Please enter a valid mobile number.",
     email: "Please enter a valid email address, or leave it empty.",
     visitType: "Please choose new consultation or follow-up.",
     concern: "Please choose what you would like to consult for.",
@@ -131,6 +142,10 @@ export const consultationCopy = {
     redirect: (seconds: number) =>
       `Taking you to the home page in ${seconds} ${seconds === 1 ? "second" : "seconds"}.`,
     stay: "Stay on this page",
+    /** The same screen in the side panel: it closes instead of going home. */
+    close: "Close",
+    closing: (seconds: number) => `Closing in ${seconds} ${seconds === 1 ? "second" : "seconds"}.`,
+    keepOpen: "Keep this open",
   },
 
   /**

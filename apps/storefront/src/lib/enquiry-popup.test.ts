@@ -1,7 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  COUNTRY_CODES,
   EMPTY_ENQUIRY,
+  typedPhone,
+  validPhone,
   ENQUIRY_DELAY_MS,
   enquiryWhatsappHref,
   quietPath,
@@ -40,7 +43,7 @@ test("validateEnquiry: name, a 10-digit Indian mobile and the consent tick are r
 });
 
 test("toEnquiryInput: saved as an enquiry, +91 phone, empty optional fields left out, honeypot passed on", () => {
-  const v = { name: " Asha ", phone: "9876543210", clinic: "", message: "  ", consent: true, updates: true };
+  const v = { name: " Asha ", country: "91", phone: "9876543210", clinic: "", message: "  ", consent: true, updates: true };
   assert.deepEqual(toEnquiryInput(v), {
     kind: "enquiry",
     name: "Asha",
@@ -64,8 +67,21 @@ test("toEnquiryInput: saved as an enquiry, +91 phone, empty optional fields left
 });
 
 test("enquiryWhatsappHref: carries the details to the clinic's number", () => {
-  const href = enquiryWhatsappHref({ name: "Asha", phone: "9876543210", clinic: "Indiranagar", message: "Fees", consent: true, updates: true }, "918050080058");
+  const href = enquiryWhatsappHref({ name: "Asha", country: "91", phone: "9876543210", clinic: "Indiranagar", message: "Fees", consent: true, updates: true }, "918050080058");
   assert.ok(href.startsWith("https://api.whatsapp.com/send?phone=918050080058&text="));
   const text = decodeURIComponent(href.split("text=")[1]!);
   assert.ok(text.includes("Name: Asha") && text.includes("+919876543210") && text.includes("Indiranagar") && text.includes("Enquiry: Fees"));
+});
+
+test("phone: India keeps 10 digits starting 6-9; other countries 6 to 12 digits, sent with their code", () => {
+  assert.equal(typedPhone("+91 98765 43210", "91"), "9876543210");
+  assert.equal(typedPhone("098765 43210", "91"), "9876543210");
+  assert.equal(typedPhone("050 123 4567", "971"), "501234567");
+  assert.ok(validPhone("9876543210", "91") && !validPhone("501234567", "91"));
+  assert.ok(validPhone("501234567", "971") && !validPhone("12345", "971"));
+  const v = { ...EMPTY_ENQUIRY, name: "Asha", country: "971", phone: "501234567" };
+  assert.deepEqual(validateEnquiry(v), {});
+  assert.equal(toEnquiryInput(v).phone, "+971501234567");
+  assert.equal(COUNTRY_CODES[0]?.code, "91");
+  assert.equal(EMPTY_ENQUIRY.country, "91");
 });

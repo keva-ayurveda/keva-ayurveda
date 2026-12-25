@@ -6,6 +6,7 @@ import { Footer } from "@/components/layout/footer";
 import { FloatingActions } from "@/components/layout/floating-actions";
 import { ChatProvider } from "@/components/chat/chat-provider";
 import { EnquiryPopup } from "@/components/enquiry/enquiry-popup";
+import { BookingPanel } from "@/components/consultation/booking-panel";
 import { StoreProviders } from "@/components/store/store-providers";
 import { SiteAnalytics } from "@/components/analytics/site-analytics";
 import { site } from "@/content/site";
@@ -53,6 +54,8 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
             <Footer />
             <FloatingActions />
             <EnquiryPopup />
+            {/* "Book" links open the booking form in a side panel (components/consultation/booking-panel.tsx). */}
+            <BookingPanel />
           </ChatProvider>
         </StoreProviders>
         {/* Keep after the page: /book-consultation removes a payment link's #pay= token in its first effect, which

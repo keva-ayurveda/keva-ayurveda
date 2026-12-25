@@ -363,5 +363,24 @@ enquiry form by itself, once per browser session, 12 seconds after the visitor's
 chat or another dialog open, or is on a booking, checkout, cart, account, sign-in or order-tracking page, and it
 needs `NEXT_PUBLIC_BOOKINGS_ENABLED`. The form (name, mobile, nearest clinic, what they want to ask, the contact
 consent tick) is saved through `POST /v1/appointments` with `kind: "enquiry"`, so the admin lists it under
-Enquiries and it never appears in a customer's "Your appointments". No link or button opens this popup; booking
-buttons still go to `/book-consultation`.
+Enquiries and it never appears in a customer's "Your appointments". A page button can also open it with its message
+filled in (`EnquiryButton`, for example "Enquire now" on the insurance page); booking buttons are separate (below).
+
+The mobile number takes a country code (26 Dec 2026): India to start with, others from the list in
+`lib/country-phone.ts`, which the booking form shares. The API keeps a number only with 11 to 15 digits including
+the code and reads a bare 10 digits as Indian, so a country whose whole number is 10 digits (Singapore) is not
+offered until the engine's `lib/phone.ts` handles it.
+
+## Booking side panel (26 Dec 2026)
+
+On screens 640px and wider, a plain click on any link to `/book-consultation` opens the booking form in a panel from
+the right instead (`components/consultation/booking-panel.tsx`, mounted once in `app/layout.tsx`). It catches the
+click itself, so no "Book" link needs changing. Phones, new-tab clicks and the chat's payment links (`#pay=`) still go
+to the page, which stays as it was.
+
+- Three bands: a dark header (title, three facts), the fields, and a footer fixed at the bottom with the consents,
+  the Razorpay line and the buttons.
+- It is the same form component as the page (`ConsultationForm` with its `panel` prop), so fees, payment and the
+  confirmation behave the same. The confirmation closes the panel after its countdown instead of going home.
+- Razorpay's checkout opens over the panel. While it is open the panel stops trapping focus and cannot be closed.
+- The browser's Back button closes the panel. Every opening starts with an empty form.

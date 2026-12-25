@@ -442,8 +442,11 @@ function HeaderView({ yogaEnabled, path }: { yogaEnabled: boolean; path: string 
     )}
     <header
       className={cn(
-        "load-drop sticky top-0 z-50 transition-all duration-500",
-        scrolled ? "bg-ivory/80 shadow-soft backdrop-blur-xl" : "bg-ivory/70 backdrop-blur-lg",
+        // A hairline and a faint shadow from the start, so the header never runs into the page; a deeper shadow once scrolled.
+        "load-drop sticky top-0 z-50 border-b border-forest-900/8 transition-all duration-500",
+        scrolled
+          ? "bg-ivory/80 shadow-soft backdrop-blur-xl"
+          : "bg-ivory/70 shadow-[0_1px_10px_-2px_rgb(13_31_23/0.08)] backdrop-blur-lg",
         topBarHidden && "lg:translate-y-[calc(-2rem-1px)]",
       )}
     >

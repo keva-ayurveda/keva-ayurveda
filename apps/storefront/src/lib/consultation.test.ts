@@ -295,11 +295,12 @@ test("parsePayLink: the booking id and token after #pay=, nothing else", () => {
 });
 
 test("matchClinic: the chat's centre names find the page's clinic, an unknown one is kept", () => {
-  assert.deepEqual(matchClinic("Bangalore - BTM Layout", PAGE_CLINICS), { value: "Bangalore - BTM Layout", extra: false });
-  assert.deepEqual(matchClinic("BTM Layout", PAGE_CLINICS), { value: "Bangalore - BTM Layout", extra: false });
-  assert.deepEqual(matchClinic("Whitefield", PAGE_CLINICS), { value: "Bangalore - Whitefield / ITPL", extra: false });
-  assert.deepEqual(matchClinic("Mysore", PAGE_CLINICS), { value: "Mysore", extra: false });
-  assert.deepEqual(matchClinic(clinicNameFor("Hesarghatta"), PAGE_CLINICS), { value: "Bangalore - Hesaraghatta", extra: false });
+  assert.deepEqual(matchClinic("Bangalore - BTM Layout", PAGE_CLINICS), { value: "BTM Layout - Bangalore", extra: false });
+  assert.deepEqual(matchClinic("BTM Layout - Bangalore", PAGE_CLINICS), { value: "BTM Layout - Bangalore", extra: false });
+  assert.deepEqual(matchClinic("BTM Layout", PAGE_CLINICS), { value: "BTM Layout - Bangalore", extra: false });
+  assert.deepEqual(matchClinic("Whitefield", PAGE_CLINICS), { value: "Whitefield / ITPL - Bangalore", extra: false });
+  assert.deepEqual(matchClinic("Mysore", PAGE_CLINICS), { value: "Mysore - Karnataka", extra: false });
+  assert.deepEqual(matchClinic(clinicNameFor("Hesarghatta"), PAGE_CLINICS), { value: "Hesaraghatta - Bangalore", extra: false });
   assert.deepEqual(matchClinic("Koramangala", PAGE_CLINICS), { value: "Koramangala", extra: true });
   assert.deepEqual(matchClinic("", PAGE_CLINICS), { value: "", extra: false });
 });
@@ -328,7 +329,7 @@ test("valuesFromLink: fills the form; a concern the page does not list is left t
   });
   const other = valuesFromLink({ ...details, concern: "Migraine", location: "BTM Layout" }, PAGE_CLINICS);
   assert.equal(other.values.concern, "");
-  assert.equal(other.values.location, "Bangalore - BTM Layout");
+  assert.equal(other.values.location, "BTM Layout - Bangalore");
   assert.equal(other.extraClinic, null);
 });
 
@@ -365,7 +366,7 @@ test("branches: every bookable branch is in the forms, every branch with a map l
     assert.equal(names.includes(b.label), b.booking, b.label);
     assert.equal(footerBranches.some((f) => f.name === b.label), !!(b.mapsUrl || b.mapsQuery), b.label);
   }
-  for (const wanted of ["Nagpur - Maharashtra", "Bangalore - Hesaraghatta"]) {
+  for (const wanted of ["Nagpur - Maharashtra", "Hesaraghatta - Bangalore"]) {
     assert.ok(names.includes(wanted), wanted);
     assert.ok(footerBranches.some((f) => f.name === wanted), wanted);
   }
@@ -388,4 +389,13 @@ test("the chat and WhatsApp menu offers every bookable branch, for a consultatio
     const offered = centres(id).map((title) => matchClinic(clinicNameFor(title), labels).value);
     for (const label of labels) assert.ok(offered.includes(label), `${id} has no ${label}`);
   }
+});
+
+test("phone: another country code takes its own number, sent with that code; a whole number under 11 digits fails", () => {
+  const abroad = { ...valid, phone: "501234567" };
+  assert.equal(validateConsultation(abroad, NOW, "971").phone, undefined);
+  assert.equal(validateConsultation(abroad, NOW).phone, consultationCopy.errors.phone);
+  assert.equal(validateConsultation({ ...valid, phone: "12345678" }, NOW, "64").phone, consultationCopy.errors.phoneIntl);
+  assert.equal(toConsultationInput(abroad, "", true, true, "971").phone, "+971501234567");
+  assert.equal(toConsultationInput(valid).phone, `+91${valid.phone}`);
 });

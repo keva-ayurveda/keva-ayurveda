@@ -10,6 +10,7 @@ import { emailCopyShown, formatBookingDate } from "@/lib/consultation";
 import { RichText } from "@/components/chat/chat-message";
 import type { ConsultationLink } from "@store/storefront-kit";
 import { storeApi } from "@/lib/store";
+import { cn } from "@/lib/cn";
 
 const copy = consultationCopy.done;
 
@@ -38,6 +39,8 @@ export function BookingDone({
   confirmed,
   thanks = [],
   heardRef = null,
+  onLeave,
+  onFinish,
 }: {
   name: string;
   location: string;
@@ -51,22 +54,46 @@ export function BookingDone({
   thanks?: readonly string[];
   /** The booking to ask "How did you hear about us?" for; null to ask nothing. */
   heardRef?: ConsultationLink | null;
+  /** Called once the confirmation is no longer on screen (navigated away), so the page can start afresh. */
+  onLeave?: () => void;
+  /** In the side panel: close it (the countdown and the button) instead of going to the home page. */
+  onFinish?: () => void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     heading.current?.focus();
   }, []);
 
+  // Leaving the page hides this screen without unmounting it (cacheComponents). The reset waits one tick so that
+  // React's development double mount, which runs the cleanup and mounts again at once, cancels it.
+  const leaveRef = useRef(onLeave);
+  useEffect(() => {
+    leaveRef.current = onLeave;
+  });
+  const leaveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => {
+    clearTimeout(leaveTimer.current);
+    return () => {
+      leaveTimer.current = setTimeout(() => leaveRef.current?.(), 0);
+    };
+  }, []);
+
   // Back to the home page by itself after a short countdown, unless the patient chooses to stay. Not when the
   // payment still needs reading about ("we are confirming it", "our team will check it"), nor with the menu's
-  // thank-you to read.
+  // thank-you to read. With "How did you hear about us?" on screen it starts once an answer is chosen (Keva, 25 Dec
+  // 2026); without the question, at once.
   const router = useRouter();
-  const auto = (payment.kind === "paid" || payment.kind === "later") && thanks.length === 0 && !heardRef;
-  const [secondsLeft, setSecondsLeft] = useState<number | null>(auto ? REDIRECT_SECONDS : null);
+  const finishRef = useRef(onFinish);
+  useEffect(() => {
+    finishRef.current = onFinish;
+  });
+  const auto = (payment.kind === "paid" || payment.kind === "later") && thanks.length === 0;
+  const [secondsLeft, setSecondsLeft] = useState<number | null>(auto && !heardRef ? REDIRECT_SECONDS : null);
   useEffect(() => {
     if (secondsLeft === null) return;
     if (secondsLeft <= 0) {
-      router.push("/");
+      if (finishRef.current) finishRef.current();
+      else router.push("/");
       return;
     }
     const timer = setTimeout(() => setSecondsLeft((n) => (n === null ? n : n - 1)), 1000);
@@ -86,7 +113,12 @@ export function BookingDone({
   return (
     <div
       data-booking-done
-      className="flex flex-col items-center rounded-[1.75rem] border border-forest-900/10 bg-white/75 px-6 py-10 text-center shadow-soft sm:px-10 sm:py-14"
+      className={cn(
+        "flex flex-col items-center text-center",
+        onFinish
+          ? "py-6"
+          : "rounded-[1.75rem] border border-forest-900/10 bg-white/75 px-6 py-10 shadow-soft sm:px-10 sm:py-14",
+      )}
     >
       <span className="flex size-24 items-center justify-center rounded-full bg-sage-100 text-gold-700 sm:size-28">
         <Check aria-hidden strokeWidth={2} className="size-12 sm:size-14" />
@@ -98,18 +130,22 @@ export function BookingDone({
       >
         {copy.title(firstName)}
       </h2>
-      <p className="mt-3 max-w-xl leading-relaxed text-forest-950">{copy.next}</p>
-      {emailCopyShown({ email, confirmed }) && (
-        <p className="mt-1 max-w-xl text-sm leading-relaxed text-ink-soft">{copy.email}</p>
-      )}
-      <dl className="mt-8 grid w-full max-w-3xl gap-4 sm:grid-cols-3">
-        <Detail icon={<MapPin aria-hidden strokeWidth={1.75} className="size-5" />} term={copy.where} value={location} />
+      {/* One line on wide screens: what happens next, and the email copy when one is on its way. */}
+      <p className={cn("mt-3 max-w-xl leading-relaxed text-forest-950", !onFinish && "lg:max-w-none lg:whitespace-nowrap")}>
+        {copy.next}
+        {emailCopyShown({ email, confirmed }) && <> {copy.email}</>}
+      </p>
+      <dl className="mt-7 flex flex-col items-center gap-3 sm:flex-row sm:flex-wrap sm:justify-center sm:gap-x-10 sm:gap-y-3">
+        <Detail icon={<MapPin aria-hidden strokeWidth={1.75} className="size-[1.125rem]" />} term={copy.where} value={location} />
         <Detail
-          icon={<CalendarCheck aria-hidden strokeWidth={1.75} className="size-5" />}
+          icon={<CalendarCheck aria-hidden strokeWidth={1.75} className="size-[1.125rem]" />}
           term={copy.when}
           value={formatBookingDate(preferredDate)}
         />
-        <Detail icon={<CreditCard aria-hidden strokeWidth={1.75} className="size-5" />} term={copy.payment} value={paymentText} />
+        {/* Only a payment that needs the patient's attention; "Pay at the clinic" and "Paid" are left out (Keva, 25 Dec 2026). */}
+        {(payment.kind === "confirming" || payment.kind === "check") && (
+          <Detail icon={<CreditCard aria-hidden strokeWidth={1.75} className="size-[1.125rem]" />} term={copy.payment} value={paymentText} />
+        )}
       </dl>
       {thanks.length > 0 && (
         <div className="mt-6 w-full max-w-3xl space-y-3 rounded-2xl border border-forest-900/10 bg-white px-5 py-4 text-left leading-relaxed break-words whitespace-pre-line text-forest-950 sm:px-6">
@@ -120,19 +156,31 @@ export function BookingDone({
           ))}
         </div>
       )}
-      {heardRef && <HeardQuestion bookingRef={heardRef} />}
-      <CtaLink href="/" variant="outline" arrow={false} className="mt-8">
-        {copy.home}
-      </CtaLink>
+      {heardRef && (
+        <HeardQuestion bookingRef={heardRef} onAnswered={() => auto && setSecondsLeft(REDIRECT_SECONDS)} />
+      )}
+      {onFinish ? (
+        <button
+          type="button"
+          onClick={onFinish}
+          className="mt-8 inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full border border-forest-900/25 px-7 text-base font-semibold text-forest-900 transition-colors duration-200 hover:border-sage hover:bg-sage"
+        >
+          {copy.close}
+        </button>
+      ) : (
+        <CtaLink href="/" variant="outline" arrow={false} className="mt-8">
+          {copy.home}
+        </CtaLink>
+      )}
       {secondsLeft !== null && (
         <p className="mt-3 text-sm text-ink-soft">
-          {copy.redirect(Math.max(secondsLeft, 0))}{" "}
+          {(onFinish ? copy.closing : copy.redirect)(Math.max(secondsLeft, 0))}{" "}
           <button
             type="button"
             onClick={() => setSecondsLeft(null)}
             className="inline-flex min-h-11 cursor-pointer items-center font-medium text-gold-700 underline underline-offset-2 hover:text-forest-950"
           >
-            {copy.stay}
+            {onFinish ? copy.keepOpen : copy.stay}
           </button>
         </p>
       )}
@@ -140,14 +188,13 @@ export function BookingDone({
   );
 }
 
+/** One line of the booking summary: the icon says what it is, so the label is for screen readers only. */
 function Detail({ icon, term, value }: { icon: React.ReactNode; term: string; value: string }) {
   return (
-    <div className="flex flex-col items-center gap-2 rounded-2xl bg-sage-100/50 p-4">
-      <span className="text-gold-700">{icon}</span>
-      <div>
-        <dt className="text-xs font-medium uppercase tracking-[0.16em] text-ink-soft">{term}</dt>
-        <dd className="mt-1 font-medium text-forest-950">{value}</dd>
-      </div>
+    <div className="flex items-center gap-2">
+      <span className="shrink-0 text-forest-700">{icon}</span>
+      <dt className="sr-only">{term}</dt>
+      <dd className="font-medium leading-snug text-forest-950">{value}</dd>
     </div>
   );
 }
@@ -158,13 +205,14 @@ const heard = consultationCopy.heard;
  * "How did you hear about us?", one optional tap. The answer is saved in the background and the choice is thanked at
  * once: it is not worth an error to the patient.
  */
-function HeardQuestion({ bookingRef }: { bookingRef: ConsultationLink }) {
+function HeardQuestion({ bookingRef, onAnswered }: { bookingRef: ConsultationLink; onAnswered?: () => void }) {
   const [chosen, setChosen] = useState<string | null>(null);
   const labelId = "heard-question";
   function choose(answer: string) {
     if (chosen) return;
     setChosen(answer);
     storeApi.consultation.heard({ ...bookingRef, heard: answer }).catch(() => {});
+    onAnswered?.();
   }
   return (
     <div className="mt-8 w-full max-w-3xl border-t border-forest-900/10 pt-6">

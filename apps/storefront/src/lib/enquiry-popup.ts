@@ -1,5 +1,5 @@
 import type { AppointmentRequest } from "@store/storefront-kit";
-import { MOBILE_RE } from "@/components/store/checkout/india";
+import { validPhone } from "./country-phone";
 import { enquiryCopy } from "@/content/enquiry";
 
 /*
@@ -30,9 +30,14 @@ export function remainingDelay(startedAt: number, now: number, delay: number = E
   return Math.max(0, delay - (now - startedAt));
 }
 
+// Country codes and phone rules live in lib/country-phone.ts, shared with the consultation form.
+export { COUNTRY_CODES, typedPhone, validPhone } from "./country-phone";
+
 export interface EnquiryValues {
   name: string;
-  /** The bare 10 digits; "+91" is fixed in front, as on the checkout. */
+  /** The country code without "+": "91" by default. */
+  country: string;
+  /** The number without the country code: India's bare 10 digits, as on the checkout. */
   phone: string;
   clinic: string;
   message: string;
@@ -42,13 +47,13 @@ export interface EnquiryValues {
   updates: boolean;
 }
 
-export const EMPTY_ENQUIRY: EnquiryValues = { name: "", phone: "", clinic: "", message: "", consent: true, updates: true };
+export const EMPTY_ENQUIRY: EnquiryValues = { name: "", country: "91", phone: "", clinic: "", message: "", consent: true, updates: true };
 
 /** Field → message for what the visitor must fix; empty when the enquiry can be sent. */
 export function validateEnquiry(v: EnquiryValues): Partial<Record<"name" | "phone" | "consent", string>> {
   const errors: Partial<Record<"name" | "phone" | "consent", string>> = {};
   if (!v.name.trim()) errors.name = enquiryCopy.errors.name;
-  if (!MOBILE_RE.test(v.phone)) errors.phone = enquiryCopy.errors.phone;
+  if (!validPhone(v.phone, v.country)) errors.phone = v.country === "91" ? enquiryCopy.errors.phone : enquiryCopy.errors.phoneIntl;
   if (!v.consent) errors.consent = enquiryCopy.errors.consent;
   return errors;
 }
@@ -62,7 +67,7 @@ export function toEnquiryInput(v: EnquiryValues, website = ""): AppointmentReque
   return {
     kind: "enquiry",
     name: v.name.trim(),
-    phone: `+91${v.phone}`,
+    phone: `+${v.country}${v.phone}`,
     ...(message ? { topic: message } : {}),
     ...(v.clinic ? { location: v.clinic } : {}),
     contactConsent: v.consent,
@@ -76,7 +81,7 @@ export function enquiryWhatsappHref(v: EnquiryValues, phoneDigits: string): stri
   const lines = [
     enquiryCopy.whatsappIntro,
     `Name: ${v.name.trim()}`,
-    `Phone: +91${v.phone}`,
+    `Phone: +${v.country}${v.phone}`,
     ...(v.clinic ? [`Nearest clinic: ${v.clinic}`] : []),
     ...(v.message.trim() ? [`Enquiry: ${v.message.trim()}`] : []),
   ];
