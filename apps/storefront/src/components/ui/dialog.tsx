@@ -43,9 +43,12 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  closeClassName,
   ...props
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean
+  /** Extra classes for the close button, e.g. to move it or make the cross bigger. */
+  closeClassName?: string
 }) {
   return (
     <DialogPortal>
@@ -65,7 +68,7 @@ function DialogContent({
             render={
               <Button
                 variant="ghost"
-                className="absolute top-1 right-1 size-11"
+                className={cn("absolute top-1 right-1 size-11", closeClassName)}
                 size="icon-sm"
               />
             }

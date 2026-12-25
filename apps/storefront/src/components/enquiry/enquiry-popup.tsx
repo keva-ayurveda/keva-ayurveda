@@ -14,7 +14,7 @@ import {
   remainingDelay,
 } from "@/lib/enquiry-popup";
 import { BOOKINGS_ENABLED } from "@/lib/store";
-import { BookingDialog } from "./booking-dialog";
+import { EnquiryDialog } from "./enquiry-dialog";
 
 /** The popup's name in the analytics events. */
 const FORM = "enquiry_popup";
@@ -27,11 +27,11 @@ function busy(): boolean {
 }
 
 /**
- * The timed booking popup (it began as an enquiry popup, hence the names). It opens by itself once per browser session, ENQUIRY_DELAY_MS after the visitor's
+ * The timed enquiry popup. It opens by itself once per browser session, ENQUIRY_DELAY_MS after the visitor's
  * first page, for visitors who are not signed in. It waits its turn (lib/enquiry-popup.ts) when the visitor is
- * typing, has the chat open, or is on a booking, payment, cart or account page. Inside is the booking page's form
- * (booking-dialog.tsx), saved through POST /v1/consultation/book like a booking from the page. A page button can
- * also open it at once (openEnquiry in lib/enquiry-popup.ts, used by EnquiryButton).
+ * typing, has the chat open, or is on a booking, payment, cart or account page. Inside is the short enquiry form
+ * (enquiry-dialog.tsx), saved through POST /v1/appointments as an enquiry. A page button can also open it at once
+ * (openEnquiry in lib/enquiry-popup.ts, used by EnquiryButton), with the message filled in.
  */
 export function EnquiryPopup() {
   const { signedIn, ready } = useAuth();
@@ -103,7 +103,7 @@ export function EnquiryPopup() {
   if (!BOOKINGS_ENABLED) return null;
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      {open && <BookingDialog about={about} onDone={() => setOpen(false)} />}
+      {open && <EnquiryDialog message={about} onDone={() => setOpen(false)} />}
     </Dialog>
   );
 }

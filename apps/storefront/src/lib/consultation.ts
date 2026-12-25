@@ -1,5 +1,5 @@
 import type { ConsultationConfig, ConsultationInput, ConsultationLink, LinkDetails } from "@store/storefront-kit";
-import { MOBILE_RE } from "../components/store/checkout/india";
+import { validPhone } from "./country-phone";
 import { formatInr } from "../components/store/cart/money";
 import { CONCERNS, consultationCopy } from "../content/consultation";
 
@@ -53,9 +53,9 @@ export function dateBounds(now: Date): { min: string; max: string } {
   return { min, max: addDaysIso(min, MAX_DAYS) };
 }
 
-/** The number as it is sent and shown: "+919876543210". Same rule as the shop checkout: Indian mobiles only. */
-export function fullPhone(values: Pick<ConsultationValues, "phone">): string {
-  return `${consultationCopy.fields.phone.prefix}${values.phone}`;
+/** The number as it is sent and shown: "+919876543210". India unless another country code is chosen. */
+export function fullPhone(values: Pick<ConsultationValues, "phone">, country = "91"): string {
+  return `+${country}${values.phone}`;
 }
 
 function realDate(iso: string): boolean {
@@ -63,13 +63,18 @@ function realDate(iso: string): boolean {
 }
 
 /** Field → message for everything the visitor must fix; empty when the form can be sent. */
-export function validateConsultation(values: ConsultationValues, now: Date = new Date()): Record<string, string> {
+export function validateConsultation(
+  values: ConsultationValues,
+  now: Date = new Date(),
+  /** The chosen country code without "+": India's rules for "91", the international ones elsewhere. */
+  country = "91",
+): Record<string, string> {
   const e = consultationCopy.errors;
   const errors: Record<string, string> = {};
   const name = values.name.trim();
   if (!name) errors.name = e.name;
   else if (name.length > 80) errors.name = e.nameLong;
-  if (!MOBILE_RE.test(values.phone)) errors.phone = e.phone;
+  if (!validPhone(values.phone, country)) errors.phone = country === "91" ? e.phone : e.phoneIntl;
   const email = values.email.trim();
   if (email && (!EMAIL_RE.test(email) || email.length > 254)) errors.email = e.email;
   if (values.visitType !== "new" && values.visitType !== "followup") errors.visitType = e.visitType;
@@ -92,12 +97,13 @@ export function toConsultationInput(
   website = "",
   whatsappUpdates = true,
   contactConsent = true,
+  country = "91",
 ): ConsultationInput & { website: string; contactConsent: boolean } {
   const opt = (v: string) => (v.trim() ? v.trim() : undefined);
   // contactConsent: the "authorise Keva to contact me" tick box, saved with the booking (not in the kit's type yet)
   const input: ConsultationInput & { website: string; contactConsent: boolean } = {
     name: values.name.trim(),
-    phone: fullPhone(values),
+    phone: fullPhone(values, country),
     visitType: values.visitType === "followup" ? "followup" : "new",
     concern: values.concern.trim(),
     location: values.location.trim(),
@@ -118,12 +124,12 @@ export function formatBookingDate(iso: string): string {
 }
 
 /** The pre-filled WhatsApp message used when online booking is off or unreachable. Never the concern or note. */
-export function whatsappHref(values: ConsultationValues, phoneDigits: string): string {
+export function whatsappHref(values: ConsultationValues, phoneDigits: string, country = "91"): string {
   const w = consultationCopy.whatsappMessage;
   const text = [
     w.heading,
     `${w.name}: ${values.name.trim()}`,
-    `${w.phone}: ${fullPhone(values)}`,
+    `${w.phone}: ${fullPhone(values, country)}`,
     `${w.clinic}: ${values.location || "-"}`,
     `${w.date}: ${realDate(values.preferredDate) ? formatBookingDate(values.preferredDate) : "-"}`,
   ].join("\n");
@@ -308,18 +314,26 @@ export function parsePayLink(hash: string): ConsultationLink | null {
 }
 
 /**
- * The page's clinic for a centre named in the chat ("BTM Layout" → "Bangalore - BTM Layout"): an exact name, then
- * one ending in " - <name>", then one containing it. A centre the page does not list is kept as it is (`extra`), so
+ * The page's clinic for a centre named in the chat ("BTM Layout" → "BTM Layout - Bangalore"): an exact name, then
+ * one starting "<name> - " (place first, Keva 25 Dec 2026), then one ending " - <name>" (the older order, still on
+ * earlier bookings), then one containing it. A centre the page does not list is kept as it is (`extra`), so
  * the form can still offer it.
  */
 export function matchClinic(location: string, names: readonly string[]): { value: string; extra: boolean } {
   const want = location.trim().toLowerCase();
   if (!want) return { value: "", extra: false };
   const lower = names.map((n) => n.toLowerCase());
+  // An earlier booking's "Bangalore - BTM Layout" is today's "BTM Layout - Bangalore".
+  const [first, ...rest] = want.split(" - ");
+  const swapped = rest.length ? `${rest.join(" - ")} - ${first}` : "";
   const at =
-    [lower.indexOf(want), lower.findIndex((n) => n.endsWith(` - ${want}`)), lower.findIndex((n) => n.includes(want))].find(
-      (i) => i >= 0,
-    ) ?? -1;
+    [
+      lower.indexOf(want),
+      swapped ? lower.indexOf(swapped) : -1,
+      lower.findIndex((n) => n.startsWith(`${want} - `)),
+      lower.findIndex((n) => n.endsWith(` - ${want}`)),
+      lower.findIndex((n) => n.includes(want)),
+    ].find((i) => i >= 0) ?? -1;
   return at >= 0 ? { value: names[at]!, extra: false } : { value: location.trim(), extra: true };
 }
 

@@ -48,14 +48,17 @@ function SheetContent({
   side = "right",
   showCloseButton = true,
   closeLabel = "Close",
+  keepMounted,
   ...props
 }: SheetPrimitive.Popup.Props & {
   side?: Side
   showCloseButton?: boolean
   closeLabel?: string
+  /** Keep the panel in the page while closed, so what was typed in it survives closing and opening again. */
+  keepMounted?: boolean
 }) {
   return (
-    <SheetPortal>
+    <SheetPortal keepMounted={keepMounted}>
       <SheetOverlay />
       <SheetPrimitive.Popup
         data-slot="sheet-content"

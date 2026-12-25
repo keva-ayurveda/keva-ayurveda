@@ -5,10 +5,11 @@ import { CircleAlert, ShieldCheck } from "lucide-react";
 import { engagement } from "@store/analytics";
 import type { ConsultationConfig, ConsultationInput, ConsultationLink } from "@store/storefront-kit";
 import { openRazorpay, useAuth } from "@store/storefront-kit/react";
-import { SelectField, TextField } from "@/components/store/checkout/form-field";
+import { lineLabel, SelectField, TextField } from "@/components/store/checkout/form-field";
 import { formatInr } from "@/components/store/cart/money";
 import { SignInLink } from "@/components/store/account/sign-in-link";
-import { MOBILE_RE, typedMobile } from "@/components/store/checkout/india";
+import { MOBILE_RE } from "@/components/store/checkout/india";
+import { COUNTRY_CODES, typedPhone } from "@/lib/country-phone";
 import { CONCERNS, consultationCopy, ONLINE_LOCATION, VISIT_TYPES } from "@/content/consultation";
 import { clinicNameFor, clinics } from "@/content/branches";
 import { bookingHref, site } from "@/content/site";
@@ -123,6 +124,7 @@ const BOOK_ONLY: ConsultationConfig = {
 
 /** This page books clinic visits only. */
 const CLINICS = clinics.filter((c) => c.name !== ONLINE_LOCATION);
+const COUNTRY_OPTIONS = COUNTRY_CODES.map((c) => ({ value: c.code, label: `${c.name} (+${c.code})` }));
 
 const noop = () => () => {};
 const todayMin = () => dateBounds(new Date()).min;
@@ -133,7 +135,27 @@ const primaryBtn =
 const secondaryBtn =
   "inline-flex min-h-12 w-full cursor-pointer items-center justify-center rounded-full border border-forest-900/25 bg-white/60 px-6 text-base font-semibold text-forest-900 transition-colors duration-200 hover:border-sage hover:bg-sage disabled:cursor-wait disabled:opacity-70 sm:w-auto";
 
-export function ConsultationForm() {
+/**
+ * The booking form, built afresh once the patient leaves the confirmation (the timer, "Back to home" or any link).
+ * Next keeps a page's state when it is navigated away from (cacheComponents), so without this the confirmation, and
+ * its finished countdown, would come back with the page.
+ */
+export function ConsultationForm({ panel }: { panel?: PanelHooks } = {}) {
+  const [round, setRound] = useState(0);
+  return <BookingForm key={round} panel={panel} onLeftDone={() => setRound((n) => n + 1)} />;
+}
+
+/** What the side panel (booking-panel.tsx) hands the form: where it was opened from, and how to talk back to it. */
+export interface PanelHooks {
+  /** The page area of the link that opened the panel (its `?from=`), for the "form opened" event. */
+  placement: string;
+  /** Close the panel: the confirmation's countdown and its Close button. */
+  onClose: () => void;
+  /** Razorpay's checkout is open over the page: the panel stops trapping focus so the checkout can take it. */
+  onPaying: (paying: boolean) => void;
+}
+
+function BookingForm({ onLeftDone, panel }: { onLeftDone: () => void; panel?: PanelHooks }) {
   const [values, setValues] = useState<ConsultationValues>(EMPTY);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [config, setConfig] = useState<Config>(BOOKINGS_ENABLED ? { kind: "loading" } : { kind: "whatsapp" });
@@ -146,6 +168,9 @@ export function ConsultationForm() {
   const [whatsappUpdates, setWhatsappUpdates] = useState(true);
   // "Authorise Keva to contact me (overrides DND)": required, ticked to start with.
   const [contactConsent, setContactConsent] = useState(true);
+  /** The phone's country code without "+": India to start with; patients abroad choose theirs (Keva, 26 Dec 2026). */
+  const [country, setCountry] = useState("91");
+  const countryRef = useRef("91");
   const [done, setDone] = useState<Done | null>(null);
   const [link, setLink] = useState<ConsultationLink | null>(null);
   const [linkStatus, setLinkStatus] = useState<LinkStatus>("none");
@@ -222,7 +247,10 @@ export function ConsultationForm() {
           setNotice(copy.status.refunded);
           return;
         }
-        const filled = valuesFromLink({ ...d, location: clinicNameFor(d.location) }, CLINICS.map((c) => c.name));
+        const filled = valuesFromLink(
+          { ...d, location: clinicNameFor(d.location) },
+          CLINICS.map((c) => c.name),
+        );
         const v = valuesRef.current;
         // The booking's own details win; a field it left empty keeps what the account filled in.
         valuesRef.current = Object.fromEntries(
@@ -250,15 +278,17 @@ export function ConsultationForm() {
     };
   }, [linkAttempt]);
 
-  // `?from=` read once, for the "form opened" event only. It is a page-area name, never health data.
+  // `?from=` read once, for the "form opened" event only. It is a page-area name, never health data. In the panel,
+  // the opening link's `?from=`.
+  const panelPlacement = panel?.placement;
   useEffect(() => {
     if (opened.current) return;
     opened.current = true;
     engagement.appointmentFormOpened({
-      placement: placementFrom(window.location.search) ?? "direct",
+      placement: panelPlacement ?? placementFrom(window.location.search) ?? "direct",
       form: FORM,
     });
-  }, []);
+  }, [panelPlacement]);
 
   // Config in the browser, so the page builds with no API address. Only a 404 hands over to WhatsApp; anything else
   // that is not an answer within 8 s offers "Book now" without payment.
@@ -333,7 +363,7 @@ export function ConsultationForm() {
   // are complete and payment is on. Once per page load; closing it leaves the usual "Try again" panel.
   useEffect(() => {
     if (autoPaid.current || linkStatus !== "ready" || !payAvailable || session) return;
-    if (Object.keys(validateConsultation(valuesRef.current)).length) return;
+    if (Object.keys(validateConsultation(valuesRef.current, undefined, countryRef.current)).length) return;
     autoPaid.current = true;
     void pay();
     // `pay` reads this render's values; re-running it on every change would reopen the window.
@@ -344,7 +374,7 @@ export function ConsultationForm() {
 
   /** One field's error as it stands now, shown or cleared without touching the other fields. */
   function validateField(field: ConsultationField) {
-    const message = validateConsultation(valuesRef.current)[field];
+    const message = validateConsultation(valuesRef.current, undefined, countryRef.current)[field];
     setErrors((e) => {
       if (e[field] === message) return e;
       const rest = { ...e };
@@ -395,7 +425,7 @@ export function ConsultationForm() {
 
   /** Validated input, or null after showing the errors and moving focus to the first one. */
   function check(fields?: readonly ConsultationField[]): (ConsultationInput & { website: string }) | null {
-    const all = validateConsultation(values);
+    const all = validateConsultation(values, undefined, country);
     const found: Record<string, string> = fields
       ? Object.fromEntries(Object.entries(all).filter(([k]) => fields.includes(k as ConsultationField)))
       : { ...all };
@@ -407,7 +437,7 @@ export function ConsultationForm() {
       return null;
     }
     setErrors({});
-    return toConsultationInput(values, honeypot.current?.value ?? "", whatsappUpdates, contactConsent);
+    return toConsultationInput(values, honeypot.current?.value ?? "", whatsappUpdates, contactConsent, country);
   }
 
   function begin(next: Exclude<Busy, null>): boolean {
@@ -463,14 +493,19 @@ export function ConsultationForm() {
 
   function offerWhatsapp(message: string) {
     setNotice(message);
-    setFallbackHref(whatsappHref(values, WHATSAPP_DIGITS));
+    setFallbackHref(whatsappHref(values, WHATSAPP_DIGITS, country));
   }
 
   /** `service_payment_succeeded`, once per page: verify, a retry or "already paid" may each be the first to know. */
   function reportPaid(amount: number, verified: boolean) {
     if (paidReported.current) return;
     paidReported.current = true;
-    engagement.servicePaymentSucceeded({ service: SERVICE, form: FORM, value: amount, verified });
+    engagement.servicePaymentSucceeded({
+      service: SERVICE,
+      form: FORM,
+      value: amount,
+      verified,
+    });
   }
 
   async function pay() {
@@ -506,9 +541,14 @@ export function ConsultationForm() {
       amount: result.amount,
     };
     setSession(current);
-    engagement.servicePaymentStarted({ service: SERVICE, form: FORM, value: current.amount });
+    engagement.servicePaymentStarted({
+      service: SERVICE,
+      form: FORM,
+      value: current.amount,
+    });
     let declined = false;
     let outcome: Awaited<ReturnType<typeof openRazorpay>>;
+    panel?.onPaying(true);
     try {
       outcome = await openRazorpay({
         keyId: result.keyId,
@@ -526,6 +566,8 @@ export function ConsultationForm() {
     } catch {
       // Checkout threw while opening (a bad key, a broken script): the same as the script not loading.
       outcome = { status: "unavailable" };
+    } finally {
+      panel?.onPaying(false);
     }
 
     if (outcome.status === "paid") {
@@ -538,7 +580,12 @@ export function ConsultationForm() {
         // "received, confirming" (the webhook confirms it) or "check" (left for staff): see verifyFailure.
         const kind = verifyFailure(failureOf(err));
         if (kind === "check") {
-          engagement.servicePaymentFailed({ service: SERVICE, form: FORM, reason: "verify_failed", value: current.amount });
+          engagement.servicePaymentFailed({
+            service: SERVICE,
+            form: FORM,
+            reason: "verify_failed",
+            value: current.amount,
+          });
         } else {
           reportPaid(current.amount, false);
         }
@@ -564,10 +611,18 @@ export function ConsultationForm() {
         engagement.appointmentRequestFailed({ reason: "invalid", form: FORM });
         return showFields(what.fields);
       case "offline_retry":
-        engagement.servicePaymentFailed({ service: SERVICE, form: FORM, reason: "create_failed" });
+        engagement.servicePaymentFailed({
+          service: SERVICE,
+          form: FORM,
+          reason: "create_failed",
+        });
         return setNotice(copy.status.offline);
       case "offline_whatsapp":
-        engagement.servicePaymentFailed({ service: SERVICE, form: FORM, reason: "create_failed" });
+        engagement.servicePaymentFailed({
+          service: SERVICE,
+          form: FORM,
+          reason: "create_failed",
+        });
         engagement.appointmentRequestFailed({
           reason: "unavailable",
           form: FORM,
@@ -580,10 +635,18 @@ export function ConsultationForm() {
         return setNotice(copy.status.refunded);
       case "stopped":
         // The booking exists (payment switched off, gateway down, an earlier payment to check): finish without paying.
-        engagement.servicePaymentSkipped({ service: SERVICE, form: FORM, reason: "payment_unavailable" });
+        engagement.servicePaymentSkipped({
+          service: SERVICE,
+          form: FORM,
+          reason: "payment_unavailable",
+        });
         return setUnfinished("stopped");
       case "payment_off":
-        engagement.servicePaymentSkipped({ service: SERVICE, form: FORM, reason: "payment_off" });
+        engagement.servicePaymentSkipped({
+          service: SERVICE,
+          form: FORM,
+          reason: "payment_off",
+        });
         setPaymentOff(true);
         return setNotice(copy.status.paymentOff);
     }
@@ -600,7 +663,9 @@ export function ConsultationForm() {
         const saved = await storeApi.consultation.book(input, accessToken ?? undefined);
         ref = saved.appointmentId && saved.token ? { appointmentId: saved.appointmentId, token: saved.token } : null;
       }
-      track("consultation_booked_without_payment", { had_payment_attempt: false });
+      track("consultation_booked_without_payment", {
+        had_payment_attempt: false,
+      });
       complete({ kind: "later" }, true, ref);
     } catch (err) {
       const { status, body } = failureOf(err);
@@ -623,13 +688,19 @@ export function ConsultationForm() {
   async function release() {
     if (!session || !begin("release")) return;
     // The choice is made whatever the API answers: the booking is saved either way.
-    engagement.servicePaymentSkipped({ service: SERVICE, form: FORM, reason: "pay_later" });
+    engagement.servicePaymentSkipped({
+      service: SERVICE,
+      form: FORM,
+      reason: "pay_later",
+    });
     try {
       await storeApi.consultation.release({
         appointmentId: session.appointmentId,
         token: session.token,
       });
-      track("consultation_booked_without_payment", { had_payment_attempt: true });
+      track("consultation_booked_without_payment", {
+        had_payment_attempt: true,
+      });
       complete({ kind: "later" }, true);
     } catch (err) {
       const { status } = failureOf(err);
@@ -644,7 +715,7 @@ export function ConsultationForm() {
 
   function sendWhatsapp() {
     if (!check(WHATSAPP_FIELDS)) return;
-    const href = whatsappHref(values, WHATSAPP_DIGITS);
+    const href = whatsappHref(values, WHATSAPP_DIGITS, country);
     // Opened in the click handler itself, so the browser does not block the new tab. The link stays below too.
     window.open(href, "_blank", "noopener,noreferrer");
     if (!requested.current) {
@@ -674,7 +745,7 @@ export function ConsultationForm() {
     engagement.appointmentFormStarted({ form: FORM });
   }
 
-  if (done) return <BookingDone {...done} />;
+  if (done) return <BookingDone {...done} onLeave={onLeftDone} onFinish={panel?.onClose} />;
 
   const unfinishedMessage =
     unfinished === "failed"
@@ -690,6 +761,68 @@ export function ConsultationForm() {
   const sending = busy === "book" || busy === "release";
   const f = copy.fields;
   const locked = !!session;
+  /** Spans both columns, on the same switch as the fieldset's columns. */
+  const wide = panel ? "@xl:col-span-2" : "sm:col-span-2";
+
+  /** The Razorpay line: under the buttons on the page; in the panel, above them. */
+  const secureNote = payAvailable && (
+    <p className={cn("flex items-start gap-1.5 text-xs leading-relaxed text-ink-soft", panel ? "mb-3" : "mt-3")}>
+      <ShieldCheck aria-hidden strokeWidth={1.75} className="mt-px size-3.5 shrink-0" />
+      {copy.fee.secure}
+    </p>
+  );
+
+  /** The two tick boxes: in the fieldset on the page; in the panel, smaller, in the footer above the buttons (Keva, 26 Dec 2026). */
+  const consentLabel = cn(
+    "flex cursor-pointer items-start leading-snug",
+    panel ? "gap-2.5 text-[13px]" : "gap-3 text-sm",
+  );
+  const consentBox = cn("shrink-0 cursor-pointer accent-gold-700", panel ? "mt-px size-4" : "mt-0.5 size-5");
+  const consents = whatsappMode ? null : (
+    <div className={panel ? "space-y-2 pb-3" : cn("mt-3 space-y-3", wide)}>
+      <div>
+        <label className={consentLabel}>
+          <input
+            type="checkbox"
+            name="contactConsent"
+            aria-required
+            aria-invalid={!!errors.contactConsent || undefined}
+            aria-describedby={errors.contactConsent ? "contactConsent-error" : undefined}
+            checked={contactConsent}
+            onChange={(e) => {
+              setContactConsent(e.target.checked);
+              if (e.target.checked)
+                setErrors((prev) => {
+                  const next = { ...prev };
+                  delete next.contactConsent;
+                  return next;
+                });
+            }}
+            className={consentBox}
+          />
+          <span className="text-forest-950">{copy.contactConsent.label}</span>
+        </label>
+        {errors.contactConsent && (
+          <p
+            id="contactConsent-error"
+            className={cn("text-destructive", panel ? "mt-1 pl-[1.625rem] text-xs" : "mt-1.5 pl-8 text-sm")}
+          >
+            {errors.contactConsent}
+          </p>
+        )}
+      </div>
+      <label className={consentLabel}>
+        <input
+          type="checkbox"
+          name="whatsappUpdates"
+          checked={whatsappUpdates}
+          onChange={(e) => setWhatsappUpdates(e.target.checked)}
+          className={consentBox}
+        />
+        <span className="text-forest-950">{copy.whatsappUpdates.label}</span>
+      </label>
+    </div>
+  );
 
   return (
     <form
@@ -700,9 +833,18 @@ export function ConsultationForm() {
       onBlur={onBlur}
       aria-labelledby="consultation-form-title"
       aria-busy={busy !== null || undefined}
-      className="relative rounded-[1.75rem] border border-forest-900/10 bg-white/75 p-5 shadow-soft sm:p-8"
+      className={cn(
+        "relative",
+        // In the panel the form fills the scroll area, so its footer can sit at the very bottom (mt-auto below).
+        panel && "flex flex-1 flex-col",
+        !panel && "rounded-2xl border border-forest-900/10 bg-white/75 p-5 shadow-soft sm:p-8",
+      )}
     >
-      <h2 id="consultation-form-title" className="font-display text-2xl font-semibold text-forest-900">
+      {/* In the panel its own title says it all: this one stays for screen readers. */}
+      <h2
+        id="consultation-form-title"
+        className={panel ? "sr-only" : "font-display text-2xl font-semibold text-forest-900"}
+      >
         {copy.formTitle}
       </h2>
       {authReady && !signedIn && (
@@ -727,10 +869,18 @@ export function ConsultationForm() {
         className="absolute -left-[9999px] h-px w-px opacity-0"
       />
 
-      <fieldset disabled={locked || linkLoading} className="mt-6 grid min-w-0 gap-5 sm:grid-cols-2">
+      {/* Two columns from small screens up; in the panel, from when the panel itself is wide enough (container query). */}
+      <fieldset
+        disabled={locked || linkLoading}
+        className={cn(
+          "mt-6 grid min-w-0 gap-x-4 gap-y-0",
+          panel ? "mb-6 @xl:grid-cols-2 @xl:gap-y-1" : "sm:grid-cols-2 sm:gap-y-1",
+        )}
+      >
         <legend className="sr-only">{copy.formTitle}</legend>
-        {locked && <p className="text-sm text-ink-soft sm:col-span-2">{copy.status.detailsLocked}</p>}
+        {locked && <p className={cn("text-sm text-ink-soft", wide)}>{copy.status.detailsLocked}</p>}
         <TextField
+          plain
           label={`${f.name.label} *`}
           name="name"
           aria-required
@@ -740,27 +890,42 @@ export function ConsultationForm() {
           value={values.name}
           onChange={(e) => set("name")(e.target.value)}
           error={errors.name}
-          className="sm:col-span-2"
+          className={wide}
         />
-        {/* Same field as the shop checkout: a fixed "+91" and the bare 10 digits. */}
+        {/* The country code is a list ("+91" to start with); the box keeps the number without it. A number that
+            WhatsApp proved (a chat booking's link) is locked, code and all. */}
         <TextField
+          plain
           label={`${f.phone.label} *`}
-          prefix={f.phone.prefix}
+          prefix={`+${country}`}
+          prefixChoice={{
+            label: f.phone.country,
+            value: country,
+            options: COUNTRY_OPTIONS,
+            disabled: phoneLocked,
+            onChange: (code) => {
+              countryRef.current = code;
+              setCountry(code);
+              set("phone")(typedPhone(valuesRef.current.phone, code));
+            },
+          }}
           name="phone"
           aria-required
           type="tel"
           inputMode="numeric"
           autoComplete="tel-national"
-          placeholder={f.phone.placeholder}
+          placeholder={country === "91" ? f.phone.placeholder : undefined}
           value={values.phone}
-          onChange={(e) => set("phone")(typedMobile(e.target.value))}
+          onChange={(e) => set("phone")(typedPhone(e.target.value, country))}
           error={errors.phone}
           readOnly={phoneLocked}
           hint={phoneLocked ? copy.link.phoneLocked : undefined}
         />
         {!whatsappMode && (
           <TextField
+            plain
             label={f.email.label}
+            placeholder={f.email.placeholder}
             required={false}
             name="email"
             type="email"
@@ -773,10 +938,13 @@ export function ConsultationForm() {
           />
         )}
 
-        {!whatsappMode && <VisitType value={values.visitType} onChange={set("visitType")} error={errors.visitType} />}
+        {!whatsappMode && (
+          <VisitType plain value={values.visitType} onChange={set("visitType")} error={errors.visitType} />
+        )}
 
         {!whatsappMode && (
           <SelectField
+            plain
             label={`${f.concern.label} *`}
             name="concern"
             aria-required
@@ -788,7 +956,7 @@ export function ConsultationForm() {
               {f.concern.placeholder}
             </option>
             {CONCERNS.map((c) => (
-              <option key={c} value={c}>
+              <option key={c} value={c} className="text-forest-950">
                 {c}
               </option>
             ))}
@@ -796,6 +964,7 @@ export function ConsultationForm() {
         )}
 
         <SelectField
+          plain
           label={`${f.location.label} *`}
           name="location"
           aria-required
@@ -807,14 +976,19 @@ export function ConsultationForm() {
             {f.location.placeholder}
           </option>
           {CLINICS.map((c) => (
-            <option key={c.name} value={c.name}>
+            <option key={c.name} value={c.name} className="text-forest-950">
               {c.name}
             </option>
           ))}
           {/* A centre from the chat that this list does not have stays selectable. */}
-          {extraClinic && <option value={extraClinic}>{extraClinic}</option>}
+          {extraClinic && (
+            <option value={extraClinic} className="text-forest-950">
+              {extraClinic}
+            </option>
+          )}
         </SelectField>
         <TextField
+          plain
           label={`${f.preferredDate.label} *`}
           name="preferredDate"
           aria-required
@@ -826,51 +1000,26 @@ export function ConsultationForm() {
           error={errors.preferredDate}
         />
 
-        {!whatsappMode && (
-          <div className="space-y-3 rounded-2xl bg-sage-100/50 p-4 sm:col-span-2">
-            <div>
-              <label className="flex cursor-pointer items-start gap-3 text-sm leading-snug">
-                <input
-                  type="checkbox"
-                  name="contactConsent"
-                  aria-required
-                  aria-invalid={!!errors.contactConsent || undefined}
-                  aria-describedby={errors.contactConsent ? "contactConsent-error" : undefined}
-                  checked={contactConsent}
-                  onChange={(e) => {
-                    setContactConsent(e.target.checked);
-                    if (e.target.checked)
-                      setErrors((prev) => {
-                        const next = { ...prev };
-                        delete next.contactConsent;
-                        return next;
-                      });
-                  }}
-                  className="mt-0.5 size-5 shrink-0 cursor-pointer accent-gold-700"
-                />
-                <span className="text-forest-950">{copy.contactConsent.label} *</span>
-              </label>
-              {errors.contactConsent && (
-                <p id="contactConsent-error" className="mt-1.5 pl-8 text-sm text-destructive">
-                  {errors.contactConsent}
-                </p>
-              )}
-            </div>
-            <label className="flex cursor-pointer items-start gap-3 text-sm leading-snug">
-              <input
-                type="checkbox"
-                name="whatsappUpdates"
-                checked={whatsappUpdates}
-                onChange={(e) => setWhatsappUpdates(e.target.checked)}
-                className="mt-0.5 size-5 shrink-0 cursor-pointer accent-gold-700"
-              />
-              <span className="text-forest-950">{copy.whatsappUpdates.label}</span>
-            </label>
-          </div>
-        )}
+        {!panel && consents}
       </fieldset>
 
-      <div className="mt-8 border-t border-forest-900/10 pt-6">
+      {/* In the panel the fee and the buttons stay at the bottom while the fields scroll (sticky footer). */}
+      <div
+        className={
+          panel
+            ? "sticky bottom-0 z-10 -mx-6 mt-auto border-t border-forest-900/10 bg-ivory px-6 pt-5 pb-5 sm:-mx-8 sm:px-8"
+            : "mt-8 border-t border-forest-900/10 pt-6"
+        }
+      >
+        {/* Disabled with the rest of the form once an order is waiting for payment. */}
+        {panel && consents && (
+          <fieldset disabled={locked || linkLoading} className="min-w-0">
+            <legend className="sr-only">{copy.formTitle}</legend>
+            {consents}
+          </fieldset>
+        )}
+        {/* In the panel the Razorpay note sits above the buttons, under the consents. */}
+        {panel && secureNote}
         {whatsappMode && (
           <p className="rounded-2xl border border-forest-900/10 bg-sage-100/50 px-5 py-4 text-sm leading-relaxed text-forest-950">
             {copy.status.whatsappMode}
@@ -886,6 +1035,7 @@ export function ConsultationForm() {
             bookLabel={sending ? copy.actions.sending : copy.actions.bookNow}
             disabled={busy !== null || linkLoading}
             onBook={() => void book()}
+            fill={!!panel}
           />
         ) : (
           <>
@@ -905,6 +1055,7 @@ export function ConsultationForm() {
                 className={cn(
                   "mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap",
                   feePanel && "lg:mt-0 lg:shrink-0 lg:justify-end",
+                  panel && !feePanel && "mt-0 sm:flex-nowrap sm:[&>button]:flex-1",
                 )}
               >
                 {whatsappMode ? (
@@ -937,14 +1088,13 @@ export function ConsultationForm() {
           </>
         )}
 
-        {payAvailable && (
-          <p className="mt-4 flex items-start gap-1.5 text-xs leading-relaxed text-ink-soft">
-            <ShieldCheck aria-hidden strokeWidth={1.75} className="mt-px size-3.5 shrink-0" />
-            {copy.fee.secure}
-          </p>
-        )}
+        {!panel && secureNote}
 
-        <p role="status" aria-live="polite" className="mt-4 min-h-6 text-sm leading-relaxed text-forest-950">
+        <p
+          role="status"
+          aria-live="polite"
+          className={cn("text-sm leading-relaxed text-forest-950", panel ? "mt-2" : "mt-4 min-h-6")}
+        >
           {statusText}
           {linkStatus === "failed" && (
             <>
@@ -988,7 +1138,10 @@ function PayChoice({
   bookLabel,
   disabled,
   onBook,
+  fill,
 }: {
+  /** The buttons share the row's full width (the side panel's footer). */
+  fill?: boolean;
   clinicFee: number;
   onlineFee: number;
   /** "Opening payment…" and the like while a payment is under way; null shows the fee. */
@@ -999,7 +1152,7 @@ function PayChoice({
 }) {
   const c = copy.fee;
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+    <div className={cn("flex flex-col gap-3 sm:flex-row sm:flex-wrap", fill && "sm:flex-nowrap sm:[&>button]:flex-1")}>
       <button type="submit" disabled={disabled} className={cn(primaryBtn, "gap-2")}>
         {payBusyLabel ?? (
           <>
@@ -1032,7 +1185,18 @@ function FieldError({ id, message }: { id: string; message: string }) {
 }
 
 /** New consultation or follow-up: two small native radios on one row, in a radiogroup that carries the error. Also used by the booking popup. */
-export function VisitType({ value, onChange, error }: { value: string; onChange: (v: string) => void; error?: string }) {
+export function VisitType({
+  value,
+  onChange,
+  error,
+  plain,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  error?: string;
+  /** The plain look: the two choices in a box with its title on the border line, and a one-line error (see the shared form fields). */
+  plain?: boolean;
+}) {
   const id = useId();
   const errorId = `${id}-error`;
   const labelId = `${id}-label`;
@@ -1043,31 +1207,74 @@ export function VisitType({ value, onChange, error }: { value: string; onChange:
       aria-required
       aria-invalid={!!error || undefined}
       aria-describedby={error ? errorId : undefined}
-      className="min-w-0"
+      className={cn("min-w-0", plain && "relative pt-2.5")}
     >
-      <p id={labelId} className="mb-1.5 block text-sm font-medium text-forest-950">
-        {copy.fields.visitType.label} *
+      {/* In the plain look the title sits on the box's top border line, as on the fields beside it. */}
+      <p id={labelId} className={plain ? cn(lineLabel, "top-2.5") : "mb-1.5 block text-sm font-medium text-forest-950"}>
+        {plain ? copy.fields.visitType.label : copy.fields.visitType.question} *
       </p>
-      <div className="flex min-h-12 flex-wrap items-center gap-x-6">
-        {VISIT_TYPES.map((t) => (
-          <label
-            key={t.value}
-            className="flex min-h-11 cursor-pointer items-center gap-2 text-base text-forest-950 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60"
-          >
-            <input
-              type="radio"
-              name="visitType"
-              value={t.value}
-              checked={value === t.value}
-              onChange={() => onChange(t.value)}
-              aria-describedby={error ? errorId : undefined}
-              className="size-4 shrink-0 cursor-pointer accent-[#3c6b22] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-500"
-            />
-            {t.label}
-          </label>
-        ))}
-      </div>
-      {error && <FieldError id={errorId} message={error} />}
+      {plain ? (
+        // A box the size of the fields beside it, holding the two choices in a row. Only the radio mark shows what
+        // is chosen (Keva, 26 Dec 2026): a green ring with a dot. Still two native radios underneath.
+        <div
+          className={cn(
+            "flex h-12 items-center gap-x-5 rounded-md border px-4 transition-colors",
+            error ? "border-destructive" : "border-forest-900/12",
+          )}
+        >
+          {VISIT_TYPES.map((t) => (
+            <label
+              key={t.value}
+              className="group/opt flex h-full min-w-0 cursor-pointer items-center gap-2 text-sm font-medium text-forest-900 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60"
+            >
+              <input
+                type="radio"
+                name="visitType"
+                value={t.value}
+                checked={value === t.value}
+                onChange={() => onChange(t.value)}
+                aria-describedby={error ? errorId : undefined}
+                className="sr-only"
+              />
+              {/* The radio mark: a ring, green with a dot once chosen. */}
+              <span
+                aria-hidden
+                className="grid size-4 shrink-0 place-items-center rounded-full border-[1.5px] border-forest-900/45 transition-colors group-hover/opt:border-forest-900/70 group-has-[:checked]/opt:border-gold-700 group-has-[:focus-visible]/opt:outline-2 group-has-[:focus-visible]/opt:outline-offset-2 group-has-[:focus-visible]/opt:outline-gold-500"
+              >
+                <span className="size-2 rounded-full bg-gold-700 opacity-0 group-has-[:checked]/opt:opacity-100" />
+              </span>
+              <span className="truncate">{t.label}</span>
+            </label>
+          ))}
+        </div>
+      ) : (
+        <div className="flex min-h-12 flex-wrap items-center gap-x-6">
+          {VISIT_TYPES.map((t) => (
+            <label
+              key={t.value}
+              className="flex min-h-11 cursor-pointer items-center gap-2 text-base text-forest-950 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60"
+            >
+              <input
+                type="radio"
+                name="visitType"
+                value={t.value}
+                checked={value === t.value}
+                onChange={() => onChange(t.value)}
+                aria-describedby={error ? errorId : undefined}
+                className="size-4 shrink-0 cursor-pointer accent-[#3c6b22] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-500"
+              />
+              {t.label}
+            </label>
+          ))}
+        </div>
+      )}
+      {plain ? (
+        <p id={error ? errorId : undefined} className="mt-0.5 h-4 truncate text-xs leading-4 text-destructive sm:mt-1">
+          {error}
+        </p>
+      ) : (
+        error && <FieldError id={errorId} message={error} />
+      )}
     </div>
   );
 }

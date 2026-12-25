@@ -27,7 +27,7 @@ export interface Branch {
   /** Shortest form, for tight lists such as the Spotlight growth tree, e.g. "HSR". */
   short: string;
   /**
-   * The name in the booking form, the enquiry pop-up and the footer, e.g. "Bangalore - HSR Layout".
+   * The name in the booking form, the enquiry pop-up and the footer, e.g. "HSR Layout - Bangalore".
    * It is saved with each booking, so changing it changes how new bookings read in the admin.
    */
   label: string;
@@ -112,7 +112,7 @@ export const clinics: Clinic[] = [
   { name: ONLINE_LOCATION, area: "Anywhere in India" },
 ];
 
-/** A centre name from the chat or WhatsApp bot in this site's spelling ("Hesarghatta" → "Bangalore - Hesaraghatta"); others pass through. */
+/** A centre name from the chat or WhatsApp bot in this site's spelling ("Hesarghatta" → "Hesaraghatta - Bangalore"); others pass through. */
 export function clinicNameFor(location: string): string {
   const want = location.trim().toLowerCase();
   const hit = branches.find((b) => b.aka?.some((a) => a.toLowerCase() === want));

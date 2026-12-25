@@ -28,6 +28,11 @@ export const insurance = {
     lead: "Making Authentic Ayurveda More Accessible Through Insurance",
     image: "/hero/slide-gic.webp",
     facts: ["GIC empanelled", "IRDA approved", "ROHINI registered", "NABH accredited"],
+    /** "Enquire now": the popup's message, and the WhatsApp text when website enquiries are off. */
+    enquiry: {
+      about: "Insurance cover for Ayurveda treatment",
+      whatsapp: "Hello, I would like to know if my insurance covers Ayurveda treatment at Keva Ayurveda.",
+    },
   },
 
   gic: {
@@ -154,7 +159,5 @@ export const insurance = {
     unsure: "If you are still not sure, please contact us, email your query or book a consultation.",
     phone: "+91 8050056033",
     email: "info@kevaayurveda.com",
-    bookHeading: "Enquire Now",
-    motto: "Authentic, Affordable, Accessible Ayurveda For All!",
   },
 } as const;
