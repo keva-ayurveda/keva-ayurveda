@@ -57,6 +57,10 @@ the API build that allows the headers is live, or every cart, checkout and admin
 | Vercel (admin) | `VITE_SENTRY_DSN`, `SENTRY_ORG`, `SENTRY_PROJECT=admin`, `SENTRY_AUTH_TOKEN` (sensitive); optional `VITE_SENTRY_TRACE_API`. |
 | Local | root `.env` (API), `apps/storefront/.env.development.local`, `apps/admin/.env.local`. See `.env.example`. |
 
+Turborepo runs the Vercel builds in strict env mode, so `turbo.json` lists `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and
+`SENTRY_PROJECT` in `globalPassThroughEnv`. Without that the build still succeeds, but both plugins log "No auth
+token provided" and upload nothing; the first production build (f7657d9) shipped that way.
+
 ## Latency dashboard
 
 **API latency (p50 / p90 / p95 / p99)**: https://keva-ayurveda.sentry.io/dashboard/11233093/
