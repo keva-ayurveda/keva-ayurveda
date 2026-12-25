@@ -1,6 +1,7 @@
 import Image from "next/image";
+import Link from "next/link";
 import { LockKeyhole } from "lucide-react";
-import { site, whatsappHref } from "@/content/site";
+import { site } from "@/content/site";
 
 /**
  * Footer band: the ways to pay (UPI, RuPay, Visa, Mastercard; checkout runs on Razorpay) and the Keva app on Google Play
@@ -16,13 +17,27 @@ const methods = [
   { name: "Mastercard", src: "/payments/mastercard.webp", width: 32, height: 20 },
 ];
 
-/** Until a store URL is set in `site.apps`, a button asks on WhatsApp to be told when the app launches. */
-const notifyHref = whatsappHref(`Hi, please let me know when the ${site.name} app launches.`);
-
-const stores = [
+/** Until a store URL is set in `site.apps`, a button opens the /app coming-soon page. */
+export const appStores = [
   { name: "Google Play", href: site.apps.playStore, icon: "/apps/google-play.webp", width: 21, height: 22 },
   { name: "App Store", href: site.apps.appStore, icon: "/apps/apple.webp", width: 19, height: 22 },
 ];
+
+export const storeBadgeClass =
+  "inline-flex h-12 items-center gap-2.5 rounded-xl bg-black px-4 text-white ring-1 ring-inset ring-ivory/25";
+
+/** The inside of a store button: the store's logo, then "Get it on" (live) or "Coming soon on", then the store name. */
+export function StoreBadgeContent({ store }: { store: (typeof appStores)[number] }) {
+  return (
+    <>
+      <Image src={store.icon} alt="" width={store.width} height={store.height} style={{ height: store.height, width: "auto" }} />
+      <span className="flex flex-col text-left leading-none">
+        <span className="text-[10px] uppercase tracking-[0.08em] text-white/70">{store.href ? "Get it on" : "Coming soon on"}</span>
+        <span className="mt-1 text-[15px] font-semibold">{store.name}</span>
+      </span>
+    </>
+  );
+}
 
 const chip = "inline-flex h-10 items-center rounded-lg bg-white px-3 shadow-sm ring-1 ring-black/5";
 
@@ -52,26 +67,31 @@ export function FooterTrust() {
       <div>
         <h3 className="text-sm font-medium text-sage">The {site.name} app</h3>
         <ul className="mt-4 flex flex-wrap gap-2.5">
-          {stores.map((s) => {
-            const live = !!s.href;
-            return (
+          {appStores.map((s) =>
+            s.href ? (
               <li key={s.name}>
                 <a
-                  href={live ? s.href : notifyHref}
+                  href={s.href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label={live ? `Get the ${site.name} app on ${s.name}` : `${site.name} app coming soon on ${s.name}: get notified on WhatsApp`}
-                  className="group inline-flex h-12 cursor-pointer items-center gap-2.5 rounded-xl bg-black px-4 text-white ring-1 ring-inset ring-ivory/25 transition-colors duration-200 hover:bg-forest-900 hover:ring-ivory/50"
+                  aria-label={`Get the ${site.name} app on ${s.name}`}
+                  className={`${storeBadgeClass} cursor-pointer transition-colors duration-200 hover:bg-forest-900 hover:ring-ivory/50`}
                 >
-                  <Image src={s.icon} alt="" width={s.width} height={s.height} style={{ height: s.height, width: "auto" }} />
-                  <span className="flex flex-col leading-none">
-                    <span className="text-[10px] uppercase tracking-[0.08em] text-white/70">{live ? "Get it on" : "Coming soon on"}</span>
-                    <span className="mt-1 text-[15px] font-semibold">{s.name}</span>
-                  </span>
+                  <StoreBadgeContent store={s} />
                 </a>
               </li>
-            );
-          })}
+            ) : (
+              <li key={s.name}>
+                <Link
+                  href="/app"
+                  aria-label={`${site.name} app: coming soon on ${s.name}`}
+                  className={`${storeBadgeClass} cursor-pointer transition-colors duration-200 hover:bg-forest-900 hover:ring-ivory/50`}
+                >
+                  <StoreBadgeContent store={s} />
+                </Link>
+              </li>
+            ),
+          )}
         </ul>
       </div>
     </div>
