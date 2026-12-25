@@ -216,12 +216,17 @@ Re-find them with `grep -rn "see CONSULTATION.md" apps packages`.
 | `apps/api/src/jobs/reconcile-payments.ts:101` | `paymentRows.push(...(await consultationPaymentsForReconcile(...)))` after yoga's |
 | `apps/api/src/routes/admin.ts:56` | import of `consultationAdminRoutes` |
 | `apps/api/src/routes/admin.ts:434` | `await app.register(consultationAdminRoutes);` |
+| `apps/api/src/routes/admin-reports.ts:309` | in the dashboard summary's appointments block: the fifth query of its `Promise.all`, counts of this period's bookings by `answers._consultation.payment` (lines 309-318; marker comment on 307-308), its empty fallback is the fifth `[]` on the `: [[], [], [], [], []]` line |
+| `apps/api/src/routes/admin-reports.ts:328` | `const ac = consultationRows[0] ?? {};` (marker at the end of the line) |
+| `apps/api/src/routes/admin-reports.ts:418` | `consultation: { paid, payAtClinic, notCompleted, refunded }` inside `appointments` in the response (lines 418-423; marker comment on 417) |
 | `apps/admin/src/pages/Reconciliation.tsx:78-89` | a row whose order label starts `CONSULT-` shows the label and no order link (marker comment on 77; lines 79 and 87-88 are the fragment wrapping yoga's block and carry no marker of their own; yoga's lines unchanged) |
 | `apps/admin/src/pages/Appointments.tsx:5` | import of `ConsultationBadge` |
 | `apps/admin/src/pages/Appointments.tsx:196` | `<ConsultationBadge />` in the detail panel title (marker comment on 195) |
 | `apps/admin/src/pages/Appointments.tsx:514` | `<ConsultationBadge />` in the list row's status cell (marker comment on 513) |
 | `apps/admin/src/pages/Settings.tsx:10` | import of `ConsultationFees` |
 | `apps/admin/src/pages/Settings.tsx:158` | `<ConsultationFees canEdit={canEdit} />` after the reminders card (marker comment on 157) |
+| `apps/admin/src/pages/Dashboard.tsx:5` | import of `ConsultationFeeMix` |
+| `apps/admin/src/pages/Dashboard.tsx:931` | `<ConsultationFeeMix appointments={a} />` under the appointment outcomes in the dashboard's Appointments section (marker comment on 930) |
 | `packages/storefront-kit/src/index.ts:12` | `export * from './consultation';` after yoga's line |
 | `packages/storefront-kit/src/api.ts:14` | import of `createConsultationApi` |
 | `packages/storefront-kit/src/api.ts:430` | `consultation: createConsultationApi(request),` in `createStoreApi`'s return (`storeApi.consultation`) |
@@ -237,7 +242,7 @@ Re-find them with `grep -rn "see CONSULTATION.md" apps packages`.
 | API tests | `apps/api/src/consultation.test.ts`, `consultation-payments.test.ts`, `consultation-offer.test.ts` |
 | Chat and WhatsApp (Keva-only bot code, see `CHATBOT.md`) | the save action's `payment` in `lib/whatsapp-bot/{flow,runner,web}.ts`, the offer and the "Pay at centre" tap in `lib/whatsapp-bot/process.ts`, the offer in `routes/chat.ts`; storefront `src/lib/chatbot.ts` and `src/components/chat/chat-step.tsx` (`PayOffer`) |
 | Kit | `packages/storefront-kit/src/consultation.ts` (`createConsultationApi`, `ConsultationInput`, `ConsultationConfig`, `PayResult`) |
-| Admin | `apps/admin/src/lib/consultation-api.ts`, `pages/consultation/ConsultationBadge.tsx`, `pages/consultation/ConsultationFees.tsx` |
+| Admin | `apps/admin/src/lib/consultation-api.ts`, `pages/consultation/ConsultationBadge.tsx`, `pages/consultation/ConsultationFees.tsx`, `pages/consultation/ConsultationFeeMix.tsx` |
 | Storefront (client code, not engine) | `apps/storefront/src/app/book-consultation/page.tsx`, `src/components/consultation/{consultation-form,fee-box,booking-done,book-consultation-card}.tsx`, `src/lib/consultation.ts` (+ `consultation.test.ts`) |
 | Content | `apps/storefront/src/content/consultation.ts`, `bookingHref` in `src/content/site.ts`, the sitemap entry |
 | WhatsApp templates | `brand/whatsapp/templates.json`: `consultation_booking_received`, `consultation_payment_received` |

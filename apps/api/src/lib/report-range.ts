@@ -141,3 +141,14 @@ export function toNumber(value: unknown): number {
   const n = typeof value === 'number' ? value : Number(value);
   return Number.isFinite(n) ? n : 0;
 }
+
+/**
+ * Hours as Postgres returns them (an `extract(epoch …) / 3600` double, often as a string), to two
+ * decimals (a hundredth of an hour is 36 s, enough to show a reply made in minutes). Null when there
+ * was nothing to measure: "no request answered yet" is not "answered in 0 h".
+ */
+export function nullableHours(value: unknown): number | null {
+  if (value == null || value === '') return null;
+  const n = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(n) ? Math.round(n * 100) / 100 : null;
+}

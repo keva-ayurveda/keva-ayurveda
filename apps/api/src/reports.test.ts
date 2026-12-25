@@ -10,6 +10,7 @@ import {
   istDateOf,
   istDayStart,
   listDays,
+  nullableHours,
   previousPeriod,
   resolveReportRange,
   toNumber,
@@ -144,6 +145,18 @@ test('averageOrderValue rounds to whole paise and never divides by zero', () => 
   assert.equal(averageOrderValue(100000, 3), 33333);
   assert.equal(averageOrderValue(100001, 2), 50001); // 50000.5 rounds half up
   assert.equal(averageOrderValue(250000, 4), 62500);
+});
+
+test('nullableHours keeps "nothing measured" apart from zero and rounds to a hundredth', () => {
+  assert.equal(nullableHours(null), null);
+  assert.equal(nullableHours(undefined), null);
+  assert.equal(nullableHours(''), null);
+  assert.equal(nullableHours('abc'), null);
+  assert.equal(nullableHours(0), 0);
+  // a reply made 2.7 minutes after the request must not flatten to 0 h
+  assert.equal(nullableHours('0.0442745893055556'), 0.04);
+  assert.equal(nullableHours('2.3456'), 2.35);
+  assert.equal(nullableHours(26.96), 26.96);
 });
 
 test('toNumber reads Postgres bigint/numeric strings', () => {

@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEven
 import { ArrowRight, ChartColumn, Table2, TrendingDown, TrendingUp } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Skel } from '../components/Skeleton';
+import { ConsultationFeeMix } from './consultation/ConsultationFeeMix'; // consultation (client module, see CONSULTATION.md)
 import {
   MAX_REPORT_DAYS,
   RANGE_PRESETS,
@@ -138,6 +139,7 @@ export default function Dashboard() {
               <TopProducts data={data} />
               <Funnel data={data} />
             </div>
+            <Appointments data={data} />
             <Operations data={data} />
             <Stock data={data} />
           </div>
@@ -721,6 +723,16 @@ function Operations({ data }: { data: ReportSummary }) {
           hint="Requested, on the way back or awaiting refund"
           tone={o.returnsOpen > 0 ? 'warn' : undefined}
         />
+        {/* Only a store taking bookings has the block at all; the list page opens on its "New" filter. */}
+        {data.appointments && (
+          <Tile
+            to="/appointments"
+            label="Appointment requests to answer"
+            value={count(data.appointments.waiting.count)}
+            hint={waitingHint(data.appointments.waiting.oldestHours)}
+            tone={data.appointments.waiting.count > 0 ? 'warn' : undefined}
+          />
+        )}
         {/* Only stores with prescription checks turned on ever have any; at zero the tile stays out of the way. */}
         {o.prescriptionsPending > 0 && (
           <Tile
@@ -778,6 +790,176 @@ function Stock({ data }: { data: ReportSummary }) {
           hint="Batches past expiry still on hand"
           tone={s.expired > 0 ? 'alert' : undefined}
         />
+      </div>
+    </section>
+  );
+}
+
+// ---------- appointments ----------
+
+/** Hours as people say them: "35 min", "3.5 h", "26 h", "2.5 d"; "—" when there is nothing to measure. */
+function hoursLabel(h: number | null): string {
+  if (h == null) return '—';
+  if (h < 1) return `${Math.max(1, Math.round(h * 60))} min`;
+  if (h < 10) return `${h.toFixed(1).replace(/\.0$/, '')} h`;
+  if (h < 72) return `${Math.round(h)} h`;
+  return `${(h / 24).toFixed(1).replace(/\.0$/, '')} d`;
+}
+
+function waitingHint(oldestHours: number | null): string {
+  return oldestHours == null ? 'Nothing waiting for a reply' : `Waiting for a reply · oldest ${hoursLabel(oldestHours)}`;
+}
+
+/** Labelled counts with meters against the largest, drawn as the conversion card draws its steps. */
+function MeterList({ items, empty }: { items: { label: string; value: number; note?: string | null }[]; empty: string }) {
+  const max = Math.max(0, ...items.map((i) => i.value));
+  if (items.every((i) => i.value === 0)) return <p className="dash-empty muted">{empty}</p>;
+  return (
+    <ol className="dash-funnel">
+      {items.map((s) => (
+        <li key={s.label}>
+          <div className="dash-funnel-head">
+            <span>{s.label}</span>
+            <b>{count(s.value)}</b>
+          </div>
+          <div className="dash-meter" aria-hidden="true">
+            {max > 0 && s.value > 0 && <span style={{ width: `${(s.value / max) * 100}%` }} />}
+          </div>
+          {s.note && <div className="dash-funnel-note muted">{s.note}</div>}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/**
+ * Bookings, enquiries and call-backs for the period: how many came in and from where, what happened
+ * to them, how fast staff answered, the coming week's visits and how patients heard of the clinic.
+ * Absent for a store that takes no bookings.
+ */
+function Appointments({ data }: { data: ReportSummary }) {
+  const a = data.appointments;
+  if (!a) return null;
+  const o = a.outcomes;
+  // Reached a confirmed booking, whatever happened to it afterwards.
+  const confirmed = o.confirmed + o.completed + o.noShow;
+  // Visits whose day has passed with a known result.
+  const due = o.completed + o.noShow;
+  const share = (part: number) => {
+    const p = pctOf(part, a.requests);
+    return p == null ? null : `${pctLabel(p)} of requests`;
+  };
+  return (
+    <section className="dash-appts" aria-labelledby="dash-appt-title">
+      <div className="dash-section-head">
+        <h2 className="dash-section-title" id="dash-appt-title">
+          Appointments
+        </h2>
+        <Link className="dash-reco" to="/appointments">
+          All appointments
+          <ArrowRight size={14} aria-hidden="true" />
+        </Link>
+      </div>
+      <div className="dash-kpis is-4" aria-label="Appointment figures">
+        <Kpi label="Requests" value={count(a.requests)}>
+          <Delta current={a.requests} previous={a.previousRequests} format={count} />
+        </Kpi>
+        <Kpi label="Confirmed" value={pctLabel(pctOf(confirmed, a.requests))}>
+          <span className="muted">
+            {count(confirmed)} of {count(a.requests)} requests
+          </span>
+        </Kpi>
+        <Kpi label="No-shows" value={pctLabel(pctOf(o.noShow, due))}>
+          <span className="muted">
+            {count(o.noShow)} of {count(due)} visits due
+          </span>
+        </Kpi>
+        <Kpi label="Median reply time" value={hoursLabel(a.response.medianHours)}>
+          <span className="muted">
+            {a.response.actioned > 0
+              ? `${pctLabel(pctOf(a.response.within24h, a.response.actioned))} answered within a day`
+              : 'No request answered yet'}
+          </span>
+        </Kpi>
+      </div>
+      <div className="dash-split">
+        <section className="card dash-card" aria-labelledby="dash-appt-req-title">
+          <header className="dash-card-head">
+            <div>
+              <h2 id="dash-appt-req-title">Requests in this period</h2>
+              <p className="muted">Where they came from, what they asked for, and what happened to them</p>
+            </div>
+          </header>
+          <dl className="dash-figures is-flush">
+            <div>
+              <dt>Website form</dt>
+              <dd>{count(a.bySource.website)}</dd>
+            </div>
+            <div>
+              <dt>Website chat</dt>
+              <dd>{count(a.bySource.chatbot)}</dd>
+            </div>
+            <div>
+              <dt>WhatsApp</dt>
+              <dd>{count(a.bySource.whatsapp)}</dd>
+            </div>
+            <div>
+              <dt>Appointments</dt>
+              <dd>{count(a.byKind.appointment)}</dd>
+            </div>
+            <div>
+              <dt>Enquiries</dt>
+              <dd>{count(a.byKind.enquiry)}</dd>
+            </div>
+            <div>
+              <dt>Call-backs</dt>
+              <dd>{count(a.byKind.callback)}</dd>
+            </div>
+          </dl>
+          <h3 className="dash-subtitle">What happened to them</h3>
+          <MeterList
+            empty="No requests in this period."
+            items={[
+              { label: 'Waiting for a reply', value: o.new, note: share(o.new) },
+              { label: 'Confirmed, visit ahead', value: o.confirmed, note: share(o.confirmed) },
+              { label: 'Completed', value: o.completed, note: share(o.completed) },
+              { label: 'Did not turn up', value: o.noShow, note: share(o.noShow) },
+              { label: 'Cancelled', value: o.cancelled, note: share(o.cancelled) },
+            ]}
+          />
+          {/* consultation (client module, see CONSULTATION.md) */}
+          <ConsultationFeeMix appointments={a} />
+        </section>
+        <div className="dash-stack">
+          <section className="card dash-card" aria-labelledby="dash-appt-next-title">
+            <header className="dash-card-head">
+              <div>
+                <h2 id="dash-appt-next-title">Next 7 days</h2>
+                <p className="muted">
+                  {a.upcoming.total === 0
+                    ? 'No confirmed visits ahead'
+                    : `${count(a.upcoming.total)} confirmed ${a.upcoming.total === 1 ? 'visit' : 'visits'}, by clinic`}
+                </p>
+              </div>
+            </header>
+            <MeterList
+              empty="Nothing confirmed for the coming week."
+              items={a.upcoming.byLocation.map((l) => ({ label: l.location || 'No clinic chosen', value: l.count }))}
+            />
+          </section>
+          <section className="card dash-card" aria-labelledby="dash-appt-heard-title">
+            <header className="dash-card-head">
+              <div>
+                <h2 id="dash-appt-heard-title">How they heard about us</h2>
+                <p className="muted">Answers given with this period's requests</p>
+              </div>
+            </header>
+            <MeterList
+              empty="No answers in this period."
+              items={a.heardFrom.map((h) => ({ label: h.answer, value: h.count }))}
+            />
+          </section>
+        </div>
       </div>
     </section>
   );

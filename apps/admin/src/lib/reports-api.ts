@@ -31,6 +31,27 @@ export interface ReportSummary {
   funnel: { cartsCreated: number; checkoutsStarted: number; ordersPaid: number };
   operations: { toFulfil: number; returnsOpen: number; prescriptionsPending: number };
   stock: { valueAmount: number; lowStock: number; outOfStock: number; expiringSoon: number; expired: number };
+  /** Only for a store that takes bookings (the `appointments` or `whatsapp_bot` flag on); otherwise null. */
+  appointments: ReportAppointments | null;
+}
+
+/** Bookings, enquiries and call-backs: the period's requests by created date, with their current status. */
+export interface ReportAppointments {
+  requests: number;
+  /** Requests in the same-length period before. */
+  previousRequests: number;
+  byKind: { appointment: number; enquiry: number; callback: number };
+  bySource: { website: number; chatbot: number; whatsapp: number };
+  /** Current status of this period's requests. */
+  outcomes: { new: number; confirmed: number; completed: number; noShow: number; cancelled: number };
+  /** First staff action on this period's requests: how many were acted on, how many within a day, the median wait. */
+  response: { actioned: number; within24h: number; medianHours: number | null };
+  /** "How did you hear about us", top answers. */
+  heardFrom: Array<{ answer: string; count: number }>;
+  /** Requests nobody has answered yet, as of now. */
+  waiting: { count: number; oldestHours: number | null };
+  /** Confirmed visits in the next 7 days, as of now; `location` is '' when none was chosen. */
+  upcoming: { total: number; byLocation: Array<{ location: string; count: number }> };
 }
 
 export function useReportSummary(from: string, to: string) {

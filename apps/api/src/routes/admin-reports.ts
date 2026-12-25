@@ -3,12 +3,14 @@ import { z } from 'zod';
 import { sql, type SQL } from 'drizzle-orm';
 import { db } from '@store/db';
 import { perm } from '../lib/admin-route';
+import { isFeatureEnabled } from '../lib/feature-flags';
 import {
   REPORT_TIME_ZONE,
   averageOrderValue,
   isIsoDate,
   istDateOf,
   listDays,
+  nullableHours,
   resolveReportRange,
   toNumber,
   zeroFillDaily,
@@ -226,10 +228,104 @@ export async function reportAdminRoutes(app: FastifyInstance) {
         `),
       ]);
 
+      // Appointments, only for a store that takes bookings (the website form or the WhatsApp menu).
+      // Requests are dated by created_at; their status is the current one, so "what happened to
+      // this period's requests" reads the same way whenever it is opened.
+      const appointmentsOn = (await isFeatureEnabled('appointments')) || (await isFeatureEnabled('whatsapp_bot'));
+      const [apptRows, heardRows, upcomingRows, apptNowRows, consultationRows] = appointmentsOn
+        ? await Promise.all([
+            // This period and the one before, by kind, source and current status; and how long the
+            // period's requests waited for staff. The first audit_log row on an appointment is the
+            // first thing a staff member did to it (admin PATCH: status, time, note or assignment).
+            rows(sql`
+              with a as (
+                select id, kind, source, status, created_at,
+                       created_at >= ${start}::timestamptz as in_range
+                from appointments
+                where created_at >= ${prevStart}::timestamptz and created_at < ${end}::timestamptz
+              ),
+              first_action as (
+                select l.entity_id as id, min(l.created_at) as at
+                from audit_log l
+                join a on a.id = l.entity_id
+                where l.entity = 'appointment' and a.in_range
+                group by l.entity_id
+              ),
+              waits as (
+                select extract(epoch from (f.at - a.created_at)) / 3600 as hours
+                from first_action f join a on a.id = f.id
+              )
+              select
+                count(*) filter (where in_range) as requests,
+                count(*) filter (where not in_range) as prev_requests,
+                count(*) filter (where in_range and kind = 'appointment') as kind_appointment,
+                count(*) filter (where in_range and kind = 'enquiry') as kind_enquiry,
+                count(*) filter (where in_range and kind = 'callback') as kind_callback,
+                count(*) filter (where in_range and source = 'website') as source_website,
+                count(*) filter (where in_range and source = 'chatbot') as source_chatbot,
+                count(*) filter (where in_range and source = 'whatsapp') as source_whatsapp,
+                count(*) filter (where in_range and status = 'new') as status_new,
+                count(*) filter (where in_range and status = 'confirmed') as status_confirmed,
+                count(*) filter (where in_range and status = 'completed') as status_completed,
+                count(*) filter (where in_range and status = 'no_show') as status_no_show,
+                count(*) filter (where in_range and status = 'cancelled') as status_cancelled,
+                (select count(*) from waits) as actioned,
+                (select count(*) from waits where hours <= 24) as within_24h,
+                (select percentile_cont(0.5) within group (order by hours) from waits) as median_hours
+              from a
+            `),
+            // "How did you hear about us", as answered with this period's requests.
+            rows(sql`
+              select heard_from as answer, count(*) as n
+              from appointments
+              where created_at >= ${start}::timestamptz and created_at < ${end}::timestamptz
+                and heard_from is not null and btrim(heard_from) <> ''
+              group by heard_from
+              order by n desc, heard_from
+              limit 6
+            `),
+            // The coming week's confirmed visits by clinic, as of now (not limited to the range).
+            rows(sql`
+              select coalesce(btrim(location), '') as location, count(*) as n
+              from appointments
+              where status = 'confirmed'
+                and confirmed_for >= now() and confirmed_for < now() + interval '7 days'
+              group by 1
+              order by n desc, 1
+              limit 8
+            `),
+            // Work queue as of now: requests nobody has answered, and the coming week's total.
+            rows(sql`
+              select
+                (select count(*) from appointments where status = 'new') as waiting,
+                (select extract(epoch from (now() - min(created_at))) / 3600
+                   from appointments where status = 'new') as oldest_hours,
+                (select count(*) from appointments
+                  where status = 'confirmed'
+                    and confirmed_for >= now() and confirmed_for < now() + interval '7 days') as upcoming
+            `),
+            // consultation (client module, see CONSULTATION.md): how this period's consultation bookings
+            // chose to pay, from the module's `answers._consultation.payment` state.
+            rows(sql`
+              select
+                count(*) filter (where answers->'_consultation'->>'payment' = 'paid') as paid,
+                count(*) filter (where answers->'_consultation'->>'payment' = 'unpaid') as pay_at_clinic,
+                count(*) filter (where answers->'_consultation'->>'payment' in ('pending', 'offered')) as not_completed,
+                count(*) filter (where answers->'_consultation'->>'payment' = 'refunded') as refunded
+              from appointments
+              where created_at >= ${start}::timestamptz and created_at < ${end}::timestamptz
+                and answers->'_consultation' is not null
+            `),
+          ])
+        : [[], [], [], [], []];
+
       const s = salesRows[0] ?? {};
       const r = refundRows[0] ?? {};
       const f = funnelRows[0] ?? {};
       const k = snapshotRows[0] ?? {};
+      const a = apptRows[0] ?? {};
+      const an = apptNowRows[0] ?? {};
+      const ac = consultationRows[0] ?? {}; // consultation (client module, see CONSULTATION.md)
 
       const orders = toNumber(s.orders);
       const grossAmount = toNumber(s.gross);
@@ -286,6 +382,47 @@ export async function reportAdminRoutes(app: FastifyInstance) {
           expiringSoon: toNumber(k.expiring_soon),
           expired: toNumber(k.expired),
         },
+        appointments: appointmentsOn
+          ? {
+              requests: toNumber(a.requests),
+              previousRequests: toNumber(a.prev_requests),
+              byKind: {
+                appointment: toNumber(a.kind_appointment),
+                enquiry: toNumber(a.kind_enquiry),
+                callback: toNumber(a.kind_callback),
+              },
+              bySource: {
+                website: toNumber(a.source_website),
+                chatbot: toNumber(a.source_chatbot),
+                whatsapp: toNumber(a.source_whatsapp),
+              },
+              outcomes: {
+                new: toNumber(a.status_new),
+                confirmed: toNumber(a.status_confirmed),
+                completed: toNumber(a.status_completed),
+                noShow: toNumber(a.status_no_show),
+                cancelled: toNumber(a.status_cancelled),
+              },
+              response: {
+                actioned: toNumber(a.actioned),
+                within24h: toNumber(a.within_24h),
+                medianHours: nullableHours(a.median_hours),
+              },
+              heardFrom: heardRows.map((h) => ({ answer: String(h.answer), count: toNumber(h.n) })),
+              waiting: { count: toNumber(an.waiting), oldestHours: nullableHours(an.oldest_hours) },
+              upcoming: {
+                total: toNumber(an.upcoming),
+                byLocation: upcomingRows.map((u) => ({ location: String(u.location), count: toNumber(u.n) })),
+              },
+              // consultation (client module, see CONSULTATION.md)
+              consultation: {
+                paid: toNumber(ac.paid),
+                payAtClinic: toNumber(ac.pay_at_clinic),
+                notCompleted: toNumber(ac.not_completed),
+                refunded: toNumber(ac.refunded),
+              },
+            }
+          : null,
       };
     },
   );

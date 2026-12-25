@@ -466,11 +466,32 @@ type ReportSummary = {
   funnel: { cartsCreated: number; checkoutsStarted: number; ordersPaid: number }; // from the database
   operations: { toFulfil: number; returnsOpen: number; prescriptionsPending: number };
   stock: { valueAmount: number; lowStock: number; outOfStock: number; expiringSoon: number; expired: number };
+  // Only for a store that takes bookings (the `appointments` or `whatsapp_bot` flag on); otherwise null.
+  appointments: null | {
+    requests: number; previousRequests: number;   // appointments rows created in the period / the one before
+    byKind: { appointment: number; enquiry: number; callback: number };
+    bySource: { website: number; chatbot: number; whatsapp: number };
+    outcomes: { new: number; confirmed: number; completed: number; noShow: number; cancelled: number }; // current status of the period's requests
+    response: { actioned: number; within24h: number; medianHours: number | null }; // first staff action on the period's requests
+    heardFrom: Array<{ answer: string; count: number }>;      // "How did you hear about us", top 6
+    waiting: { count: number; oldestHours: number | null };   // status new, as of now
+    upcoming: { total: number; byLocation: Array<{ location: string; count: number }> }; // confirmed, next 7 days, as of now
+  };
 };
 ```
 
 Sessions and traffic come from PostHog and are not part of this endpoint. Figures must match
 the database within 1%.
+
+`appointments` dates a request by `created_at` and reads its *current* status, so "what happened to
+this period's requests" is the same whenever the page is opened; a request confirmed last week and
+completed today counts as completed. The dashboard derives its rates from the counts: confirmed =
+(confirmed + completed + noShow) ÷ requests; no-show = noShow ÷ (completed + noShow). `response`
+takes the first `audit_log` row with `entity = 'appointment'` for each request as staff's first
+action (the admin PATCH writes one for any change: status, time, note or assignment) and measures
+from `created_at` to it; `medianHours` is null until any request of the period has been acted on.
+`upcoming.byLocation` is capped at 8 clinics; `total` counts them all. The dashboard's "to do"
+tile links `waiting.count` to `/appointments`, which opens on its "New" filter.
 
 `stock` uses the §1 low/out rule (active variants of products that are not archived) and the
 batch states of `GET /inventory/batches`. The admin dashboard links each figure to the list
