@@ -1,5 +1,4 @@
 import entries from "../content/redirects.json";
-import { STORE_ENABLED } from "./store";
 
 /*
  * Old WordPress URLs → their new home. Pure, so it can be unit-tested and reused by tooling; the
@@ -85,9 +84,6 @@ const PAGE_ALIASES: RedirectEntry[] = [
 const MOVED_PAGES: RedirectEntry[] = [
   // The old footer's spelling of /additional-specialities, which keeps its address (src/app/additional-specialities).
   { from: "/additional-specialties", to: "/additional-specialities" },
-  // The original "Integrated Care" page, rebuilt as Holistic Care (src/app/holistic-care).
-  { from: "/best-ayurveda-hospital-in-india", to: "/holistic-care" },
-  { from: "/integrated-care", to: "/holistic-care" },
   // Each speciality's healing stories had a page of its own for a while; they are all on /testimonials now.
   ...[
     "weight-management",
@@ -106,22 +102,19 @@ const MOVED_PAGES: RedirectEntry[] = [
  * WordPress pages the new site has no page of its own for (SEO parity audit, 21 Dec 2026). Each was in the live
  * sitemap, so each gets one 301 to its closest page instead of a 404. Hand-kept.
  *
- * The medicines target is a stand-in until Keva decides whether to rebuild the page. When one is rebuilt at its old address, delete its
- * line here: this map runs before rendering, so a line left in place hides the new page.
- *
- * `storeOpen`: the old medicines page goes to the shop once it is open (/shop is a 404 until then).
+ * When one is rebuilt at its old address, delete its line here: this map runs before rendering, so a line left in
+ * place hides the new page. (The medicines page was rebuilt this way, 24 Dec 2026.)
  */
-export function legacyPageRedirects(storeOpen: boolean): RedirectEntry[] {
+export function legacyPageRedirects(): RedirectEntry[] {
   return [
     // Treatments and services.
     { from: "/ayurveda-treatments", to: "/treatment" },
     { from: "/rejuvenative-treatments", to: "/rejuvenative-treatments-details" },
     // The facials details page is merged into the facials page, which keeps its anchors (#anti-tan-facial, ...).
     { from: "/ayurveda-facials-details", to: "/ayurveda-facials" },
-    { from: "/ayurveda-medicines", to: storeOpen ? "/shop" : "/treatment" },
-    { from: "/naturopathy", to: "/holistic-care" },
-    { from: "/ayurveda-treatment-centre-india", to: "/holistic-care" },
-    { from: "/medical-tourism", to: "/holistic-care" },
+    { from: "/naturopathy", to: "/best-ayurveda-hospital-in-india" },
+    { from: "/ayurveda-treatment-centre-india", to: "/best-ayurveda-hospital-in-india" },
+    { from: "/medical-tourism", to: "/best-ayurveda-hospital-in-india" },
     // The live Wellness Tourism page is the Balkatmane retreat.
     { from: "/wellness-tourism", to: "/keva-ayurveda-balkatmane-ayurveda-retreat-udupi" },
     // Booking. /landing/ is a Google Ads final URL; the proxy keeps its gclid and UTM tags.
@@ -155,7 +148,7 @@ export const resolveRedirect: (pathname: string) => Redirect | null = createRedi
   ...(entries as unknown as RedirectEntry[]),
   ...PAGE_ALIASES,
   ...MOVED_PAGES,
-  ...legacyPageRedirects(STORE_ENABLED),
+  ...legacyPageRedirects(),
 ]);
 
 /**

@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Check } from "lucide-react";
 import { JsonLd } from "@/components/store/catalog/product-notes";
-import { TreatmentCta, TreatmentIcon } from "@/components/treatments/treatment-parts";
+import { TreatmentIcon } from "@/components/treatments/treatment-parts";
 import { Container } from "@/components/ui/container";
 import { CtaLink } from "@/components/ui/cta-link";
 import { CourseAccess } from "@/components/yoga/course-access";
 import { YogaHero } from "@/components/yoga/yoga-hero";
 import { accessIcons } from "@/components/yoga/yoga-icons";
-import { courseAccessSteps, yogaCta } from "@/content/yoga";
+import { courseAccessSteps } from "@/content/yoga";
 import { consultNote, yogaCourseDetails } from "@/content/yoga-course-details";
 import { site } from "@/content/site";
 import { serializeJsonLd } from "@/lib/blog-seo";
@@ -191,7 +191,6 @@ export default async function YogaCoursePage({ params }: PageProps<"/yoga/course
         </aside>
       </Container>
 
-      <TreatmentCta title={yogaCta.title} text={yogaCta.text} />
     </>
   );
 }

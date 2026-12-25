@@ -100,11 +100,13 @@ test("toConsultationInput: trims, drops an empty email, carries the WhatsApp cho
     location: "Bangalore - BTM Layout",
     preferredDate: "2026-12-22",
     whatsappUpdates: true,
+    contactConsent: true,
     website: "",
   });
-  const input = toConsultationInput({ ...valid, email: " asha@example.com " }, "", false);
+  const input = toConsultationInput({ ...valid, email: " asha@example.com " }, "", false, false);
   assert.equal(input.email, "asha@example.com");
   assert.equal(input.whatsappUpdates, false);
+  assert.equal(input.contactConsent, false);
 });
 
 test("whatsappHref: name, phone, clinic and date only, never the concern", () => {
@@ -363,7 +365,7 @@ test("branches: every bookable branch is in the forms, every branch with a map l
     assert.equal(names.includes(b.label), b.booking, b.label);
     assert.equal(footerBranches.some((f) => f.name === b.label), !!(b.mapsUrl || b.mapsQuery), b.label);
   }
-  for (const wanted of ["Nagpur", "Bangalore - Hesaraghatta"]) {
+  for (const wanted of ["Nagpur - Maharashtra", "Bangalore - Hesaraghatta"]) {
     assert.ok(names.includes(wanted), wanted);
     assert.ok(footerBranches.some((f) => f.name === wanted), wanted);
   }

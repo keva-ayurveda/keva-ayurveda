@@ -69,7 +69,7 @@ export function Reveal({
   delay?: number;
   /** longer, deeper rise for showpiece sections */
   slow?: boolean;
-  from?: "bottom" | "right";
+  from?: "bottom" | "right" | "left";
   /** replay every time it scrolls into view */
   repeat?: boolean;
   className?: string;
@@ -84,7 +84,7 @@ export function Reveal({
     return watchInView(el, { threshold: 0.12, rootMargin: "0px 0px -8% 0px", repeat }, setInView);
   }, [repeat]);
 
-  const hiddenTransform = from === "right" ? "translateX(72px)" : `translateY(${slow ? 40 : 28}px)`;
+  const hiddenTransform = from === "right" ? "translateX(72px)" : from === "left" ? "translateX(-72px)" : `translateY(${slow ? 40 : 28}px)`;
   return (
     <div ref={ref} className={cn(className)} style={reduce ? undefined : entrance(inView, hiddenTransform, slow ? 1.1 : 0.8, delay / 1000)}>
       {children}

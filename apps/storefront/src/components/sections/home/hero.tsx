@@ -26,7 +26,7 @@ export function Hero() {
   );
 }
 
-/** The trust figures bar: one card on phones and tablets, a row of four on desktop. Also used on /holistic-care. */
+/** The trust figures bar: one card on phones and tablets, a row of four on desktop. Also used on /best-ayurveda-hospital-in-india. */
 export function TrustStats() {
   return (
     <>

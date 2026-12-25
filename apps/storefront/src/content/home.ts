@@ -1,8 +1,7 @@
 import type { Doctor, FeatureBannerContent, Faq, PlatformReviews, Speciality } from "@/types";
 import { slugify } from "@/lib/slug";
 import { ownBranches } from "@/content/branches";
-import { bookingHref } from "@/content/site";
-import { STORE_ENABLED } from "@/lib/store";
+import { whatsappHref } from "@/content/site";
 
 /* -------------------------------------------------------------------------- */
 /*  Hero                                                                      */
@@ -491,9 +490,10 @@ export const essentials = [
   { title: "Swarna Bindu", text: "Get your children immunised now using Swarnabindu Prashana, one of the most comprehensive immunizing…", href: "/treatment" },
   { title: "Home Remedies", text: "Almost everybody always prefers to first give home remedies a try before visiting a physician. Our kitchen and its cabinets…", href: "/category/general-health" },
   { title: "Ayurveda Recipes", text: "Here, you will find easy to cook recipes that are light and easily digestible. These recipes will maintain health and prevent…", href: "/category/ayurveda-recipes" },
-  { title: "Medicines", text: "The science of Ayurveda encompasses within itself medicines given in various forms. The herbs are processed…", href: STORE_ENABLED ? "/shop" : "/treatment" },
+  { title: "Medicines", text: "The science of Ayurveda encompasses within itself medicines given in various forms. The herbs are processed…", href: "/ayurveda-medicines" },
   { title: "Treatments", text: "Ayurvedic basic principles advocate treatment modalities that help in bringing back the harmony of the body.", href: "/treatment" },
   { title: "Diseases", text: "Any condition that causes pain, discomfort, distress to the individual, dysfunction in the body is considered as a disease.", href: "/diseases" },
+  { title: "Blogs", text: "Articles from the Keva team on Ayurveda, diet, seasonal care and everyday wellbeing, to read at your own pace.", href: "/blog" },
 ];
 
 /* -------------------------------------------------------------------------- */
@@ -657,7 +657,7 @@ export const faqs: Faq[] = [
 
 
 /* -------------------------------------------------------------------------- */
-/*  Our Panel Of Doctors — the ten doctors in Keva's "Website - Doctors       */
+/*  Our Doctors — the ten doctors in Keva's "Website - Doctors       */
 /*  Profiles" document, in its order; nobody else is listed                    */
 /* -------------------------------------------------------------------------- */
 
@@ -806,30 +806,6 @@ export const doctors: Doctor[] = doctorData.map((d) => ({ ...d, slug: d.slug ?? 
 export const featuredDoctors = doctors.slice(0, 6);
 
 
-/**
- * About Us journey: where it began (2011), then milestones. Dated awards come first in date order;
- * the original gives no dates for the rest, so they keep their original order after them.
- */
-export const journey: AwardSlide[] = [
-  {
-    title: "Founded in Bengaluru",
-    meta: "2011",
-    paragraphs: [
-      "Keva Ayurveda began its operation in 2011 with a vision to provide Authentic, Affordable & Accessible Ayurveda for all.",
-    ],
-  },
-  ...[
-    "The Best Ayurveda Hospital & Clinic", // Karnataka Business Awards 2022
-    "The Digital Transformer", // 22 June 2022
-    "The Best Ayurveda Infertility Treatment Centre in Karnataka", // Nov 2023
-    "The Best Ayurveda Clinic in Bangalore",
-    "NABH Accreditation",
-    "GIC Empanelled",
-    "Excellence in Panchakarma Award",
-  ].map((t) => awardSlides.find((a) => a.title === t)!),
-];
-
-
 /* -------------------------------------------------------------------------- */
 /*  About Us page — text as published on kevaayurveda.com/about-us             */
 /* -------------------------------------------------------------------------- */
@@ -858,7 +834,7 @@ export const aboutPage = {
 };
 
 /**
- * Home "Our Panel Of Doctors": Dr. Krishna Kumar has a section of his own, then the team as cards in the same
+ * Home "Our Doctors": Dr. Krishna Kumar has a section of his own, then the team as cards in the same
  * order as /doctors (the order Keva gave). Only doctors with a cut-out photo are shown.
  */
 export const panelDoctors: Doctor[] = doctors.filter((d) => !!d.cutout);
@@ -867,14 +843,19 @@ export const founderDoctor = panelDoctors.find((d) => d.name === "Dr. Krishna Ku
 export const teamDoctors = panelDoctors.filter((d) => d !== founderDoctor);
 
 /**
- * "Talk to an Ayurveda doctor" banner on the home page, right below the specialities. The illustration (a fictional senior doctor, not anyone on the panel)
+ * "Speak with our Ayurveda Doctor" banner on the home page, right below the specialities. The illustration (a fictional senior doctor, not anyone on the panel)
  * was made at 1536x1024 on a vertical gradient; `background` is that gradient sampled down its left edge every 10%.
  */
 export const doctorsBanner: FeatureBannerContent = {
-  title: "Talk to an Ayurveda Doctor",
+  title: "Speak with our Ayurveda Doctor",
   subtitle:
     "Connect with Keva Ayurveda’s panel of experienced and qualified Ayurvedic doctors across multiple specialities. Get expert guidance, personalised consultations and treatment recommendations tailored to your individual health needs.",
-  cta: { label: "Book a consultation", href: `${bookingHref}?from=doctors-banner` },
+  // Opens the enquiry popup; a WhatsApp chat when website bookings are off.
+  cta: {
+    label: "Enquire now",
+    href: whatsappHref("Hello, I would like to speak with a Keva Ayurveda doctor."),
+    enquiry: { about: "Speaking with an Ayurveda doctor" },
+  },
   image: { src: "/banners/doctors-panel.webp", width: 1536, height: 1024 },
   background: {
     top: "#2A5F4A",

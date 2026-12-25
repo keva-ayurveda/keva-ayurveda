@@ -51,7 +51,7 @@ function Seal({ b }: { b: Accreditation }) {
  * "Your Wellbeing & Privacy Come First": a deep green panel with the promise on the left and the accreditations on the
  * right as matching seals (one above two on desktop, a row of three on phones; layout after the client's reference).
  * Behind the seals sits a brass guilloché rosette, the line work of a certificate, so the backdrop itself reads as
- * "certified"; a soft sage glow and a print grain give the panel depth. /holistic-care passes its own heading, list and seals.
+ * "certified"; a soft sage glow and a print grain give the panel depth. /best-ayurveda-hospital-in-india passes its own heading, list and seals.
  */
 export function Accreditations({
   id = "accreditations-title",
@@ -73,7 +73,7 @@ export function Accreditations({
             <div aria-hidden className="absolute inset-0 -z-10 opacity-[0.16] mix-blend-soft-light" style={{ backgroundImage: GRAIN }} />
             <div className="grid items-center gap-12 lg:grid-cols-[1.2fr_1fr] lg:gap-14">
               <div>
-                <h2 id={id} className="text-balance text-[1.65rem] font-semibold leading-tight text-white sm:text-4xl lg:text-5xl">
+                <h2 id={id} className="text-balance text-[1.5rem] font-semibold leading-tight text-white sm:text-4xl lg:text-5xl">
                   {title}
                 </h2>
                 {children ?? <p className="mt-5 max-w-xl text-base leading-relaxed text-white/80 sm:text-lg">{accreditation.text}</p>}

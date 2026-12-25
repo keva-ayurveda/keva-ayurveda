@@ -36,10 +36,13 @@ export interface EnquiryValues {
   phone: string;
   clinic: string;
   message: string;
+  /** "Authorise Keva to contact me (overrides DND)": required, ticked to start with. */
   consent: boolean;
+  /** "Send me booking and payment confirmations": optional, ticked to start with. */
+  updates: boolean;
 }
 
-export const EMPTY_ENQUIRY: EnquiryValues = { name: "", phone: "", clinic: "", message: "", consent: false };
+export const EMPTY_ENQUIRY: EnquiryValues = { name: "", phone: "", clinic: "", message: "", consent: true, updates: true };
 
 /** Field → message for what the visitor must fix; empty when the enquiry can be sent. */
 export function validateEnquiry(v: EnquiryValues): Partial<Record<"name" | "phone" | "consent", string>> {
@@ -50,8 +53,11 @@ export function validateEnquiry(v: EnquiryValues): Partial<Record<"name" | "phon
   return errors;
 }
 
+/** The two tick boxes, as the API saves them (answers._consent). Not in the kit's request type yet. */
+type ConsentFields = { contactConsent: boolean; whatsappUpdates: boolean };
+
 /** The body for POST /v1/appointments: saved as an enquiry, so the admin lists it under Enquiries. */
-export function toEnquiryInput(v: EnquiryValues, website = ""): AppointmentRequest {
+export function toEnquiryInput(v: EnquiryValues, website = ""): AppointmentRequest & ConsentFields {
   const message = v.message.trim();
   return {
     kind: "enquiry",
@@ -59,6 +65,8 @@ export function toEnquiryInput(v: EnquiryValues, website = ""): AppointmentReque
     phone: `+91${v.phone}`,
     ...(message ? { topic: message } : {}),
     ...(v.clinic ? { location: v.clinic } : {}),
+    contactConsent: v.consent,
+    whatsappUpdates: v.updates,
     website,
   };
 }

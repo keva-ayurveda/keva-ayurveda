@@ -30,6 +30,22 @@ export const allLocations = locationGroups.flatMap((g) => g.locations);
 /** The state and PIN stay on one line (non-breaking spaces), so a wrap never starts a line with the dash. */
 export const formatAddress = (l: ClinicLocation) => `${l.street}, ${l.city}, ${l.state}\u00a0–\u00a0${l.pin}`;
 
+/**
+ * The live Google map shown as a branch page's banner: Google's own embed of a search for the branch, which centres on
+ * its listing and drops a pin. Uses the branch's `mapsQuery` (its listing by name) when it has one, otherwise its address.
+ * A short maps.app.goo.gl link cannot be embedded, so `mapsUrl` is not used here.
+ */
+export function mapEmbedSrc(l: ClinicLocation): string {
+  const query = l.mapsQuery ?? `${l.partner ?? site.name}, ${l.street}, ${l.city} ${l.pin}`;
+  return `https://www.google.com/maps?q=${encodeURIComponent(query)}&z=16&output=embed`;
+}
+
+/** Google's own Street View embed at the branch's door (a 360° view the visitor can turn), for branches that have `streetView` set. */
+export function streetViewEmbedSrc(l: ClinicLocation): string | undefined {
+  const at = l.streetView;
+  return at ? `https://www.google.com/maps?layer=c&cbll=${at.lat},${at.lng}&cbp=12,0,0,0,0&output=svembed` : undefined;
+}
+
 /** The place's own Google Maps link when Keva gave one; otherwise a search that opens its listing when Maps knows it, or the address. */
 export function directionsHref(l: ClinicLocation): string {
   if (l.mapsUrl) return l.mapsUrl;
@@ -112,6 +128,12 @@ export const branchCopy = {
   eyebrow: `${site.name} branch`,
   since: (year: number) => `Serving patients here since ${year}`,
   facts: { address: "Address", landmark: "Landmark", phones: "Phone", hours: "Open" },
+  mapTitle: (place: string) => `Google map showing ${site.name} ${place}`,
+  streetViewTitle: (place: string) => `360° street view of ${site.name} ${place}`,
+  findUs: "Find us on the map",
+  nearby: "Easy to reach from",
+  doctors: "Doctors at this clinic",
+  details: "Clinic details",
   book: "Book a consultation",
   directions: "Get directions",
   specialities: {
@@ -119,7 +141,6 @@ export const branchCopy = {
     text: `${site.name} doctors treat a wide range of conditions with authentic Ayurveda. Talk to the clinic about the care you need.`,
   },
   others: { title: "Other Keva Ayurveda branches", all: "See all clinics and network clinics" },
-  cta: { eyebrow: "Visit us", text: "Book a consultation and our team will confirm your visit." },
 };
 
 /** Head tags for a branch page. New pages (the live site has none at these addresses), under Contact us in the breadcrumb. */

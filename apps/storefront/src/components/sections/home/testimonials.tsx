@@ -3,13 +3,14 @@ import { CtaLink } from "@/components/ui/cta-link";
 import { Reveal } from "@/components/ui/reveal";
 import { SectionTitle } from "@/components/ui/section-title";
 import { YoutubeIcon } from "@/components/ui/social-icons";
-import { reviewPlatforms, videoTestimonials } from "@/content/home";
+import { videoTestimonials } from "@/content/home";
+import { homeReviews } from "@/content/home-reviews";
 import { site } from "@/content/site";
 import { Reviews } from "./reviews";
 import { VideoTestimonials } from "./video-testimonials";
 
 /**
- * Healing Stories: patient reviews by platform, a link to every story by speciality (/testimonials), then the
+ * Healing Stories: patient reviews by platform (the original three, then every story from /testimonials posted there), a link to every story by speciality (/testimonials), then the
  * patient videos ("What our patients say") with a link to Keva's YouTube channel. All from kevaayurveda.com.
  */
 export function Testimonials() {
@@ -22,7 +23,7 @@ export function Testimonials() {
 
         <div className="mt-10">
           <Reveal>
-            <Reviews platforms={reviewPlatforms} />
+            <Reviews platforms={homeReviews} />
             <div className="mt-4 flex justify-center sm:mt-5">
               <CtaLink href="/testimonials" variant="link" className="px-3">
                 Read healing stories by speciality

@@ -108,7 +108,7 @@ const specialTreatmentLinks: NavLink[] = treatmentPages([
 
 const YOGA_LABEL = "Yoga";
 /** The menu entry the shop link is placed just before. */
-export const BLOG_LABEL = "Blog";
+export const SHOP_BEFORE_LABEL = "Our Locations";
 
 export const mainNav: NavGroup[] = [
   {
@@ -126,15 +126,16 @@ export const mainNav: NavGroup[] = [
       // Every treatment, each on its own page. The list page (/treatment) is not linked from the menu.
       { title: "Treatments", items: [...treatmentLinks, ...specialTreatmentLinks] },
       // Holistic Care: the redesign of the original /best-ayurveda-hospital-in-india page (content/integrated-care.ts).
-      { title: "Holistic Care", items: [{ label: "Holistic Care", href: "/holistic-care" }] },
+      { title: "Holistic Care", items: [{ label: "Holistic Care", href: "/best-ayurveda-hospital-in-india" }] },
     ],
   },
   { label: "Insurance", href: "/medical-insurance" },
   { label: "Our Doctors", href: "/doctors" },
   // "Spotlight" is the About Us page under its menu name (Keva decision, Dec 2026); the address is unchanged.
   { label: "Spotlight", href: "/about-us" },
-  // With the shop on, "Shop" is placed here, before Blog (components/layout/header.tsx).
-  { label: BLOG_LABEL, href: "/blog" },
+  // With the shop on, "Shop" is placed here, before Our Locations (components/layout/header.tsx).
+  // Blog left the menu (Keva decision, Dec 2026): it is reached from Ayurveda Essentials on the home page and the footer.
+  { label: SHOP_BEFORE_LABEL, href: "/contact-us" },
   { label: YOGA_LABEL, href: site.yoga, external: true },
 ];
 
@@ -142,9 +143,9 @@ export const footerNav: { title: string; links: NavLink[] }[] = [
   {
     title: "Quick Links",
     links: [
-      { label: "Covid 19", href: "/holistic-care" },
+      { label: "Covid 19", href: "/best-ayurveda-hospital-in-india" },
       { label: "Insurance", href: "/medical-insurance" },
-      { label: "Franchise", href: "/about-us" },
+      { label: "Franchise", href: "/best-franchisee-in-india" },
       { label: "Spotlight", href: "/about-us" },
       { label: "Contact Us", href: "/contact-us" },
       { label: "FAQs", href: "/faqs" },
@@ -159,7 +160,7 @@ export const footerNav: { title: string; links: NavLink[] }[] = [
   {
     title: "Specialities",
     links: [
-      { label: "Holistic Care", href: "/holistic-care" },
+      { label: "Holistic Care", href: "/best-ayurveda-hospital-in-india" },
       { label: "Additional Specialities", href: "/additional-specialities" },
       { label: "Ayurveda Beauty Treatments", href: "/skin-care" },
       { label: "Rejuvenative Treatments", href: "/rejuvenative-treatments-details" },

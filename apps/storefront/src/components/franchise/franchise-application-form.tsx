@@ -23,6 +23,7 @@ import {
   type FranchiseField,
   type FranchiseValues,
 } from "@/lib/franchise-application";
+import { track } from "@/lib/journey";
 import { API_URL, BOOKINGS_ENABLED, storeApi } from "@/lib/store";
 
 /*
@@ -268,6 +269,7 @@ function ApplicationForm({ intro, onSent }: { intro: ReactNode; onSent: () => vo
     const found = validateFranchise(values);
     setErrors(found);
     if (Object.keys(found).length > 0) {
+      track("franchise_application_failed", { reason: "fix_fields" });
       setStatus("fix");
       // Take the applicant to the first field that needs fixing.
       requestAnimationFrame(() => form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());

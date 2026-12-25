@@ -1,5 +1,6 @@
 import Image from "next/image";
 import { CtaLink } from "@/components/ui/cta-link";
+import { EnquiryButton } from "@/components/enquiry/enquiry-button";
 import type { FeatureBannerContent } from "@/types";
 
 /**
@@ -22,9 +23,15 @@ export function FeatureBanner({ title, subtitle, cta, image, background, heading
       <div className="flex flex-col items-start justify-center px-6 pb-2 pt-7 sm:px-9 sm:pt-9 lg:py-0 lg:pl-14 lg:pr-4 xl:pl-16">
         <Heading id={titleId} className="text-balance font-display text-[1.65rem] font-semibold leading-[1.1] tracking-tight text-ivory sm:text-3xl lg:text-4xl xl:text-[2.75rem]">{title}</Heading>
         <p className="mt-2.5 max-w-md text-pretty text-sm leading-relaxed text-sage-100/85 sm:mt-3 sm:max-w-2xl sm:text-base lg:mt-4 lg:max-w-xl lg:text-sm xl:text-base 2xl:text-lg">{subtitle}</p>
-        <CtaLink href={cta.href} external={cta.external} className="mt-5 min-h-11 px-6 sm:min-h-12 sm:px-7 lg:mt-7">
-          {cta.label}
-        </CtaLink>
+        {cta.enquiry ? (
+          <EnquiryButton href={cta.href} about={cta.enquiry.about} className="mt-5 min-h-11 px-6 sm:min-h-12 sm:px-7 lg:mt-7">
+            {cta.label}
+          </EnquiryButton>
+        ) : (
+          <CtaLink href={cta.href} external={cta.external} className="mt-5 min-h-11 px-6 sm:min-h-12 sm:px-7 lg:mt-7">
+            {cta.label}
+          </CtaLink>
+        )}
       </div>
       {/* full width under the text on phones; from lg the card's own height sets the image's, and its width follows
           (3:2). The left edge fades into the card so any last shade of difference never shows as a line. */}

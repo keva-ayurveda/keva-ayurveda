@@ -1,33 +1,42 @@
+import type { SeoPage } from "@/lib/page-seo";
+
 /*
- * Holistic Care (/holistic-care): the redesign of kevaayurveda.com/best-ayurveda-hospital-in-india, which the
+ * Holistic Care, at the original page's own address (/best-ayurveda-hospital-in-india; the menu calls it "Holistic Care"):
+ * the redesign of kevaayurveda.com/best-ayurveda-hospital-in-india, which the
  * original menu lists as "Integrated Care" (renamed Holistic Care, Keva decision, Dec 2026). The wording is the original page's, with its spelling mistakes corrected
- * and nothing added. The old address redirects here (src/content/redirects.json).
+ * and nothing added.
  */
 
-export const integratedCare = {
-  path: "/holistic-care",
-  metaTitle: "Holistic Care: Ayurveda, Yoga and Naturopathy",
-  metaDescription:
+/**
+ * Head tags mirror the live WordPress page: its title ("Ayurveda Tourism") and dates. The live page has no meta
+ * description; this one is ours. No Open Graph picture: the live one is a small icon with no size recorded.
+ */
+export const integratedCareSeo: SeoPage = {
+  path: "/best-ayurveda-hospital-in-india",
+  title: "Holistic Care",
+  seoTitle: "Ayurveda Tourism - Keva Ayurveda",
+  description:
     "Keva Ayurveda's integrated approach to all diseases: Ayurveda, Yoga and Naturopathy at an NABH accredited, IRDAI approved and ROHINI registered centre in Bangalore.",
+  publishedAt: "2022-01-08T08:38:09+00:00",
+  modifiedAt: "2025-06-25T06:08:14+00:00",
+};
+
+export const integratedCare = {
+  path: integratedCareSeo.path,
   eyebrow: "Ayurveda | Yoga | Naturopathy",
   title: "Holistic Care",
   intro: "An integrated approach to all diseases, at the best Ayurveda clinic and hospital in Bangalore.",
-  image: "/hero/hero-panchakarma-wide.webp",
+  /** Banner photo by Tim Wing on Unsplash (credit and source in docs/treatment-hero-photos.md). */
+  image: "/integrated-care/ayurveda-treatment-room.webp",
+  imageAlt: "An Ayurveda treatment room with a wooden treatment table and a brass Shirodhara pot",
+  /** The faded photo behind "Why Keva Ayurveda?". */
+  whyImage: "/hero/hero-fertility-wide.webp",
 } as const;
 
-/** The ticked list at the top of the original page. */
-export const integratedHighlights = [
-  "Best Ayurveda Clinic & Hospital in Bangalore",
-  "NABH Accredited Center",
-  "IRDAI Approved and ROHINI Registered",
-  "Treated 1,00,000+ Patients",
-  "Experienced & Friendly Doctors",
-  "Insurance Approved* (Major TPAs)",
-] as const;
-
+/** The footnote for the points that carry an asterisk. */
 export const integratedInsuranceNote = "*Subject to your Insurance Policy. T&C apply.";
 
-/** The four features under the original banner. `icon` is a name from components/ui/icon.tsx. */
+/** The four features under the original banner, shown on the dark panel beside the seals. `icon` is a name from components/ui/icon.tsx. */
 export const integratedFeatures = [
   { icon: "badge", title: "NABH Accredited" },
   { icon: "shield", title: "Insurance Coverage Treatment" },
@@ -42,12 +51,17 @@ export const integratedSeals = [
   { name: "ROHINI", note: "Registered" },
 ];
 
+/**
+ * A short "About" for this landing page, cut down from the original page's two long paragraphs (every fact is theirs, none added);
+ * the full story is on /about-us, which the button opens.
+ */
 export const integratedAbout = {
   title: "About Keva Ayurveda",
   paragraphs: [
-    "Keva Ayurveda is an NABH Accredited, IRDAI Approved and ROHINI registered company that began its operation in 2011 and from then has never looked back. Keva Ayurveda offers the best Ayurveda consultation and treatments to provide best in class Ayurveda services to patients. We offer vast Ayurveda treatments for Paralysis, Infertility, Parkinson, Arthritis, Osteoarthritis, Psoriasis, Eczema, PCOD, Obesity and Spondylitis, as well as rejuvenative and beauty treatments, under the guidance of qualified and experienced Ayurveda doctors. Headed by Dr. Krishna Kumar and set up with a motto to spread awareness about Ayurveda treatments, the people at Keva Ayurveda want to change the conception about Ayurveda. Headquartered in Bangalore, Karnataka, India, Keva Ayurveda has made its presence in 7 locations.",
-    "NABH accreditation results in high quality of care and patient safety. Everyone gets treatment from credentialed medical staff. The rights of patients and customers are respected and protected. Keva Ayurveda has been rated as the Best Ayurveda Hospital in India, and it is also considered the Most Reliable by patients on the basis of reviews and recommendations on Practo, Lybrate, Google and other online health portals. Patients across India, Malaysia, Dubai, Singapore, Sri Lanka, USA and UK visit Keva Ayurveda, Bangalore to avail best in class Ayurveda treatments. Keva Ayurveda provides consultation and treatments for IAS officials, IFS officers and other Government officials as well. Keva Ayurveda also conducts free Ayurveda medical camps for the needy. Dr. Krishna and his team have won the Mother Teresa National Award for this service towards the community.",
+    "Keva Ayurveda is an NABH Accredited, IRDAI Approved and ROHINI registered company that began its operation in 2011. Headed by Dr. Krishna Kumar and headquartered in Bangalore, it offers Ayurveda consultation and treatments under the guidance of qualified and experienced Ayurveda doctors.",
+    "Rated as the Best Ayurveda Hospital in India and considered the Most Reliable by patients on Practo, Lybrate and Google, Keva Ayurveda is visited by patients from across India and abroad.",
   ],
+  cta: { label: "Know more", href: "/about-us" },
 } as const;
 
 /** "Explore Keva Ayurveda": the centre's own photos, from the original page. */
@@ -61,59 +75,42 @@ export const integratedGallery = [
 
 export const integratedWhy = {
   title: "Why Keva Ayurveda?",
+  /**
+   * The original page's lists (the ticked list from its top, its "Why Keva Ayurveda?" points and the About page's "Why Choose Keva
+   * Ayurveda" tiles) grouped into six: each title and line is made of those points' own words, each point said once.
+   * `icon` is a key of WHY_ICONS in components/integrated-care/why-points.tsx.
+   */
   points: [
-    "Insurance Approved* (Major TPAs)",
-    "Rated as The Best Ayurveda Hospital in India",
-    "Customised to your need and time",
-    "Result based programme",
-    "Full time support from our doctors",
-    "100% Authentic Ayurvedic Treatment",
-    "Frequent reviews to monitor your progress during the treatment process and, in case required, your plan will be modified based on your response to the treatment",
-    "Online Consultation",
-    "Order Ayurveda medicine Online",
+    {
+      icon: "award",
+      title: "Best Ayurveda Hospital",
+      text: "Best Ayurveda Clinic & Hospital in Bangalore, and rated as the Best Ayurveda Hospital in India.",
+    },
+    {
+      icon: "insurance",
+      title: "Insurance Approved*",
+      text: "IRDAI approved and ROHINI registered, with insurance approved by major TPAs.",
+    },
+    {
+      icon: "doctor",
+      title: "Experienced & Friendly Doctors",
+      text: "Full time support from our doctors, with frequent reviews to monitor your progress.",
+    },
+    {
+      icon: "authentic",
+      title: "100% Authentic Ayurveda",
+      text: "Authentic Ayurvedic treatment at the highest quality standards.",
+    },
+    {
+      icon: "custom",
+      title: "Customised, Result Based Programme",
+      text: "Customised to your need and time, at an affordable price.",
+    },
+    {
+      icon: "endToEnd",
+      title: "End-To-End Services",
+      text: "From online consultation to ordering Ayurveda medicine online.",
+    },
   ],
 } as const;
 
-/** The three lists under the original's second "Explore Keva Ayurveda". An item with `href` links to its own page. */
-export type IntegratedList = { title: string; items: { label: string; href?: string }[] };
-
-export const integratedLists: IntegratedList[] = [
-  {
-    title: "Specialities",
-    items: [
-      { label: "Weight Management", href: "/weight-management" },
-      { label: "Spine & Joint Care", href: "/spine-joint-care" },
-      { label: "Skin Care", href: "/skin-care" },
-      { label: "Panchakarma & Detoxification", href: "/panchakarma-treatment" },
-      { label: "Infertility Management", href: "/infertility-management" },
-      { label: "Paralysis & Parkinson Management", href: "/paralysis-management" },
-      { label: "Insomnia & Stress Management", href: "/insomnia-stress-management" },
-    ],
-  },
-  {
-    title: "Additional Specialities",
-    items: [
-      { label: "Diabetes & Hypertension Management" },
-      { label: "Cholesterol Management", href: "/cholesterol-management" },
-      { label: "Psoriasis & Eczema Management" },
-      { label: "Cervical & Lumbar Spondylitis" },
-      { label: "Arthritis & Osteoarthritis Management" },
-      { label: "PCOD, Thyroid Management" },
-      { label: "Digestive Disorder Management" },
-    ],
-  },
-  {
-    title: "Rejuvenative Treatments",
-    items: [
-      { label: "Ayurveda Beauty Treatments" },
-      { label: "Corporate Wellness Programme", href: "/treatment/corporate-wellness-programme" },
-      { label: "Travellers Detox Programme", href: "/treatment/travellers-detoxification-programme" },
-      { label: "Bridal & Groom Package" },
-      { label: "Geriatric care Package", href: "/treatment/geriatric-care-package" },
-      { label: "Authentic Kerala treatments" },
-      { label: "Hair Care package", href: "/hair-care" },
-    ],
-  },
-];
-
-/* "Why Choose Keva Ayurveda": the six tiles are the About page's (aboutPage.why in content/home.ts), the same six on both pages. */

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { DeferredBackdrop } from "@/components/ui/deferred-backdrop";
 import { useEffect, useRef, useState } from "react";
-import { Baby, ChefHat, ChevronLeft, ChevronRight, HandHeart, Home, Pill, Stethoscope, type LucideIcon } from "lucide-react";
+import { Baby, BookOpen, ChefHat, ChevronLeft, ChevronRight, HandHeart, Home, Pill, Stethoscope, type LucideIcon } from "lucide-react";
 import { Container } from "@/components/ui/container";
 import { Reveal } from "@/components/ui/reveal";
 import { usePrefersReducedMotion } from "@/components/ui/use-prefers-reduced-motion";
@@ -20,6 +20,7 @@ const ICONS: Record<string, LucideIcon> = {
   Medicines: Pill,
   Treatments: HandHeart,
   Diseases: Stethoscope,
+  Blogs: BookOpen,
 };
 
 /**

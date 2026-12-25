@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { ChevronRight, CircleAlert, LogOut, MapPin, Package } from "lucide-react";
 import type { OrderSummary, SavedAddress } from "@store/storefront-kit";
 import { useAuth } from "@store/storefront-kit/react";
+import { track } from "@/lib/journey";
 import { storeApi } from "@/lib/store";
 import { LOGIN_PATH } from "@/lib/auth";
 import { formatInr } from "@/components/store/cart/money";
@@ -69,6 +70,8 @@ export function AccountView() {
           disabled={signingOut}
           onClick={async () => {
             setSigningOut(true);
+            // Before the sign-out, so the event still belongs to this customer's journey.
+            track("account_signed_out", {});
             await signOut();
             router.replace("/");
             router.refresh();

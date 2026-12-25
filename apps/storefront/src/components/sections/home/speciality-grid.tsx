@@ -15,8 +15,9 @@ const FIRST = 6;
 /**
  * The speciality cards. On phones only the first six cards show, with a "Show more" button that reveals the
  * rest and then turns into "Show less". From `sm` up everything is always shown.
+ * `compact` (the /best-ayurveda-hospital-in-india landing page): smaller cards, six to a row on desktop (two rows), three on phones.
  */
-export function SpecialityGrid({ items }: { items: Speciality[] }) {
+export function SpecialityGrid({ items, compact = false }: { items: Speciality[]; compact?: boolean }) {
   const [all, setAll] = useState(false);
   const toggleRef = useRef<HTMLButtonElement>(null);
 
@@ -31,7 +32,7 @@ export function SpecialityGrid({ items }: { items: Speciality[] }) {
   };
   return (
     <>
-      <Stagger as="ul" gap={0.05} className="mt-6 grid grid-cols-2 gap-3 sm:mt-12 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 lg:gap-5">
+      <Stagger as="ul" gap={0.05} className={cn("grid", compact ? "mt-6 grid-cols-3 gap-2 sm:mt-8 sm:grid-cols-4 sm:gap-3 lg:grid-cols-6 lg:gap-4" : "mt-6 grid-cols-2 gap-3 sm:mt-12 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 lg:gap-5")}>
         {items.map((s, i) => (
           <StaggerItem as="li" key={s.href} y={20} className={cn(i >= FIRST && !all && "max-sm:hidden")}>
             {/* the still-life photos all end in an empty cream tabletop, so the name sits on it in dark green, centred under
@@ -47,13 +48,13 @@ export function SpecialityGrid({ items }: { items: Speciality[] }) {
                   src={s.image}
                   alt=""
                   fill
-                  sizes="(min-width:1024px) 25vw, (min-width:640px) 33vw, 50vw"
+                  sizes={compact ? "(min-width:1024px) 17vw, (min-width:640px) 25vw, 33vw" : "(min-width:1024px) 25vw, (min-width:640px) 33vw, 50vw"}
                   className="object-cover transition-transform duration-[900ms] ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.04] motion-reduce:transition-none"
                 />
                 <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-[rgb(244_236_222)] via-[rgb(244_236_222/0.45)] via-15% to-transparent to-40%" />
               </span>
-              <span className="relative -mt-5 flex flex-1 justify-center px-2.5 pb-3 text-center sm:-mt-7 sm:px-4 sm:pb-4">
-                <span className="text-balance font-display text-[14px] font-medium leading-snug tracking-[-0.01em] text-forest-950 transition-colors duration-300 group-hover:text-gold-700 sm:text-lg">
+              <span className={cn("relative flex flex-1 justify-center text-center", compact ? "-mt-3 px-1.5 pb-2.5 sm:-mt-4 sm:px-2.5 sm:pb-3" : "-mt-5 px-2.5 pb-3 sm:-mt-7 sm:px-4 sm:pb-4")}>
+                <span className={cn("text-balance font-display font-medium leading-snug tracking-[-0.01em] text-forest-950 transition-colors duration-300 group-hover:text-gold-700", compact ? "text-xs sm:text-sm" : "text-[14px] sm:text-lg")}>
                   {s.title}
                 </span>
               </span>

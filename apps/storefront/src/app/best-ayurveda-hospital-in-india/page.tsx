@@ -1,14 +1,18 @@
-import type { Metadata } from "next";
 import { IntegratedCarePage } from "@/components/integrated-care/integrated-care-page";
-import { integratedCare } from "@/content/integrated-care";
+import { JsonLd } from "@/components/store/catalog/product-notes";
+import { integratedCareSeo } from "@/content/integrated-care";
+import { blogSeoSite } from "@/lib/blog";
+import { serializeJsonLd } from "@/lib/blog-seo";
+import { pageJsonLd, pageMetadata } from "@/lib/page-seo";
 
-export const metadata: Metadata = {
-  title: integratedCare.metaTitle,
-  description: integratedCare.metaDescription,
-  alternates: { canonical: integratedCare.path },
-};
+export const metadata = pageMetadata(integratedCareSeo, blogSeoSite);
 
-/* Copy lives in src/content/integrated-care.ts. The old address, /best-ayurveda-hospital-in-india, redirects here. */
+/* Holistic Care, at the original page's address. Copy lives in src/content/integrated-care.ts. */
 export default function HolisticCareRoute() {
-  return <IntegratedCarePage />;
+  return (
+    <>
+      <JsonLd data={serializeJsonLd(pageJsonLd(integratedCareSeo, blogSeoSite))} />
+      <IntegratedCarePage />
+    </>
+  );
 }

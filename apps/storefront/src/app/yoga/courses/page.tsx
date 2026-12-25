@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { TreatmentCta } from "@/components/treatments/treatment-parts";
 import { Container } from "@/components/ui/container";
 import { CourseSearch } from "@/components/yoga/course-search";
 import { YogaHero } from "@/components/yoga/yoga-hero";
-import { yogaCourses, yogaCta, yogaHub } from "@/content/yoga";
+import { yogaCourses, yogaHub } from "@/content/yoga";
 import { site } from "@/content/site";
 import { getYogaCatalog, getYogaEnabled } from "@/lib/yoga";
 
@@ -50,7 +49,6 @@ export default async function YogaCoursesPage() {
         )}
       </Container>
 
-      <TreatmentCta title={yogaCta.title} text={yogaCta.text} />
     </>
   );
 }

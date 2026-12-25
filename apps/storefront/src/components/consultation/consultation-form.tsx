@@ -38,6 +38,7 @@ import {
   type PaymentArea,
   type PaySession,
 } from "@/lib/consultation";
+import { track } from "@/lib/journey";
 import { BOOKINGS_ENABLED, storeApi } from "@/lib/store";
 import { BookingDone, type DonePayment } from "./booking-done";
 import { FeeBox } from "./fee-box";
@@ -143,6 +144,8 @@ export function ConsultationForm() {
   const [notice, setNotice] = useState("");
   const [fallbackHref, setFallbackHref] = useState("");
   const [whatsappUpdates, setWhatsappUpdates] = useState(true);
+  // "Authorise Keva to contact me (overrides DND)": required, ticked to start with.
+  const [contactConsent, setContactConsent] = useState(true);
   const [done, setDone] = useState<Done | null>(null);
   const [link, setLink] = useState<ConsultationLink | null>(null);
   const [linkStatus, setLinkStatus] = useState<LinkStatus>("none");
@@ -393,15 +396,18 @@ export function ConsultationForm() {
   /** Validated input, or null after showing the errors and moving focus to the first one. */
   function check(fields?: readonly ConsultationField[]): (ConsultationInput & { website: string }) | null {
     const all = validateConsultation(values);
-    const found = fields
+    const found: Record<string, string> = fields
       ? Object.fromEntries(Object.entries(all).filter(([k]) => fields.includes(k as ConsultationField)))
-      : all;
+      : { ...all };
+    if (!contactConsent) found.contactConsent = copy.contactConsent.required;
     if (Object.keys(found).length) {
       showErrors(found);
+      // the tick box is not one of the fields showErrors walks: focus it when it is the only thing to fix
+      if (Object.keys(found).length === 1 && found.contactConsent) focusField("contactConsent");
       return null;
     }
     setErrors({});
-    return toConsultationInput(values, honeypot.current?.value ?? "", whatsappUpdates);
+    return toConsultationInput(values, honeypot.current?.value ?? "", whatsappUpdates, contactConsent);
   }
 
   function begin(next: Exclude<Busy, null>): boolean {
@@ -594,6 +600,7 @@ export function ConsultationForm() {
         const saved = await storeApi.consultation.book(input, accessToken ?? undefined);
         ref = saved.appointmentId && saved.token ? { appointmentId: saved.appointmentId, token: saved.token } : null;
       }
+      track("consultation_booked_without_payment", { had_payment_attempt: false });
       complete({ kind: "later" }, true, ref);
     } catch (err) {
       const { status, body } = failureOf(err);
@@ -622,6 +629,7 @@ export function ConsultationForm() {
         appointmentId: session.appointmentId,
         token: session.token,
       });
+      track("consultation_booked_without_payment", { had_payment_attempt: true });
       complete({ kind: "later" }, true);
     } catch (err) {
       const { status } = failureOf(err);
@@ -819,19 +827,46 @@ export function ConsultationForm() {
         />
 
         {!whatsappMode && (
-          <label className="flex cursor-pointer items-start gap-3 rounded-2xl bg-sage-100/50 p-4 has-[:disabled]:cursor-not-allowed sm:col-span-2">
-            <input
-              type="checkbox"
-              name="whatsappUpdates"
-              checked={whatsappUpdates}
-              onChange={(e) => setWhatsappUpdates(e.target.checked)}
-              className="mt-0.5 size-5 shrink-0 cursor-pointer accent-gold-700"
-            />
-            <span className="text-sm">
-              <span className="font-medium text-forest-950">{copy.whatsappUpdates.label}</span>
-              <span className="mt-0.5 block text-ink-soft">{copy.whatsappUpdates.text}</span>
-            </span>
-          </label>
+          <div className="space-y-3 rounded-2xl bg-sage-100/50 p-4 sm:col-span-2">
+            <div>
+              <label className="flex cursor-pointer items-start gap-3 text-sm leading-snug">
+                <input
+                  type="checkbox"
+                  name="contactConsent"
+                  aria-required
+                  aria-invalid={!!errors.contactConsent || undefined}
+                  aria-describedby={errors.contactConsent ? "contactConsent-error" : undefined}
+                  checked={contactConsent}
+                  onChange={(e) => {
+                    setContactConsent(e.target.checked);
+                    if (e.target.checked)
+                      setErrors((prev) => {
+                        const next = { ...prev };
+                        delete next.contactConsent;
+                        return next;
+                      });
+                  }}
+                  className="mt-0.5 size-5 shrink-0 cursor-pointer accent-gold-700"
+                />
+                <span className="text-forest-950">{copy.contactConsent.label} *</span>
+              </label>
+              {errors.contactConsent && (
+                <p id="contactConsent-error" className="mt-1.5 pl-8 text-sm text-destructive">
+                  {errors.contactConsent}
+                </p>
+              )}
+            </div>
+            <label className="flex cursor-pointer items-start gap-3 text-sm leading-snug">
+              <input
+                type="checkbox"
+                name="whatsappUpdates"
+                checked={whatsappUpdates}
+                onChange={(e) => setWhatsappUpdates(e.target.checked)}
+                className="mt-0.5 size-5 shrink-0 cursor-pointer accent-gold-700"
+              />
+              <span className="text-forest-950">{copy.whatsappUpdates.label}</span>
+            </label>
+          </div>
         )}
       </fieldset>
 
@@ -996,8 +1031,8 @@ function FieldError({ id, message }: { id: string; message: string }) {
   );
 }
 
-/** New consultation or follow-up: two small native radios on one row, in a radiogroup that carries the error. */
-function VisitType({ value, onChange, error }: { value: string; onChange: (v: string) => void; error?: string }) {
+/** New consultation or follow-up: two small native radios on one row, in a radiogroup that carries the error. Also used by the booking popup. */
+export function VisitType({ value, onChange, error }: { value: string; onChange: (v: string) => void; error?: string }) {
   const id = useId();
   const errorId = `${id}-error`;
   const labelId = `${id}-label`;

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Cookie } from "lucide-react";
 import { initAnalytics, setConsent } from "@store/analytics";
+import { track } from "@/lib/journey";
 import { PostHogAnalytics } from "@store/storefront-kit/posthog";
 import { site } from "@/content/site";
 import { STORE_ENABLED } from "@/lib/store";
@@ -67,6 +68,8 @@ function ConsentBanner() {
   const choose = (analytics: boolean) => {
     saveChoice(analytics);
     setConsent({ analytics, ads: false });
+    // After the choice is applied: a decline is counted without cookies, an accept with them.
+    track("cookie_choice_made", { analytics });
     setOpen(false);
   };
 
