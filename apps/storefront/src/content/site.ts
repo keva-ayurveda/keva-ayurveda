@@ -149,7 +149,7 @@ export const footerNav: { title: string; links: NavLink[] }[] = [
   {
     title: "Quick Links",
     links: [
-      { label: "Covid 19", href: "/best-ayurveda-hospital-in-india" },
+      { label: "Covid 19", href: "/covid-19" },
       { label: "Insurance", href: "/medical-insurance" },
       { label: "Franchise", href: "/best-franchisee-in-india" },
       { label: "Spotlight", href: "/about-us" },
@@ -157,7 +157,7 @@ export const footerNav: { title: string; links: NavLink[] }[] = [
       { label: "FAQs", href: "/faqs" },
       { label: "Healing Stories", href: "/testimonials" },
       { label: "Blogs", href: "/blog" },
-      { label: "Home Care", href: "/book-consultation" },
+      { label: "Home Care", href: "/home-care-services" },
       { label: "Balkatmane Retreat", href: "/keva-ayurveda-balkatmane-ayurveda-retreat-udupi" },
       { label: "Disclaimer", href: "/disclaimer" },
       { label: "Terms & Privacy Policy", href: "/terms-privacy-policy" },

@@ -15,17 +15,18 @@ import { site, tel } from "@/content/site";
 
 const icons: Record<HomeCareIcon, LucideIcon> = { elder: HeartHandshake, lab: FlaskConical };
 
-/** `**text**` becomes bold; everything else is plain text. */
-function rich(text: string) {
-  return text.split("**").map((part, i) =>
-    i % 2 === 1 ? (
-      <strong key={i} className="font-semibold text-forest-900">
-        {part}
-      </strong>
-    ) : (
-      part
-    ),
-  );
+/** A requirement written as `**Label:** text` (or `**Label** – text`): one of the card's labelled terms. */
+const TERM = /^\*\*(.+?)\*\*\s*[:–-]?\s*(.*)$/;
+
+function terms(items: string[]): { label: string; text: string }[] {
+  return items.flatMap((item) => {
+    const m = TERM.exec(item);
+    return m ? [{ label: m[1].replace(/:$/, "").trim(), text: m[2] }] : [];
+  });
+}
+
+function notes(items: string[]): string[] {
+  return items.filter((item) => !TERM.test(item));
 }
 
 const body = "text-pretty text-base leading-relaxed text-forest-900/85 sm:text-[1.0625rem]";
@@ -91,33 +92,50 @@ export function HomeCarePage() {
          * The two services, each with what the visit needs. `appointment` is the live page's anchor, kept so old
          * links to it land here; scroll-mt keeps the cards clear of the fixed header.
          */}
-        <div id="appointment" className="mt-10 scroll-mt-28 grid gap-6 lg:mt-14 lg:grid-cols-2 lg:gap-8">
+        <div id="appointment" className="mt-10 scroll-mt-28 space-y-6 lg:mt-14">
           {services.map((service) => (
             <section
               key={service.title}
               aria-labelledby={`home-care-${service.icon}`}
-              className="flex flex-col rounded-3xl border border-forest-900/10 bg-ivory p-6 shadow-soft sm:p-8"
+              className="grid overflow-hidden rounded-xl border border-forest-900/12 bg-white/80 shadow-soft lg:grid-cols-[16rem_minmax(0,1fr)_minmax(0,1fr)]"
             >
-              <div className="flex items-center gap-4">
-                <TreatmentIcon icon={icons[service.icon]} plain />
-                <h2 id={`home-care-${service.icon}`} className="font-display text-2xl font-semibold leading-tight text-forest-900 sm:text-3xl">
-                  {service.title}
-                </h2>
+              {/* left: the service and its button */}
+              <div className="flex flex-col gap-5 bg-sage/15 px-6 py-6 sm:px-8 lg:border-r lg:border-forest-900/10">
+                <div className="flex items-center gap-4 lg:flex-col lg:items-start lg:gap-3">
+                  <TreatmentIcon icon={icons[service.icon]} plain />
+                  <div className="min-w-0">
+                    <h2 id={`home-care-${service.icon}`} className="font-display text-2xl font-semibold leading-tight text-forest-900">
+                      {service.title}
+                    </h2>
+                    <p className="mt-1 text-xs font-semibold uppercase tracking-[0.12em] text-gold-700">{service.requirementsHeading}</p>
+                  </div>
+                </div>
+                <div>
+                  <EnquiryButton href={homeCareEnquiryHref} about={homeCare.enquiryAbout(service.title)} variant="outline">
+                    {homeCare.enquire}
+                  </EnquiryButton>
+                </div>
               </div>
-              <h3 className="mt-6 text-sm font-semibold uppercase tracking-[0.1em] text-gold-700">{service.requirementsHeading}</h3>
-              <ul className="mt-4 flex-1 space-y-3">
-                {service.requirements.map((item) => (
+
+              {/* middle: the short notes as a check list */}
+              <ul className="space-y-2.5 px-6 py-6 sm:px-8">
+                {notes(service.requirements).map((item) => (
                   <li key={item} className="flex items-start gap-3">
-                    <Check aria-hidden className="mt-1 size-5 shrink-0 text-gold-700" />
-                    <span className={body}>{rich(item)}</span>
+                    <Check aria-hidden className="mt-0.5 size-[18px] shrink-0 text-gold-700" />
+                    <span className="text-[15px] leading-relaxed text-forest-900/85">{item}</span>
                   </li>
                 ))}
               </ul>
-              <div className="mt-7">
-                <EnquiryButton href={homeCareEnquiryHref} about={homeCare.enquiryAbout(service.title)} variant="outline">
-                  {homeCare.enquire}
-                </EnquiryButton>
-              </div>
+
+              {/* right: the labelled terms (cancellation, duration, inclusions), label above text */}
+              <dl className="space-y-4 px-6 pb-6 sm:px-8 lg:border-l lg:border-forest-900/10 lg:pt-6">
+                {terms(service.requirements).map((t) => (
+                  <div key={t.label}>
+                    <dt className="text-sm font-semibold text-forest-900">{t.label}</dt>
+                    <dd className="mt-1 text-[15px] leading-relaxed text-forest-900/80">{t.text}</dd>
+                  </div>
+                ))}
+              </dl>
             </section>
           ))}
         </div>
