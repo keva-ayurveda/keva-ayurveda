@@ -28,7 +28,7 @@ export function WhyChoose() {
         </Reveal>
 
         <div className="mt-4">
-          <WhyChooseMobile />
+          <WhyChooseMobile items={whyChoose} />
         </div>
 
         <ol className="mt-6 hidden space-y-2 lg:block">

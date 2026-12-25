@@ -101,26 +101,29 @@ export async function catalogRoutes(app: FastifyInstance) {
     if (!product) return reply.code(404).send({ error: 'not found' });
 
     const v = schema.variants;
-    const variants = await db
-      .select({
-        id: v.id,
-        sku: v.sku,
-        priceAmount: v.priceAmount,
-        compareAtAmount: v.compareAtAmount,
-        option1: v.option1,
-        option2: v.option2,
-        option3: v.option3,
-        position: v.position,
-      })
-      .from(v)
-      .where(and(eq(v.productId, product.id), eq(v.isActive, true)))
-      .orderBy(asc(v.position));
     const m = schema.productMedia;
-    const media = await db
-      .select({ id: m.id, variantId: m.variantId, color: m.color, storagePath: m.storagePath, alt: m.alt, width: m.width, height: m.height, position: m.position })
-      .from(m)
-      .where(eq(m.productId, product.id))
-      .orderBy(asc(m.position));
+    // Variants and media both hang off the product id alone: one round trip, not two in sequence.
+    const [variants, media] = await Promise.all([
+      db
+        .select({
+          id: v.id,
+          sku: v.sku,
+          priceAmount: v.priceAmount,
+          compareAtAmount: v.compareAtAmount,
+          option1: v.option1,
+          option2: v.option2,
+          option3: v.option3,
+          position: v.position,
+        })
+        .from(v)
+        .where(and(eq(v.productId, product.id), eq(v.isActive, true)))
+        .orderBy(asc(v.position)),
+      db
+        .select({ id: m.id, variantId: m.variantId, color: m.color, storagePath: m.storagePath, alt: m.alt, width: m.width, height: m.height, position: m.position })
+        .from(m)
+        .where(eq(m.productId, product.id))
+        .orderBy(asc(m.position)),
+    ]);
     return { ...product, variants, media };
   });
 }

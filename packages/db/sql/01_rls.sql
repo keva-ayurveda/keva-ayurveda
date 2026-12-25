@@ -97,25 +97,28 @@ create policy metafields_public_read on public.product_metafields
     or public.staff_can_any('{products,collections,inventory}')
   );
 
+-- Per-person policies wrap auth.uid() and the staff helpers in `(select …)`: Postgres then
+-- evaluates them once per query (an InitPlan) instead of once per row, which is what the
+-- Supabase performance advisor (lint 0003_auth_rls_initplan) flags. Same result, less work.
 -- Profiles & addresses: owner or staff with the Customers tab.
 drop policy if exists profiles_self_read on public.profiles;
 create policy profiles_self_read on public.profiles
-  for select using (id = auth.uid() or public.staff_can('customers'));
+  for select using (id = (select auth.uid()) or (select public.staff_can('customers')));
 -- Row filter only; WHICH columns a user may change is limited by the column grant in
 -- 03_hardening.sql (full_name, phone, marketing_opt_in). with check stops re-keying the row.
 drop policy if exists profiles_self_update on public.profiles;
 create policy profiles_self_update on public.profiles
-  for update using (id = auth.uid()) with check (id = auth.uid());
+  for update using (id = (select auth.uid())) with check (id = (select auth.uid()));
 drop policy if exists addresses_owner on public.addresses;
 create policy addresses_owner on public.addresses
-  for all using (customer_id = auth.uid() or public.staff_can('customers'))
-  with check (customer_id = auth.uid());
+  for all using (customer_id = (select auth.uid()) or (select public.staff_can('customers')))
+  with check (customer_id = (select auth.uid()));
 
 -- Wishlist: owner or staff (same shape as addresses).
 drop policy if exists wishlist_owner on public.wishlist_items;
 create policy wishlist_owner on public.wishlist_items
-  for all using (customer_id = auth.uid() or public.staff_can('customers'))
-  with check (customer_id = auth.uid());
+  for all using (customer_id = (select auth.uid()) or (select public.staff_can('customers')))
+  with check (customer_id = (select auth.uid()));
 
 -- Reviews: anyone reads approved rows (that is what the storefront renders); the
 -- author additionally sees their own pending/rejected review so the PDP can show
@@ -126,7 +129,7 @@ create policy wishlist_owner on public.wishlist_items
 -- is_verified_purchase=true straight through PostgREST.
 drop policy if exists reviews_public_read on public.product_reviews;
 create policy reviews_public_read on public.product_reviews
-  for select using (status = 'approved' or customer_id = auth.uid() or public.staff_can('reviews'));
+  for select using (status = 'approved' or customer_id = (select auth.uid()) or (select public.staff_can('reviews')));
 drop policy if exists reviews_author_write on public.product_reviews;
 drop policy if exists reviews_author_update on public.product_reviews;
 drop policy if exists reviews_author_delete on public.product_reviews;
@@ -136,13 +139,13 @@ drop policy if exists reviews_staff_all on public.product_reviews;
 -- API only, so the old orders_staff_all write policy is dropped.
 drop policy if exists orders_read on public.orders;
 create policy orders_read on public.orders
-  for select using (customer_id = auth.uid() or public.staff_can('orders'));
+  for select using (customer_id = (select auth.uid()) or (select public.staff_can('orders')));
 drop policy if exists orders_staff_all on public.orders;
 drop policy if exists order_items_read on public.order_items;
 create policy order_items_read on public.order_items
   for select using (
-    public.staff_can('orders')
-    or exists (select 1 from public.orders o where o.id = order_id and o.customer_id = auth.uid())
+    (select public.staff_can('orders'))
+    or exists (select 1 from public.orders o where o.id = order_id and o.customer_id = (select auth.uid()))
   );
 
 -- Sensitive tables: staff only.
@@ -190,8 +193,8 @@ create policy audit_staff on public.audit_log for select using (public.staff_can
 -- looked at this". Writes go through the API as service_role, which bypasses RLS.
 drop policy if exists admin_notification_reads_own on public.admin_notification_reads;
 create policy admin_notification_reads_own on public.admin_notification_reads
-  for all using (staff_id = auth.uid() and public.is_staff())
-  with check (staff_id = auth.uid() and public.is_staff());
+  for all using (staff_id = (select auth.uid()) and (select public.is_staff()))
+  with check (staff_id = (select auth.uid()) and (select public.is_staff()));
 
 -- Newsletter: subscribing goes through the API (POST /v1/newsletter, apps/api/src/routes/newsletter.ts),
 -- never PostgREST, so the old anon `insert with check (true)` policy is dropped; staff read.

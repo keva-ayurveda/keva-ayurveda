@@ -3,6 +3,7 @@ import { CtaLink } from "@/components/ui/cta-link";
 import { Reveal } from "@/components/ui/reveal";
 import { SectionTitle } from "@/components/ui/section-title";
 import { YoutubeIcon } from "@/components/ui/social-icons";
+import { reviewPlatforms, videoTestimonials } from "@/content/home";
 import { site } from "@/content/site";
 import { Reviews } from "./reviews";
 import { VideoTestimonials } from "./video-testimonials";
@@ -21,7 +22,7 @@ export function Testimonials() {
 
         <div className="mt-10">
           <Reveal>
-            <Reviews />
+            <Reviews platforms={reviewPlatforms} />
             <div className="mt-4 flex justify-center sm:mt-5">
               <CtaLink href="/testimonials" variant="link" className="px-3">
                 Read healing stories by speciality
@@ -33,7 +34,7 @@ export function Testimonials() {
         <div className="mt-12 sm:mt-16">
           <Reveal>
             <SectionTitle as="h3">What our patients say</SectionTitle>
-            <VideoTestimonials />
+            <VideoTestimonials ids={videoTestimonials} />
             <div className="mt-4 flex justify-center sm:mt-5">
               <CtaLink href={site.youtubeVideos} variant="link" external className="px-3">
                 <YoutubeIcon className="size-5" /> Watch more on our YouTube channel

@@ -13,6 +13,9 @@
     <!-- Default UI fonts for the admin shell. A client theme can load its own with @import. -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- Warm the API and Supabase (auth) connections, DNS + TCP + TLS, so the first fetch after boot does not pay for them. -->
+    <link rel="preconnect" href="%VITE_API_BASE_URL%" crossorigin />
+    <link rel="preconnect" href="%VITE_SUPABASE_URL%" crossorigin />
     <link
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Maven+Pro:wght@400..900&family=Montserrat:wght@400;500;600;700&display=swap"

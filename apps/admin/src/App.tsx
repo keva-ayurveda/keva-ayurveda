@@ -1,43 +1,49 @@
+import { lazy, Suspense } from 'react';
+import type { ReactNode } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
 import { AuthProvider, useAuth } from './lib/auth';
 import Layout from './components/Layout';
+import PageFallback from './components/PageFallback';
 import Login from './pages/Login';
 import Mfa from './pages/Mfa';
 import Products from './pages/Products';
-import ProductForm from './pages/ProductForm';
-import Orders from './pages/Orders';
-import OrderDetail from './pages/OrderDetail';
-import Returns from './pages/Returns';
-import ReturnDetail from './pages/ReturnDetail';
-import Appointments from './pages/Appointments';
-import Reviews from './pages/Reviews';
-import Customers from './pages/Customers';
-import CustomerDetail from './pages/CustomerDetail';
-import Discounts from './pages/Discounts';
-import Collections from './pages/Collections';
-import CollectionForm from './pages/CollectionForm';
-import Staff from './pages/Staff';
-import Settings from './pages/Settings';
-import Content from './pages/Content';
-import PageForm from './pages/PageForm';
+import NoAccess from './pages/NoAccess';
 import { blogRoutes } from './pages/blog/routes';
 import { enquiryRoutes } from './pages/enquiries/routes'; // enquiries (client module, see FRANCHISE.md)
 import { franchiseRoutes } from './pages/franchise/routes'; // franchise (client module, see FRANCHISE.md)
 import { yogaRoutes } from './pages/yoga/routes'; // yoga (client module, see YOGA.md)
-import Notifications from './pages/Notifications';
-import Dashboard from './pages/Dashboard';
-import Inventory from './pages/Inventory';
-import InventoryItem from './pages/InventoryItem';
-import ReceiveStock from './pages/ReceiveStock';
-import Locations from './pages/Locations';
-import Batches from './pages/Batches';
-import Prescriptions from './pages/Prescriptions';
-import Reconciliation from './pages/Reconciliation';
 import { BRAND_NAME } from './lib/brand';
-import NoAccess from './pages/NoAccess';
 import { ADMIN_TABS, type AdminTabId } from '@store/core';
+
+// Every other page is its own chunk, fetched the first time it is opened. Login, Mfa, the Layout
+// shell and Products (the `/` home page) stay eager so the first screen never waits on a second
+// request; the Suspense boundary in `Protected` shows a skeleton inside the shell while a chunk loads.
+const ProductForm = lazy(() => import('./pages/ProductForm'));
+const Orders = lazy(() => import('./pages/Orders'));
+const OrderDetail = lazy(() => import('./pages/OrderDetail'));
+const Returns = lazy(() => import('./pages/Returns'));
+const ReturnDetail = lazy(() => import('./pages/ReturnDetail'));
+const Appointments = lazy(() => import('./pages/Appointments'));
+const Reviews = lazy(() => import('./pages/Reviews'));
+const Customers = lazy(() => import('./pages/Customers'));
+const CustomerDetail = lazy(() => import('./pages/CustomerDetail'));
+const Discounts = lazy(() => import('./pages/Discounts'));
+const Collections = lazy(() => import('./pages/Collections'));
+const CollectionForm = lazy(() => import('./pages/CollectionForm'));
+const Staff = lazy(() => import('./pages/Staff'));
+const Settings = lazy(() => import('./pages/Settings'));
+const Content = lazy(() => import('./pages/Content'));
+const PageForm = lazy(() => import('./pages/PageForm'));
+const Notifications = lazy(() => import('./pages/Notifications'));
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const Inventory = lazy(() => import('./pages/Inventory'));
+const InventoryItem = lazy(() => import('./pages/InventoryItem'));
+const ReceiveStock = lazy(() => import('./pages/ReceiveStock'));
+const Locations = lazy(() => import('./pages/Locations'));
+const Batches = lazy(() => import('./pages/Batches'));
+const Prescriptions = lazy(() => import('./pages/Prescriptions'));
+const Reconciliation = lazy(() => import('./pages/Reconciliation'));
 
 /** Branded boot state — the auth check runs before any shell exists to skeleton. */
 function BootSplash() {
@@ -71,7 +77,11 @@ function Protected({ children, tab }: { children: ReactNode; tab?: AdminTabId })
         <NoAccess />
       </Layout>
     );
-  return <Layout>{children}</Layout>;
+  return (
+    <Layout>
+      <Suspense fallback={<PageFallback />}>{children}</Suspense>
+    </Layout>
+  );
 }
 
 /** `/` is Products; a member without Products lands on their first tab instead. */

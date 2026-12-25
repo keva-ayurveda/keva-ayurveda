@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { and, asc, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, ilike, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import { db, schema } from '@store/db';
 import { requirePermission, requireRoutePermission, requireStaff, type StaffContext } from '../lib/auth';
 import { cleanTabs, effectiveTabs, isPermission, type Permission } from '../lib/permissions';
@@ -530,21 +530,36 @@ export async function adminRoutes(app: FastifyInstance) {
   // List (all statuses) with min price, variant count + total sellable inventory.
   app.get('/v1/admin/products', perm('catalog.read'), async () => {
     if (!db) return [];
+    // Only the columns the list renders: `description` is admin-authored HTML and was the bulk of
+    // every row's payload for a page that never shows it.
     const prods = await db
-      .select()
+      .select({
+        id: schema.products.id,
+        title: schema.products.title,
+        handle: schema.products.handle,
+        status: schema.products.status,
+        productType: schema.products.productType,
+        vendor: schema.products.vendor,
+        category: schema.products.category,
+      })
       .from(schema.products)
       .orderBy(desc(schema.products.createdAt))
       .limit(200);
     if (!prods.length) return [];
     const ids = prods.map((p) => p.id);
-    const vars = await db.select().from(schema.variants).where(inArray(schema.variants.productId, ids));
-    const variantIds = vars.map((v) => v.id);
-    const inv = variantIds.length
-      ? await db
-          .select()
-          .from(schema.inventoryLevels)
-          .where(inArray(schema.inventoryLevels.variantId, variantIds))
-      : [];
+    // Variants and their stock rows both key off the product ids already in hand, so they are
+    // read together (the stock read joins through variants) instead of one after the other.
+    const [vars, inv] = await Promise.all([
+      db
+        .select({ id: schema.variants.id, productId: schema.variants.productId, priceAmount: schema.variants.priceAmount })
+        .from(schema.variants)
+        .where(inArray(schema.variants.productId, ids)),
+      db
+        .select({ variantId: schema.inventoryLevels.variantId, available: schema.inventoryLevels.available })
+        .from(schema.inventoryLevels)
+        .innerJoin(schema.variants, eq(schema.variants.id, schema.inventoryLevels.variantId))
+        .where(inArray(schema.variants.productId, ids)),
+    ]);
     const availByVariant = new Map<string, number>();
     for (const l of inv) availByVariant.set(l.variantId, (availByVariant.get(l.variantId) ?? 0) + l.available);
     return prods.map((p) => {
@@ -572,39 +587,42 @@ export async function adminRoutes(app: FastifyInstance) {
       .where(eq(schema.products.id, req.params.id))
       .limit(1);
     if (!product) return reply.code(404).send({ error: 'not found' });
-    const variants = await db
-      .select()
-      .from(schema.variants)
-      .where(eq(schema.variants.productId, product.id))
-      .orderBy(schema.variants.position);
-    const inv = variants.length
-      ? await db
-          .select()
-          .from(schema.inventoryLevels)
-          .where(inArray(schema.inventoryLevels.variantId, variants.map((v) => v.id)))
-      : [];
+    // Every child read keys off product.id alone, so they go out together: one round trip
+    // instead of five in sequence (the stock read reaches its variants through a join).
+    const [variants, inv, mfs, cps, mediaRows] = await Promise.all([
+      db
+        .select()
+        .from(schema.variants)
+        .where(eq(schema.variants.productId, product.id))
+        .orderBy(schema.variants.position),
+      db
+        .select({ variantId: schema.inventoryLevels.variantId, available: schema.inventoryLevels.available })
+        .from(schema.inventoryLevels)
+        .innerJoin(schema.variants, eq(schema.variants.id, schema.inventoryLevels.variantId))
+        .where(eq(schema.variants.productId, product.id)),
+      db
+        .select()
+        .from(schema.productMetafields)
+        .where(
+          and(
+            eq(schema.productMetafields.productId, product.id),
+            eq(schema.productMetafields.namespace, 'category'),
+          ),
+        ),
+      db
+        .select({ collectionId: schema.collectionProducts.collectionId })
+        .from(schema.collectionProducts)
+        .where(eq(schema.collectionProducts.productId, product.id)),
+      db
+        .select()
+        .from(schema.productMedia)
+        .where(eq(schema.productMedia.productId, product.id))
+        .orderBy(schema.productMedia.position),
+    ]);
     const availByVariant = new Map<string, number>();
     for (const l of inv) availByVariant.set(l.variantId, (availByVariant.get(l.variantId) ?? 0) + l.available);
-    const mfs = await db
-      .select()
-      .from(schema.productMetafields)
-      .where(
-        and(
-          eq(schema.productMetafields.productId, product.id),
-          eq(schema.productMetafields.namespace, 'category'),
-        ),
-      );
     const metafields: Record<string, string[]> = {};
     for (const m of mfs) metafields[m.key] = Array.isArray(m.value) ? (m.value as string[]) : [];
-    const cps = await db
-      .select({ collectionId: schema.collectionProducts.collectionId })
-      .from(schema.collectionProducts)
-      .where(eq(schema.collectionProducts.productId, product.id));
-    const mediaRows = await db
-      .select()
-      .from(schema.productMedia)
-      .where(eq(schema.productMedia.productId, product.id))
-      .orderBy(schema.productMedia.position);
     return {
       ...product,
       variants: variants.map((v) => ({ ...v, available: availByVariant.get(v.id) ?? 0 })),
@@ -1179,40 +1197,42 @@ export async function adminRoutes(app: FastifyInstance) {
   // Customers: registered accounts (profiles) with lifetime order stats. Staff accounts excluded.
   app.get('/v1/admin/customers', perm('customer.read'), async () => {
     if (!db) return [];
-    const rows = await db
-      .select({
-        id: schema.profiles.id,
-        fullName: schema.profiles.fullName,
-        email: schema.profiles.email,
-        phone: schema.profiles.phone,
-        marketingOptIn: schema.profiles.marketingOptIn,
-        createdAt: schema.profiles.createdAt,
-        ordersCount: sql<number>`count(${schema.orders.id})`,
-        // Amount spent counts paid orders only (Shopify semantics).
-        amountSpent: sql<number>`coalesce(sum(${schema.orders.totalAmount}) filter (where ${schema.orders.paymentStatus} = 'paid'), 0)`,
-      })
-      .from(schema.profiles)
-      .leftJoin(schema.orders, eq(schema.orders.customerId, schema.profiles.id))
-      .groupBy(schema.profiles.id)
-      .orderBy(desc(schema.profiles.createdAt))
-      .limit(500);
-
-    // Location = most recent order's shipping address (blank until a customer orders).
-    const orderRows = await db
-      .select({
-        customerId: schema.orders.customerId,
-        shippingAddress: schema.orders.shippingAddress,
-      })
-      .from(schema.orders)
-      .orderBy(desc(schema.orders.createdAt));
+    // Three independent reads, issued together.
+    const [rows, orderRows, staff] = await Promise.all([
+      db
+        .select({
+          id: schema.profiles.id,
+          fullName: schema.profiles.fullName,
+          email: schema.profiles.email,
+          phone: schema.profiles.phone,
+          marketingOptIn: schema.profiles.marketingOptIn,
+          createdAt: schema.profiles.createdAt,
+          ordersCount: sql<number>`count(${schema.orders.id})`,
+          // Amount spent counts paid orders only (Shopify semantics).
+          amountSpent: sql<number>`coalesce(sum(${schema.orders.totalAmount}) filter (where ${schema.orders.paymentStatus} = 'paid'), 0)`,
+        })
+        .from(schema.profiles)
+        .leftJoin(schema.orders, eq(schema.orders.customerId, schema.profiles.id))
+        .groupBy(schema.profiles.id)
+        .orderBy(desc(schema.profiles.createdAt))
+        .limit(500),
+      // Location = most recent order's shipping address (blank until a customer orders).
+      db
+        .select({
+          customerId: schema.orders.customerId,
+          shippingAddress: schema.orders.shippingAddress,
+        })
+        .from(schema.orders)
+        .where(isNotNull(schema.orders.customerId))
+        .orderBy(desc(schema.orders.createdAt)),
+      db.select({ userId: schema.staffMembers.userId }).from(schema.staffMembers),
+    ]);
     const locationByCustomer = new Map<string, string>();
     for (const o of orderRows) {
       if (!o.customerId || locationByCustomer.has(o.customerId)) continue;
       const loc = formatLocation(o.shippingAddress);
       if (loc) locationByCustomer.set(o.customerId, loc);
     }
-
-    const staff = await db.select({ userId: schema.staffMembers.userId }).from(schema.staffMembers);
     const staffIds = new Set(staff.map((s) => s.userId));
 
     return rows

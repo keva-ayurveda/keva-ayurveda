@@ -1,9 +1,12 @@
-import type { ReactNode } from 'react';
+import { lazy, type ReactNode } from 'react';
 import { Route } from 'react-router-dom';
-import BlogPosts from './BlogPosts';
-import BlogPostForm from './BlogPostForm';
-import BlogCategories from './BlogCategories';
-import BlogTags from './BlogTags';
+
+// Each page is its own chunk, fetched on first visit; `wrap` (App's `Protected`) holds the Suspense
+// boundary. BlogPostForm carries the rich-text editor, so it must never be a static import.
+const BlogPosts = lazy(() => import('./BlogPosts'));
+const BlogPostForm = lazy(() => import('./BlogPostForm'));
+const BlogCategories = lazy(() => import('./BlogCategories'));
+const BlogTags = lazy(() => import('./BlogTags'));
 
 /**
  * The blog's routes, so App.tsx needs one line for them. `wrap` is the app's own auth wrapper

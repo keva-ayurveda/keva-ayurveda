@@ -10,7 +10,7 @@ import { Container } from "@/components/ui/container";
 import { CtaLink } from "@/components/ui/cta-link";
 import { Reveal } from "@/components/ui/reveal";
 import { SectionTitle } from "@/components/ui/section-title";
-import { aboutPage } from "@/content/home";
+import { aboutPage, reviewPlatforms, videoTestimonials } from "@/content/home";
 import {
   integratedAbout,
   integratedCare,
@@ -144,8 +144,8 @@ export function IntegratedCarePage() {
         <Container>
           <Reveal>
             <SectionTitle id="videos-title">Testimonial Diaries</SectionTitle>
-            <PlatformRatings className="mt-8" />
-            <VideoTestimonials />
+            <PlatformRatings platforms={reviewPlatforms} className="mt-8" />
+            <VideoTestimonials ids={videoTestimonials} />
           </Reveal>
         </Container>
       </section>

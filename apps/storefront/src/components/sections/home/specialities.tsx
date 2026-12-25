@@ -2,7 +2,7 @@ import { Reveal } from "@/components/ui/reveal";
 import { Container } from "@/components/ui/container";
 import { SectionTitle } from "@/components/ui/section-title";
 import { FeatureBanner } from "@/components/ui/feature-banner";
-import { doctorsBanner } from "@/content/home";
+import { doctorsBanner, specialities } from "@/content/home";
 import { SpecialityGrid } from "./speciality-grid";
 
 /**
@@ -20,7 +20,7 @@ export function Specialities() {
       <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(to_bottom,#fff,rgb(255_255_255/0)_7rem),radial-gradient(circle_at_0%_0%,rgb(181_217_138/0.3),transparent_28rem),radial-gradient(circle_at_100%_100%,rgb(147_218_151/0.3),transparent_28rem)] bg-white" />
       <Container>
         <Reveal><SectionTitle id="specialities-title">Our Specialities</SectionTitle></Reveal>
-        <SpecialityGrid />
+        <SpecialityGrid items={specialities} />
         <Reveal slow className="mt-8 sm:mt-12 lg:mt-16">
           <FeatureBanner {...doctorsBanner} headingLevel="h3" />
         </Reveal>

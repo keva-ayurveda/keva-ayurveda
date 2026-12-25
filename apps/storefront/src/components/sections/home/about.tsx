@@ -4,7 +4,7 @@ import { Container } from "@/components/ui/container";
 import { Icon } from "@/components/ui/icon";
 import { Reveal } from "@/components/ui/reveal";
 import { cn } from "@/lib/cn";
-import { aboutPage } from "@/content/home";
+import { aboutPage, journey } from "@/content/home";
 import { AboutJourney } from "./about-journey";
 
 /**
@@ -55,7 +55,7 @@ export function About() {
       {/* Journey */}
       <section aria-label="Our journey" className="relative overflow-clip py-10 lg:py-14">
         <Container>
-          <AboutJourney />
+          <AboutJourney steps={journey} />
         </Container>
       </section>
 

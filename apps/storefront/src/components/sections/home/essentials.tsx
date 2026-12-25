@@ -3,13 +3,15 @@
 import Link from "next/link";
 import { DeferredBackdrop } from "@/components/ui/deferred-backdrop";
 import { useEffect, useRef, useState } from "react";
-import { useReducedMotion } from "motion/react";
 import { Baby, ChefHat, ChevronLeft, ChevronRight, HandHeart, Home, Pill, Stethoscope, type LucideIcon } from "lucide-react";
 import { Container } from "@/components/ui/container";
 import { Reveal } from "@/components/ui/reveal";
+import { usePrefersReducedMotion } from "@/components/ui/use-prefers-reduced-motion";
 import { SectionTitle } from "@/components/ui/section-title";
 import { cn } from "@/lib/cn";
-import { essentials } from "@/content/home";
+
+/** One of the six topics (`essentials` in content/home.ts), handed in by the server-rendered page. */
+type Essential = { title: string; text: string; href: string };
 
 const ICONS: Record<string, LucideIcon> = {
   "Swarna Bindu": Baby,
@@ -25,13 +27,13 @@ const ICONS: Record<string, LucideIcon> = {
  * (loops; pauses on hover/focus; off for reduced motion) and also scroll by swipe, wheel or arrows.
  * The only link in each card is "Read more".
  */
-export function Essentials() {
+export function Essentials({ items }: { items: Essential[] }) {
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
   // follows the OS setting live; null on the server and first render, treated as "motion allowed"
-  const reduced = useReducedMotion() ?? false;
+  const reduced = usePrefersReducedMotion() ?? false;
   const drag = useRef<{ x: number; moved: boolean } | null>(null);
-  const n = essentials.length;
+  const n = items.length;
 
   const go = (to: number) => setActive(((to % n) + n) % n);
 
@@ -85,7 +87,7 @@ export function Essentials() {
             }}
             onPointerLeave={() => (drag.current = null)}
           >
-            {essentials.map((e, i) => {
+            {items.map((e, i) => {
               const Icon = ICONS[e.title] ?? Home;
               let o = i - active;
               if (o > n / 2) o -= n;
@@ -143,7 +145,7 @@ export function Essentials() {
               <ChevronLeft aria-hidden className="size-5" />
             </button>
             <div className="flex items-center gap-2" role="tablist" aria-label="Choose topic">
-              {essentials.map((e, i) => (
+              {items.map((e, i) => (
                 <button key={e.title} role="tab" aria-selected={i === active} aria-label={e.title} onClick={() => go(i)} className="grid h-8 cursor-pointer place-items-center px-0.5">
                   <span className={cn("relative block h-1.5 overflow-hidden rounded-full bg-forest-900/20 transition-all duration-500", i === active ? "w-12" : "w-4")}>
                     {i === active && (

@@ -308,53 +308,47 @@ export async function serializeOrder(orderId: string, opts: SerializeOrderOpts =
     .where(eq(schema.orders.id, orderId))
     .limit(1);
   if (!order) return null;
-  const items = await db
-    .select()
-    .from(schema.orderItems)
-    .where(eq(schema.orderItems.orderId, order.id));
-  const fulfillments = await db
-    .select()
-    .from(schema.fulfillments)
-    .where(eq(schema.fulfillments.orderId, order.id));
-  const events = await db
-    .select()
-    .from(schema.orderEvents)
-    .where(eq(schema.orderEvents.orderId, order.id));
-  const payments = await db
-    .select({
-      id: schema.payments.id,
-      provider: schema.payments.provider,
-      amount: schema.payments.amount,
-      status: schema.payments.status,
-      method: schema.payments.method,
-      capturedAt: schema.payments.capturedAt,
-    })
-    .from(schema.payments)
-    .where(eq(schema.payments.orderId, order.id));
-  const returns = await db
-    .select({
-      id: schema.returnRequests.id,
-      status: schema.returnRequests.status,
-      reason: schema.returnRequests.reason,
-      refundAmount: schema.returnRequests.refundAmount,
-      waybill: schema.returnRequests.waybill,
-      trackingUrl: schema.returnRequests.trackingUrl,
-      requestedAt: schema.returnRequests.requestedAt,
-    })
-    .from(schema.returnRequests)
-    .where(eq(schema.returnRequests.orderId, order.id));
-
-  // Surfaced so admin can explain why WhatsApp updates are being skipped instead of looking
-  // like they silently failed. Guests have no profile, so they are never "opted out".
-  let customerOptedOutOfWhatsapp = false;
-  if (order.customerId) {
-    const [profile] = await db
-      .select({ whatsappOptIn: schema.profiles.whatsappOptIn })
-      .from(schema.profiles)
-      .where(eq(schema.profiles.id, order.customerId))
-      .limit(1);
-    customerOptedOutOfWhatsapp = profile ? !profile.whatsappOptIn : false;
-  }
+  // Every child read keys off the order row alone, so they are issued together: one round trip
+  // to the database instead of six in a row on the order page's critical path.
+  const [items, fulfillments, events, payments, returns, profileRows] = await Promise.all([
+    db.select().from(schema.orderItems).where(eq(schema.orderItems.orderId, order.id)),
+    db.select().from(schema.fulfillments).where(eq(schema.fulfillments.orderId, order.id)),
+    db.select().from(schema.orderEvents).where(eq(schema.orderEvents.orderId, order.id)),
+    db
+      .select({
+        id: schema.payments.id,
+        provider: schema.payments.provider,
+        amount: schema.payments.amount,
+        status: schema.payments.status,
+        method: schema.payments.method,
+        capturedAt: schema.payments.capturedAt,
+      })
+      .from(schema.payments)
+      .where(eq(schema.payments.orderId, order.id)),
+    db
+      .select({
+        id: schema.returnRequests.id,
+        status: schema.returnRequests.status,
+        reason: schema.returnRequests.reason,
+        refundAmount: schema.returnRequests.refundAmount,
+        waybill: schema.returnRequests.waybill,
+        trackingUrl: schema.returnRequests.trackingUrl,
+        requestedAt: schema.returnRequests.requestedAt,
+      })
+      .from(schema.returnRequests)
+      .where(eq(schema.returnRequests.orderId, order.id)),
+    // Surfaced so admin can explain why WhatsApp updates are being skipped instead of looking
+    // like they silently failed. Guests have no profile, so they are never "opted out".
+    order.customerId
+      ? db
+          .select({ whatsappOptIn: schema.profiles.whatsappOptIn })
+          .from(schema.profiles)
+          .where(eq(schema.profiles.id, order.customerId))
+          .limit(1)
+      : Promise.resolve([] as { whatsappOptIn: boolean }[]),
+  ]);
+  const [profile] = profileRows;
+  const customerOptedOutOfWhatsapp = profile ? !profile.whatsappOptIn : false;
 
   return {
     ...order,

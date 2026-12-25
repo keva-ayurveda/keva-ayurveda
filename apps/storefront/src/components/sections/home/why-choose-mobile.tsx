@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Award, BadgeCheck, HeartHandshake, Layers, Leaf, ShieldCheck } from "lucide-react";
 import { CtaLink } from "@/components/ui/cta-link";
 import { cn } from "@/lib/cn";
-import { whyChoose } from "@/content/home";
+import type { WhyItem } from "@/content/home";
 import { bookingHref } from "@/content/site";
 
 const ICONS = [Leaf, ShieldCheck, Layers, BadgeCheck, HeartHandshake];
@@ -16,7 +16,7 @@ const XS = [R, R + 8]; // markers wobble a little left / right so the line curve
  * Phones / tablets: the photo stays pinned under the navbar and cross-fades to the next one as each text block
  * scrolls up past the middle of the screen. The text scrolls normally. Desktop keeps the alternating rows.
  */
-export function WhyChooseMobile() {
+export function WhyChooseMobile({ items }: { items: WhyItem[] }) {
   const [active, setActive] = useState(0);
   const blocks = useRef<(HTMLLIElement | null)[]>([]);
   const list = useRef<HTMLOListElement>(null);
@@ -62,7 +62,7 @@ export function WhyChooseMobile() {
     <div className="lg:hidden">
       <div className="sticky top-[4.25rem] z-10 -mx-4 bg-ivory px-4 pb-3 pt-2 sm:-mx-6 sm:px-6">
         <div className="relative mx-auto aspect-[16/10] w-full max-w-xl overflow-hidden rounded-[1.5rem] bg-sand shadow-lift">
-          {whyChoose.map((w, i) => (
+          {items.map((w, i) => (
             <Image
               key={w.image}
               src={w.image}
@@ -112,7 +112,7 @@ export function WhyChooseMobile() {
             </span>
           );
         })}
-        {whyChoose.map((w, i) => {
+        {items.map((w, i) => {
           const external = w.cta.href.startsWith("tel:");
           const href = w.cta.href === "appointment" ? `${bookingHref}?from=why-choose` : w.cta.href;
           return (

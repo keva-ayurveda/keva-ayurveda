@@ -5,9 +5,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Award, BadgeCheck, Building2, FileCheck, HandHeart, Smartphone, Star, Trophy } from "lucide-react";
 import { Reveal } from "@/components/ui/reveal";
 import { cn } from "@/lib/cn";
-import { journey } from "@/content/home";
+import type { AwardSlide } from "@/content/home";
 
-const n = journey.length;
 const GUTTER = 64; // width of the winding-line gutter (px)
 const PAD = 80; // left padding of each row (lg:pl-20) — the labels start here
 const X_LEFT = 22;
@@ -21,7 +20,8 @@ const STOP_ICONS = [Building2, Award, Smartphone, Trophy, Star, BadgeCheck, File
  * (slides in from the right). The winding line runs the full height of the list and fills as you scroll.
  * Mobile: a slim sticky progress bar with the current step.
  */
-export function AboutJourney() {
+export function AboutJourney({ steps }: { steps: AwardSlide[] }) {
+  const n = steps.length;
   const list = useRef<HTMLOListElement>(null);
   const [pts, setPts] = useState<{ x: number; y: number }[]>([]);
   const [height, setHeight] = useState(0);
@@ -95,7 +95,7 @@ export function AboutJourney() {
       {/* Mobile / tablet: sticky progress bar */}
       <div className="sticky top-14 z-10 -mx-4 mb-4 bg-ivory/90 px-4 py-2 backdrop-blur sm:-mx-6 sm:px-6 lg:hidden" aria-hidden>
         <div className="flex items-center justify-between text-xs font-medium text-forest-900">
-          <span className="truncate pr-3">{journey[active].title}</span>
+          <span className="truncate pr-3">{steps[active].title}</span>
           <span className="shrink-0 tabular-nums text-ink-soft">{active + 1} / {n}</span>
         </div>
         <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-forest-900/15">
@@ -125,7 +125,7 @@ export function AboutJourney() {
         </svg>
 
         <ol ref={list} className="relative space-y-4 lg:space-y-6">
-          {journey.map((s, i) => {
+          {steps.map((s, i) => {
             const on = i === active;
             const done = i <= active;
             const pt = pts[i];

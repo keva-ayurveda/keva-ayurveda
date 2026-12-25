@@ -1,8 +1,10 @@
-import type { ReactNode } from 'react';
+import { lazy, type ReactNode } from 'react';
 import { Route } from 'react-router-dom';
-import YogaCourses from './YogaCourses';
-import YogaCourseForm from './YogaCourseForm';
-import YogaPayments from './YogaPayments';
+
+// Each page is its own chunk, fetched on first visit; `wrap` (App's `Protected`) holds the Suspense boundary.
+const YogaCourses = lazy(() => import('./YogaCourses'));
+const YogaCourseForm = lazy(() => import('./YogaCourseForm'));
+const YogaPayments = lazy(() => import('./YogaPayments'));
 
 /**
  * Yoga (client module, see YOGA.md): the yoga routes, so App.tsx needs one line for them. `wrap` is

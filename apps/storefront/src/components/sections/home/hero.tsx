@@ -1,7 +1,7 @@
 import { Award, HeartHandshake, HeartPulse, Smile } from "lucide-react";
 import { Container } from "@/components/ui/container";
 import { CountUp } from "@/components/ui/count-up";
-import { trustStats } from "@/content/home";
+import { heroSlides, trustStats } from "@/content/home";
 import { BookSheet } from "./book-sheet";
 import { HeroCarousel } from "./hero-carousel";
 
@@ -13,7 +13,7 @@ export function Hero() {
     <section aria-label="Welcome" className="relative flex flex-col bg-white">
       {/* lg:-mt-16: on desktop the banner starts behind the translucent navbar; on mobile the photo sits fully below it */}
       <div className="relative order-1 lg:-mt-16">
-        <HeroCarousel />
+        <HeroCarousel slides={heroSlides} />
       </div>
       {/* Desktop: the trust stats straddle the bottom edge of the banner photo, sitting 1rem lower than centred (the photo ends 1.5rem above the banner bottom, so 50% - 1.5rem would centre it; 50% - 0.5rem puts a little more of the bar below the photo). Mobile / tablet: compact action row. On desktop the banner's own button leads to the booking page. */}
       <Container className="load-rise load-d1 order-2 pt-3 lg:hidden">

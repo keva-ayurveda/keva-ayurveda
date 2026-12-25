@@ -6,23 +6,23 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { bookingHref } from "@/content/site";
-import { heroSlides } from "@/content/home";
+import type { HeroSlide } from "@/content/home";
 
 const INTERVAL = 6000;
 /** A touch swipe turns the slide once it travels this far sideways, and clearly more sideways than up or down. */
 const SWIPE_PX = 40;
 
-export function HeroCarousel() {
+export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
   const [i, setI] = useState(0);
   const [paused, setPaused] = useState(false);
-  const n = heroSlides.length;
+  const n = slides.length;
 
   // Every hero photo downloads during the first visit, in two steps so the first screen is not slowed. Slide 1's photo
   // (the LCP image) comes first, alone, preloaded at high priority. The moment it has loaded (or failed), the other
   // photos all mount at once at low priority, so each is in the browser cache well before its slide turns. A slide
   // picked by hand before then mounts its photo straight away. A mounted photo stays mounted, so going back never reloads.
   const [withPhoto, setWithPhoto] = useState<number[]>([0]);
-  const mountAllPhotos = useCallback(() => setWithPhoto((m) => (m.length === n ? m : heroSlides.map((_, k) => k))), [n]);
+  const mountAllPhotos = useCallback(() => setWithPhoto((m) => (m.length === n ? m : Array.from({ length: n }, (_, k) => k))), [n]);
   const go = useCallback(
     (to: number) => {
       const idx = ((to % n) + n) % n;
@@ -83,7 +83,7 @@ export function HeroCarousel() {
           above it and the 1.5rem strip under it that the stats bar overlaps (from the real width, so a desktop scrollbar
           cannot leave a gap) */}
       <div aria-hidden className="aspect-[12/5] lg:mb-6 lg:mt-16 lg:aspect-[12/4.5]" />
-      {heroSlides.map((s, idx) => {
+      {slides.map((s, idx) => {
         const active = idx === i;
         const photo = withPhoto.includes(idx);
         return (
@@ -149,7 +149,7 @@ export function HeroCarousel() {
       <div className="load-rise load-d5 absolute inset-x-0 bottom-0 z-10 lg:bottom-[6.75rem]">
         <div className="mx-auto flex w-full max-w-7xl items-center gap-5 px-4 sm:px-6 lg:px-10">
           <div className="flex items-center gap-2" role="tablist" aria-label="Choose slide">
-            {heroSlides.map((s, idx) => (
+            {slides.map((s, idx) => (
               <button
                 key={s.title}
                 role="tab"

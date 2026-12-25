@@ -4,6 +4,7 @@ import { brand } from './lib/brand';
 import Fastify, { type FastifyError } from 'fastify';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
+import compress from '@fastify/compress';
 import rateLimit from '@fastify/rate-limit';
 import { parseServerEnv } from '@store/config/env';
 import { supabaseAdmin } from './lib/supabase';
@@ -127,6 +128,12 @@ await app.register(helmet, {
   referrerPolicy: { policy: 'no-referrer' },
   crossOriginResourcePolicy: { policy: 'same-site' },
 });
+
+// Response compression. The host does not compress for us, and the admin's list endpoints
+// (products, orders, inventory, the notification feed) are JSON that shrinks five- to tenfold.
+// Only replies above the plugin's 1 KiB threshold are compressed, and only when the client asks
+// (Accept-Encoding), so webhooks, health checks and small answers are untouched.
+await app.register(compress, { global: true });
 
 await app.register(cors, {
   origin: [...corsOrigins(), ...devLanOrigins],

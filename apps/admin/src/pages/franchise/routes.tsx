@@ -1,6 +1,8 @@
-import type { ReactNode } from 'react';
+import { lazy, type ReactNode } from 'react';
 import { Route } from 'react-router-dom';
-import FranchiseEnquiries from './FranchiseEnquiries';
+
+// Own chunk, fetched on first visit; `wrap` (App's `Protected`) holds the Suspense boundary.
+const FranchiseEnquiries = lazy(() => import('./FranchiseEnquiries'));
 
 /**
  * Franchise enquiries (client module, see FRANCHISE.md): the page's route, so App.tsx needs one line for it.

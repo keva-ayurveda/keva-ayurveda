@@ -7,7 +7,7 @@ import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import { Stagger, StaggerItem } from "@/components/ui/reveal";
 import { cn } from "@/lib/cn";
-import { specialities } from "@/content/home";
+import type { Speciality } from "@/types";
 
 /** How many cards phones show before "Show more". */
 const FIRST = 6;
@@ -16,7 +16,7 @@ const FIRST = 6;
  * The speciality cards. On phones only the first six cards show, with a "Show more" button that reveals the
  * rest and then turns into "Show less". From `sm` up everything is always shown.
  */
-export function SpecialityGrid() {
+export function SpecialityGrid({ items }: { items: Speciality[] }) {
   const [all, setAll] = useState(false);
   const toggleRef = useRef<HTMLButtonElement>(null);
 
@@ -32,7 +32,7 @@ export function SpecialityGrid() {
   return (
     <>
       <Stagger as="ul" gap={0.05} className="mt-6 grid grid-cols-2 gap-3 sm:mt-12 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 lg:gap-5">
-        {specialities.map((s, i) => (
+        {items.map((s, i) => (
           <StaggerItem as="li" key={s.href} y={20} className={cn(i >= FIRST && !all && "max-sm:hidden")}>
             {/* the still-life photos all end in an empty cream tabletop, so the name sits on it in dark green, centred under
                 the centred object like a label on the scene. The photo's lower edge melts into a cream strip of the same

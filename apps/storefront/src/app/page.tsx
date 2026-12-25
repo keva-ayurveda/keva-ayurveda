@@ -10,6 +10,7 @@ import { Faq } from "@/components/sections/home/faq";
 import { Doctors } from "@/components/sections/home/doctors";
 import type { Metadata } from "next";
 import { JsonLd } from "@/components/store/catalog/product-notes";
+import { essentials } from "@/content/home";
 import { homeSeo } from "@/content/legacy-page-seo";
 import { blogSeoSite } from "@/lib/blog";
 import { serializeJsonLd } from "@/lib/blog-seo";
@@ -28,7 +29,7 @@ export default function HomePage() {
       <WhyChoose />
       <Accreditations />
       <Doctors />
-      <Essentials />
+      <Essentials items={essentials} />
       {/*
        * The teaser reads the shop's categories. They are cached, so they are normally part of the prerendered
        * page; when the cache is cold the rest of the page no longer waits for them.

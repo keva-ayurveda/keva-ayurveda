@@ -4,7 +4,7 @@ import { useState } from "react";
 import Image from "next/image";
 import { BadgeCheck, Star } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { reviewPlatforms } from "@/content/home";
+import type { PlatformReviews } from "@/types";
 
 /** Brand marks, shown beside each rating. Wordmarks (Practo, Lybrate) stand in for the name; Google's "G" sits next to it. */
 const LOGOS: Record<string, { src: string; w: number; h: number; wordmark: boolean }> = {
@@ -34,15 +34,15 @@ function Medal({ className }: { className?: string }) {
 }
 
 /** Patient reviews, verbatim from the original, grouped by platform (Practo / Lybrate / Google). */
-export function Reviews() {
+export function Reviews({ platforms }: { platforms: PlatformReviews[] }) {
   const [active, setActive] = useState(0);
-  const p = reviewPlatforms[active];
+  const p = platforms[active];
 
   return (
     <div>
       {/* one row where it fits; with the patient counts a phone is too narrow, so there the pills wrap, centred */}
       <div role="tablist" aria-label="Review platform" className="flex flex-wrap justify-center gap-1.5 sm:gap-3">
-        {reviewPlatforms.map((r, i) => (
+        {platforms.map((r, i) => (
           <button
             key={r.platform}
             role="tab"
@@ -100,10 +100,10 @@ export function Reviews() {
 }
 
 /** The three platform ratings on their own (logo, medal, score), in the look of the tabs above but not clickable. Used on /holistic-care, whose original shows the ratings without the written reviews. */
-export function PlatformRatings({ className }: { className?: string }) {
+export function PlatformRatings({ platforms, className }: { platforms: PlatformReviews[]; className?: string }) {
   return (
     <ul aria-label="Ratings" className={cn("mx-auto flex w-max max-w-full flex-nowrap gap-1 sm:gap-3", className)}>
-      {reviewPlatforms.map((r) => {
+      {platforms.map((r) => {
         const l = LOGOS[r.platform];
         return (
           <li key={r.platform} className="flex min-h-10 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-forest-900/25 bg-white/50 px-2.5 text-[11px] font-medium text-forest-900 sm:min-h-12 sm:gap-3 sm:px-6 sm:text-sm">

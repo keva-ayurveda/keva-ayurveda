@@ -13,6 +13,7 @@
     "test": "tsx --test src/*.test.ts"
   },
   "dependencies": {
+    "@fastify/compress": "^9.4.3",
     "@fastify/cors": "^10.0.2",
     "@fastify/helmet": "^13.2.1",
     "@fastify/rate-limit": "^10.2.2",

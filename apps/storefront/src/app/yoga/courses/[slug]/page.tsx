@@ -48,10 +48,10 @@ const SECTION = "mt-12 border-t border-forest-900/15 pt-12";
 export default async function YogaCoursePage({ params }: PageProps<"/yoga/courses/[slug]">) {
   const { slug } = await params;
   if (!(await getYogaEnabled())) notFound();
-  const course = await getYogaCourse(slug);
+  // the course and the payments flag are independent reads, so neither waits for the other
+  const [course, paymentsOn] = await Promise.all([getYogaCourse(slug), getYogaPaymentsEnabled()]);
   if (!course) notFound();
 
-  const paymentsOn = await getYogaPaymentsEnabled();
   const soon = course.status === "coming_soon";
   const price = course.enrollable && course.price ? formatYogaPrice(course.price) : null;
   const description = course.description?.trim() || courseDescription(course, site.name);

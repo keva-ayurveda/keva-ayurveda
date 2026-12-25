@@ -3,7 +3,6 @@
 import Image from "next/image";
 import { useCallback, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Leaf, Play } from "lucide-react";
-import { videoTestimonials } from "@/content/home";
 
 function VideoCard({ id, index }: { id: string; index: number }) {
   const [playing, setPlaying] = useState(false);
@@ -48,7 +47,7 @@ function VideoCard({ id, index }: { id: string; index: number }) {
 }
 
 /** The five "Testimonial Diaries" videos: a still horizontal scroller (swipe, scroll or arrows); YouTube loads only on click. */
-export function VideoTestimonials({ ids = videoTestimonials }: { ids?: readonly string[] } = {}) {
+export function VideoTestimonials({ ids }: { ids: readonly string[] }) {
   const track = useRef<HTMLUListElement | null>(null);
   const [edge, setEdge] = useState({ start: true, end: false });
 

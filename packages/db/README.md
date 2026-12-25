@@ -14,7 +14,8 @@ Drizzle schema (Backend §4) + RLS/trigger/storage SQL.
    ```bash
    pnpm db:sql           # runs sql/00_functions.sql, 01_rls.sql, 02_storage.sql, 03_hardening.sql
    ```
-   All four files are idempotent; re-run `pnpm db:sql` after every new migration.
+   All files are idempotent; re-run `pnpm db:sql` after every new migration. `08_indexes.sql` holds the
+   covering indexes for foreign keys and hot sort columns (add one there for every new foreign key).
 4. Seed reference data:
    ```bash
    pnpm db:seed

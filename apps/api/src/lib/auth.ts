@@ -161,15 +161,15 @@ export async function requireStaff(req: FastifyRequest, reply: FastifyReply) {
     const header = req.headers.authorization;
     const token = header?.startsWith('Bearer ') ? header.slice(7) : null;
     if (!token || !supabaseAdmin) return reply.code(401).send({ error: 'unauthorized' });
-    const { data, error } = await supabaseAdmin.auth.getUser(token);
-    if (error || !data.user) return reply.code(401).send({ error: 'unauthorized' });
+    const user = await verifyStaffToken(token);
+    if (!user) return reply.code(401).send({ error: 'unauthorized' });
     // A stolen or phished password alone must not open the admin. The MCP path above is exempt:
     // it authenticates through its own OAuth flow, and its routes are a read-mostly allow-list.
     if (STAFF_MFA_REQUIRED && tokenAal(token) !== 'aal2') {
       return reply.code(403).send({ error: 'MFA_REQUIRED' });
     }
-    userId = data.user.id;
-    email = data.user.email ?? null;
+    userId = user.id;
+    email = user.email;
   }
 
   const rows = await db
@@ -258,6 +258,31 @@ export async function requireRoutePermission(req: FastifyRequest, reply: Fastify
 const AUTH_TTL_MS = 60_000;
 const AUTH_CACHE_MAX = 5_000;
 const authCache = new Map<string, { at: number; value: AuthUser | null }>();
+
+/**
+ * Staff token verification, memoised per token for the same minute as shoppers' tokens below.
+ * The admin fires several calls per screen (me, feature flags, the page's data, a notification
+ * poll every 60 s), and each one was a round trip to Supabase Auth before any work began. Only
+ * the verification is cached: the staff_members row is still read on every request, so
+ * deactivating someone still cuts their access on their very next call. Same trade as below: a
+ * signed-out token keeps verifying for up to a minute, well inside the token's own lifetime.
+ */
+const staffTokenCache = new Map<string, { at: number; value: { id: string; email: string | null } | null }>();
+
+async function verifyStaffToken(token: string): Promise<{ id: string; email: string | null } | null> {
+  if (!supabaseAdmin) return null;
+  const hit = staffTokenCache.get(token);
+  if (hit && Date.now() - hit.at < AUTH_TTL_MS) return hit.value;
+  if (hit) staffTokenCache.delete(token);
+  const { data, error } = await supabaseAdmin.auth.getUser(token);
+  const value = error || !data.user ? null : { id: data.user.id, email: data.user.email ?? null };
+  if (staffTokenCache.size >= AUTH_CACHE_MAX) {
+    const oldest = staffTokenCache.keys().next().value;
+    if (oldest !== undefined) staffTokenCache.delete(oldest);
+  }
+  staffTokenCache.set(token, { at: Date.now(), value });
+  return value;
+}
 
 function toAuthUser(user: User): AuthUser {
   return {
