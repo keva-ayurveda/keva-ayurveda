@@ -17,6 +17,7 @@
 import { and, asc, eq, gt, lt, sql } from 'drizzle-orm';
 import { db, schema } from '@store/db';
 import { normalizePhone } from '../phone';
+import { captureAppointmentCreated } from '../posthog';
 import type { DbTx } from '../inventory';
 import { loadWhatsappBotFlowOrThrow, type WhatsappBotFlow } from './flow';
 import { messagesOf, step, type Answer, type BotSession } from './runner';
@@ -332,6 +333,12 @@ async function saveAppointment(
     .values({ ...draft, source: 'whatsapp', ...who, answers: stored })
     .returning({ id: a.id });
   log.info({ user: maskId(who.waUserId), kind: draft.kind }, 'whatsapp bot: booking saved');
+  if (row) {
+    captureAppointmentCreated(
+      { id: row.id, kind: draft.kind, source: 'whatsapp', location: draft.location, preferredDate: draft.preferredDate },
+      { via: 'whatsapp_bot' },
+    );
+  }
   return row?.id ?? null;
 }
 

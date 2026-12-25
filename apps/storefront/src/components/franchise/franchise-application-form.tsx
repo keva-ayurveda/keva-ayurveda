@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Check, CircleAlert, LoaderCircle } from "lucide-react";
+import { engagement } from "@store/analytics";
 import { CtaLink } from "@/components/ui/cta-link";
 import { TextField, lineLabel } from "@/components/store/checkout/form-field";
 import { PIN_RE, typedMobile } from "@/components/store/checkout/india";
@@ -33,6 +34,8 @@ import { API_URL, BOOKINGS_ENABLED, storeApi } from "@/lib/store";
  */
 
 const WHATSAPP_DIGITS = site.phone.consult.replace(/\D/g, "");
+/** This form's name in analytics events (form_opened, form_started, form_submitted, form_failed). */
+const FORM = "franchise_application";
 
 type Status = "idle" | "sending" | "done" | "fix" | "invalid" | "failed";
 type PinLookup = "idle" | "checking" | "found";
@@ -187,6 +190,12 @@ function ApplicationForm({ intro, onSent }: { intro: ReactNode; onSent: () => vo
   const [fallbackHref, setFallbackHref] = useState("");
   const honeypot = useRef<HTMLInputElement>(null);
   const form = useRef<HTMLFormElement>(null);
+  const started = useRef(false);
+
+  // Inline on its page: "opened" is the page itself. Each run of the form (a fresh one after every send) counts.
+  useEffect(() => {
+    engagement.formOpened({ form: FORM, placement: "inline" });
+  }, []);
   /** City and state that came from the PIN lookup, so a later lookup may replace them but never typed text. */
   const autofilled = useRef<{ city?: string; state?: string }>({});
   /** Re-check `fields` against `next`, keeping errors only for fields already touched (or all, after a submit). */
@@ -266,6 +275,7 @@ function ApplicationForm({ intro, onSent }: { intro: ReactNode; onSent: () => vo
     }
     setStatus("sending");
     const fail = () => {
+      engagement.formFailed({ form: FORM, reason: "unavailable" });
       setFallbackHref(franchiseWhatsappHref(values, WHATSAPP_DIGITS));
       setStatus("failed");
     };
@@ -277,11 +287,15 @@ function ApplicationForm({ intro, onSent }: { intro: ReactNode; onSent: () => vo
         body: JSON.stringify(toFranchiseInput(values, honeypot.current?.value ?? "")),
       });
       if (res.ok) {
+        engagement.formSubmitted({ form: FORM, lead: true, via: "website" });
         onSent();
         return setStatus("done");
       }
       // 400: the API refused a value; anything else (off, down, 5xx): offer WhatsApp so the enquiry is not lost.
-      if (res.status === 400) return setStatus("invalid");
+      if (res.status === 400) {
+        engagement.formFailed({ form: FORM, reason: "invalid" });
+        return setStatus("invalid");
+      }
       fail();
     } catch {
       fail();
@@ -311,6 +325,11 @@ function ApplicationForm({ intro, onSent }: { intro: ReactNode; onSent: () => vo
         ref={form}
         noValidate
         onSubmit={onSubmit}
+        onFocus={() => {
+          if (started.current) return;
+          started.current = true;
+          engagement.formStarted({ form: FORM });
+        }}
         aria-label={copy.title}
         className="relative mt-8 rounded-[1.75rem] border border-forest-900/10 bg-white/75 p-5 shadow-soft sm:p-8 lg:mt-10"
       >

@@ -13,6 +13,7 @@ import { and, eq, gte, inArray, lt, or, sql, type SQL } from 'drizzle-orm';
 import { db, schema } from '@store/db';
 import { sendYogaEnrolmentEmail } from './emails/yoga-enrolment';
 import { sendEnrolmentToAureva } from './yoga-aureva';
+import { captureServerEvent } from './posthog';
 import type { DbPayment } from './reconcile';
 
 /** How long an unpaid order is offered again to the same customer instead of creating a new one. */
@@ -107,6 +108,8 @@ async function unlessMissing<T>(run: () => Promise<T>, fallback: T): Promise<T> 
 type Confirmed = {
   result: 'confirmed';
   enrolmentId: string;
+  amount: number;
+  currency: string;
 };
 
 export async function confirmYogaPayment(
@@ -118,6 +121,15 @@ export async function confirmYogaPayment(
   const outcome = await unlessMissing(() => confirmInTx(conn, providerOrderId, opts), 'missing' as const);
 
   if (typeof outcome === 'string') return outcome;
+
+  // The server's copy of the sale, keyed to the enrolment. The browser's service_payment_succeeded can go missing
+  // (a closed tab, a UPI approval after the window shut), so this is the count to trust for paid enrolments.
+  void captureServerEvent(
+    'course_payment_confirmed',
+    `enrolment_${outcome.enrolmentId}`,
+    { enrolment_id: outcome.enrolmentId, value: outcome.amount / 100, currency: outcome.currency },
+    opts.log,
+  );
 
   // After commit. Aureva first and not awaited, so neither verify nor a slow email delays it; the row claim inside
   // makes verify, webhook and the job safe together.
@@ -182,7 +194,7 @@ function confirmInTx(
         updatedAt: now,
       })
       .where(eq(schema.yogaEnrolments.id, enrolment.id));
-    return { result: 'confirmed', enrolmentId: enrolment.id };
+    return { result: 'confirmed', enrolmentId: enrolment.id, amount: pay.amount, currency: pay.currency };
   });
 }
 
@@ -194,10 +206,22 @@ export async function markYogaPaymentFailed(providerOrderId: string): Promise<vo
   const conn = db;
   if (!conn) return;
   await unlessMissing(async () => {
-    await conn
+    const rows = await conn
       .update(schema.yogaPayments)
       .set({ status: 'failed', updatedAt: new Date() })
-      .where(and(eq(schema.yogaPayments.providerOrderId, providerOrderId), eq(schema.yogaPayments.status, 'created')));
+      .where(and(eq(schema.yogaPayments.providerOrderId, providerOrderId), eq(schema.yogaPayments.status, 'created')))
+      .returning({
+        enrolmentId: schema.yogaPayments.enrolmentId,
+        amount: schema.yogaPayments.amount,
+        currency: schema.yogaPayments.currency,
+      });
+    for (const r of rows) {
+      void captureServerEvent('course_payment_failed', `enrolment_${r.enrolmentId}`, {
+        enrolment_id: r.enrolmentId,
+        value: r.amount / 100,
+        currency: r.currency,
+      });
+    }
   }, undefined);
 }
 

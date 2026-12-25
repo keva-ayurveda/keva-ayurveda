@@ -64,6 +64,8 @@ import { FeeBox } from "./fee-box";
 
 const copy = consultationCopy;
 const FORM = "page";
+/** The fee paid here, in the service_payment_* events. */
+const SERVICE = "consultation";
 const WHATSAPP_DIGITS = site.phone.consult.replace(/\D/g, "");
 /** The site's link green (gold-700), as the shop checkout passes it to Razorpay. */
 const RAZORPAY_THEME = "#3c6b22";
@@ -162,6 +164,8 @@ export function ConsultationForm() {
   const started = useRef(false);
   const opened = useRef(false);
   const requested = useRef(false);
+  /** The payment is reported as a success once, whichever of verify, a retry or "already paid" learns of it first. */
+  const paidReported = useRef(false);
   /** The link as read from the address: undefined until the first effect (kept, so a re-run does not lose it). */
   const linkRead = useRef<ConsultationLink | null | undefined>(undefined);
   const autoPaid = useRef(false);
@@ -249,6 +253,7 @@ export function ConsultationForm() {
     opened.current = true;
     engagement.appointmentFormOpened({
       placement: placementFrom(window.location.search) ?? "direct",
+      form: FORM,
     });
   }, []);
 
@@ -455,6 +460,13 @@ export function ConsultationForm() {
     setFallbackHref(whatsappHref(values, WHATSAPP_DIGITS));
   }
 
+  /** `service_payment_succeeded`, once per page: verify, a retry or "already paid" may each be the first to know. */
+  function reportPaid(amount: number, verified: boolean) {
+    if (paidReported.current) return;
+    paidReported.current = true;
+    engagement.servicePaymentSucceeded({ service: SERVICE, form: FORM, value: amount, verified });
+  }
+
   async function pay() {
     const input = check();
     if (!input || !begin("pay")) return;
@@ -475,6 +487,8 @@ export function ConsultationForm() {
       return;
     }
     if (result.status === "paid") {
+      // An earlier attempt's payment (a UPI approval after the window closed, say) was confirmed just now.
+      reportPaid(session?.amount ?? fees?.onlineFee ?? 0, true);
       return complete({ kind: "paid", amount: session?.amount ?? fees?.onlineFee ?? 0 }, true);
     }
     if (result.status !== "pay") return complete({ kind: "later" }, true, null); // filled honeypot: a silent success
@@ -486,6 +500,7 @@ export function ConsultationForm() {
       amount: result.amount,
     };
     setSession(current);
+    engagement.servicePaymentStarted({ service: SERVICE, form: FORM, value: current.amount });
     let declined = false;
     let outcome: Awaited<ReturnType<typeof openRazorpay>>;
     try {
@@ -511,13 +526,26 @@ export function ConsultationForm() {
       setBusy("verify");
       try {
         await storeApi.consultation.verify(outcome.payment);
+        reportPaid(current.amount, true);
         complete({ kind: "paid", amount: current.amount }, true, current);
       } catch (err) {
         // "received, confirming" (the webhook confirms it) or "check" (left for staff): see verifyFailure.
-        complete({ kind: verifyFailure(failureOf(err)) }, false, current);
+        const kind = verifyFailure(failureOf(err));
+        if (kind === "check") {
+          engagement.servicePaymentFailed({ service: SERVICE, form: FORM, reason: "verify_failed", value: current.amount });
+        } else {
+          reportPaid(current.amount, false);
+        }
+        complete({ kind }, false, current);
       }
       return;
     }
+    engagement.servicePaymentFailed({
+      service: SERVICE,
+      form: FORM,
+      reason: outcome.status === "unavailable" ? "unavailable" : declined ? "declined" : "dismissed",
+      value: current.amount,
+    });
     setUnfinished(outcome.status === "unavailable" ? "window" : declined ? "failed" : "dismissed");
   }
 
@@ -530,8 +558,10 @@ export function ConsultationForm() {
         engagement.appointmentRequestFailed({ reason: "invalid", form: FORM });
         return showFields(what.fields);
       case "offline_retry":
+        engagement.servicePaymentFailed({ service: SERVICE, form: FORM, reason: "create_failed" });
         return setNotice(copy.status.offline);
       case "offline_whatsapp":
+        engagement.servicePaymentFailed({ service: SERVICE, form: FORM, reason: "create_failed" });
         engagement.appointmentRequestFailed({
           reason: "unavailable",
           form: FORM,
@@ -544,8 +574,10 @@ export function ConsultationForm() {
         return setNotice(copy.status.refunded);
       case "stopped":
         // The booking exists (payment switched off, gateway down, an earlier payment to check): finish without paying.
+        engagement.servicePaymentSkipped({ service: SERVICE, form: FORM, reason: "payment_unavailable" });
         return setUnfinished("stopped");
       case "payment_off":
+        engagement.servicePaymentSkipped({ service: SERVICE, form: FORM, reason: "payment_off" });
         setPaymentOff(true);
         return setNotice(copy.status.paymentOff);
     }
@@ -583,6 +615,8 @@ export function ConsultationForm() {
 
   async function release() {
     if (!session || !begin("release")) return;
+    // The choice is made whatever the API answers: the booking is saved either way.
+    engagement.servicePaymentSkipped({ service: SERVICE, form: FORM, reason: "pay_later" });
     try {
       await storeApi.consultation.release({
         appointmentId: session.appointmentId,

@@ -65,7 +65,7 @@ export function EnquiryPopup() {
       } catch {
         // storage blocked: nothing to remember
       }
-      engagement.appointmentFormOpened({ placement: "page_button" });
+      engagement.appointmentFormOpened({ placement: "page_button", form: FORM });
     };
     window.addEventListener(ENQUIRY_OPEN_EVENT, onAsk);
     return () => window.removeEventListener(ENQUIRY_OPEN_EVENT, onAsk);
@@ -108,7 +108,7 @@ export function EnquiryPopup() {
       store.setItem(ENQUIRY_SEEN_KEY, "1");
       setAbout("");
       setOpen(true);
-      engagement.appointmentFormOpened({ placement: "auto_popup" });
+      engagement.appointmentFormOpened({ placement: "auto_popup", form: FORM });
     };
     timer = setTimeout(attempt, remainingDelay(start, Date.now()));
     return () => clearTimeout(timer);

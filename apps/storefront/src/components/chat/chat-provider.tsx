@@ -123,6 +123,8 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
   const open = useCallback(() => {
     setOpen(true);
     announcePanelOpen("chat");
+    // The first open of a conversation is the chat's "form opened", so its funnel lines up with the booking forms.
+    if (!started.current) engagement.appointmentFormOpened({ placement: "chat_launcher", form: FORM });
     start();
   }, [start]);
 

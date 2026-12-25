@@ -24,6 +24,7 @@ import {
   type PaymentState,
 } from './consultation';
 import { notifyConsultation } from './consultation-notify';
+import { captureAppointmentPayment } from './posthog';
 
 export type Log = BotLog;
 
@@ -310,6 +311,7 @@ export async function releaseBooking(appointmentId: string, log: Log): Promise<'
     return true;
   });
   if (!released) return 'noop';
+  captureAppointmentPayment(appointmentId, 'released', {}, log);
   void notifyConsultation(appointmentId, 'booking_received', log);
   return 'released';
 }
@@ -334,6 +336,7 @@ export async function confirmConsultationPayment(
   const log = opts.log ?? silentLog;
   const outcome = await unlessMissing(() => confirmInTx(conn, providerOrderId, opts, log), 'missing' as const);
   if (typeof outcome === 'string') return outcome;
+  captureAppointmentPayment(outcome.appointmentId, 'confirmed', outcome, log);
   void notifyConsultation(outcome.appointmentId, 'payment_received', log);
   return 'confirmed';
 }
@@ -343,7 +346,7 @@ function confirmInTx(
   providerOrderId: string,
   opts: { providerPaymentId?: string; amount?: number; currency?: string },
   log: Log,
-): Promise<{ appointmentId: string } | Exclude<ConfirmResult, 'confirmed'>> {
+): Promise<{ appointmentId: string; amount: number; currency: string } | Exclude<ConfirmResult, 'confirmed'>> {
   return conn.transaction(async (tx) => {
     const [pay] = await tx.select().from(cp).where(eq(cp.providerOrderId, providerOrderId)).for('update').limit(1);
     if (!pay) return 'missing' as const;
@@ -390,7 +393,7 @@ function confirmInTx(
       .update(a)
       .set({ answers: withState(appt.answers, { ...state, payment: 'paid', amount: pay.amount }), updatedAt: now })
       .where(eq(a.id, pay.appointmentId));
-    return { appointmentId: pay.appointmentId };
+    return { appointmentId: pay.appointmentId, amount: pay.amount, currency: pay.currency };
   });
 }
 
@@ -399,10 +402,12 @@ export async function markConsultationPaymentFailed(providerOrderId: string): Pr
   const conn = db;
   if (!conn) return;
   await unlessMissing(async () => {
-    await conn
+    const rows = await conn
       .update(cp)
       .set({ status: 'failed', updatedAt: new Date() })
-      .where(and(eq(cp.providerOrderId, providerOrderId), eq(cp.status, 'created')));
+      .where(and(eq(cp.providerOrderId, providerOrderId), eq(cp.status, 'created')))
+      .returning({ appointmentId: cp.appointmentId, amount: cp.amount, currency: cp.currency });
+    for (const r of rows) captureAppointmentPayment(r.appointmentId, 'failed', r);
   }, undefined);
 }
 
@@ -446,6 +451,7 @@ export async function markConsultationRefunded(
           .update(a)
           .set({ answers: withState(appt.answers, { ...state, payment: 'refunded' }), updatedAt: now })
           .where(eq(a.id, pay.appointmentId));
+        captureAppointmentPayment(pay.appointmentId, 'refunded', { amount: pay.amount }, log);
       }),
     undefined,
   );

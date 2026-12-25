@@ -1,0 +1,425 @@
+{
+  "$comment": "The store's PostHog monitoring dashboard, created and kept up to date by scripts/posthog-dashboard.mjs (see docs/analytics.md). Insights are matched by name: rename one here and the script creates a new tile and leaves the old one in place.",
+  "dashboard": {
+    "name": "Website journey and drop-offs",
+    "description": "Shop checkout and appointment funnels with their failure reasons, from the browser events (@store/analytics) and the API's server-side copies. Maintained by scripts/posthog-dashboard.mjs: tiles listed in docs/posthog-dashboard.json are overwritten on each run, other tiles are kept."
+  },
+  "sections": [
+    {
+      "title": "Shop: from a visit to a paid order",
+      "description": "Where shoppers leave between browsing and paying, and why payments fail. order_confirmed (server) is the authoritative sale; order_placed is what the browser managed to report.",
+      "insights": [
+        {
+          "name": "Shop funnel: visit → product → cart → checkout → order (30 days)",
+          "description": "One visitor per step, within 7 days. The biggest step-to-step drop is where to look first.",
+          "query": {
+            "kind": "InsightVizNode",
+            "source": {
+              "kind": "FunnelsQuery",
+              "series": [
+                { "kind": "EventsNode", "event": "$pageview", "name": "$pageview", "custom_name": "Visited the site" },
+                { "kind": "EventsNode", "event": "product_viewed", "name": "product_viewed", "custom_name": "Viewed a product" },
+                { "kind": "EventsNode", "event": "product_added_to_cart", "name": "product_added_to_cart", "custom_name": "Added to cart" },
+                { "kind": "EventsNode", "event": "cart_viewed", "name": "cart_viewed", "custom_name": "Opened the cart" },
+                { "kind": "EventsNode", "event": "checkout_started", "name": "checkout_started", "custom_name": "Started checkout" },
+                { "kind": "EventsNode", "event": "order_placed", "name": "order_placed", "custom_name": "Order placed" }
+              ],
+              "dateRange": { "date_from": "-30d" },
+              "funnelsFilter": { "funnelVizType": "steps", "funnelOrderType": "ordered", "funnelWindowInterval": 7, "funnelWindowIntervalUnit": "day" }
+            }
+          }
+        },
+        {
+          "name": "Checkout steps: started → contact → address → serviceable PIN → order (30 days)",
+          "description": "Inside the checkout page, within a day. A drop at 'serviceable PIN' is shoppers we cannot deliver to; a drop after it is payment.",
+          "query": {
+            "kind": "InsightVizNode",
+            "source": {
+              "kind": "FunnelsQuery",
+              "series": [
+                { "kind": "EventsNode", "event": "checkout_started", "name": "checkout_started", "custom_name": "Started checkout" },
+                { "kind": "EventsNode", "event": "checkout_step_completed", "name": "checkout_step_completed", "custom_name": "Contact details done", "properties": [{ "key": "step", "type": "event", "operator": "exact", "value": ["contact"] }] },
+                { "kind": "EventsNode", "event": "checkout_step_completed", "name": "checkout_step_completed", "custom_name": "Address done", "properties": [{ "key": "step", "type": "event", "operator": "exact", "value": ["address"] }] },
+                { "kind": "EventsNode", "event": "checkout_step_completed", "name": "checkout_step_completed", "custom_name": "PIN serviceable", "properties": [{ "key": "step", "type": "event", "operator": "exact", "value": ["shipping"] }] },
+                { "kind": "EventsNode", "event": "order_placed", "name": "order_placed", "custom_name": "Order placed" }
+              ],
+              "dateRange": { "date_from": "-30d" },
+              "funnelsFilter": { "funnelVizType": "steps", "funnelOrderType": "ordered", "funnelWindowInterval": 1, "funnelWindowIntervalUnit": "day" }
+            }
+          }
+        },
+        {
+          "name": "Payment window: opened → paid → order shown (prepaid, 30 days)",
+          "description": "Razorpay window opened to the browser seeing a paid order. The gap between 'paid' and 'order shown' is confirmations the browser lost (see the table below).",
+          "query": {
+            "kind": "InsightVizNode",
+            "source": {
+              "kind": "FunnelsQuery",
+              "series": [
+                { "kind": "EventsNode", "event": "payment_initiated", "name": "payment_initiated", "custom_name": "Payment window opened" },
+                { "kind": "EventsNode", "event": "payment_succeeded", "name": "payment_succeeded", "custom_name": "Gateway reported paid" },
+                { "kind": "EventsNode", "event": "order_placed", "name": "order_placed", "custom_name": "Confirmation page shown" }
+              ],
+              "dateRange": { "date_from": "-30d" },
+              "funnelsFilter": { "funnelVizType": "steps", "funnelOrderType": "ordered", "funnelWindowInterval": 1, "funnelWindowIntervalUnit": "day" }
+            }
+          }
+        },
+        {
+          "name": "Checkout failures by reason (30 days)",
+          "description": "checkout_failed: the API refused the order (stage create) or the payment leg failed (stage payment). payment_dismissed = the shopper closed the window.",
+          "query": {
+            "kind": "InsightVizNode",
+            "source": {
+              "kind": "TrendsQuery",
+              "series": [{ "kind": "EventsNode", "event": "checkout_failed", "name": "checkout_failed", "math": "total" }],
+              "dateRange": { "date_from": "-30d" },
+              "interval": "day",
+              "trendsFilter": { "display": "ActionsBarValue" },
+              "breakdownFilter": { "breakdown": "reason", "breakdown_type": "event" }
+            }
+          }
+        },
+        {
+          "name": "Payment failures by gateway reason: browser and webhook (30 days)",
+          "description": "payment_failed is what the browser saw; payment_failed_server is Razorpay's webhook. Reasons are the gateway's (payment_failed, payment_cancelled, …).",
+          "query": {
+            "kind": "InsightVizNode",
+            "source": {
+              "kind": "TrendsQuery",
+              "series": [
+                { "kind": "EventsNode", "event": "payment_failed", "name": "payment_failed", "custom_name": "Browser", "math": "total" },
+                { "kind": "EventsNode", "event": "payment_failed_server", "name": "payment_failed_server", "custom_name": "Webhook", "math": "total" }
+              ],
+              "dateRange": { "date_from": "-30d" },
+              "interval": "day",
+              "trendsFilter": { "display": "ActionsBarValue" },
+              "breakdownFilter": { "breakdown": "error_reason", "breakdown_type": "event" }
+            }
+          }
+        },
+        {
+          "name": "Orders per day: browser (order_placed) vs server (order_confirmed)",
+          "description": "The two lines should track each other. Server above browser = confirmations the browser never showed; browser above server = payments not captured.",
+          "query": {
+            "kind": "InsightVizNode",
+            "source": {
+              "kind": "TrendsQuery",
+              "series": [
+                { "kind": "EventsNode", "event": "order_placed", "name": "order_placed", "custom_name": "Browser: order_placed", "math": "total" },
+                { "kind": "EventsNode", "event": "order_confirmed", "name": "order_confirmed", "custom_name": "Server: order_confirmed", "math": "total" }
+              ],
+              "dateRange": { "date_from": "-30d" },
+              "interval": "day",
+              "trendsFilter": { "display": "ActionsLineGraph" }
+            }
+          }
+        },
+        {
+          "name": "Orders the browser never reported (30 days)",
+          "description": "Paid orders (server) with no order_placed from any browser: the customer closed the tab or lost connection after paying. Check they got their confirmation message.",
+          "query": {
+            "kind": "DataVisualizationNode",
+            "display": "ActionsTable",
+            "source": {
+              "kind": "HogQLQuery",
+              "query": "SELECT properties.order_number AS order_number, min(timestamp) AS confirmed_at, any(properties.payment_method) AS payment_method, any(properties.value) AS value FROM events WHERE event = 'order_confirmed' AND timestamp > now() - INTERVAL 30 DAY AND properties.order_number NOT IN (SELECT properties.order_number FROM events WHERE event = 'order_placed' AND timestamp > now() - INTERVAL 31 DAY) GROUP BY order_number ORDER BY confirmed_at DESC LIMIT 100"
+            }
+          }
+        },
+        {
+          "name": "Confirmed revenue by payment method (30 days)",
+          "description": "Sum of order_confirmed value (₹) per day, by payment method. Server events, so a closed tab does not lose a sale.",
+          "query": {
+            "kind": "InsightVizNode",
+            "source": {
+              "kind": "TrendsQuery",
+              "series": [{ "kind": "EventsNode", "event": "order_confirmed", "name": "order_confirmed", "math": "sum", "math_property": "value" }],
+              "dateRange": { "date_from": "-30d" },
+              "interval": "day",
+              "trendsFilter": { "display": "ActionsBar" },
+              "breakdownFilter": { "breakdown": "payment_method", "breakdown_type": "event" }
+            }
+          }
+        },
+        {
+          "name": "Checkout friction per day: validation errors, sold-out blocks, coupon failures",
+          "description": "Small frictions that precede a drop-off. A rise in validation errors usually means a field is confusing on phones.",
+          "query": {
+            "kind": "InsightVizNode",
+            "source": {
+              "kind": "TrendsQuery",
+              "series": [
+                { "kind": "EventsNode", "event": "checkout_validation_failed", "name": "checkout_validation_failed", "custom_name": "Validation failed", "math": "total" },
+                { "kind": "EventsNode", "event": "out_of_stock_blocked", "name": "out_of_stock_blocked", "custom_name": "Sold out blocked", "math": "total" },
+                { "kind": "EventsNode", "event": "coupon_failed", "name": "coupon_failed", "custom_name": "Coupon refused", "math": "total" }
+              ],
+              "dateRange": { "date_from": "-30d" },
+              "interval": "day",
+              "trendsFilter": { "display": "ActionsLineGraph" }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "title": "Appointments: from a form to a confirmed visit",
+      "description": "The visitor's half (browser events by form) and the clinic's half (server events keyed to the appointment). Forms: page = /book-consultation, enquiry_popup, chat, retreat_enquiry.",
+      "insights": [
+        {
+          "name": "Appointment funnel by form: opened → started → requested (30 days)",
+          "description": "Per form, within a day. 'Started' is the first field touched. A wide gap between opened and started on the popup means it is being dismissed.",
+          "query": {
+            "kind": "InsightVizNode",
+            "source": {
+              "kind": "FunnelsQuery",
+              "series": [
+                { "kind": "EventsNode", "event": "appointment_form_opened", "name": "appointment_form_opened", "custom_name": "Form opened" },
+                { "kind": "EventsNode", "event": "appointment_form_started", "name": "appointment_form_started", "custom_name": "First field touched" },
+                { "kind": "EventsNode", "event": "appointment_requested", "name": "appointment_requested", "custom_name": "Request sent" }
+              ],
+              "dateRange": { "date_from": "-30d" },
+              "funnelsFilter": { "funnelVizType": "steps", "funnelOrderType": "ordered", "funnelWindowInterval": 1, "funnelWindowIntervalUnit": "day", "breakdownAttributionType": "first_touch" },
+              "breakdownFilter": { "breakdown": "form", "breakdown_type": "event" }
+            }
+          }
+        },
+        {
+          "name": "Appointment requests per day by form",
+          "description": "appointment_requested from the browser: saved to the admin (via website) or handed to WhatsApp pre-filled (via whatsapp).",
+          "query": {
+            "kind": "InsightVizNode",
+            "source": {
+              "kind": "TrendsQuery",
+              "series": [{ "kind": "EventsNode", "event": "appointment_requested", "name": "appointment_requested", "math": "total" }],
+              "dateRange": { "date_from": "-30d" },
+              "interval": "day",
+              "trendsFilter": { "display": "ActionsBar" },
+              "breakdownFilter": { "breakdown": "form", "breakdown_type": "event" }
+            }
+          }
+        },
+        {
+          "name": "Consultation fee: payment window opened → paid (30 days)",
+          "description": "Patients who chose 'Pay online' and how many finished paying, within a day. The rest are in 'Service payments not completed'.",
+          "query": {
+            "kind": "InsightVizNode",
+            "source": {
+              "kind": "FunnelsQuery",
+              "series": [
+                { "kind": "EventsNode", "event": "service_payment_started", "name": "service_payment_started", "custom_name": "Payment window opened", "properties": [{ "key": "service", "type": "event", "operator": "exact", "value": ["consultation"] }] },
+                { "kind": "EventsNode", "event": "service_payment_succeeded", "name": "service_payment_succeeded", "custom_name": "Paid", "properties": [{ "key": "service", "type": "event", "operator": "exact", "value": ["consultation"] }] }
+              ],
+              "dateRange": { "date_from": "-30d" },
+              "funnelsFilter": { "funnelVizType": "steps", "funnelOrderType": "ordered", "funnelWindowInterval": 1, "funnelWindowIntervalUnit": "day" }
+            }
+          }
+        },
+        {
+          "name": "Service payments not completed, by reason (30 days)",
+          "description": "service_payment_failed (declined, dismissed, unavailable, create_failed, verify_failed) and service_payment_skipped (pay_later, payment_off, payment_unavailable, already_paid), all services.",
+          "query": {
+            "kind": "InsightVizNode",
+            "source": {
+              "kind": "TrendsQuery",
+              "series": [
+                { "kind": "EventsNode", "event": "service_payment_failed", "name": "service_payment_failed", "custom_name": "Failed", "math": "total" },
+                { "kind": "EventsNode", "event": "service_payment_skipped", "name": "service_payment_skipped", "custom_name": "Skipped", "math": "total" }
+              ],
+              "dateRange": { "date_from": "-30d" },
+              "interval": "day",
+              "trendsFilter": { "display": "ActionsBarValue" },
+              "breakdownFilter": { "breakdown": "reason", "breakdown_type": "event" }
+            }
+          }
+        },
+        {
+          "name": "Appointments saved per day by channel (server)",
+          "description": "appointment_created from the API: website forms, the site's chat (chatbot) and the WhatsApp menu (whatsapp). The number the clinic actually received.",
+          "query": {
+            "kind": "InsightVizNode",
+            "source": {
+              "kind": "TrendsQuery",
+              "series": [{ "kind": "EventsNode", "event": "appointment_created", "name": "appointment_created", "math": "total" }],
+              "dateRange": { "date_from": "-30d" },
+              "interval": "day",
+              "trendsFilter": { "display": "ActionsBar" },
+              "breakdownFilter": { "breakdown": "source", "breakdown_type": "event" }
+            }
+          }
+        },
+        {
+          "name": "Appointment lifecycle: saved → confirmed → completed (90 days, server)",
+          "description": "Per appointment (aggregated by appointment_id), within 60 days. The drop between saved and confirmed is requests staff did not act on; between confirmed and completed, no-shows and cancellations.",
+          "query": {
+            "kind": "InsightVizNode",
+            "source": {
+              "kind": "FunnelsQuery",
+              "series": [
+                { "kind": "EventsNode", "event": "appointment_created", "name": "appointment_created", "custom_name": "Saved" },
+                { "kind": "EventsNode", "event": "appointment_status_changed", "name": "appointment_status_changed", "custom_name": "Confirmed by staff", "properties": [{ "key": "to_status", "type": "event", "operator": "exact", "value": ["confirmed"] }] },
+                { "kind": "EventsNode", "event": "appointment_status_changed", "name": "appointment_status_changed", "custom_name": "Completed", "properties": [{ "key": "to_status", "type": "event", "operator": "exact", "value": ["completed"] }] }
+              ],
+              "dateRange": { "date_from": "-90d" },
+              "funnelsFilter": { "funnelVizType": "steps", "funnelOrderType": "ordered", "funnelWindowInterval": 60, "funnelWindowIntervalUnit": "day", "funnelAggregateByHogQL": "properties.appointment_id" }
+            }
+          }
+        },
+        {
+          "name": "Appointment outcomes set by staff (30 days)",
+          "description": "appointment_status_changed by the new status: confirmed, completed, no_show, cancelled.",
+          "query": {
+            "kind": "InsightVizNode",
+            "source": {
+              "kind": "TrendsQuery",
+              "series": [{ "kind": "EventsNode", "event": "appointment_status_changed", "name": "appointment_status_changed", "math": "total" }],
+              "dateRange": { "date_from": "-30d" },
+              "interval": "day",
+              "trendsFilter": { "display": "ActionsBarValue" },
+              "breakdownFilter": { "breakdown": "to_status", "breakdown_type": "event" }
+            }
+          }
+        },
+        {
+          "name": "Hours from request to first staff action (30 days)",
+          "description": "Average hours a new request waited before staff changed its status. Lower is better; over 24 means requests are going stale.",
+          "query": {
+            "kind": "InsightVizNode",
+            "source": {
+              "kind": "TrendsQuery",
+              "series": [{ "kind": "EventsNode", "event": "appointment_status_changed", "name": "appointment_status_changed", "math": "avg", "math_property": "hours_to_action", "properties": [{ "key": "from_status", "type": "event", "operator": "exact", "value": ["new"] }] }],
+              "dateRange": { "date_from": "-30d" },
+              "interval": "day",
+              "trendsFilter": { "display": "BoldNumber", "decimalPlaces": 1 }
+            }
+          }
+        },
+        {
+          "name": "Appointment request failures by reason (30 days)",
+          "description": "appointment_request_failed: invalid = the API refused a field; unavailable = bookings off, rate limited or offline (the visitor was offered WhatsApp).",
+          "query": {
+            "kind": "InsightVizNode",
+            "source": {
+              "kind": "TrendsQuery",
+              "series": [{ "kind": "EventsNode", "event": "appointment_request_failed", "name": "appointment_request_failed", "math": "total" }],
+              "dateRange": { "date_from": "-30d" },
+              "interval": "day",
+              "trendsFilter": { "display": "ActionsBarValue" },
+              "breakdownFilter": { "breakdown": "reason", "breakdown_type": "event" }
+            }
+          }
+        },
+        {
+          "name": "Consultation fees: confirmed, failed, released, refunded (server, 30 days)",
+          "description": "The gateway's view of consultation fees, from the API: appointment_payment_* keyed to the appointment.",
+          "query": {
+            "kind": "InsightVizNode",
+            "source": {
+              "kind": "TrendsQuery",
+              "series": [
+                { "kind": "EventsNode", "event": "appointment_payment_confirmed", "name": "appointment_payment_confirmed", "custom_name": "Confirmed", "math": "total" },
+                { "kind": "EventsNode", "event": "appointment_payment_failed", "name": "appointment_payment_failed", "custom_name": "Failed", "math": "total" },
+                { "kind": "EventsNode", "event": "appointment_payment_released", "name": "appointment_payment_released", "custom_name": "Book without paying", "math": "total" },
+                { "kind": "EventsNode", "event": "appointment_payment_refunded", "name": "appointment_payment_refunded", "custom_name": "Refunded", "math": "total" }
+              ],
+              "dateRange": { "date_from": "-30d" },
+              "interval": "day",
+              "trendsFilter": { "display": "ActionsBarValue" }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "title": "Other journeys and site health",
+      "description": "Lead forms, course enrolment, contact taps, sign-in, and the errors that cause silent drop-offs.",
+      "insights": [
+        {
+          "name": "Other forms by name: opened → started → sent (30 days)",
+          "description": "form_* events: franchise_application, yoga_enrol (the enrolment dialog; its payment is in service_payment_*).",
+          "query": {
+            "kind": "InsightVizNode",
+            "source": {
+              "kind": "FunnelsQuery",
+              "series": [
+                { "kind": "EventsNode", "event": "form_opened", "name": "form_opened", "custom_name": "Opened" },
+                { "kind": "EventsNode", "event": "form_started", "name": "form_started", "custom_name": "First field touched" },
+                { "kind": "EventsNode", "event": "form_submitted", "name": "form_submitted", "custom_name": "Sent" }
+              ],
+              "dateRange": { "date_from": "-30d" },
+              "funnelsFilter": { "funnelVizType": "steps", "funnelOrderType": "ordered", "funnelWindowInterval": 1, "funnelWindowIntervalUnit": "day", "breakdownAttributionType": "first_touch" },
+              "breakdownFilter": { "breakdown": "form", "breakdown_type": "event" }
+            }
+          }
+        },
+        {
+          "name": "Course fee: payment window opened → paid (30 days)",
+          "description": "Yoga course enrolments: service_payment_* with service = course. course_payment_confirmed (server) is the authoritative count.",
+          "query": {
+            "kind": "InsightVizNode",
+            "source": {
+              "kind": "FunnelsQuery",
+              "series": [
+                { "kind": "EventsNode", "event": "service_payment_started", "name": "service_payment_started", "custom_name": "Payment window opened", "properties": [{ "key": "service", "type": "event", "operator": "exact", "value": ["course"] }] },
+                { "kind": "EventsNode", "event": "service_payment_succeeded", "name": "service_payment_succeeded", "custom_name": "Paid", "properties": [{ "key": "service", "type": "event", "operator": "exact", "value": ["course"] }] }
+              ],
+              "dateRange": { "date_from": "-30d" },
+              "funnelsFilter": { "funnelVizType": "steps", "funnelOrderType": "ordered", "funnelWindowInterval": 1, "funnelWindowIntervalUnit": "day" }
+            }
+          }
+        },
+        {
+          "name": "Contact taps per day by channel",
+          "description": "contact_clicked: WhatsApp, phone and email links. For a clinic this is often the conversion itself.",
+          "query": {
+            "kind": "InsightVizNode",
+            "source": {
+              "kind": "TrendsQuery",
+              "series": [{ "kind": "EventsNode", "event": "contact_clicked", "name": "contact_clicked", "math": "total" }],
+              "dateRange": { "date_from": "-30d" },
+              "interval": "day",
+              "trendsFilter": { "display": "ActionsBar" },
+              "breakdownFilter": { "breakdown": "channel", "breakdown_type": "event" }
+            }
+          }
+        },
+        {
+          "name": "Sign-in: code requested → signed in (30 days)",
+          "description": "auth_code_requested to user_signed_in within a day, by method. A drop means codes are not arriving or are being mistyped.",
+          "query": {
+            "kind": "InsightVizNode",
+            "source": {
+              "kind": "FunnelsQuery",
+              "series": [
+                { "kind": "EventsNode", "event": "auth_code_requested", "name": "auth_code_requested", "custom_name": "Code requested" },
+                { "kind": "EventsNode", "event": "user_signed_in", "name": "user_signed_in", "custom_name": "Signed in" }
+              ],
+              "dateRange": { "date_from": "-30d" },
+              "funnelsFilter": { "funnelVizType": "steps", "funnelOrderType": "ordered", "funnelWindowInterval": 1, "funnelWindowIntervalUnit": "day", "breakdownAttributionType": "first_touch" },
+              "breakdownFilter": { "breakdown": "method", "breakdown_type": "event" }
+            }
+          }
+        },
+        {
+          "name": "Errors per day: failed API calls, crashed pages, server errors",
+          "description": "api_request_failed with server_fault (5xx or no answer), page_crashed (a Next error boundary), api_error (the API's own 5xx) and $exception (uncaught browser errors). Any line above zero on a normal day needs a look.",
+          "query": {
+            "kind": "InsightVizNode",
+            "source": {
+              "kind": "TrendsQuery",
+              "series": [
+                { "kind": "EventsNode", "event": "api_request_failed", "name": "api_request_failed", "custom_name": "API call failed (server fault)", "math": "total", "properties": [{ "key": "server_fault", "type": "event", "operator": "exact", "value": ["true"] }] },
+                { "kind": "EventsNode", "event": "page_crashed", "name": "page_crashed", "custom_name": "Page crashed", "math": "total" },
+                { "kind": "EventsNode", "event": "api_error", "name": "api_error", "custom_name": "Server error (API)", "math": "total" },
+                { "kind": "EventsNode", "event": "$exception", "name": "$exception", "custom_name": "Uncaught browser error", "math": "total" }
+              ],
+              "dateRange": { "date_from": "-30d" },
+              "interval": "day",
+              "trendsFilter": { "display": "ActionsLineGraph" }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -170,3 +170,90 @@ export function captureApiError(
     log,
   );
 }
+
+/* ───────────────────────────── appointments (clinic and service bookings) ───────────────────────────── */
+
+/**
+ * Appointment events are keyed to the appointment row (`appointment_<id>`), so created → confirmed → completed is
+ * a funnel in PostHog with no browser id involved (aggregate the funnel by `properties.appointment_id`). Only
+ * identifiers and categories leave: never the name, phone, email, topic or answers, which can describe a health
+ * concern. The browser's appointment_* events stay separate (a visitor's view); these are the clinic's.
+ */
+export interface AppointmentEventRow {
+  id: string;
+  kind: string;
+  source: string;
+  /** The clinic chosen, as the admin shows it. */
+  location?: string | null;
+  preferredDate?: string | null;
+}
+
+function appointmentProps(row: AppointmentEventRow): Props {
+  return {
+    appointment_id: row.id,
+    kind: row.kind,
+    source: row.source,
+    location: row.location ? String(row.location).slice(0, 80) : null,
+    has_preferred_date: !!row.preferredDate,
+  };
+}
+
+/**
+ * A booking, enquiry or call-back request saved from any channel (the website forms, the site's chat, the
+ * WhatsApp menu). `payment`: the booking's payment state when the channel offers a fee, `via`: which route saved it.
+ */
+export function captureAppointmentCreated(
+  row: AppointmentEventRow,
+  extra: { payment?: 'pending' | 'unpaid' | 'offered' | null; via?: string } = {},
+  log?: Log,
+): void {
+  void captureServerEvent(
+    'appointment_created',
+    `appointment_${row.id}`,
+    { ...appointmentProps(row), payment_state: extra.payment ?? null, via: extra.via ?? null },
+    log,
+  );
+}
+
+/** Staff moved an appointment on: confirmed, completed, no-show or cancelled. */
+export function captureAppointmentStatusChanged(
+  row: AppointmentEventRow & { createdAt?: Date | null },
+  change: { from: string; to: string },
+  log?: Log,
+): void {
+  if (change.from === change.to) return;
+  void captureServerEvent(
+    'appointment_status_changed',
+    `appointment_${row.id}`,
+    {
+      ...appointmentProps(row),
+      from_status: change.from,
+      to_status: change.to,
+      // How long the request sat before staff acted on it, in hours (one decimal). Null when unknown.
+      hours_to_action: row.createdAt ? Math.round(((Date.now() - row.createdAt.getTime()) / 36e5) * 10) / 10 : null,
+    },
+    log,
+  );
+}
+
+/**
+ * The fee for an appointment: confirmed by the gateway (the authoritative sale), failed, released ("book without
+ * paying") or refunded. `amount` in paise, sent in rupees like every value.
+ */
+export function captureAppointmentPayment(
+  appointmentId: string,
+  stage: 'confirmed' | 'failed' | 'released' | 'refunded',
+  money: { amount?: number | null; currency?: string | null } = {},
+  log?: Log,
+): void {
+  void captureServerEvent(
+    `appointment_payment_${stage}`,
+    `appointment_${appointmentId}`,
+    {
+      appointment_id: appointmentId,
+      value: money.amount == null ? null : money.amount / 100,
+      currency: money.currency ?? null,
+    },
+    log,
+  );
+}

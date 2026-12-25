@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth, openRazorpay } from "@store/storefront-kit/react";
+import { engagement } from "@store/analytics";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { ctaHref, site } from "@/content/site";
@@ -25,6 +26,10 @@ const FAST_POLL = { every: 3000, forMs: 60_000 };
 /** Gaps (ms) between re-reads after the window is closed: at about 5 s, 15 s and 30 s. */
 const DISMISS_CHECKS = [5000, 10_000, 15_000];
 const SLOW_POLL = { every: 15_000, forMs: 600_000 };
+
+/** Names in analytics events: the enrolment dialog (form_*) and the course fee (service_payment_*). */
+const FORM = "yoga_enrol";
+const SERVICE = "course";
 
 const buttonClass =
   "inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full bg-sage px-7 text-sm font-semibold tracking-wide text-forest-950 shadow-[0_10px_24px_-10px_rgb(60_140_70/0.55)] transition-[color,background-color,box-shadow] duration-300 hover:bg-mint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest-900 disabled:cursor-not-allowed disabled:opacity-60";
@@ -114,6 +119,7 @@ export function EnrolButton({
   }, [session]);
 
   const openForm = () => {
+    engagement.formOpened({ form: FORM, placement: "course_page" });
     setValues((v) => v ?? profile());
     setFieldErrors({});
     setFormError(null);
@@ -148,9 +154,14 @@ export function EnrolButton({
   }, [onEnrolled, setPhase]);
 
   const afterPayment = useCallback(
-    async (order: { paymentId: string }, paid: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
+    async (
+      order: { paymentId: string; amount?: number },
+      paid: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string },
+    ) => {
       setReference(paid.razorpay_payment_id);
       setPhase("confirming");
+      const paidEvent = (verified: boolean) =>
+        engagement.servicePaymentSucceeded({ service: SERVICE, form: FORM, value: order.amount, verified });
       let confirmed = false;
       try {
         const t = token.current;
@@ -167,6 +178,7 @@ export function EnrolButton({
         confirmed = v.status === "confirmed" || v.status === "noop";
       } catch (err) {
         if (isFinalVerifyFailure(err)) {
+          engagement.servicePaymentFailed({ service: SERVICE, form: FORM, reason: "verify_failed", value: order.amount });
           if (alive.current) setPhase("paidFailed");
           return;
         }
@@ -180,11 +192,14 @@ export function EnrolButton({
           confirmed = await poll(SLOW_POLL);
           if (!alive.current) return;
           if (!confirmed) {
+            // The gateway said paid; the server has not confirmed it within the wait. The webhook and staff finish it.
+            paidEvent(false);
             setPhase("slowStopped");
             return;
           }
         }
       }
+      paidEvent(true);
       if (alive.current) await finish();
     },
     [poll, finish, setPhase],
@@ -198,6 +213,7 @@ export function EnrolButton({
       setError(null);
       setNotice(null);
       setPhase("working");
+      engagement.formSubmitted({ form: FORM });
       try {
         let order;
         try {
@@ -208,6 +224,7 @@ export function EnrolButton({
         } catch (err) {
           if (apiStatus(err) === 404) {
             // Payments are not switched on (or the course is gone): the API is the judge.
+            engagement.servicePaymentSkipped({ service: SERVICE, form: FORM, reason: "payment_off" });
             setDialogOpen(false);
             setPhase("soon");
             return;
@@ -215,14 +232,17 @@ export function EnrolButton({
           if (apiCode(err) === "already_enrolled") {
             // Bought already, or an earlier payment was just confirmed (the API confirms it rather than charge again):
             // show the confirmed state, not an error.
+            engagement.servicePaymentSkipped({ service: SERVICE, form: FORM, reason: "already_paid" });
             setDialogOpen(false);
             await finish();
             return;
           }
+          engagement.servicePaymentFailed({ service: SERVICE, form: FORM, reason: "create_failed" });
           setFormError(enrolErrorText(err));
           setPhase("idle");
           return;
         }
+        engagement.servicePaymentStarted({ service: SERVICE, form: FORM, value: order.amount });
         // The Razorpay window sits above everything: close the form first so focus is not fought over.
         setDialogOpen(false);
         let outcome;
@@ -238,11 +258,13 @@ export function EnrolButton({
           });
         } catch {
           // The window never opened, so nothing was paid.
+          engagement.servicePaymentFailed({ service: SERVICE, form: FORM, reason: "unavailable", value: order.amount });
           setError(yogaLearn.errors.windowFailed);
           setPhase("idle");
           return;
         }
         if (outcome.status === "unavailable") {
+          engagement.servicePaymentFailed({ service: SERVICE, form: FORM, reason: "unavailable", value: order.amount });
           setError(yogaLearn.errors.gateway);
           setPhase("idle");
           return;
@@ -258,6 +280,7 @@ export function EnrolButton({
               const list = token.current ? await storeApi.yoga.myEnrolments(token.current) : null;
               if (list) reads += 1;
               if (list?.some((e) => e.courseSlug === courseSlug && e.status === "active")) {
+                engagement.servicePaymentSucceeded({ service: SERVICE, form: FORM, value: order.amount, verified: true });
                 await finish();
                 return;
               }
@@ -265,6 +288,7 @@ export function EnrolButton({
               /* check again at the next time */
             }
           }
+          engagement.servicePaymentFailed({ service: SERVICE, form: FORM, reason: "dismissed", value: order.amount });
           setNotice(reads > 0 ? yogaLearn.noPaymentSeen : yogaLearn.paymentCheckFailed);
           setPhase("idle");
           return;

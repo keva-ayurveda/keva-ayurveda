@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { and, eq, gt } from 'drizzle-orm';
 import { db, schema } from '@store/db';
 import { isFeatureEnabled } from '../lib/feature-flags';
+import { captureAppointmentCreated } from '../lib/posthog';
 import { loadWhatsappBotFlow } from '../lib/whatsapp-bot/flow';
 import { isDuplicateSave, SAVE_DEDUPE_MS } from '../lib/whatsapp-bot/inbound';
 import { offeredAnswers, payLinkToken, type ChatOffer } from '../lib/consultation-offer';
@@ -132,6 +133,12 @@ async function saveWebBooking(
     })
     .returning({ id: a.id });
   log.info({ kind: draft.kind, offered: !!offered }, 'website chat: booking saved');
+  if (row) {
+    captureAppointmentCreated(
+      { id: row.id, kind: draft.kind, source: 'chatbot', location: draft.location, preferredDate: draft.preferredDate },
+      { payment: offered ? 'offered' : null, via: 'chat' },
+    );
+  }
   if (!row || !offered) return { id: row?.id ?? null, offer: null };
   const offer: ChatOffer = {
     appointmentId: row.id,

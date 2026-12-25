@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { CircleAlert, CircleCheck } from "lucide-react";
 import { engagement } from "@store/analytics";
 import { SelectField, TextField } from "@/components/store/checkout/form-field";
@@ -33,6 +33,11 @@ export function RetreatEnquiryForm({ className }: { className?: string }) {
   const [fallbackHref, setFallbackHref] = useState(() => retreatWhatsappHref(EMPTY_RETREAT, WHATSAPP_DIGITS));
   const honeypot = useRef<HTMLInputElement>(null);
   const started = useRef(false);
+
+  // Inline on the retreat page: on screen as soon as the page is, so "opened" is the page itself.
+  useEffect(() => {
+    engagement.appointmentFormOpened({ placement: "inline", form: FORM });
+  }, []);
 
   const set =
     <K extends keyof RetreatValues>(key: K) =>

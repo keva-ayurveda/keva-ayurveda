@@ -15,6 +15,7 @@ import {
   type AppointmentStatus,
 } from '../lib/appointments';
 import { notifyAppointmentConfirmed, type ConfirmNotifyResult } from '../lib/appointment-notify';
+import { captureAppointmentStatusChanged } from '../lib/posthog';
 
 /**
  * Admin → Appointments: bookings, enquiries and call-back requests from the WhatsApp menu and the
@@ -195,6 +196,21 @@ export async function appointmentAdminRoutes(app: FastifyInstance) {
 
       // After commit: tell the customer when the appointment became confirmed or its time moved.
       const { before, after } = outcome;
+      // Confirmed, completed, no-show or cancelled: the clinic's half of the appointment funnel.
+      if (before.status !== after.status) {
+        captureAppointmentStatusChanged(
+          {
+            id: after.id,
+            kind: after.kind,
+            source: after.source,
+            location: after.location,
+            preferredDate: after.preferredDate,
+            createdAt: after.createdAt,
+          },
+          { from: before.status, to: after.status },
+          req.log,
+        );
+      }
       const timeChanged = before.confirmedFor?.getTime() !== after.confirmedFor?.getTime();
       const shouldNotify =
         after.status === 'confirmed' && !!after.confirmedFor && (before.status !== 'confirmed' || timeChanged);

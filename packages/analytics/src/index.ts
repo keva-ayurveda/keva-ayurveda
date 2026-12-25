@@ -912,6 +912,15 @@ export const ecommerce = {
 
 /* ──────────────────────────── engagement, outside the funnel ──────────────────────────── */
 
+/** Shared shape of the service_payment_* events: the fee crosses in paise and leaves in rupees, like every value. */
+function servicePaymentProps(p: { service: string; form: string; value?: number }): Params {
+  return {
+    service: p.service,
+    form: p.form,
+    ...(p.value === undefined ? {} : { value: rupees(p.value), currency: CURRENCY }),
+  };
+}
+
 export const engagement = {
   /** Fired where the shopper types, so a search that returns nothing is still recorded. */
   searchSubmitted(p: { query: string; source: 'header' | 'url' }): void {
@@ -981,8 +990,8 @@ export const engagement = {
    * (name, phone, the condition they want treated) never leaves the browser; only the clinic
    * location and how the request went out do.
    */
-  appointmentFormOpened(p: { placement: string }): void {
-    trackPostHog('appointment_form_opened', { placement: p.placement });
+  appointmentFormOpened(p: { placement: string; form?: string }): void {
+    trackPostHog('appointment_form_opened', { placement: p.placement, ...(p.form ? { form: p.form } : {}) });
   },
 
   appointmentFormStarted(p: { form: string }): void {
@@ -998,6 +1007,63 @@ export const engagement = {
 
   appointmentRequestFailed(p: { reason: 'invalid' | 'unavailable'; form: string }): void {
     trackPostHog('appointment_request_failed', { reason: p.reason, form: p.form });
+  },
+
+  /**
+   * Paying a fee for a service (a consultation, a course, a workshop) rather than for cart lines: one event per
+   * stage, so "payment window opened" to "paid" is a funnel step. `value` is in paise. PostHog only: a fee is not
+   * a shop purchase and must not land in GA4's or Meta's purchase totals.
+   */
+  servicePaymentStarted(p: { service: string; form: string; value?: number }): void {
+    trackPostHog('service_payment_started', servicePaymentProps(p));
+  },
+
+  /** The gateway reported a payment. `verified: false` = the server has not confirmed it yet (its webhook will). */
+  servicePaymentSucceeded(p: { service: string; form: string; value?: number; verified: boolean }): void {
+    trackPostHog('service_payment_succeeded', { ...servicePaymentProps(p), verified: p.verified });
+  },
+
+  servicePaymentFailed(p: {
+    service: string;
+    form: string;
+    reason: 'declined' | 'dismissed' | 'unavailable' | 'create_failed' | 'verify_failed';
+    value?: number;
+  }): void {
+    trackPostHog('service_payment_failed', { ...servicePaymentProps(p), reason: p.reason });
+  },
+
+  /** Payment was on offer and did not happen: the visitor chose to pay later, or it was off or already made. */
+  servicePaymentSkipped(p: {
+    service: string;
+    form: string;
+    reason: 'pay_later' | 'payment_off' | 'payment_unavailable' | 'already_paid';
+  }): void {
+    trackPostHog('service_payment_skipped', { service: p.service, form: p.form, reason: p.reason });
+  },
+
+  /**
+   * Any other form (a franchise application, a course enrolment dialog, a callback request): opened → first field
+   * touched → sent or failed. `lead: true` on a submission also counts it as a GA4 / Meta lead. Nothing typed into
+   * the form is ever a property.
+   */
+  formOpened(p: { form: string; placement?: string }): void {
+    trackPostHog('form_opened', { form: p.form, placement: p.placement ?? 'inline' });
+  },
+
+  formStarted(p: { form: string }): void {
+    trackPostHog('form_started', { form: p.form });
+  },
+
+  formSubmitted(p: { form: string; lead?: boolean; via?: 'website' | 'whatsapp' }): void {
+    if (p.lead) {
+      trackGA4('generate_lead', { method: p.via ?? 'website' });
+      trackPixel('Lead', {});
+    }
+    trackPostHog('form_submitted', { form: p.form, via: p.via ?? 'website', lead: p.lead ?? false });
+  },
+
+  formFailed(p: { form: string; reason: 'invalid' | 'unavailable' }): void {
+    trackPostHog('form_failed', { form: p.form, reason: p.reason });
   },
 
   signedIn(p: { method: string; isNewUser?: boolean }): void {

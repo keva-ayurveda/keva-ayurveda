@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { db, schema } from '@store/db';
 import { parseWebsiteAppointment } from '../lib/appointments';
 import { isFeatureEnabled } from '../lib/feature-flags';
+import { captureAppointmentCreated } from '../lib/posthog';
 
 /**
  * Public website booking form (docs/plans/whatsapp-cloud-api.md, Phase 4 item 3).
@@ -28,18 +29,28 @@ export async function appointmentRoutes(app: FastifyInstance) {
     if (parsed.kind === 'honeypot') return { ok: true };
     if (parsed.kind === 'invalid') return reply.code(400).send({ error: 'invalid', fields: parsed.fields });
     const d = parsed.data;
-    await db.insert(schema.appointments).values({
-      kind: d.kind,
-      source: d.source,
-      status: 'new',
-      name: d.name,
-      phone: d.phone,
-      email: d.email ?? null,
-      topic: d.topic ?? null,
-      location: d.location ?? null,
-      preferredDate: d.preferredDate ?? null,
-      answers: {},
-    });
+    const [row] = await db
+      .insert(schema.appointments)
+      .values({
+        kind: d.kind,
+        source: d.source,
+        status: 'new',
+        name: d.name,
+        phone: d.phone,
+        email: d.email ?? null,
+        topic: d.topic ?? null,
+        location: d.location ?? null,
+        preferredDate: d.preferredDate ?? null,
+        answers: {},
+      })
+      .returning({ id: schema.appointments.id });
+    if (row) {
+      captureAppointmentCreated(
+        { id: row.id, kind: d.kind, source: d.source, location: d.location, preferredDate: d.preferredDate },
+        { via: 'form' },
+        req.log,
+      );
+    }
     return { ok: true };
   });
 }

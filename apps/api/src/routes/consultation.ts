@@ -13,6 +13,7 @@ import { choosePayAtCentre, loadLinkBooking, startLinkOrder } from '../lib/consu
 import { loadWhatsappBotFlow } from '../lib/whatsapp-bot/flow';
 import { thanksTexts, webChatSecret } from '../lib/whatsapp-bot/web';
 import { notifyConsultation } from '../lib/consultation-notify';
+import { captureAppointmentCreated } from '../lib/posthog';
 import { fetchOrderPayments, type OrderPayment } from '../lib/consultation-razorpay';
 import {
   bookingPaymentState,
@@ -166,6 +167,11 @@ export async function consultationRoutes(app: FastifyInstance) {
       .values(bookingValues(await withCustomer(req, parsed.data), 'unpaid'))
       .returning({ id: schema.appointments.id });
     if (!row) return { ok: true };
+    captureAppointmentCreated(
+      { id: row.id, kind: 'appointment', source: 'website', location: parsed.data.location, preferredDate: parsed.data.preferredDate },
+      { payment: 'unpaid', via: 'book' },
+      req.log,
+    );
     void notifyConsultation(row.id, 'booking_received', req.log);
     // Lets the done screen send "How did you hear about us?" for this booking only.
     return { ok: true, appointmentId: row.id, token: payLinkToken(row.id, webChatSecret()) };
@@ -207,6 +213,11 @@ export async function consultationRoutes(app: FastifyInstance) {
         currency: 'INR',
         tokenHash: hash,
       });
+      captureAppointmentCreated(
+        { id: appointmentId, kind: 'appointment', source: 'website', location: parsed.data.location, preferredDate: parsed.data.preferredDate },
+        { payment: 'pending', via: 'pay' },
+        req.log,
+      );
       return payAnswer(appointmentId, token, { providerOrderId, amount: fee, currency: 'INR' });
     }
 
