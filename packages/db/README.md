@@ -39,3 +39,12 @@ is unset, so the password never sits in shell history. It refuses to run on a no
   which enforces roles and writes the audit log.
 - **`audit_log` is append-only** for every role (trigger), including the owner and service role.
 - **Storage** buckets have size and MIME limits (images 5 MB, no SVG; invoices/labels PDF 10 MB).
+
+## Connection pool
+
+The client in `src/index.ts` opens at most `DB_POOL_MAX` connections per process (default 8) and closes
+ones idle for 20 s. Supabase's session-mode pooler serves 15 clients in total across every process, so a
+local API must stay small: put `DB_POOL_MAX=3` in your `.env`. If the API logs
+`max clients reached in session mode`, something is holding too many connections, or the project's pool
+size needs raising in the Supabase dashboard (or the API moved to the transaction pooler on port 6543,
+which the client already supports because it never uses prepared statements).
