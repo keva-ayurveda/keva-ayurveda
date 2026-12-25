@@ -126,7 +126,6 @@ export function legacyPageRedirects(): RedirectEntry[] {
     { from: "/video-testimonials", to: "/testimonials" },
     // Blog content pages.
     { from: "/ayurveda-recipes", to: "/category/ayurveda-recipes" },
-    { from: "/home-remedies", to: "/category/general-health" },
     // A second copy of the home page.
     { from: "/home-2", to: "/" },
   ];
