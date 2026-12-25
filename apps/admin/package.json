@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@sentry/react": "^11.29.0",
     "@store/core": "workspace:*",
     "@store/sdk": "workspace:*",
     "@store/ui": "workspace:*",
@@ -36,6 +37,7 @@
     "react-router-dom": "^6.28.1"
   },
   "devDependencies": {
+    "@sentry/vite-plugin": "^11.29.0",
     "@types/react": "^18.3.18",
     "@types/react-dom": "^18.3.5",
     "@vitejs/plugin-react": "^4.3.4",

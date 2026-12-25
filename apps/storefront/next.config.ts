@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { withSentryConfig } from "@sentry/nextjs/config";
 
 /*
  * Security headers (Keva platform plan, 04 §8).
@@ -38,6 +39,8 @@ const FULL_CSP = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://checkout.razorpay.com`,
   "style-src 'self' 'unsafe-inline'",
+  // Sentry's Session Replay (checkout only) compresses recordings in a blob worker.
+  "worker-src 'self' blob:",
   `img-src 'self' blob: data: https://i.ytimg.com ${SUPABASE} ${MEDIA}`.replace(/\s+/g, " ").trim(),
   "font-src 'self'",
   `connect-src 'self' ${API} ${SUPABASE} ${SUPABASE_WS} https://lumberjack.razorpay.com`.replace(/\s+/g, " ").trim(),
@@ -161,4 +164,20 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+/*
+ * Sentry build step (@sentry/nextjs): wires src/instrumentation*.ts and the sentry.*.config.ts files into
+ * the build and, when SENTRY_AUTH_TOKEN is set (Vercel), uploads source maps so production stack traces
+ * read as TypeScript. Without the token the build passes and only the upload is skipped. Org and project
+ * come from SENTRY_ORG / SENTRY_PROJECT.
+ */
+export default withSentryConfig(nextConfig, {
+  org: process.env.SENTRY_ORG,
+  project: process.env.SENTRY_PROJECT,
+  authToken: process.env.SENTRY_AUTH_TOKEN,
+  silent: !process.env.CI,
+  telemetry: false,
+  // More files in the upload, so every frame maps back to source.
+  widenClientFileUpload: true,
+  // Maps are uploaded, never served.
+  sourcemaps: { deleteSourcemapsAfterUpload: true },
+});

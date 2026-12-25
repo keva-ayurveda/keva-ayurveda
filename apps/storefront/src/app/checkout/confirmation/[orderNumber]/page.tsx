@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { STORE_ENABLED } from "@/lib/store";
 import { ConfirmationSkeleton, ConfirmationView } from "@/components/store/checkout/confirmation-view";
+import { CheckoutReplay } from "@/components/analytics/checkout-replay";
 
 export const metadata: Metadata = {
   title: "Your order",
@@ -17,8 +18,11 @@ export const metadata: Metadata = {
 export default function ConfirmationPage() {
   if (!STORE_ENABLED) notFound();
   return (
-    <Suspense fallback={<ConfirmationSkeleton />}>
-      <ConfirmationView />
-    </Suspense>
+    <>
+      <Suspense fallback={<ConfirmationSkeleton />}>
+        <ConfirmationView />
+      </Suspense>
+      <CheckoutReplay />
+    </>
   );
 }

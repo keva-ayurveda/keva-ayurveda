@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import * as Sentry from "@sentry/nextjs";
 import { failures } from "@store/analytics";
 import "./globals.css";
 
@@ -10,6 +11,7 @@ import "./globals.css";
  */
 export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
+    Sentry.captureException(error);
     failures.pageCrashed({ boundary: "global", message: error.message, digest: error.digest });
   }, [error]);
 

@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { STORE_ENABLED } from "@/lib/store";
 import { CheckoutForm, CheckoutSkeleton } from "@/components/store/checkout/checkout-form";
+import { CheckoutReplay } from "@/components/analytics/checkout-replay";
 
 export const metadata: Metadata = {
   title: "Checkout",
@@ -23,6 +24,7 @@ export default function CheckoutPage() {
       <Suspense fallback={<CheckoutSkeleton />}>
         <CheckoutForm />
       </Suspense>
+      <CheckoutReplay />
     </>
   );
 }
