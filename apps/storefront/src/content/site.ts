@@ -139,6 +139,12 @@ export const mainNav: NavGroup[] = [
   { label: YOGA_LABEL, href: site.yoga, external: true },
 ];
 
+/** The footer's one-line note on images; the full wording is the Disclaimer's section 8, "Images and Illustrations". */
+export const footerImageNote = {
+  text: "Some images on this site are AI-generated, for illustration only.",
+  link: { label: "Disclaimer", href: "/disclaimer" },
+};
+
 export const footerNav: { title: string; links: NavLink[] }[] = [
   {
     title: "Quick Links",

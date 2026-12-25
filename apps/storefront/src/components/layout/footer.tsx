@@ -6,7 +6,7 @@ import { FacebookIcon, InstagramIcon, XIcon, YoutubeIcon } from "@/components/ui
 import { Logo } from "@/components/ui/logo";
 import { FooterTrust } from "@/components/layout/footer-trust";
 import { footerBranches, headOfficeMapsUrl } from "@/content/branches";
-import { bookingHref, footerNav, site, tel } from "@/content/site";
+import { bookingHref, footerImageNote, footerNav, site, tel } from "@/content/site";
 
 const socials = [
   { name: "Facebook", href: site.social.facebook, Icon: FacebookIcon },
@@ -59,6 +59,13 @@ export function Footer() {
           <div className="col-span-2 sm:col-span-12 lg:col-span-4 lg:pr-8">
             <Logo tone="light" />
             <p className="mt-6 max-w-sm text-[15px] leading-relaxed text-ivory/70">{intro}</p>
+            {/* a short note on images, under the brand's intro; the disclaimer has the full wording */}
+            <p className="mt-3 max-w-sm text-[13px] leading-relaxed text-ivory/55">
+              {footerImageNote.text}{" "}
+              <Link href={footerImageNote.link.href} className="text-ivory/80 underline underline-offset-4 transition-colors hover:text-ivory">
+                {footerImageNote.link.label}
+              </Link>
+            </p>
             {socials.length > 0 && (
               <ul className="mt-8 flex gap-2.5">
                 {socials.map(({ name, href, Icon }) => (
