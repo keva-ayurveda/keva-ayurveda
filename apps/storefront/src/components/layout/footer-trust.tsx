@@ -39,7 +39,7 @@ export function StoreBadgeContent({ store }: { store: (typeof appStores)[number]
   );
 }
 
-const chip = "inline-flex h-10 items-center rounded-lg bg-white px-3 shadow-sm ring-1 ring-black/5";
+const chip = "inline-flex h-10 items-center rounded-[6px] bg-white px-3 shadow-sm ring-1 ring-black/5";
 
 export function FooterTrust() {
   return (
