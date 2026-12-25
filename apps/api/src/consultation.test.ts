@@ -283,7 +283,7 @@ test('claimSend records a kind once, then returns null', () => {
 
 test('booking email names the place and date, and carries no concern or note', () => {
   const mail = consultationEmail('booking_received', { name: 'Asha', location: 'Indiranagar', date: '22 Dec 2026' });
-  assert.equal(mail.subject, 'We received your booking');
+  assert.equal(mail.subject, 'Booking received');
   for (const part of [mail.text, mail.html]) {
     assert.match(part, /Indiranagar/);
     assert.match(part, /22 Dec 2026/);
@@ -299,7 +299,7 @@ test('payment email states the amount', () => {
     date: '22 Dec 2026',
     amount: formatRupees(40000),
   });
-  assert.equal(mail.subject, 'We received your payment');
+  assert.equal(mail.subject, 'Payment received');
   assert.match(mail.text, /₹400/);
   assert.match(mail.html, /₹400/);
 });

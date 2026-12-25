@@ -11,7 +11,8 @@ and re-applied after a merge conflict.
 ## Files
 
 API: `apps/api/src/routes/appointments.ts` (website form), `routes/admin-appointments.ts` (admin list and update),
-`lib/appointments.ts`, `lib/appointment-notify.ts`, `jobs/appointment-reminders.ts`, `appointments.test.ts`.
+`lib/appointments.ts`, `lib/appointment-notify.ts`, `lib/staff-alert.ts`, `jobs/appointment-reminders.ts`,
+`appointments.test.ts`, `staff-alert.test.ts`.
 Admin: `apps/admin/src/pages/Appointments.tsx`, `pages/appointments/filters.ts`.
 Database: the `appointments` table in `packages/db/src/schema.ts`, migration `0008_appointments_flag.sql`.
 Related Keva modules: enquiries and franchise (see FRANCHISE.md), consultation (see CONSULTATION.md).
@@ -26,4 +27,11 @@ Related Keva modules: enquiries and franchise (see FRANCHISE.md), consultation (
   (each branch's short name, other spellings and full name when spelt differently) plus Online consultation.
 - **Date filter.** `from` / `to` (YYYY-MM-DD) filter the day the list shows: the confirmed day in India time, else
   the preferred date. The admin offers Any date, Today, Tomorrow, Next 7 days, Last 7 days and chosen dates.
+- **Staff alert email** (`lib/staff-alert.ts`). Every new enquiry, call-back request and consultation booking emails
+  each address in `STAFF_ALERT_EMAILS` (comma-separated; empty = no alerts). It is sent from every place a request
+  is saved: the website form (`routes/appointments.ts`), the consultation page's book and pay (`routes/consultation.ts`),
+  the website chat (`routes/chat.ts`) and the WhatsApp menu (`lib/whatsapp-bot/process.ts`, after the commit). Once
+  per request: `answers._staffAlert` is claimed under a row lock before sending. The email has name, phone, email,
+  type, source, branch, preferred date, payment state and an admin link (`ADMIN_BASE_URL`). It never has the concern,
+  the typed answers or the note. Keva's list (25 Dec 2026): help@, info@kevaayurveda.com and drkrish123@gmail.com.
 - Location, date and source are kept in the page address (`?location=&date=&from=&to=&source=`).

@@ -4,6 +4,7 @@ import { parseWebsiteAppointment } from '../lib/appointments';
 import { recordFormConsent } from '../lib/consent';
 import { isFeatureEnabled } from '../lib/feature-flags';
 import { captureAppointmentCreated } from '../lib/posthog';
+import { alertStaff } from '../lib/staff-alert'; // appointments (Keva-owned module, see APPOINTMENTS.md)
 
 /**
  * Public website booking form (docs/plans/whatsapp-cloud-api.md, Phase 4 item 3).
@@ -54,6 +55,8 @@ export async function appointmentRoutes(app: FastifyInstance) {
         { via: 'form' },
         req.log,
       );
+      // appointments (Keva-owned module, see APPOINTMENTS.md): email the staff about the new request
+      void alertStaff(row.id, req.log);
     }
     return { ok: true };
   });
