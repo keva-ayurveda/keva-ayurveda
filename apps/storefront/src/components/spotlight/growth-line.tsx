@@ -63,11 +63,11 @@ export function GrowthLine() {
     <div ref={ref} data-drawn={drawn || undefined} className="group/line overflow-hidden rounded-3xl border border-ivory/12 bg-forest-950/70 text-ivory shadow-lift backdrop-blur-md">
       <dl className="grid grid-cols-2 gap-px bg-ivory/10 lg:grid-cols-4">
         {COUNTS.map((c) => (
-          <div key={c.label} className="flex flex-col bg-forest-950/80 px-5 py-5 sm:px-8 sm:py-6">
-            <dt className="order-2 mt-2 text-sm text-ivory/70">{c.label}</dt>
-            <dd className="order-1 flex items-start justify-between gap-3 font-display text-5xl leading-none tabular-nums text-ivory sm:text-6xl">
+          <div key={c.label} className="flex flex-col bg-forest-950/80 px-4 py-4 sm:px-8 sm:py-6">
+            <dt className="order-2 mt-1.5 text-sm leading-snug sm:mt-2 text-ivory/70">{c.label}</dt>
+            <dd className="order-1 flex items-center justify-between gap-3 font-display text-4xl leading-none tabular-nums text-ivory sm:text-6xl">
               <CountUp value={c.value} />
-              <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full border border-brass/40 bg-brass/10 text-brass sm:size-12">
+              <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full border border-brass/40 bg-brass/10 text-brass sm:size-12">
                 <c.icon className="size-5 sm:size-6" strokeWidth={1.6} />
               </span>
             </dd>
@@ -77,7 +77,9 @@ export function GrowthLine() {
 
       {/* phones swipe the line sideways */}
       <div className="overflow-x-auto overscroll-x-contain [scrollbar-width:none]" tabIndex={-1}>
-        <div className="relative min-w-[60rem] pt-4">
+        <div className="relative min-w-[46rem] pt-4 sm:min-w-[60rem]">
+          {/* below wide screens the key sits in the empty corner over the first years, and scrolls away with them */}
+          <Key className="absolute top-3.5 left-4 z-10 flex gap-4 sm:left-8 lg:hidden" />
           <div className="relative" style={{ aspectRatio: `${W} / ${H}` }}>
             <svg viewBox={`0 0 ${W} ${H}`} aria-hidden className="absolute inset-0 size-full">
               <defs>
@@ -144,11 +146,18 @@ export function GrowthLine() {
             <ArrowRight aria-hidden className="size-4" />
           </a>
         </div>
-        <p aria-hidden className="hidden shrink-0 space-y-1.5 self-center pr-3 text-xs text-ivory/70 lg:block">
-          <span className="flex items-center gap-2"><BadgeCheck className="size-4 text-sage" strokeWidth={1.8} />NABH accreditation</span>
-          <span className="flex items-center gap-2"><span className="mx-[7px] h-3 w-0.5 rounded-full bg-brass" />One award</span>
-        </p>
+        <Key className="hidden shrink-0 space-y-1.5 self-center pr-3 lg:block" />
       </div>
     </div>
+  );
+}
+
+/** What the marks under the years mean. */
+function Key({ className }: { className?: string }) {
+  return (
+    <p aria-hidden className={cn("text-xs text-ivory/70", className)}>
+      <span className="flex items-center gap-1.5 lg:gap-2"><BadgeCheck className="size-4 text-sage" strokeWidth={1.8} />NABH accreditation</span>
+      <span className="flex items-center gap-1.5 lg:gap-2"><span className="h-3 w-0.5 rounded-full bg-brass lg:mx-[7px]" />One award</span>
+    </p>
   );
 }

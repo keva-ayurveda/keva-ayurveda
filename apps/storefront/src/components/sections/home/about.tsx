@@ -45,14 +45,15 @@ export function About() {
 
           <div className="mt-7 sm:mt-10 grid gap-4 lg:grid-cols-2">
             <Reveal>
-              <article className="h-full rounded-3xl bg-ivory/90 p-6 shadow-soft sm:p-8">
+              <article className="h-full rounded-3xl bg-ivory/90 p-5 shadow-soft sm:p-8">
                 <h3 className="font-display text-2xl text-forest-900 sm:text-3xl">About Keva Ayurveda</h3>
                 <p className="mt-3 leading-relaxed text-ink-soft">{aboutPage.story}</p>
               </article>
             </Reveal>
             <Reveal delay={120}>
-              <article className="flex h-full gap-4 rounded-3xl bg-sage/50 p-6 sm:p-8">
-                <ShieldCheck aria-hidden className="mt-1 size-8 shrink-0 text-forest-900" strokeWidth={1.4} />
+              {/* phones: the text runs on under the icon, so it keeps the card's full width */}
+              <article className="h-full rounded-3xl bg-sage/50 p-5 sm:flex sm:gap-4 sm:p-8">
+                <ShieldCheck aria-hidden className="float-left mt-0.5 mr-3 size-9 shrink-0 text-forest-900 sm:float-none sm:mt-1 sm:mr-0 sm:size-8" strokeWidth={1.4} />
                 <p className="leading-relaxed text-forest-900">{aboutPage.registration}</p>
               </article>
             </Reveal>

@@ -7,7 +7,7 @@ import { Reveal } from "@/components/ui/reveal";
 import { cn } from "@/lib/cn";
 import { growthChapters, yearsOf, type GrowthChapter, type GrowthYear } from "@/content/spotlight";
 import { KIND, POINT_ICON } from "./kind";
-import { YearPhoto } from "./year-photo";
+import { hasPicture, Honour, YearPhoto } from "./year-photo";
 
 /** The year being read: the last entry whose top has passed 55% of the viewport (-1 before the first). */
 function useCurrentEntry() {
@@ -45,7 +45,8 @@ function useCurrentEntry() {
 
 /**
  * The fifteen years in four chapters. Each opens on a full-width photo. Under it, on wide screens, a tall picture stays
- * in view and changes with the year being read; on phones every year carries its own picture above its words.
+ * in view and changes with the year being read; on phones and tablets the years run down a timeline rail, each with a
+ * short picture, or its award in a small laurel when it has none (Keva, 27 Dec 2026).
  */
 export function JourneyChapters() {
   return (
@@ -129,7 +130,8 @@ function Chapter({ chapter, index }: { chapter: GrowthChapter; index: number }) 
             </ol>
           </div>
         </div>
-        <ol ref={list} className="space-y-9 sm:space-y-14 lg:space-y-0">
+        {/* the rail: a line down the left with a mark per year; gone on wide screens, where the sticky picture does that job */}
+        <ol ref={list} className="ml-1.5 space-y-8 border-l border-forest-900/15 pl-6 sm:ml-2 sm:space-y-10 sm:pl-8 lg:ml-0 lg:space-y-0 lg:border-0 lg:pl-0">
           {years.map((y, i) => (
             <YearEntry key={y.year} year={y} current={i === shown} />
           ))}
@@ -158,24 +160,28 @@ function FramedPrints({ photos }: { photos: GrowthChapter["photos"] }) {
 
 function YearEntry({ year: y, current }: { year: GrowthYear; current: boolean }) {
   return (
-    <li id={`year-${y.year}`} className="scroll-mt-24 lg:flex lg:min-h-[min(62svh,34rem)] lg:flex-col lg:justify-center lg:py-10">
-      <Reveal className="lg:hidden">
-        <div className="aspect-[4/5] overflow-hidden rounded-3xl shadow-soft sm:aspect-[4/3]">
-          <YearPhoto year={y} sizes="(min-width: 1024px) 1px, 100vw" />
-        </div>
-      </Reveal>
-      <div className={cn("mt-6 transition-opacity duration-500 lg:mt-0", !current && "lg:opacity-55")}>
-        <p aria-hidden className="hidden font-display text-xl tabular-nums text-gold-700 lg:block">{y.year}</p>
-        <h4 className="text-2xl text-forest-900 sm:text-3xl lg:mt-1 lg:text-4xl">
+    <li id={`year-${y.year}`} className="relative scroll-mt-24 lg:flex lg:min-h-[min(62svh,34rem)] lg:flex-col lg:justify-center lg:py-10">
+      {/* the mark on the rail, level with the year */}
+      <span aria-hidden className="absolute top-2 -left-6 size-3 -translate-x-1/2 rounded-full border-2 border-gold-500 bg-ivory sm:-left-8 lg:hidden" />
+      <div className={cn("transition-opacity duration-500", !current && "lg:opacity-55")}>
+        <p aria-hidden className="font-display text-xl leading-7 tabular-nums text-gold-700">{y.year}</p>
+        <Reveal className="mt-3 lg:hidden">
+          {hasPicture(y) ? (
+            <YearPhoto year={y} compact sizes="(min-width: 1024px) 1px, 100vw" />
+          ) : (
+            <Honour year={y} />
+          )}
+        </Reveal>
+        <h4 className="mt-3 text-[1.375rem] leading-snug text-forest-900 sm:mt-4 sm:text-3xl lg:mt-1 lg:text-4xl">
           <span className="sr-only">{y.year}: </span>
           {y.title}
         </h4>
         {y.tag && <p className="mt-3 text-xs font-semibold uppercase tracking-[0.14em] text-gold-700">{y.tag}</p>}
-        <ul className="mt-5 divide-y divide-forest-900/10 border-y border-forest-900/10">
+        <ul className="mt-3 divide-y divide-forest-900/10 border-t border-forest-900/10 sm:mt-5 lg:border-b">
           {y.points.map((p) => {
             const PointIcon = p.icon ? POINT_ICON[p.icon] : KIND[p.kind].icon;
             return (
-              <li key={p.text} className="flex gap-3 py-3 leading-relaxed text-ink-soft">
+              <li key={p.text} className="flex gap-3 py-2.5 leading-normal text-ink-soft sm:py-3 sm:leading-relaxed">
                 <PointIcon aria-hidden className="mt-1 size-4 shrink-0 text-forest-900" strokeWidth={1.8} />
                 <span>
                   <span className="sr-only">{KIND[p.kind].label}: </span>
