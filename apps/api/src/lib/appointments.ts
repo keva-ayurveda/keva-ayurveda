@@ -64,6 +64,15 @@ export function formatWhen(at: Date): string {
   return `${WEEKDAYS[ist.getUTCDay()]} ${ist.getUTCDate()} ${MONTHS[ist.getUTCMonth()]}, ${h12}:${min} ${ampm}`;
 }
 
+/**
+ * True when a confirmation time is earlier than the current minute. Staff confirm or move an
+ * appointment to a time from now on, never into the past (the admin picker has no seconds, so the
+ * current minute still counts as now).
+ */
+export function isPastConfirmation(confirmedFor: Date, now: Date): boolean {
+  return Math.floor(confirmedFor.getTime() / 60_000) < Math.floor(now.getTime() / 60_000);
+}
+
 // ---- Website form (POST /v1/appointments) ----
 
 /** How far ahead the website form may ask for a date. */

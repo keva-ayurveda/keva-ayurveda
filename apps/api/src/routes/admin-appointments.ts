@@ -9,6 +9,7 @@ import {
   APPOINTMENT_SEARCH_MAX,
   APPOINTMENT_SOURCES,
   APPOINTMENT_STATUSES,
+  isPastConfirmation,
   outboxIdsOf,
   parseAppointmentSearch,
   parseLocationFilter,
@@ -171,6 +172,10 @@ export async function appointmentAdminRoutes(app: FastifyInstance) {
       const body = appointmentPatchSchema.safeParse(req.body);
       if (!body.success) return reply.code(400).send({ error: 'invalid', details: body.error.flatten() });
       const patch = body.data;
+      // Confirm or move an appointment to a time from now on, never into the past (appointments, Keva-owned module, see APPOINTMENTS.md).
+      if (patch.confirmedFor && isPastConfirmation(new Date(patch.confirmedFor), new Date())) {
+        return reply.code(400).send({ error: 'confirmed_for_past' });
+      }
       const a = schema.appointments;
 
       if (patch.assignedTo) {

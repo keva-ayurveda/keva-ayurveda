@@ -24,6 +24,7 @@ import {
   type AppointmentNotificationEntry,
 } from './lib/appointments';
 import { appointmentListQuery, appointmentPatchSchema } from './routes/admin-appointments';
+import { isPastConfirmation } from './lib/appointments';
 import { APPOINTMENT_LOCATION_TERMS, parseLocationFilter } from './lib/appointments';
 
 /** Pure parts of appointments: the website form, the confirm channel, wording, reminders. */
@@ -221,6 +222,15 @@ test('PATCH body: known statuses, an ISO time with offset, at least one field', 
   assert.equal(appointmentPatchSchema.safeParse({}).success, false);
   assert.equal(appointmentPatchSchema.safeParse({ answers: {} }).success, false);
   assert.equal(appointmentPatchSchema.safeParse({ assignedTo: null, note: null }).success, true);
+});
+
+test('a confirmation time earlier than the current minute is in the past; the current minute and later are not', () => {
+  const now = new Date('2026-12-26T07:22:45.000Z'); // 12:52:45 pm IST
+  assert.equal(isPastConfirmation(new Date('2026-12-18T04:30:00.000Z'), now), true); // a week ago
+  assert.equal(isPastConfirmation(new Date('2026-12-26T07:21:00.000Z'), now), true); // one minute ago
+  assert.equal(isPastConfirmation(new Date('2026-12-26T07:22:00.000Z'), now), false); // this minute, seconds dropped
+  assert.equal(isPastConfirmation(new Date('2026-12-26T07:23:00.000Z'), now), false); // next minute
+  assert.equal(isPastConfirmation(new Date('2026-12-27T04:30:00.000Z'), now), false); // tomorrow 10:00 IST
 });
 
 // ---- confirm channel ----

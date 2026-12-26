@@ -105,13 +105,29 @@ const dayIst = (iso: string) =>
 const timeIst = (iso: string) =>
   new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
 
-/** ISO → the IST `YYYY-MM-DDTHH:mm` a datetime-local input shows; else the preferred date at 10:00. */
+/** The IST wall time now, as a datetime-local value (`YYYY-MM-DDTHH:mm`): the earliest an appointment can be confirmed for. */
+function nowIstInput(): string {
+  return new Date(Date.now() + IST_OFFSET_MS).toISOString().slice(0, 16);
+}
+
+const PAST_MSG = 'That time has already passed. Pick a time from now on.';
+
+/**
+ * ISO → the IST `YYYY-MM-DDTHH:mm` a datetime-local input shows; else the preferred date at 10:00,
+ * or the next full hour when that slot has already passed (never a time in the past).
+ */
 function toIstInput(iso: string | null, fallbackDate: string | null): string {
   if (iso) {
     const t = new Date(iso).getTime();
     if (!Number.isNaN(t)) return new Date(t + IST_OFFSET_MS).toISOString().slice(0, 16);
   }
-  return fallbackDate ? `${fallbackDate}T10:00` : '';
+  if (!fallbackDate) return '';
+  const slot = `${fallbackDate}T10:00`;
+  if (slot >= nowIstInput()) return slot;
+  const next = new Date(Date.now() + IST_OFFSET_MS);
+  next.setUTCMinutes(0, 0, 0);
+  next.setUTCHours(next.getUTCHours() + 1);
+  return next.toISOString().slice(0, 16);
 }
 
 /** A datetime-local value (`YYYY-MM-DDTHH:mm[:ss]`) read as IST wall time → UTC ISO, or null. */
@@ -163,7 +179,7 @@ function Detail({ appt, canManage, onClose }: { appt: AdminAppointment; canManag
       }
     } catch (e) {
       const msg = String(e);
-      setErr(msg.includes('confirmed_for_required') ? 'Pick a date and time first.' : msg);
+      setErr(msg.includes('confirmed_for_required') ? 'Pick a date and time first.' : msg.includes('confirmed_for_past') ? PAST_MSG : msg);
     }
   }
 
@@ -175,6 +191,10 @@ function Detail({ appt, canManage, onClose }: { appt: AdminAppointment; canManag
     const at = istInputToIso(when);
     if (!at) {
       setErr('That date and time is not valid.');
+      return;
+    }
+    if (when.slice(0, 16) < nowIstInput()) {
+      setErr(PAST_MSG);
       return;
     }
     void run(
@@ -310,10 +330,11 @@ function Detail({ appt, canManage, onClose }: { appt: AdminAppointment; canManag
                   id="appt-when"
                   className="input"
                   type="datetime-local"
+                  min={nowIstInput()}
                   value={when}
                   onChange={(e) => setWhen(e.target.value)}
                 />
-                <span className="field-hint">India time (IST). The customer is told on WhatsApp.</span>
+                <span className="field-hint">India time (IST), from now on. The customer is told on WhatsApp.</span>
               </div>
               <div className="field">
                 <label htmlFor="appt-location">Location</label>
