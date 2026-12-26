@@ -3,16 +3,18 @@
 import { CalendarCheck } from "lucide-react";
 import { chatbot } from "@/content/chatbot";
 import { ctaHref } from "@/content/site";
+import { cn } from "@/lib/cn";
 import { AssistantAvatar } from "./assistant-avatar";
 import { useChat } from "./chat-provider";
 
 /* Dark forest pill (the chat window's header colour) with a soft sage halo: it has to stand out over white sections as
    well as photos, which the earlier frosted-white glass did not. */
 const launcherClass =
-  "fixed bottom-3 right-3 sm:bottom-4 sm:right-4 z-40 max-lg:hidden flex min-h-16 cursor-pointer items-center gap-3 rounded-full bg-forest-950 p-2 text-ivory ring-1 ring-white/10 shadow-[0_0_0_5px_rgb(147_218_151/0.28),0_18px_40px_-12px_rgb(13_31_23/0.6)] transition-[transform,background-color] hover:scale-[1.03] hover:bg-forest-900 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest-950 min-[1700px]:pl-5 sm:bottom-6 sm:right-6";
+  "fixed right-3 z-30 flex min-h-16 max-lg:bottom-[calc(var(--tabbar-h,0px)+0.75rem)] sm:right-4 lg:z-40 cursor-pointer items-center gap-3 rounded-full bg-forest-950 p-2 text-ivory ring-1 ring-white/10 shadow-[0_0_0_5px_rgb(147_218_151/0.28),0_18px_40px_-12px_rgb(13_31_23/0.6)] transition-[transform,background-color] hover:scale-[1.03] hover:bg-forest-900 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest-950 min-[1700px]:pl-5 lg:bottom-6 lg:right-6";
 
 /**
- * The floating chat button (desktop only; phones and tablets use the Book tab in the bottom tab bar). While the store has the chat switched off (or the switch cannot be
+ * The floating chat button, in the bottom-right corner: above the bottom tab bar on phones and tablets, where it
+ * steps aside while the chat is open (its sheet rises from that edge). While the store has the chat switched off (or the switch cannot be
  * read) it is the WhatsApp link it has always been; with the chat on, it opens the chat widget.
  */
 export function ChatLauncher() {
@@ -63,7 +65,7 @@ export function ChatLauncher() {
       aria-expanded={isOpen}
       aria-label={chatbot.launcher.label}
       onClick={isOpen ? close : open}
-      className={launcherClass}
+      className={cn(launcherClass, isOpen && "max-lg:hidden")}
     >
       {body}
     </button>

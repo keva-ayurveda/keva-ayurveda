@@ -3,8 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import Image from "next/image";
 import { ArrowRight, BadgeCheck, FlaskConical, MessageCircle, Phone, ReceiptIndianRupee, Stethoscope, Truck } from "lucide-react";
+import { ChatButton } from "@/components/chat/chat-button";
 import { Container } from "@/components/ui/container";
-import { WhatsAppIcon } from "@/components/layout/whatsapp-fab";
 import { cn } from "@/lib/cn";
 import { ProductShelf } from "@/components/store/catalog/product-shelf";
 import { CategoryCards } from "@/components/store/catalog/category-cards";
@@ -12,7 +12,7 @@ import { CategoryReveal } from "@/components/store/catalog/category-reveal";
 import { getShopData, productsInHandle, productsTagged, shopCategories, shopPicks } from "@/lib/catalog";
 import { PRICES_INCLUDE_TAX } from "@/lib/catalog-view";
 import { STORE_ENABLED } from "@/lib/store";
-import { bookingHref, site, tel, whatsappHref } from "@/content/site";
+import { bookingHref, site, tel } from "@/content/site";
 import { SHELVES_BEFORE_HELP, sampleShelf, shopShelves } from "@/content/shop";
 
 const DESCRIPTION =
@@ -79,9 +79,6 @@ async function ShopSamples() {
   );
 }
 
-/** The message already typed when the band's button opens WhatsApp. */
-const SHOP_HELP_MESSAGE = "Hello, I would like a doctor's help choosing the right medicine from the Keva Ayurveda shop.";
-
 /** "Ask a doctor" band, placed between the shelves. */
 function HelpBand() {
   return (
@@ -96,18 +93,11 @@ function HelpBand() {
           </p>
         </div>
         <div className="flex flex-col gap-3 sm:flex-row lg:shrink-0">
-          {/* data-chat: the booking popup takes over every other link to the WhatsApp address */}
-          <a
-            href={whatsappHref(SHOP_HELP_MESSAGE)}
-            target="_blank"
-            rel="noopener noreferrer"
-            data-chat
-            data-analytics-placement="shop-help"
-            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-forest-900 px-7 text-sm font-semibold text-ivory transition-colors duration-300 hover:bg-forest-800"
-          >
-            <WhatsAppIcon className="size-4" />
+          {/* opens the site's chat (Keva's WhatsApp menu); a WhatsApp link while the chat is off */}
+          <ChatButton variant="ghost" arrow={false} className="bg-forest-900 text-ivory hover:bg-forest-800 hover:text-ivory">
+            <MessageCircle aria-hidden className="size-4" strokeWidth={1.8} />
             Chat with a doctor
-          </a>
+          </ChatButton>
           <a
             href={tel(site.phone.consult)}
             className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-forest-900/20 px-6 text-sm font-semibold text-forest-900 transition-colors duration-300 hover:border-forest-900/40 hover:bg-white"
