@@ -349,9 +349,10 @@ export function EnquiryDialog({
               {errors.message && <ErrorLine id="enquiry-message-error" text={errors.message} />}
             </div>
 
-            {/* the two tick boxes, small and close together as on the booking form (Keva, 26 Dec 2026); the first is
-                needed to send, so it starts ticked */}
-            <div className="mt-3 space-y-1 sm:col-span-2">
+            {/* the two tick boxes, small and close together as on the booking form (Keva, 26 Dec 2026), set apart
+                from the fields above; the first is needed to send, so it starts ticked. Its error line takes no room
+                until it has something to say, so the second box sits right under the first. */}
+            <div className="mt-6 space-y-1.5 sm:col-span-2">
               <div>
                 <label className="flex cursor-pointer items-start gap-2.5 text-xs leading-snug">
                   <input
@@ -369,7 +370,7 @@ export function EnquiryDialog({
                 <ErrorLine
                   id="enquiry-consent-error"
                   text={errors.consent}
-                  className="pl-[1.625rem]"
+                  className="pl-[1.625rem] empty:hidden"
                 />
               </div>
               <label className="flex cursor-pointer items-start gap-2.5 text-xs leading-snug">
