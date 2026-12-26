@@ -354,23 +354,34 @@
   }
 }
 
+/* A tick box toggles only when the box itself is pressed, not the words beside it (Keva, 26 Dec 2026). The label
+   keeps the box's accessible name; a link in the words still works. Unlayered, so it beats the cursor utilities. */
+label:has(> input[type="checkbox"]) {
+  pointer-events: none;
+  cursor: default;
+}
+label:has(> input[type="checkbox"]) :is(input[type="checkbox"], a, button) {
+  pointer-events: auto;
+}
+
 /* Themed dropdowns. `appearance: base-select` keeps the native <select> (keyboard, type-to-jump, screen
    readers) but lets CSS style the popup, so it matches the site's fields instead of the operating system.
    Chrome/Edge 135+ and Safari 27+; other browsers skip this block and open their usual popup. Unlayered so it
    beats the `appearance-none` utility on SelectField and SortSelect. */
 @supports (appearance: base-select) {
-  select:not([multiple]):not([size]),
+  /* base-select lays the chosen option out from the top, not centred like a text field: the flex centring puts
+     "Choose one" on the same line as the text in the inputs beside it, in the fixed-height field (h-12 / h-10).
+     One rule with the appearance: as two rules with the same selector, the CSS pipeline dropped the second. */
+  select:not([multiple]):not([size]) {
+    appearance: base-select;
+    display: flex;
+    align-items: center;
+  }
   ::picker(select) {
     appearance: base-select;
   }
   select::picker-icon {
     display: none; /* the fields draw their own chevron */
-  }
-  /* base-select lays the chosen option out from the top, not centred like a text field: centre it in the
-     fixed-height field (h-12 / h-10), so "Choose one" lines up with the text in the inputs beside it. */
-  select:not([multiple]):not([size]) {
-    display: flex;
-    align-items: center;
   }
   ::picker(select) {
     box-sizing: border-box;

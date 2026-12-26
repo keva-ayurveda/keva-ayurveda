@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Container } from "@/components/ui/container";
 import { franchiseApplication, franchiseApplicationSeo } from "@/content/franchise-application";
 import { FranchiseApplicationForm } from "./franchise-application-form";
+import { FreshOnReturn } from "@/components/ui/fresh-on-return";
 
 /* The franchise application page: the live page's title and opening, then the form (which swaps both for the thank-you screen). */
 
@@ -35,21 +36,24 @@ export function FranchiseApplicationPage() {
         </ol>
       </nav>
 
-      <FranchiseApplicationForm
-        intro={
-          // Full width: the title and each paragraph run the width of the page, wrapping only where they must.
-          <header className="mt-4 lg:mt-6">
-            <h1 className="font-display text-3xl font-semibold leading-tight text-forest-900 sm:text-4xl lg:text-5xl">{franchiseApplication.title}</h1>
-            <div className="mt-4 space-y-3">
-              {franchiseApplication.intro.map((p) => (
-                <p key={p} className="text-base leading-relaxed text-forest-900/85 sm:text-[1.0625rem]">
-                  {p}
-                </p>
-              ))}
-            </div>
-          </header>
-        }
-      />
+      {/* a fresh form each visit: nothing typed earlier comes back after a route change */}
+      <FreshOnReturn>
+        <FranchiseApplicationForm
+          intro={
+            // Full width: the title and each paragraph run the width of the page, wrapping only where they must.
+            <header className="mt-4 lg:mt-6">
+              <h1 className="font-display text-3xl font-semibold leading-tight text-forest-900 sm:text-4xl lg:text-5xl">{franchiseApplication.title}</h1>
+              <div className="mt-4 space-y-3">
+                {franchiseApplication.intro.map((p) => (
+                  <p key={p} className="text-base leading-relaxed text-forest-900/85 sm:text-[1.0625rem]">
+                    {p}
+                  </p>
+                ))}
+              </div>
+            </header>
+          }
+        />
+      </FreshOnReturn>
     </Container>
   );
 }

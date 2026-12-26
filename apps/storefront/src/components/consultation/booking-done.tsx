@@ -194,7 +194,7 @@ function Detail({ icon, term, value }: { icon: React.ReactNode; term: string; va
     <div className="flex items-center gap-2">
       <span className="shrink-0 text-forest-700">{icon}</span>
       <dt className="sr-only">{term}</dt>
-      <dd className="font-medium leading-snug text-forest-950">{value}</dd>
+      <dd className="font-medium leading-snug break-words text-forest-950">{value}</dd>
     </div>
   );
 }

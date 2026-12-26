@@ -131,6 +131,8 @@ export function EnquiryDialog({
   }
 
   const f = copy.fields;
+  /** Name and mobile filled in and valid, and the consent box ticked: the button stays off until then (Keva, 26 Dec 2026). */
+  const complete = Object.keys(validateEnquiry(values)).length === 0;
   return (
     <DialogContent
       // Focus the heading, not the first field: an unasked-for popup must not throw the phone keyboard up.
@@ -176,7 +178,7 @@ export function EnquiryDialog({
               started.current = true;
               engagement.appointmentFormStarted({ form: FORM });
             }}
-            className="mt-5 grid gap-x-4 gap-y-0 sm:grid-cols-2 sm:gap-y-1"
+            className="mt-4 grid gap-x-4 gap-y-0 sm:grid-cols-2 sm:gap-y-1"
           >
             {/* Honeypot: hidden from people; bots fill it and the API quietly drops the request. */}
             <input
@@ -328,10 +330,11 @@ export function EnquiryDialog({
               />
             </div>
 
-            {/* the two tick boxes, as on the booking form; the first is needed to send, so it starts ticked */}
-            <div className="mt-5 space-y-3 sm:col-span-2">
+            {/* the two tick boxes, small and close together as on the booking form (Keva, 26 Dec 2026); the first is
+                needed to send, so it starts ticked */}
+            <div className="mt-3 space-y-1 sm:col-span-2">
               <div>
-                <label className="flex cursor-pointer items-start gap-3 text-sm leading-snug">
+                <label className="flex cursor-pointer items-start gap-2.5 text-xs leading-snug">
                   <input
                     type="checkbox"
                     name="consent"
@@ -340,23 +343,23 @@ export function EnquiryDialog({
                     aria-describedby="enquiry-consent-error"
                     checked={values.consent}
                     onChange={(e) => set("consent")(e.target.checked)}
-                    className="mt-0.5 size-5 shrink-0 cursor-pointer accent-gold-700"
+                    className="mt-px size-4 shrink-0 cursor-pointer accent-gold-700"
                   />
                   <span className="text-forest-950">{copy.consent}</span>
                 </label>
                 <ErrorLine
                   id="enquiry-consent-error"
                   text={errors.consent}
-                  className="pl-8"
+                  className="pl-[1.625rem]"
                 />
               </div>
-              <label className="flex cursor-pointer items-start gap-3 text-sm leading-snug">
+              <label className="flex cursor-pointer items-start gap-2.5 text-xs leading-snug">
                 <input
                   type="checkbox"
                   name="updates"
                   checked={values.updates}
                   onChange={(e) => set("updates")(e.target.checked)}
-                  className="mt-0.5 size-5 shrink-0 cursor-pointer accent-gold-700"
+                  className="mt-px size-4 shrink-0 cursor-pointer accent-gold-700"
                 />
                 <span className="text-forest-950">{copy.updates}</span>
               </label>
@@ -364,8 +367,8 @@ export function EnquiryDialog({
 
             <button
               type="submit"
-              disabled={status === "sending"}
-              className="inline-flex min-h-12 w-full cursor-pointer items-center justify-center rounded-full bg-sage px-6 text-base font-semibold text-forest-950 shadow-[0_10px_24px_-10px_rgb(60_140_70/0.55)] transition-colors duration-200 hover:bg-mint focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-gold-500/40 disabled:cursor-wait disabled:opacity-70 sm:col-span-2 mt-5"
+              disabled={status === "sending" || !complete}
+              className="inline-flex min-h-12 w-full cursor-pointer items-center justify-center rounded-full bg-sage px-6 text-base font-semibold text-forest-950 shadow-[0_10px_24px_-10px_rgb(60_140_70/0.55)] transition-colors duration-200 hover:bg-mint focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-gold-500/40 disabled:cursor-not-allowed disabled:opacity-70 sm:col-span-2 mt-4"
             >
               {status === "sending" ? copy.sending : copy.submit}
             </button>

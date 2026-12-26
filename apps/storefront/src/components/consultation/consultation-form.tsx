@@ -131,9 +131,9 @@ const todayMin = () => dateBounds(new Date()).min;
 const todayMax = () => dateBounds(new Date()).max;
 
 const primaryBtn =
-  "inline-flex min-h-12 w-full cursor-pointer items-center justify-center rounded-full bg-sage px-6 text-base font-semibold text-forest-950 shadow-[0_10px_24px_-10px_rgb(60_140_70/0.55)] transition-colors duration-200 hover:bg-mint disabled:cursor-wait disabled:opacity-70 sm:w-auto";
+  "inline-flex min-h-12 w-full cursor-pointer items-center justify-center rounded-full bg-sage px-6 text-base font-semibold text-forest-950 shadow-[0_10px_24px_-10px_rgb(60_140_70/0.55)] transition-colors duration-200 hover:bg-mint disabled:cursor-not-allowed disabled:opacity-70 sm:w-auto";
 const secondaryBtn =
-  "inline-flex min-h-12 w-full cursor-pointer items-center justify-center rounded-full border border-forest-900/25 bg-white/60 px-6 text-base font-semibold text-forest-900 transition-colors duration-200 hover:border-sage hover:bg-sage disabled:cursor-wait disabled:opacity-70 sm:w-auto";
+  "inline-flex min-h-12 w-full cursor-pointer items-center justify-center rounded-full border border-forest-900/25 bg-white/60 px-6 text-base font-semibold text-forest-900 transition-colors duration-200 hover:border-sage hover:bg-sage disabled:cursor-not-allowed disabled:opacity-70 sm:w-auto";
 
 /**
  * The booking form, built afresh once the patient leaves the confirmation (the timer, "Back to home" or any link).
@@ -759,6 +759,14 @@ function BookingForm({ onLeftDone, panel }: { onLeftDone: () => void; panel?: Pa
             : "";
   const statusText = notice || unfinishedMessage || (linkLoading ? copy.link.loading : "");
   const sending = busy === "book" || busy === "release";
+  /**
+   * Every required field filled in and valid, and the consent box ticked: the booking buttons stay off until then
+   * (Keva, 26 Dec 2026). The WhatsApp route asks for fewer fields and has no tick box.
+   */
+  const missing = validateConsultation(values, undefined, country);
+  const ready = whatsappMode
+    ? WHATSAPP_FIELDS.every((field) => !missing[field])
+    : Object.keys(missing).length === 0 && contactConsent;
   const f = copy.fields;
   const locked = !!session;
   /** Spans both columns, on the same switch as the fieldset's columns. */
@@ -772,14 +780,11 @@ function BookingForm({ onLeftDone, panel }: { onLeftDone: () => void; panel?: Pa
     </p>
   );
 
-  /** The two tick boxes: in the fieldset on the page; in the panel, smaller, in the footer above the buttons (Keva, 26 Dec 2026). */
-  const consentLabel = cn(
-    "flex cursor-pointer items-start leading-snug",
-    panel ? "gap-2.5 text-[13px]" : "gap-3 text-sm",
-  );
-  const consentBox = cn("shrink-0 cursor-pointer accent-gold-700", panel ? "mt-px size-4" : "mt-0.5 size-5");
+  /** The two tick boxes, small and close together: in the fieldset on the page; in the panel, in the footer above the buttons (Keva, 26 Dec 2026). */
+  const consentLabel = "flex cursor-pointer items-start gap-2.5 text-xs leading-snug";
+  const consentBox = "mt-px size-4 shrink-0 cursor-pointer accent-gold-700";
   const consents = whatsappMode ? null : (
-    <div className={panel ? "space-y-2 pb-3" : cn("mt-3 space-y-3", wide)}>
+    <div className={panel ? "space-y-1.5 pb-3" : cn("mt-2 space-y-1.5", wide)}>
       <div>
         <label className={consentLabel}>
           <input
@@ -805,7 +810,7 @@ function BookingForm({ onLeftDone, panel }: { onLeftDone: () => void; panel?: Pa
         {errors.contactConsent && (
           <p
             id="contactConsent-error"
-            className={cn("text-destructive", panel ? "mt-1 pl-[1.625rem] text-xs" : "mt-1.5 pl-8 text-sm")}
+            className="mt-1 pl-[1.625rem] text-xs text-destructive"
           >
             {errors.contactConsent}
           </p>
@@ -1007,7 +1012,7 @@ function BookingForm({ onLeftDone, panel }: { onLeftDone: () => void; panel?: Pa
       <div
         className={
           panel
-            ? "sticky bottom-0 z-10 -mx-6 mt-auto border-t border-forest-900/10 bg-ivory px-6 pt-5 pb-5 sm:-mx-8 sm:px-8"
+            ? "sticky bottom-0 z-10 -mx-4 mt-auto border-t border-forest-900/10 bg-ivory px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:-mx-8 sm:px-8 sm:pt-5 sm:pb-5"
             : "mt-8 border-t border-forest-900/10 pt-6"
         }
       >
@@ -1033,7 +1038,7 @@ function BookingForm({ onLeftDone, panel }: { onLeftDone: () => void; panel?: Pa
             onlineFee={feeView.onlineFee}
             payBusyLabel={busy === "pay" || busy === "verify" ? primary : null}
             bookLabel={sending ? copy.actions.sending : copy.actions.bookNow}
-            disabled={busy !== null || linkLoading}
+            disabled={busy !== null || linkLoading || !ready}
             onBook={() => void book()}
             fill={!!panel}
           />
@@ -1059,7 +1064,7 @@ function BookingForm({ onLeftDone, panel }: { onLeftDone: () => void; panel?: Pa
                 )}
               >
                 {whatsappMode ? (
-                  <button type="submit" className={primaryBtn}>
+                  <button type="submit" disabled={!ready} className={primaryBtn}>
                     {copy.actions.whatsapp}
                   </button>
                 ) : session ? (
@@ -1079,7 +1084,11 @@ function BookingForm({ onLeftDone, panel }: { onLeftDone: () => void; panel?: Pa
                     )}
                   </>
                 ) : (
-                  <button type="submit" disabled={busy !== null || config.kind === "loading"} className={primaryBtn}>
+                  <button
+                    type="submit"
+                    disabled={busy !== null || config.kind === "loading" || !ready}
+                    className={primaryBtn}
+                  >
                     {primary}
                   </button>
                 )}

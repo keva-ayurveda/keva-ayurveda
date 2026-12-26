@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ConsultationForm } from "@/components/consultation/consultation-form";
+import { FreshOnReturn } from "@/components/ui/fresh-on-return";
 import { Container } from "@/components/ui/container";
 import { consultationCopy } from "@/content/consultation";
 import { bookingHref } from "@/content/site";
@@ -27,7 +28,10 @@ export default function BookConsultationPage() {
             {copy.title}
           </h1>
           <div className="mt-8 group-has-[[data-booking-done]]:mt-0">
-            <ConsultationForm />
+            {/* a fresh form each visit: nothing typed earlier comes back after a route change */}
+            <FreshOnReturn>
+              <ConsultationForm />
+            </FreshOnReturn>
           </div>
         </div>
       </Container>

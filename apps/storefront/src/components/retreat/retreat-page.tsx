@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Award, BadgeCheck, Bus, Car, Check, Clock, Leaf, MapPin, Phone, Plane, TrainFront, Users, type LucideIcon } from "lucide-react";
 import { RetreatEnquiryForm } from "@/components/retreat/retreat-enquiry-form";
+import { FreshOnReturn } from "@/components/ui/fresh-on-return";
 import { Container } from "@/components/ui/container";
 import { CtaLink } from "@/components/ui/cta-link";
 import { retreat } from "@/content/retreat";
@@ -84,7 +85,9 @@ export function RetreatPage() {
               <h2 id="enquire-top-title" className="font-display text-xl font-semibold leading-tight">
                 Enquire Now
               </h2>
-              <RetreatEnquiryForm className="mt-4" />
+              <FreshOnReturn>
+                <RetreatEnquiryForm className="mt-4" />
+              </FreshOnReturn>
             </div>
           </div>
         </Container>
@@ -278,7 +281,9 @@ export function RetreatPage() {
             <p className={`${body} mt-4`}>We are open on: {site.hours}</p>
           </div>
           <div className="rounded-3xl bg-ivory p-5 sm:p-6">
-            <RetreatEnquiryForm />
+            <FreshOnReturn>
+              <RetreatEnquiryForm />
+            </FreshOnReturn>
           </div>
         </Container>
       </section>

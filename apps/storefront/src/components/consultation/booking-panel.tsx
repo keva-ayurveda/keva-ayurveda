@@ -14,9 +14,6 @@ import { ConsultationForm, type PanelHooks } from "./consultation-form";
 const copy = consultationCopy;
 const CLINIC_COUNT = clinics.filter((c) => c.name !== ONLINE_LOCATION).length;
 
-/** The panel is for tablets and up; phones go to the booking page, full screen (Keva, 26 Dec 2026). */
-const WIDE_QUERY = "(min-width: 640px)";
-
 /** Long enough for the panel's slide-out (300 ms) to finish before the form is cleared. */
 const RESET_AFTER_MS = 400;
 
@@ -27,14 +24,14 @@ const pushPanelEntry = () =>
   window.history.pushState({ ...(window.history.state as object | null), [HISTORY_KEY]: true }, "");
 
 /**
- * Booking in a side panel on wide screens (Keva, 26 Dec 2026): every link to the booking page opens the form from
- * the right instead, over the page the visitor is on, so no "Book" button anywhere needs changing. The page itself
- * stays for phones and for what cannot open a panel: the WhatsApp chat's payment links (`#pay=`), a new tab, sign-in
- * coming back, and visits with no script.
+ * Booking in a side panel (Keva, 26 Dec 2026): every link to the booking page opens the form from the right instead,
+ * over the page the visitor is on, so no "Book" button anywhere needs changing. The page itself stays for what cannot
+ * open a panel: the WhatsApp chat's payment links (`#pay=`), a new tab, sign-in coming back, and visits with no script.
  *
- * Layout (Keva, 26 Dec 2026): a floating card in three bands. A dark green header (title, one line, three facts
- * with icons, close); the fields on white, scrolling; and a pale green footer fixed at the bottom with the consents,
- * the Razorpay line and the buttons (the form's sticky footer). Back closes it.
+ * Layout (Keva, 26 Dec 2026): three bands. A dark green header (title, one line, three facts with icons, close); the
+ * fields on white, scrolling; and a pale green footer fixed at the bottom with the consents, the Razorpay line and the
+ * buttons (the form's sticky footer). Back closes it. On phones the drawer is the full screen width with tighter
+ * spacing (Keva, 26 Dec 2026); from tablets up it is a floating card set in from the edges.
  *
  * Every opening starts with an empty form. Razorpay's checkout opens over
  * the panel, so while it is open the panel stops trapping focus and ignores outside presses (the checkout is outside it).
@@ -66,13 +63,12 @@ export function BookingPanel() {
     else shut();
   }, [shut]);
 
-  // A plain click on any link to the booking page opens the panel, on wide screens. Capture phase, so it runs before
-  // Next's <Link>, which then sees the click as handled. Phones, modified clicks (new tab), other targets and the
-  // payment link go through to the page.
+  // A plain click on any link to the booking page opens the panel. Capture phase, so it runs before Next's <Link>,
+  // which then sees the click as handled. Modified clicks (new tab), other targets and the payment link go through to
+  // the page.
   useEffect(() => {
     function onClick(e: MouseEvent) {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      if (!window.matchMedia(WIDE_QUERY).matches) return;
       const a = e.target instanceof Element ? e.target.closest<HTMLAnchorElement>("a[href]") : null;
       if (!a || (a.target && a.target !== "_self") || a.hasAttribute("download")) return;
       const url = new URL(a.href, window.location.href);
@@ -132,30 +128,30 @@ export function BookingPanel() {
           initialFocus={titleRef}
           // Its own close button, in the header (white on the dark band).
           showCloseButton={false}
-          // A floating card: set in from the screen edges, rounded. Same modifiers as the sheet's own classes
-          // (full height, edge to edge, 448px cap), so these replace them.
+          // Phones: the sheet's own full-height, edge-to-edge drawer. From sm up a floating card: set in from the
+          // screen edges, rounded. Same modifiers as the sheet's own classes (448px cap), so these replace them.
           className={cn(
-            "group overflow-hidden bg-white",
-            "data-[side=right]:inset-y-3 data-[side=right]:right-3 data-[side=right]:h-auto data-[side=right]:w-[calc(100%-1.5rem)]",
-            "data-[side=right]:rounded-2xl data-[side=right]:border-0",
+            "group overflow-hidden bg-white data-[side=right]:border-0",
+            "data-[side=right]:sm:inset-y-3 data-[side=right]:sm:right-3 data-[side=right]:sm:h-auto data-[side=right]:sm:w-[calc(100%-1.5rem)]",
+            "data-[side=right]:sm:rounded-2xl",
             "data-[side=right]:sm:max-w-2xl data-[side=right]:lg:max-w-[max(50vw,42rem)]",
             "data-[side=right]:data-starting-style:translate-x-[calc(100%+1rem)] data-[side=right]:data-ending-style:translate-x-[calc(100%+1rem)]",
           )}
         >
           {/* Header: the site's dark green (the top bar, the hero's stats bar), so the panel reads as part of it.
             Once booked, the confirmation is the panel: the band gives way to it. */}
-          <div className="relative shrink-0 bg-forest-950 px-6 pt-6 pb-6 text-white group-has-[[data-booking-done]]:bg-transparent group-has-[[data-booking-done]]:pb-0 group-has-[[data-booking-done]]:text-forest-900 sm:px-8">
+          <div className="relative shrink-0 bg-forest-950 px-4 pt-4 pb-4 text-white group-has-[[data-booking-done]]:bg-transparent group-has-[[data-booking-done]]:pb-0 group-has-[[data-booking-done]]:text-forest-900 sm:px-8 sm:pt-6 sm:pb-6">
             {/* Focus starts on the title, not the first link: no focus ring on "Sign in". */}
             <SheetTitle
               ref={titleRef}
               tabIndex={-1}
-              className="pr-12 font-display text-3xl font-semibold text-white outline-none group-has-[[data-booking-done]]:sr-only sm:text-[2rem]"
+              className="pr-12 font-display text-2xl font-semibold text-white outline-none group-has-[[data-booking-done]]:sr-only sm:text-[2rem]"
             >
               {copy.title}
             </SheetTitle>
             <div className="group-has-[[data-booking-done]]:hidden">
-              <SheetDescription className="mt-1.5 text-base text-white/75">{copy.panel.lead}</SheetDescription>
-              <ul className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-sm text-white/90">
+              <SheetDescription className="mt-1 text-sm text-white/75 sm:mt-1.5 sm:text-base">{copy.panel.lead}</SheetDescription>
+              <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-white/90 sm:mt-5 sm:gap-x-6 sm:gap-y-2 sm:text-sm">
                 <li className="flex items-center gap-2">
                   <Clock aria-hidden strokeWidth={1.75} className="size-4 text-sage" />
                   {copy.panel.facts.quick}
@@ -172,7 +168,7 @@ export function BookingPanel() {
             </div>
             <SheetClose
               aria-label="Close"
-              className="absolute top-4 right-4 grid size-11 cursor-pointer place-items-center rounded-full transition-colors duration-200 hover:bg-white/10 focus-visible:bg-white/10 focus-visible:outline-2 focus-visible:outline-sage group-has-[[data-booking-done]]:hover:bg-sage-100 sm:right-5"
+              className="absolute top-3 right-3 grid size-10 cursor-pointer place-items-center rounded-full transition-colors duration-200 hover:bg-white/10 focus-visible:bg-white/10 focus-visible:outline-2 focus-visible:outline-sage group-has-[[data-booking-done]]:hover:bg-sage-100 sm:top-4 sm:right-5 sm:size-11"
             >
               <X aria-hidden className="size-5" />
             </SheetClose>
@@ -180,7 +176,7 @@ export function BookingPanel() {
           {/* Body: the fields scroll; the form's own footer (consents, fee, buttons) sticks to the bottom of this area. */}
           <div
             data-lenis-prevent
-            className="@container flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-6 pt-6 sm:px-8"
+            className="@container flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 pt-4 sm:px-8 sm:pt-6"
           >
             <ConsultationForm key={round} panel={hooks} />
           </div>

@@ -62,7 +62,7 @@ export function AccountView() {
     <div className="grid gap-6">
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-forest-900/10 bg-card/80 p-6 shadow-soft sm:p-7">
         <div className="min-w-0">
-          <p className="font-display text-2xl text-forest-950">{name ? `Hello, ${name.split(" ")[0]}` : "Hello"}</p>
+          <p className="truncate font-display text-2xl text-forest-950">{name ? `Hello, ${name.split(" ")[0]}` : "Hello"}</p>
           {identity && <p className="mt-1 truncate text-sm text-ink-soft">{identity}</p>}
         </div>
         <button
@@ -141,7 +141,7 @@ export function AccountView() {
           ) : (
             <ul className="mt-4 grid gap-3 sm:grid-cols-2">
               {addresses.data.map((a) => (
-                <li key={a.id} className="rounded-2xl border border-forest-900/10 bg-white/60 p-4 text-sm leading-relaxed text-forest-900">
+                <li key={a.id} className="rounded-2xl border border-forest-900/10 bg-white/60 p-4 text-sm leading-relaxed break-words text-forest-900">
                   {a.name && <p className="font-semibold text-forest-950">{a.name}</p>}
                   <p>{[a.line1, a.line2].filter(Boolean).join(", ")}</p>
                   <p>

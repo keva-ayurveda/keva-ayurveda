@@ -86,6 +86,8 @@ export function RetreatEnquiryForm({ className }: { className?: string }) {
   }
 
   const f = copy.fields;
+  /** Name, email and mobile filled in and valid, and the consent box ticked: the button stays off until then (Keva, 26 Dec 2026). */
+  const complete = Object.keys(validateRetreat(values)).length === 0;
   return (
     <form
       noValidate
@@ -204,8 +206,8 @@ export function RetreatEnquiryForm({ className }: { className?: string }) {
 
       <button
         type="submit"
-        disabled={status === "sending"}
-        className="mt-1 inline-flex min-h-11 w-full cursor-pointer items-center justify-center rounded-full bg-sage px-6 text-sm font-semibold text-forest-950 shadow-[0_10px_24px_-10px_rgb(60_140_70/0.55)] transition-colors duration-200 hover:bg-mint focus-visible:ring-3 focus-visible:ring-gold-500/40 focus-visible:outline-none disabled:cursor-wait disabled:opacity-70 sm:col-span-2"
+        disabled={status === "sending" || !complete}
+        className="mt-1 inline-flex min-h-11 w-full cursor-pointer items-center justify-center rounded-full bg-sage px-6 text-sm font-semibold text-forest-950 shadow-[0_10px_24px_-10px_rgb(60_140_70/0.55)] transition-colors duration-200 hover:bg-mint focus-visible:ring-3 focus-visible:ring-gold-500/40 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-70 sm:col-span-2"
       >
         {status === "sending" ? copy.sending : copy.submit}
       </button>
