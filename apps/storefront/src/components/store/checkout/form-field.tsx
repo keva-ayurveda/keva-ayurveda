@@ -91,7 +91,7 @@ function Shell({
         <p
           id={error ? errorId : hint ? hintId : undefined}
           className={cn(
-            "mt-0.5 h-4 truncate px-4 text-xs leading-4 sm:mt-1",
+            "mt-0.5 h-4 truncate px-1 text-xs leading-4 sm:mt-1 sm:px-4",
             error ? "text-destructive" : "text-ink-soft",
           )}
         >
@@ -201,6 +201,8 @@ export function TextField({
             compact ? sizes.compact : sizes.default,
             prefix && (compact ? "pl-[4rem] lg:pl-[3.5rem]" : "pl-[4.25rem]"),
             plain && plainControl,
+            // iPhone Safari gives a native date box its own minimum width, wider than its column on small screens
+            input.type === "date" && "appearance-none [&::-webkit-date-and-time-value]:text-left",
             datePlaceholder && "text-transparent focus:text-forest-950",
           )}
           // The chooser's width follows its text ("+91", "+971"): the text, the arrow, its padding, then a gap.

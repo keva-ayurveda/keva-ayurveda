@@ -1,16 +1,16 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type FocusEvent, type FormEvent } from "react";
-import { CircleAlert, LoaderCircle, ShieldCheck } from "lucide-react";
+import { useEffect, useRef, useState, useSyncExternalStore, type FocusEvent, type FormEvent } from "react";
+import { LoaderCircle, ShieldCheck } from "lucide-react";
 import { engagement } from "@store/analytics";
 import type { ConsultationConfig, ConsultationInput, ConsultationLink } from "@store/storefront-kit";
 import { openRazorpay, useAuth } from "@store/storefront-kit/react";
-import { lineLabel, SelectField, TextField } from "@/components/store/checkout/form-field";
+import { SelectField, TextField } from "@/components/store/checkout/form-field";
 import { formatInr } from "@/components/store/cart/money";
 import { SignInLink } from "@/components/store/account/sign-in-link";
 import { MOBILE_RE } from "@/components/store/checkout/india";
 import { COUNTRY_CODES, typedPhone } from "@/lib/country-phone";
-import { CONCERNS, consultationCopy, ONLINE_LOCATION, VISIT_TYPES } from "@/content/consultation";
+import { CONCERNS, consultationCopy, ONLINE_LOCATION } from "@/content/consultation";
 import { clinicNameFor, clinics } from "@/content/branches";
 import { bookingHref, site } from "@/content/site";
 import { cn } from "@/lib/cn";
@@ -76,7 +76,8 @@ const EMPTY: ConsultationValues = {
   name: "",
   phone: "",
   email: "",
-  visitType: "",
+  // not asked on the form (Keva, 27 Dec 2026); a chat booking's own answer replaces it
+  visitType: "new",
   concern: "",
   location: "",
   preferredDate: "",
@@ -271,7 +272,7 @@ function BookingForm({ onLeftDone, panel }: { onLeftDone: () => void; panel?: Pa
         const v = valuesRef.current;
         // The booking's own details win; a field it left empty keeps what the account filled in.
         valuesRef.current = Object.fromEntries(
-          Object.entries(filled.values).map(([k, value]) => [k, value || v[k as ConsultationField]]),
+          Object.entries(filled.values).map(([k, value]) => [k, value || v[k as keyof ConsultationValues]]),
         ) as ConsultationValues;
         setValues(valuesRef.current);
         setPhoneLocked(booking.phoneLocked && !!filled.values.phone);
@@ -877,7 +878,7 @@ function BookingForm({ onLeftDone, panel }: { onLeftDone: () => void; panel?: Pa
         {copy.formTitle}
       </h2>
       {authReady && !signedIn && (
-        <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+        <p className={cn("text-xs leading-relaxed text-ink-soft sm:mt-2 sm:text-sm", !panel && "mt-1.5")}>
           {copy.signIn.before}{" "}
           <SignInLink next={bookingHref} className="font-medium text-gold-700 underline-offset-4 hover:underline">
             {copy.signIn.link}
@@ -898,12 +899,15 @@ function BookingForm({ onLeftDone, panel }: { onLeftDone: () => void; panel?: Pa
         className="absolute -left-[9999px] h-px w-px opacity-0"
       />
 
-      {/* Two columns from small screens up; in the panel, from when the panel itself is wide enough (container query). */}
+      {/* Two columns from small screens up; in the panel, from when the panel itself is wide enough (container query).
+          grid-cols-1 is needed below that: it caps the column at the form's width, or a long one-line error stretches
+          every field past the screen edge. Phones get 44px boxes and tighter gaps (Keva, 27 Dec 2026). */}
       <fieldset
         disabled={locked || linkLoading}
         className={cn(
-          "mt-6 grid min-w-0 gap-x-4 gap-y-0",
-          panel ? "mb-6 @xl:grid-cols-2 @xl:gap-y-1" : "sm:grid-cols-2 sm:gap-y-1",
+          "mt-3 grid min-w-0 grid-cols-1 gap-x-4 gap-y-0 sm:mt-6",
+          "max-sm:[&_input:not([type=checkbox])]:h-11 max-sm:[&_select]:h-11",
+          panel ? "mb-3 sm:mb-6 @xl:grid-cols-2 @xl:gap-y-1" : "sm:grid-cols-2 sm:gap-y-1",
         )}
       >
         <legend className="sr-only">{copy.formTitle}</legend>
@@ -919,7 +923,6 @@ function BookingForm({ onLeftDone, panel }: { onLeftDone: () => void; panel?: Pa
           value={values.name}
           onChange={(e) => set("name")(e.target.value)}
           error={errors.name}
-          className={wide}
         />
         {/* The country code is a list ("+91" to start with); the box keeps the number without it. A number that
             WhatsApp proved (a chat booking's link) is locked, code and all. */}
@@ -965,10 +968,6 @@ function BookingForm({ onLeftDone, panel }: { onLeftDone: () => void; panel?: Pa
             onChange={(e) => set("email")(e.target.value)}
             error={errors.email}
           />
-        )}
-
-        {!whatsappMode && (
-          <VisitType plain value={values.visitType} onChange={set("visitType")} error={errors.visitType} />
         )}
 
         {!whatsappMode && (
@@ -1038,7 +1037,7 @@ function BookingForm({ onLeftDone, panel }: { onLeftDone: () => void; panel?: Pa
         className={
           panel
             ? "sticky bottom-0 z-10 -mx-4 mt-auto border-t border-forest-900/10 bg-ivory px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:-mx-8 sm:px-8 sm:pt-5 sm:pb-5"
-            : "mt-8 border-t border-forest-900/10 pt-6"
+            : "mt-4 border-t border-forest-900/10 pt-4 sm:mt-8 sm:pt-6"
         }
       >
         {/* Disabled with the rest of the form once an order is waiting for payment. */}
@@ -1193,7 +1192,13 @@ function PayChoice({
 }) {
   const c = copy.fee;
   return (
-    <div className={cn("flex flex-col gap-3 sm:flex-row sm:flex-wrap", fill && "sm:flex-nowrap sm:[&>button]:flex-1")}>
+    // Phones: side by side too, the first wider for its two amounts, so the fields keep the height a second row took.
+    <div
+      className={cn(
+        "flex gap-2 max-sm:[&>button]:min-w-0 max-sm:[&>button]:px-2 max-sm:[&>button]:text-[15px] max-sm:[&>button]:whitespace-nowrap max-sm:[&>button:first-child]:flex-[1.4] max-sm:[&>button:last-child]:flex-1 sm:flex-row sm:flex-wrap sm:gap-3",
+        fill && "sm:flex-nowrap sm:[&>button]:flex-1",
+      )}
+    >
       <button type="submit" disabled={disabled} className={primaryBtn}>
         {payBusyLabel && spinner}
         {payBusyLabel ?? (
@@ -1214,110 +1219,6 @@ function PayChoice({
         {bookBusy && spinner}
         {bookLabel}
       </button>
-    </div>
-  );
-}
-
-function FieldError({ id, message }: { id: string; message: string }) {
-  return (
-    <p id={id} className="mt-1.5 flex items-start gap-1.5 text-sm text-destructive">
-      <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-      {message}
-    </p>
-  );
-}
-
-/** New consultation or follow-up: two small native radios on one row, in a radiogroup that carries the error. Also used by the booking popup. */
-export function VisitType({
-  value,
-  onChange,
-  error,
-  plain,
-}: {
-  value: string;
-  onChange: (v: string) => void;
-  error?: string;
-  /** The plain look: the two choices in a box with its title on the border line, and a one-line error (see the shared form fields). */
-  plain?: boolean;
-}) {
-  const id = useId();
-  const errorId = `${id}-error`;
-  const labelId = `${id}-label`;
-  return (
-    <div
-      role="radiogroup"
-      aria-labelledby={labelId}
-      aria-required
-      aria-invalid={!!error || undefined}
-      aria-describedby={error ? errorId : undefined}
-      className={cn("min-w-0", plain && "relative pt-2.5")}
-    >
-      {/* In the plain look the title sits on the box's top border line, as on the fields beside it. */}
-      <p id={labelId} className={plain ? cn(lineLabel, "top-2.5") : "mb-1.5 block text-sm font-medium text-forest-950"}>
-        {plain ? copy.fields.visitType.label : copy.fields.visitType.question} *
-      </p>
-      {plain ? (
-        // A box the size of the fields beside it, holding the two choices in a row. Only the radio mark shows what
-        // is chosen (Keva, 26 Dec 2026): a green ring with a dot. Still two native radios underneath.
-        <div
-          className={cn(
-            "flex h-12 items-center gap-x-5 rounded-md border px-4 transition-colors",
-            error ? "border-destructive" : "border-forest-900/12",
-          )}
-        >
-          {VISIT_TYPES.map((t) => (
-            <label
-              key={t.value}
-              className="group/opt flex h-full min-w-0 cursor-pointer items-center gap-2 text-sm font-medium text-forest-900 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60"
-            >
-              <input
-                type="radio"
-                name="visitType"
-                value={t.value}
-                checked={value === t.value}
-                onChange={() => onChange(t.value)}
-                aria-describedby={error ? errorId : undefined}
-                className="sr-only"
-              />
-              {/* The radio mark: a ring, green with a dot once chosen. */}
-              <span
-                aria-hidden
-                className="grid size-4 shrink-0 place-items-center rounded-full border-[1.5px] border-forest-900/45 transition-colors group-hover/opt:border-forest-900/70 group-has-[:checked]/opt:border-gold-700 group-has-[:focus-visible]/opt:outline-2 group-has-[:focus-visible]/opt:outline-offset-2 group-has-[:focus-visible]/opt:outline-gold-500"
-              >
-                <span className="size-2 rounded-full bg-gold-700 opacity-0 group-has-[:checked]/opt:opacity-100" />
-              </span>
-              <span className="truncate">{t.label}</span>
-            </label>
-          ))}
-        </div>
-      ) : (
-        <div className="flex min-h-12 flex-wrap items-center gap-x-6">
-          {VISIT_TYPES.map((t) => (
-            <label
-              key={t.value}
-              className="flex min-h-11 cursor-pointer items-center gap-2 text-base text-forest-950 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60"
-            >
-              <input
-                type="radio"
-                name="visitType"
-                value={t.value}
-                checked={value === t.value}
-                onChange={() => onChange(t.value)}
-                aria-describedby={error ? errorId : undefined}
-                className="size-4 shrink-0 cursor-pointer accent-[#3c6b22] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-500"
-              />
-              {t.label}
-            </label>
-          ))}
-        </div>
-      )}
-      {plain ? (
-        <p id={error ? errorId : undefined} className="mt-0.5 h-4 truncate text-xs leading-4 text-destructive sm:mt-1">
-          {error}
-        </p>
-      ) : (
-        error && <FieldError id={errorId} message={error} />
-      )}
     </div>
   );
 }

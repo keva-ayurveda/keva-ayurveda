@@ -49,10 +49,10 @@ test("validateConsultation: a complete form has no errors, and an empty email is
 
 test("validateConsultation: every missing required field is named", () => {
   const errors = validateConsultation(
-    { ...valid, name: " ", phone: "", visitType: "", concern: "", location: "", preferredDate: "" },
+    { ...valid, name: " ", phone: "", concern: "", location: "", preferredDate: "" },
     NOW,
   );
-  assert.deepEqual(Object.keys(errors).sort(), ["concern", "location", "name", "phone", "preferredDate", "visitType"]);
+  assert.deepEqual(Object.keys(errors).sort(), ["concern", "location", "name", "phone", "preferredDate"]);
   for (const message of Object.values(errors)) assert.ok(message.length > 0);
 });
 
@@ -92,9 +92,9 @@ test("validateConsultation: the date must be today to 5 days ahead, India time",
   assert.ok(validateConsultation({ ...valid, preferredDate: "2026-02-30" }, NOW).preferredDate);
 });
 
-test("validateConsultation: visit type must be one of the two", () => {
-  assert.ok(validateConsultation({ ...valid, visitType: "other" }, NOW).visitType);
-  assert.equal(validateConsultation({ ...valid, visitType: "followup" }, NOW).visitType, undefined);
+test("toConsultationInput: the form sends a new consultation; a chat booking keeps its follow-up", () => {
+  assert.equal(toConsultationInput(valid).visitType, "new");
+  assert.equal(toConsultationInput({ ...valid, visitType: "followup" }).visitType, "followup");
 });
 
 test("dateBounds: 23:59 India time is still that day, 00:01 is the next", () => {

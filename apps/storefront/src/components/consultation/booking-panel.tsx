@@ -137,7 +137,7 @@ export function BookingPanel() {
         >
           {/* Header: the site's dark green (the top bar, the hero's stats bar), so the panel reads as part of it.
             Once booked, the confirmation is the panel: the band gives way to it. */}
-          <div className="relative shrink-0 bg-forest-950 px-4 pt-4 pb-4 text-white group-has-[[data-booking-done]]:bg-transparent group-has-[[data-booking-done]]:pb-0 group-has-[[data-booking-done]]:text-forest-900 sm:px-8 sm:pt-6 sm:pb-6">
+          <div className="relative shrink-0 bg-forest-950 px-4 py-3 text-white group-has-[[data-booking-done]]:bg-transparent group-has-[[data-booking-done]]:pb-0 group-has-[[data-booking-done]]:text-forest-900 sm:px-8 sm:pt-6 sm:pb-6">
             {/* Focus starts on the title, not the first link: no focus ring on "Sign in". */}
             <SheetTitle
               ref={titleRef}
@@ -147,8 +147,9 @@ export function BookingPanel() {
               {copy.title}
             </SheetTitle>
             <div className="group-has-[[data-booking-done]]:hidden">
-              <SheetDescription className="mt-1 text-sm text-white/75 sm:mt-1.5 sm:text-base">{copy.panel.lead}</SheetDescription>
-              <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-white/90 sm:mt-5 sm:gap-x-6 sm:gap-y-2 sm:text-sm">
+              {/* phones: for screen readers only, "We call to confirm" below says the same */}
+              <SheetDescription className="text-white/75 max-sm:sr-only sm:mt-1.5 sm:text-base">{copy.panel.lead}</SheetDescription>
+              <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-white/90 sm:mt-5 sm:gap-x-6 sm:gap-y-2 sm:text-sm">
                 <li className="flex items-center gap-2">
                   <Clock aria-hidden strokeWidth={1.75} className="size-4 text-sage" />
                   {copy.panel.facts.quick}
@@ -165,7 +166,7 @@ export function BookingPanel() {
             </div>
             <SheetClose
               aria-label="Close"
-              className="absolute top-3 right-3 grid size-10 cursor-pointer place-items-center rounded-full transition-colors duration-200 hover:bg-white/10 focus-visible:bg-white/10 focus-visible:outline-2 focus-visible:outline-sage group-has-[[data-booking-done]]:hover:bg-sage-100 sm:top-4 sm:right-5 sm:size-11"
+              className="absolute top-2 right-3 grid size-10 cursor-pointer place-items-center rounded-full transition-colors duration-200 hover:bg-white/10 focus-visible:bg-white/10 focus-visible:outline-2 focus-visible:outline-sage group-has-[[data-booking-done]]:hover:bg-sage-100 sm:top-4 sm:right-5 sm:size-11"
             >
               <X aria-hidden className="size-5" />
             </SheetClose>
@@ -173,7 +174,7 @@ export function BookingPanel() {
           {/* Body: the fields scroll; the form's own footer (consents, fee, buttons) sticks to the bottom of this area. */}
           <div
             data-lenis-prevent
-            className="@container flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 pt-4 sm:px-8 sm:pt-6"
+            className="@container flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 pt-3 sm:px-8 sm:pt-6"
           >
             <ConsultationForm key={round} panel={hooks} />
           </div>

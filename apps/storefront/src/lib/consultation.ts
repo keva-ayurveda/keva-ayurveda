@@ -18,20 +18,20 @@ export interface ConsultationValues {
   /** The bare 10 digits, as the shop checkout holds them: the field shows a fixed "+91". */
   phone: string;
   email: string;
+  /** Not a field on the form: "new", or what a chat booking answered. */
   visitType: string;
   concern: string;
   location: string;
   preferredDate: string;
 }
 
-export type ConsultationField = keyof ConsultationValues;
+export type ConsultationField = Exclude<keyof ConsultationValues, "visitType">;
 
 /** Field order on the page, so focus goes to the first invalid one. */
 export const FIELD_ORDER: readonly ConsultationField[] = [
   "name",
   "phone",
   "email",
-  "visitType",
   "concern",
   "location",
   "preferredDate",
@@ -78,7 +78,6 @@ export function validateConsultation(
   else if (!PERSON_NAME_RE.test(name)) errors.name = e.nameLetters;
   if (!validPhone(values.phone, country)) errors.phone = country === "91" ? e.phone : e.phoneIntl;
   if (checkEmail(values.email, { required: false }) !== null) errors.email = e.email;
-  if (values.visitType !== "new" && values.visitType !== "followup") errors.visitType = e.visitType;
   const concern = values.concern.trim();
   if (!concern || concern.length > 120) errors.concern = e.concern;
   const location = values.location.trim();

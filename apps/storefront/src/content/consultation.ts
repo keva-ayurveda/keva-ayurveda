@@ -10,6 +10,7 @@ import { consentCopy } from "./consent";
 /** The `clinics` entry (content/branches.ts) that is not a place. This page books clinic visits only, so it is left out. */
 export const ONLINE_LOCATION = "Online Consultation";
 
+/** The labels My appointments shows. The form no longer asks (Keva, 27 Dec 2026); the chat still does. */
 export const VISIT_TYPES = [
   { value: "new", label: "New consultation" },
   { value: "followup", label: "Follow-up" },
@@ -57,7 +58,6 @@ export const consultationCopy = {
     name: { label: "Full name", placeholder: "Your name" },
     phone: { label: "Mobile number", placeholder: "98765 43210", country: "Country code" },
     email: { label: "Email", placeholder: "you@example.com" },
-    visitType: { label: "Visit type", question: "Is this a new consultation or a follow-up?" },
     concern: { label: "Reason for consultation", placeholder: "Choose one" },
     location: { label: "Clinic", placeholder: "Choose a clinic" },
     preferredDate: { label: "Preferred date" },
@@ -67,10 +67,9 @@ export const consultationCopy = {
     name: "Please enter your name.",
     nameLong: "Please keep your name under 80 characters.",
     nameLetters: "Please enter your name using letters only.",
-    phone: "Please enter a valid 10-digit mobile number starting with 6, 7, 8 or 9.",
+    phone: "Enter a 10-digit number starting with 6, 7, 8 or 9.",
     phoneIntl: "Please enter a valid mobile number.",
     email: "Please enter a valid email address, or leave it empty.",
-    visitType: "Please choose new consultation or follow-up.",
     concern: "Please choose what you would like to consult for.",
     location: "Please choose a clinic.",
     preferredDate: "Please choose a date from today to 5 days ahead.",
