@@ -12,7 +12,7 @@ import type {
   AppointmentUpdate,
 } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { fieldAttrs } from '../lib/field-attrs';
+import { fieldAttrs, requiredText } from '../lib/field-attrs';
 import { TableCardSkeleton } from '../components/Skeleton';
 import EmptyState from '../components/EmptyState';
 import { useDebounced } from './blog/useDebounced';
@@ -112,7 +112,27 @@ function nowIstInput(): string {
   return new Date(Date.now() + IST_OFFSET_MS).toISOString().slice(0, 16);
 }
 
+const NOTE_MAX = fieldAttrs.note.maxLength;
+
 const PAST_MSG = 'That time has already passed. Pick a time from now on.';
+
+/** The earliest time staff may pick: now, or the start of the day the customer booked when that is later. */
+function earliestIstInput(bookedDate: string | null): string {
+  const now = nowIstInput();
+  const booked = bookedDate ? `${bookedDate}T00:00` : '';
+  return booked > now ? booked : now;
+}
+
+/** Why a picked time is refused, or '' when it is fine. */
+function tooEarly(value: string, bookedDate: string | null): string {
+  const picked = value.slice(0, 16);
+  if (!picked || picked >= earliestIstInput(bookedDate)) return '';
+  if (picked < nowIstInput()) return PAST_MSG;
+  return beforeBookedMsg(bookedDate);
+}
+
+const beforeBookedMsg = (bookedDate: string | null) =>
+  `The customer booked ${dateOnly(bookedDate)}. Pick that day or later.`;
 
 /**
  * ISO → the IST `YYYY-MM-DDTHH:mm` a datetime-local input shows; else the preferred date at 10:00,
@@ -163,7 +183,18 @@ function Detail({ appt, canManage, onClose }: { appt: AdminAppointment; canManag
   const update = useUpdateAppointment();
   const [when, setWhen] = useState(() => toIstInput(appt.confirmedFor, appt.preferredDate));
   const [location, setLocation] = useState(appt.location ?? '');
-  const [note, setNote] = useState(appt.note ?? '');
+  /**
+   * The saved note is shown as text; the box below it starts empty and adds to it. Edit loads the saved note into
+   * the box to change or remove it. `savedNote` follows a save at once, before the list has been fetched again.
+   */
+  const [savedNote, setSavedNote] = useState(appt.note?.trim() ?? '');
+  useEffect(() => setSavedNote(appt.note?.trim() ?? ''), [appt.note]);
+  const [note, setNote] = useState('');
+  const [editingNote, setEditingNote] = useState(false);
+  /** The whole note as it would be saved now. */
+  const nextNote = editingNote ? note.trim() : [savedNote, note.trim()].filter(Boolean).join('\n');
+  const noteChanged = nextNote !== savedNote;
+  const noteRoom = editingNote || !savedNote ? NOTE_MAX : Math.max(0, NOTE_MAX - savedNote.length - 1);
   const [err, setErr] = useState('');
   /** What is wrong with the date and time picked, shown under that field. */
   const [whenErr, setWhenErr] = useState('');
@@ -173,7 +204,11 @@ function Detail({ appt, canManage, onClose }: { appt: AdminAppointment; canManag
     setErr('');
     setOk('');
     try {
-      const res = await update.mutateAsync({ id: appt.id, patch });
+      // What is typed in the note box is saved with any change, then the box is emptied.
+      const res = await update.mutateAsync({ id: appt.id, patch: noteChanged ? { ...patch, note: nextNote || null } : patch });
+      setSavedNote(nextNote);
+      setNote('');
+      setEditingNote(false);
       if (res.notified === true) {
         setOk(res.channel === 'session' ? `${done} · WhatsApp message sent` : `${done} · WhatsApp template sent`);
       } else if (res.notified === false) {
@@ -186,27 +221,26 @@ function Detail({ appt, canManage, onClose }: { appt: AdminAppointment; canManag
       // The API's own refusals of the time go under the field; anything else is a banner.
       if (msg.includes('confirmed_for_required')) setWhenErr('Pick a date and time first.');
       else if (msg.includes('confirmed_for_past')) setWhenErr(PAST_MSG);
+      else if (msg.includes('confirmed_for_before_booked')) setWhenErr(beforeBookedMsg(appt.preferredDate));
       else setErr(msg);
     }
   }
 
+  /** Confirm / Reschedule is active only with a real date and time, not before now or the booked day, and a location. */
+  const at = istInputToIso(when);
+  const canConfirm = at !== null && !tooEarly(when, appt.preferredDate) && location.trim() !== '';
+
   function confirm() {
     setWhenErr('');
-    if (!when) {
-      setWhenErr('Pick a date and time first.');
-      return;
-    }
-    const at = istInputToIso(when);
-    if (!at) {
-      setWhenErr('That date and time is not valid.');
-      return;
-    }
-    if (when.slice(0, 16) < nowIstInput()) {
-      setWhenErr(PAST_MSG);
+    if (!at || !location.trim()) return;
+    // Checked again here: the time can pass while the panel sits open with the button active.
+    const early = tooEarly(when, appt.preferredDate);
+    if (early) {
+      setWhenErr(early);
       return;
     }
     void run(
-      { status: 'confirmed', confirmedFor: at, location: location.trim() || null },
+      { status: 'confirmed', confirmedFor: at, location: location.trim() },
       appt.status === 'confirmed' ? 'Rescheduled' : 'Confirmed',
     );
   }
@@ -338,16 +372,16 @@ function Detail({ appt, canManage, onClose }: { appt: AdminAppointment; canManag
                   id="appt-when"
                   className="input"
                   type="datetime-local"
-                  min={nowIstInput()}
+                  min={earliestIstInput(appt.preferredDate)}
                   required
                   value={when}
                   aria-invalid={whenErr ? true : undefined}
                   onChange={(e) => {
                     setWhen(e.target.value);
-                    if (whenErr) setWhenErr('');
+                    setWhenErr(tooEarly(e.target.value, appt.preferredDate));
                   }}
                 />
-                <span className="field-hint">India time (IST), from now on. The customer is told on WhatsApp.</span>
+                <span className="field-hint">India time (IST), not before now or the booked day. The customer is told on WhatsApp.</span>
               </div>
               <div className="field">
                 <label htmlFor="appt-location">Location</label>
@@ -355,13 +389,14 @@ function Detail({ appt, canManage, onClose }: { appt: AdminAppointment; canManag
                   id="appt-location"
                   className="input"
                   {...fieldAttrs.line}
+                  {...requiredText}
                   maxLength={120}
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
                 />
               </div>
               <div className="panel-actions end">{/* CTAs on the right (appointments, Keva-owned module, see APPOINTMENTS.md) */}
-                <button type="button" className="btn btn-primary" disabled={busy} onClick={confirm}>
+                <button type="button" className="btn btn-primary" disabled={busy || !canConfirm} onClick={confirm}>
                   {appt.status === 'confirmed' ? 'Reschedule' : 'Confirm'}
                 </button>
                 {appt.status === 'confirmed' && (
@@ -392,22 +427,53 @@ function Detail({ appt, canManage, onClose }: { appt: AdminAppointment; canManag
           )}
           <div className="panel-section">
             <div className="field">
-              <label htmlFor="appt-note">Staff note</label>
+              <label htmlFor="appt-note">{editingNote ? 'Edit staff note' : 'Staff note'}</label>
+              {savedNote && !editingNote && (
+                <div className="saved-note">
+                  <p>{savedNote}</p>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    disabled={busy}
+                    onClick={() => {
+                      // Anything already typed is kept, under the saved note.
+                      setNote(nextNote);
+                      setEditingNote(true);
+                    }}
+                  >
+                    Edit
+                  </button>
+                </div>
+              )}
               <textarea
                 id="appt-note"
                 rows={2}
                 {...fieldAttrs.note}
+                maxLength={noteRoom}
                 value={note}
-                placeholder="Visible to staff only"
+                placeholder={savedNote && !editingNote ? 'Add to the note. Visible to staff only' : 'Visible to staff only'}
                 onChange={(e) => setNote(e.target.value)}
               />
             </div>
-            <div className="panel-actions">
+            <div className="panel-actions end">
+              {editingNote && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={busy}
+                  onClick={() => {
+                    setNote('');
+                    setEditingNote(false);
+                  }}
+                >
+                  Discard changes
+                </button>
+              )}
               <button
                 type="button"
-                className="btn btn-sm push"
-                disabled={busy || note === (appt.note ?? '')}
-                onClick={() => run({ note: note.trim() || null }, 'Note saved')}
+                className={noteChanged ? 'btn btn-primary btn-sm' : 'btn btn-sm'}
+                disabled={busy || !noteChanged}
+                onClick={() => run({ note: nextNote || null }, 'Note saved')}
               >
                 Save note
               </button>

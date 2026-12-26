@@ -24,7 +24,7 @@ import {
   type AppointmentNotificationEntry,
 } from './lib/appointments';
 import { appointmentListQuery, appointmentPatchSchema } from './routes/admin-appointments';
-import { isPastConfirmation } from './lib/appointments';
+import { isBeforeBookedDay, isPastConfirmation } from './lib/appointments';
 import { APPOINTMENT_LOCATION_TERMS, parseLocationFilter } from './lib/appointments';
 
 /** Pure parts of appointments: the website form, the confirm channel, wording, reminders. */
@@ -231,6 +231,15 @@ test('a confirmation time earlier than the current minute is in the past; the cu
   assert.equal(isPastConfirmation(new Date('2026-12-26T07:22:00.000Z'), now), false); // this minute, seconds dropped
   assert.equal(isPastConfirmation(new Date('2026-12-26T07:23:00.000Z'), now), false); // next minute
   assert.equal(isPastConfirmation(new Date('2026-12-27T04:30:00.000Z'), now), false); // tomorrow 10:00 IST
+});
+
+test('a confirmation may not fall on a day before the booked one, by the India calendar', () => {
+  const booked = '2026-12-30';
+  assert.equal(isBeforeBookedDay(new Date('2026-12-28T04:30:00.000Z'), booked), true); // 28 Dec 10:00 IST
+  assert.equal(isBeforeBookedDay(new Date('2026-12-29T18:29:00.000Z'), booked), true); // 29 Dec 23:59 IST
+  assert.equal(isBeforeBookedDay(new Date('2026-12-29T18:30:00.000Z'), booked), false); // 30 Dec 00:00 IST
+  assert.equal(isBeforeBookedDay(new Date('2026-12-31T04:30:00.000Z'), booked), false);
+  assert.equal(isBeforeBookedDay(new Date('2026-12-28T04:30:00.000Z'), null), false); // no booked date
 });
 
 // ---- confirm channel ----

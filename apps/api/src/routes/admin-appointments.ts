@@ -9,6 +9,7 @@ import {
   APPOINTMENT_SEARCH_MAX,
   APPOINTMENT_SOURCES,
   APPOINTMENT_STATUSES,
+  isBeforeBookedDay,
   isPastConfirmation,
   outboxIdsOf,
   parseAppointmentSearch,
@@ -190,6 +191,11 @@ export async function appointmentAdminRoutes(app: FastifyInstance) {
       const outcome = await db.transaction(async (tx) => {
         const [before] = await tx.select().from(a).where(eq(a.id, req.params.id)).for('update');
         if (!before) return { error: 'not_found' as const };
+
+        // Nor to a day before the one the customer booked (appointments, Keva-owned module, see APPOINTMENTS.md).
+        if (patch.confirmedFor && isBeforeBookedDay(new Date(patch.confirmedFor), before.preferredDate)) {
+          return { error: 'confirmed_for_before_booked' as const };
+        }
 
         const status = (patch.status ?? before.status) as AppointmentStatus;
         const confirmedFor =

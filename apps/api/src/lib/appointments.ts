@@ -74,6 +74,14 @@ export function isPastConfirmation(confirmedFor: Date, now: Date): boolean {
   return Math.floor(confirmedFor.getTime() / 60_000) < Math.floor(now.getTime() / 60_000);
 }
 
+/**
+ * True when a confirmation falls on a day (India time) before the one the customer booked. Any time on the booked
+ * day is allowed: bookings hold a date, not a time. No booked date means no such limit.
+ */
+export function isBeforeBookedDay(confirmedFor: Date, preferredDate: string | null): boolean {
+  return !!preferredDate && istDate(confirmedFor) < preferredDate;
+}
+
 // ---- Website form (POST /v1/appointments) ----
 
 /** How far ahead the website form may ask for a date. */

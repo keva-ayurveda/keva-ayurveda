@@ -35,3 +35,8 @@ Related Keva modules: enquiries and franchise (see FRANCHISE.md), consultation (
   type, source, branch, preferred date, payment state and an admin link (`ADMIN_BASE_URL`). It never has the concern,
   the typed answers or the note. Keva's list (25 Dec 2026): help@, info@kevaayurveda.com and drkrish123@gmail.com.
 - Location, date and source are kept in the page address (`?location=&date=&from=&to=&source=`).
+- **Earliest confirmation time.** Staff cannot confirm or move an appointment to a past time, or to a day before the
+  one the customer booked (`preferred_date`, India time). The admin picker blocks it and the API refuses it
+  (`confirmed_for_past`, `confirmed_for_before_booked`).
+- **Staff note box empties after a change.** Text typed in the box is saved with a status change (or Save note) and the
+  box is cleared. The saved note shows as text above it; new text is added on a new line, and Edit changes or removes it.
