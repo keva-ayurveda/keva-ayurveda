@@ -119,14 +119,14 @@ export function CovidPage() {
         </Container>
       </section>
 
-      <Container className="pb-10 lg:pb-14">
-        <div className="mt-10 lg:mt-14">
+      <Container className="pb-8 sm:pb-10 lg:pb-14">
+        <div className="mt-7 sm:mt-10 lg:mt-14">
           {/* the letter */}
           <article>
             <p className="font-display text-2xl font-semibold text-forest-900 sm:text-3xl">{covid.greeting}</p>
             <p className={`${body} mt-5`}>{covid.intro}</p>
 
-            <h2 className="mt-10 font-display text-2xl font-semibold leading-tight text-forest-900 sm:text-3xl">
+            <h2 className="mt-7 sm:mt-10 font-display text-2xl font-semibold leading-tight text-forest-900 sm:text-3xl">
               {covid.protocolsHeading}
             </h2>
             {/* icon, short title and the line under it, as the cards on a treatment page */}

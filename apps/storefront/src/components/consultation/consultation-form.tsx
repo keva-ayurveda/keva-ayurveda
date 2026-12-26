@@ -866,7 +866,7 @@ function BookingForm({ onLeftDone, panel }: { onLeftDone: () => void; panel?: Pa
         "relative",
         // In the panel the form fills the scroll area, so its footer can sit at the very bottom (mt-auto below).
         panel && "flex flex-1 flex-col",
-        !panel && "rounded-2xl border border-forest-900/10 bg-white/75 p-5 shadow-soft sm:p-8",
+        !panel && "rounded-2xl border border-forest-900/10 bg-white/75 p-4 shadow-soft sm:p-8",
       )}
     >
       {/* In the panel its own title says it all: this one stays for screen readers. */}

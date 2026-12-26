@@ -88,7 +88,7 @@ export default function BlogPage({ searchParams }: PageProps<"/blog">) {
         </Container>
       </section>
 
-      <section aria-label="Articles" className="pb-16 sm:pb-24">
+      <section aria-label="Articles" className="pb-11 sm:pb-24">
         <Container>
           <Suspense fallback={<BlogResultsSkeleton />}>
             <BlogResults searchParams={searchParams} />

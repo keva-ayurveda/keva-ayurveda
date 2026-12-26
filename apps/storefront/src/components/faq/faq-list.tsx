@@ -79,7 +79,7 @@ export function FaqList({ faqs, name = "faq", numbered = false, className }: { f
       <FaqShutterStyle />
       {faqs.map((f, i) => (
         <FaqItem key={f.q} name={name} question={f.q} number={numbered ? i + 1 : undefined}>
-          <div className={cn("space-y-3 pb-5 text-[15px] leading-relaxed text-ink-soft", numbered && "sm:pl-11")}>
+          <div className={cn("space-y-3 pb-5 text-[0.9375rem] leading-relaxed text-ink-soft", numbered && "sm:pl-11")}>
             {f.a.map((block, bi) =>
               Array.isArray(block) ? (
                 <ul key={bi} className="list-disc space-y-1.5 pl-5 marker:text-gold-500">

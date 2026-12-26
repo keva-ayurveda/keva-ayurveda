@@ -114,13 +114,13 @@ function Items({ layout, items: raw }: { layout: Layout; items: string[] }) {
 
   if (layout === "signs") {
     return (
-      <ul className="mt-10 grid gap-x-10 gap-y-9 sm:mt-12 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="mt-7 grid gap-x-10 gap-y-9 sm:mt-12 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((x, i) => (
           <li key={itemKey(x)} className="flex items-center gap-5">
             <span className="grid size-14 shrink-0 place-items-center">
               {createElement(icons[i], { "aria-hidden": true, className: "size-11 text-gold-500", strokeWidth: 1.3 })}
             </span>
-            <p className="text-[15px] leading-relaxed text-forest-900/90 sm:text-base">
+            <p className="text-[0.9375rem] leading-relaxed text-forest-900/90 sm:text-base">
               {x.text ? (
                 <>
                   <strong className="block font-semibold text-forest-900">{x.title}</strong>
@@ -138,12 +138,12 @@ function Items({ layout, items: raw }: { layout: Layout; items: string[] }) {
 
   if (layout === "steps") {
     return (
-      <ol className={cn("mt-10 grid gap-x-10 gap-y-10 sm:mt-12", items.length > 1 && "sm:grid-cols-2", items.length > 2 && "lg:grid-cols-3")}>
+      <ol className={cn("mt-7 grid gap-x-10 gap-y-7 sm:gap-y-10 sm:mt-12", items.length > 1 && "sm:grid-cols-2", items.length > 2 && "lg:grid-cols-3")}>
         {items.map((x, i) => (
           <li key={itemKey(x)} className="border-t-2 border-gold-500/50 pt-5">
             <span aria-hidden className="font-display text-3xl font-semibold leading-none text-gold-700">{String(i + 1).padStart(2, "0")}</span>
             <h3 className="mt-3 text-lg font-semibold leading-snug text-forest-900">{x.title}</h3>
-            {x.text && <p className="mt-1.5 text-[15px] leading-relaxed text-ink-soft">{x.text}</p>}
+            {x.text && <p className="mt-1.5 text-[0.9375rem] leading-relaxed text-ink-soft">{x.text}</p>}
           </li>
         ))}
       </ol>
@@ -152,9 +152,9 @@ function Items({ layout, items: raw }: { layout: Layout; items: string[] }) {
 
   if (layout === "tiles") {
     return (
-      <ul className="mt-10 grid gap-3 sm:mt-12 sm:grid-cols-2">
+      <ul className="mt-7 grid gap-3 sm:mt-12 sm:grid-cols-2">
         {items.map((x) => (
-          <li key={itemKey(x)} className="flex gap-3 rounded-2xl border border-forest-900/10 bg-white/70 p-4 text-[15px] leading-relaxed text-forest-900/90 sm:text-base">
+          <li key={itemKey(x)} className="flex gap-3 rounded-2xl border border-forest-900/10 bg-white/70 p-4 text-[0.9375rem] leading-relaxed text-forest-900/90 sm:text-base">
             <span aria-hidden className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-sage text-forest-950">
               <Check className="size-3.5" strokeWidth={2.2} />
             </span>
@@ -175,7 +175,7 @@ function Items({ layout, items: raw }: { layout: Layout; items: string[] }) {
 
   if (layout === "cards") {
     return (
-      <ul className="mt-10 flex flex-wrap justify-center gap-5 sm:mt-12">
+      <ul className="mt-7 flex flex-wrap justify-center gap-5 sm:mt-12">
         {items.map((x, i) => (
           <li
             key={itemKey(x)}
@@ -185,7 +185,7 @@ function Items({ layout, items: raw }: { layout: Layout; items: string[] }) {
               {createElement(icons[i], { "aria-hidden": true, className: "size-6", strokeWidth: 1.5 })}
             </span>
             <h3 className="mt-5 font-display text-lg font-semibold leading-snug text-forest-900">{x.title}</h3>
-            {x.text && <p className="mt-2 text-[15px] leading-relaxed text-ink-soft">{x.text}</p>}
+            {x.text && <p className="mt-2 text-[0.9375rem] leading-relaxed text-ink-soft">{x.text}</p>}
           </li>
         ))}
       </ul>
@@ -193,13 +193,13 @@ function Items({ layout, items: raw }: { layout: Layout; items: string[] }) {
   }
 
   return (
-    <ul className="mt-10 grid gap-x-12 gap-y-10 sm:mt-12 sm:grid-cols-2">
+    <ul className="mt-7 grid gap-x-12 gap-y-7 sm:gap-y-10 sm:mt-12 sm:grid-cols-2">
       {items.map((x, i) => (
         <li key={itemKey(x)} className="flex gap-5">
           <TreatmentIcon icon={icons[i]} />
           <div>
             <h3 className="text-lg font-semibold leading-snug text-forest-900">{x.title}</h3>
-            {x.text && <p className="mt-1.5 text-[15px] leading-relaxed text-ink-soft">{x.text}</p>}
+            {x.text && <p className="mt-1.5 text-[0.9375rem] leading-relaxed text-ink-soft">{x.text}</p>}
           </div>
         </li>
       ))}
@@ -211,7 +211,7 @@ function Items({ layout, items: raw }: { layout: Layout; items: string[] }) {
 function Parts({ layout, parts }: { layout: Layout; parts: Part[] }) {
   if (layout === "stack") {
     return (
-      <dl className="mt-10 divide-y divide-forest-900/15 border-y border-forest-900/15 sm:mt-12">
+      <dl className="mt-7 divide-y divide-forest-900/15 border-y border-forest-900/15 sm:mt-12">
         {parts.map((p) => (
           <div key={p.heading} className="grid gap-3 py-6 lg:grid-cols-[18rem_minmax(0,1fr)] lg:gap-10">
             <dt className="font-display text-xl font-semibold leading-snug text-forest-900">{p.heading}</dt>
@@ -227,7 +227,7 @@ function Parts({ layout, parts }: { layout: Layout; parts: Part[] }) {
     );
   }
   return (
-    <div className={cn("mt-10 grid gap-5 sm:mt-12 md:grid-cols-2", parts.length > 2 && "lg:grid-cols-3")}>
+    <div className={cn("mt-7 grid gap-5 sm:mt-12 md:grid-cols-2", parts.length > 2 && "lg:grid-cols-3")}>
       {parts.map((p) => (
         <section key={p.heading} className="rounded-3xl border border-forest-900/10 bg-white/75 p-6 shadow-soft sm:p-7">
           <h3 className="font-display text-xl font-semibold leading-snug text-forest-900">{p.heading}</h3>
@@ -245,7 +245,7 @@ function Parts({ layout, parts }: { layout: Layout; parts: Part[] }) {
 function SectionTable({ table, caption }: { table: NonNullable<DiseaseSection["table"]>; caption: string }) {
   return (
     <div className="mt-8 overflow-hidden rounded-2xl border border-forest-900/15 bg-white/75 shadow-soft sm:mt-10">
-      <Table className="text-[15px] leading-normal sm:text-base">
+      <Table className="text-[0.9375rem] leading-normal sm:text-base">
         <caption className="sr-only">{caption}</caption>
         <TableHeader className="bg-sage-100 [&_tr]:border-forest-900/15">
           <TableRow className="hover:bg-transparent">
@@ -282,7 +282,7 @@ function SectionTable({ table, caption }: { table: NonNullable<DiseaseSection["t
 function BlockGroup({ blocks, image, tinted }: { blocks: Block[]; image?: string; tinted?: boolean }) {
   if (!blocks.length) return null;
   return (
-    <section className={cn("relative isolate overflow-clip py-14 sm:py-20", tinted && "bg-sage/25")}>
+    <section className={cn("relative isolate overflow-clip py-10 sm:py-20", tinted && "bg-sage/25")}>
       {/* optional photo behind the group: pinned (parallax) on desktop, plain on touch and reduced motion, under a pale wash */}
       {image && (
         <>
@@ -292,7 +292,7 @@ function BlockGroup({ blocks, image, tinted }: { blocks: Block[]; image?: string
       )}
       <Container>
         {blocks.map((b, i) => (
-          <Reveal key={`${b.kind}-${i}`} className={cn(i > 0 && "mt-12 border-t border-forest-900/15 pt-12 sm:mt-16 sm:pt-16")}>
+          <Reveal key={`${b.kind}-${i}`} className={cn(i > 0 && "mt-8 border-t border-forest-900/15 pt-12 sm:mt-16 sm:pt-16")}>
             <SectionTitle className="sm:text-3xl lg:text-4xl">{b.heading}</SectionTitle>
             {b.paragraphs.length > 0 && (
               <div
@@ -320,10 +320,10 @@ function BlockGroup({ blocks, image, tinted }: { blocks: Block[]; image?: string
 /** The booking card: the page's own "contact us" line (or the clinic's standing one) beside a Book now button. */
 function BookingCard({ text }: { text: string }) {
   return (
-    <section className="py-12 sm:py-16">
+    <section className="py-9 sm:py-16">
       <Container>
         <div className="grid items-center gap-6 rounded-3xl bg-forest-900 px-6 py-8 sm:px-10 sm:py-10 lg:grid-cols-[1fr_auto] lg:gap-16">
-          <p className="text-[15px] leading-[1.85] text-ivory/90 sm:text-lg">{text}</p>
+          <p className="text-[0.9375rem] leading-[1.85] text-ivory/90 sm:text-lg">{text}</p>
           <div className="flex">
             <CtaLink href={`${bookingHref}?from=disease`}>Book now</CtaLink>
           </div>
@@ -358,7 +358,7 @@ export function DiseaseLanding({ disease: c }: { disease: DiseasePage }) {
 
         <Container className="grid gap-8 pb-16 pt-24 sm:pt-28 lg:min-h-[34rem] lg:items-end lg:pb-16 lg:pt-32">
           <div className="flex max-w-xl flex-col gap-6">
-            <h1 className="text-balance font-display text-[2.4rem] font-semibold leading-[1.05] text-forest-950 sm:text-7xl lg:text-white">{c.headline}</h1>
+            <h1 className="text-balance font-display text-[2.1rem] font-semibold leading-[1.08] sm:leading-[1.05] text-forest-950 sm:text-7xl lg:text-white">{c.headline}</h1>
             <div className="flex flex-wrap gap-3">
               <CtaLink href={`${bookingHref}?from=disease`}>Book your consultation</CtaLink>
               <CtaLink href={tel(site.phone.consult)} variant="outline" className="lg:border-white/40 lg:text-white lg:hover:bg-white lg:hover:text-forest-950">Call {site.phone.consult}</CtaLink>
@@ -368,7 +368,7 @@ export function DiseaseLanding({ disease: c }: { disease: DiseasePage }) {
       </section>
 
       {/* numbers: one row on desktop */}
-      <section className="relative z-10 bg-sage/25 py-10 sm:py-14 lg:-mt-20 lg:bg-transparent">
+      <section className="relative z-10 bg-sage/25 py-8 sm:py-14 lg:-mt-20 lg:bg-transparent">
         <Container>
           <dl className="grid grid-cols-2 overflow-hidden rounded-2xl border border-forest-900/10 bg-sage-100 shadow-soft sm:grid-cols-4 sm:rounded-3xl">
             {d.stats.map((s, i) => (
@@ -397,7 +397,7 @@ export function DiseaseLanding({ disease: c }: { disease: DiseasePage }) {
 
       {/* doctors */}
       {d.doctors.length > 0 && (
-        <section className="relative isolate overflow-hidden py-12 sm:py-16">
+        <section className="relative isolate overflow-hidden py-9 sm:py-16">
           <Container>
             <SectionTitle className="sm:text-3xl lg:text-4xl">Doctors who treat {c.condition}</SectionTitle>
             {/* the whole panel, in one row that scrolls: the doctors whose specialties name this condition come first */}
@@ -416,12 +416,12 @@ export function DiseaseLanding({ disease: c }: { disease: DiseasePage }) {
 
       {/* the other diseases of the same category, as link cards (the speciality pages' "explore" design) */}
       {d.related.length > 0 && (
-        <section className="relative isolate overflow-clip py-14 sm:py-20">
+        <section className="relative isolate overflow-clip py-10 sm:py-20">
           <div aria-hidden className="absolute inset-0 -z-20 bg-cover bg-center" style={{ backgroundImage: "url('/images/experience.webp')" }} />
           <div aria-hidden className="absolute inset-0 -z-10 bg-ivory/70" />
           <Container>
             <SectionTitle className="sm:text-3xl lg:text-4xl">More in {d.categoryLabel}</SectionTitle>
-            <ul className="mt-10 grid gap-5 sm:mt-12 sm:grid-cols-2 lg:grid-cols-3">
+            <ul className="mt-7 grid gap-5 sm:mt-12 sm:grid-cols-2 lg:grid-cols-3">
               {d.related.map((r, i) => (
                 <li key={r.slug}>
                   <Link

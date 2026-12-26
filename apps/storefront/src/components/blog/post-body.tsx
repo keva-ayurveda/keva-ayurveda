@@ -8,7 +8,7 @@ import { cn } from "@/lib/cn";
  * sideways inside its own box instead of pushing the page wide.
  */
 const BODY_STYLES = [
-  "text-[17px] leading-[1.75] text-forest-900/90 [overflow-wrap:anywhere] sm:text-lg sm:leading-[1.8]",
+  "text-[1.0625rem] leading-[1.75] text-forest-900/90 [overflow-wrap:anywhere] sm:text-lg sm:leading-[1.8]",
   "[&_p]:my-5 [&_strong]:font-semibold [&_strong]:text-forest-900 [&_b]:font-semibold [&_b]:text-forest-900",
   // headings
   "[&_h2]:mb-4 [&_h2]:mt-12 [&_h2]:scroll-mt-24 [&_h2]:text-balance [&_h2]:text-2xl [&_h2]:font-semibold [&_h2]:leading-tight [&_h2]:tracking-tight [&_h2]:text-forest-900 sm:[&_h2]:text-3xl",
@@ -28,7 +28,7 @@ const BODY_STYLES = [
   "[&_img]:my-7 [&_img]:h-auto [&_img]:max-w-full [&_img]:rounded-2xl [&_figure]:my-7 [&_figure_img]:my-0",
   "[&_figcaption]:mt-2.5 [&_figcaption]:text-center [&_figcaption]:text-sm [&_figcaption]:text-ink-soft",
   // tables: `display:block` makes the table its own horizontal scroller on narrow screens
-  "[&_table]:my-7 [&_table]:block [&_table]:w-max [&_table]:max-w-full [&_table]:border-collapse [&_table]:overflow-x-auto [&_table]:rounded-2xl [&_table]:border [&_table]:border-forest-900/15 [&_table]:bg-white/70 [&_table]:text-left [&_table]:text-[15px] [&_table]:leading-normal sm:[&_table]:text-base",
+  "[&_table]:my-7 [&_table]:block [&_table]:w-max [&_table]:max-w-full [&_table]:border-collapse [&_table]:overflow-x-auto [&_table]:rounded-2xl [&_table]:border [&_table]:border-forest-900/15 [&_table]:bg-white/70 [&_table]:text-left [&_table]:text-[0.9375rem] [&_table]:leading-normal sm:[&_table]:text-base",
   "[&_caption]:px-4 [&_caption]:py-2 [&_caption]:text-left [&_caption]:text-sm [&_caption]:text-ink-soft",
   "[&_th]:min-w-28 [&_th]:border-b [&_th]:border-forest-900/15 [&_th]:bg-sage-100 [&_th]:px-4 [&_th]:py-3 [&_th]:align-top [&_th]:font-semibold [&_th]:text-forest-900",
   "[&_td]:min-w-28 [&_td]:border-b [&_td]:border-forest-900/10 [&_td]:px-4 [&_td]:py-3 [&_td]:align-top [&_tr:last-child>td]:border-b-0",
@@ -44,7 +44,7 @@ const BODY_STYLES = [
 
 // Answers sit outside the long-form column styles, in the smaller type of the site's FAQ cards.
 const ANSWER_STYLES =
-  "space-y-3 pb-5 text-[15px] leading-relaxed text-ink-soft [overflow-wrap:anywhere] [&_strong]:font-semibold [&_strong]:text-forest-900 [&_ul]:list-disc [&_ul]:space-y-1.5 [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:space-y-1.5 [&_ol]:pl-5 [&_li]:marker:text-gold-700 [&_a]:font-medium [&_a]:text-gold-700 [&_a]:underline [&_a]:underline-offset-4 hover:[&_a]:text-forest-900";
+  "space-y-3 pb-5 text-[0.9375rem] leading-relaxed text-ink-soft [overflow-wrap:anywhere] [&_strong]:font-semibold [&_strong]:text-forest-900 [&_ul]:list-disc [&_ul]:space-y-1.5 [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:space-y-1.5 [&_ol]:pl-5 [&_li]:marker:text-gold-700 [&_a]:font-medium [&_a]:text-gold-700 [&_a]:underline [&_a]:underline-offset-4 hover:[&_a]:text-forest-900";
 
 /**
  * `html` must already be sanitised (the page runs it through the kit's `sanitizeArticleHtml`).
@@ -71,7 +71,7 @@ export function PostBody({ html, className }: { html: string; className?: string
           </FaqItem>
         ))}
       </div>
-      {faq.after.trim() && <div className={cn(BODY_STYLES, "mt-12")} dangerouslySetInnerHTML={{ __html: faq.after }} />}
+      {faq.after.trim() && <div className={cn(BODY_STYLES, "mt-8 sm:mt-12")} dangerouslySetInnerHTML={{ __html: faq.after }} />}
     </div>
   );
 }

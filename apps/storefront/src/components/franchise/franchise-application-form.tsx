@@ -101,7 +101,7 @@ function Group({ heading, children }: { heading: string; children: ReactNode }) 
   return (
     <fieldset className="mt-6 min-w-0 border-t border-forest-900/10 pt-6 first-of-type:mt-0 first-of-type:border-t-0 first-of-type:pt-0">
       <legend className="float-left mb-5 w-full font-display text-xl font-semibold text-forest-900 sm:text-2xl">{heading}</legend>
-      <div className="clear-both grid min-w-0 gap-5 sm:grid-cols-2">{children}</div>
+      <div className="clear-both grid min-w-0 gap-3.5 sm:grid-cols-2 sm:gap-5">{children}</div>
     </fieldset>
   );
 }
@@ -135,7 +135,7 @@ function Thanks() {
   }, [secondsLeft, router]);
 
   return (
-    <div className="flex flex-col items-center rounded-[1.75rem] border border-forest-900/10 bg-white/75 px-6 py-10 text-center shadow-soft sm:px-10 sm:py-14">
+    <div className="flex flex-col items-center rounded-[1.75rem] border border-forest-900/10 bg-white/75 px-6 py-8 text-center shadow-soft sm:px-10 sm:py-14">
       <span className="flex size-24 items-center justify-center rounded-full bg-sage-100 text-gold-700 sm:size-28">
         <Check aria-hidden strokeWidth={2} className="size-12 sm:size-14" />
       </span>
@@ -336,7 +336,7 @@ function ApplicationForm({ intro, onSent }: { intro: ReactNode; onSent: () => vo
           engagement.formStarted({ form: FORM });
         }}
         aria-label={copy.title}
-        className="relative mt-8 rounded-[1.75rem] border border-forest-900/10 bg-white/75 p-5 shadow-soft sm:p-8 lg:mt-10"
+        className="relative mt-8 rounded-[1.75rem] border border-forest-900/10 bg-white/75 p-4 shadow-soft sm:p-8 lg:mt-10"
       >
         {/* Honeypot: hidden from people; bots fill it and the API quietly drops the request. */}
         <input

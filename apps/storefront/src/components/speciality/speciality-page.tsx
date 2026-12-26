@@ -153,8 +153,8 @@ function Steps({ items }: { items: string[] }) {
                   const { title, desc } = highlightParts(t);
                   return (
                     <div className="min-w-0">
-                      <p className="text-[15px] font-semibold leading-snug text-forest-900 sm:mt-4 sm:text-base">{title}</p>
-                      {desc && <p className="mt-1 line-clamp-2 text-[15px] leading-relaxed text-forest-900/80 sm:text-base">{desc}</p>}
+                      <p className="text-[0.9375rem] font-semibold leading-snug text-forest-900 sm:mt-4 sm:text-base">{title}</p>
+                      {desc && <p className="mt-1 line-clamp-2 text-[0.9375rem] leading-relaxed text-forest-900/80 sm:text-base">{desc}</p>}
                     </div>
                   );
                 })()}
@@ -171,7 +171,7 @@ function Steps({ items }: { items: string[] }) {
 function Benefits({ items }: { items: string[] }) {
   const icons = assignIcons(items, BENEFIT_ICONS, POOL);
   return (
-    <Stagger as="ul" gap={0.06} className="mt-6 grid gap-x-10 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
+    <Stagger as="ul" gap={0.06} className="mt-6 grid gap-x-10 gap-y-8 sm:gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
       {items.map((t, i) => {
         const Icon = icons[i];
         return (
@@ -179,7 +179,7 @@ function Benefits({ items }: { items: string[] }) {
             <span className="grid size-14 shrink-0 place-items-center">
               <Icon aria-hidden className="size-12 text-gold-500" strokeWidth={1.3} />
             </span>
-            <p className="text-[15px] leading-relaxed text-forest-900/90 sm:text-base">{t}</p>
+            <p className="text-[0.9375rem] leading-relaxed text-forest-900/90 sm:text-base">{t}</p>
           </StaggerItem>
         );
       })}
@@ -194,7 +194,7 @@ const isFeatured = (heading: string) => heading !== "" && (isHighlightsHeading(h
 /** Highlights / benefits as their own section (not an accordion): centred title with a gold rule, then the open grid. */
 function Featured({ heading, items, paragraphs, image }: { heading: string; items: string[]; paragraphs: string[]; image?: string }) {
   return (
-    <section className={cn("relative isolate overflow-clip", image ? "py-14 sm:py-20" : "pb-12 pt-8")}>
+    <section className={cn("relative isolate overflow-clip", image ? "py-10 sm:py-20" : "pb-9 sm:pb-12 pt-8")}>
       {/* optional pinned photo (parallax on desktop, plain on touch and reduced motion) under a pale wash */}
       {image && (
         <>
@@ -206,13 +206,13 @@ function Featured({ heading, items, paragraphs, image }: { heading: string; item
         <Reveal>
           <h2 className="text-balance text-center font-display text-3xl font-semibold leading-tight text-forest-900 sm:text-4xl">{heading}</h2>
         </Reveal>
-        <div className="mt-12 sm:mt-16">
+        <div className="mt-8 sm:mt-16">
           {isHighlightsHeading(heading) ? <Steps items={items} /> : <Benefits items={items} />}
         </div>
         {paragraphs.length > 0 && (
-          <div className="mx-auto mt-10 max-w-3xl space-y-4 text-center">
+          <div className="mx-auto mt-7 sm:mt-10 max-w-3xl space-y-4 text-center">
             {paragraphs.map((t) => (
-              <p key={t.slice(0, 40)} className="text-[15px] leading-[1.85] text-forest-900/85 sm:text-base">{emphasise(t)}</p>
+              <p key={t.slice(0, 40)} className="text-[0.9375rem] leading-[1.85] text-forest-900/85 sm:text-base">{emphasise(t)}</p>
             ))}
           </div>
         )}
@@ -225,7 +225,7 @@ function Featured({ heading, items, paragraphs, image }: { heading: string; item
 function DataTable({ table }: { table: NonNullable<SpecialitySection["table"]> }) {
   return (
     <div className="mt-5 max-w-3xl overflow-x-auto rounded-xl border border-forest-900/15 bg-white">
-      <table className="w-full table-fixed border-collapse text-left text-[15px] text-forest-900 sm:text-base">
+      <table className="w-full table-fixed border-collapse text-left text-[0.9375rem] text-forest-900 sm:text-base">
         <thead>
           <tr className="bg-sage-100">
             {table.head.map((h) => (
@@ -261,7 +261,7 @@ function Bullets({ items }: { items: string[] }) {
         const label = i > 0 && i < 60 && i < t.length - 1 ? t.slice(0, i) : null;
         const body = label ? t.slice(i + 1).trim() : t;
         return (
-          <li key={t} className="flex gap-3 text-[15px] leading-relaxed text-forest-900/90 sm:text-base">
+          <li key={t} className="flex gap-3 text-[0.9375rem] leading-relaxed text-forest-900/90 sm:text-base">
             <span aria-hidden className="mt-2.5 size-2 shrink-0 rounded-full bg-gold-500" />
             <span>
               {label && <strong className="font-semibold text-forest-900">{label}:</strong>}
@@ -291,11 +291,11 @@ export function SpecialityPageView({ page: p }: { page: SpecialityPage }) {
 
   // closing call to action: text on the left, Book now on the right (dark green band)
   const band = closing.length > 0 ? (
-    <section key="closing-cta" className="pb-4 pt-12 sm:pt-16">
+    <section key="closing-cta" className="pb-4 pt-9 sm:pt-16">
       <Container>
         <div className="grid items-center gap-6 rounded-3xl bg-forest-900 px-6 py-8 sm:px-10 sm:py-10 lg:grid-cols-[1fr_auto] lg:gap-16">
           {/* two lines at most: the first closing line only */}
-          <p className="line-clamp-2 text-[15px] leading-[1.85] text-ivory/90 sm:text-lg">{closing[0]}</p>
+          <p className="line-clamp-2 text-[0.9375rem] leading-[1.85] text-ivory/90 sm:text-lg">{closing[0]}</p>
           <div className="flex">
             <CtaLink href={`${bookingHref}?from=speciality`}>Book now</CtaLink>
           </div>
@@ -313,12 +313,12 @@ export function SpecialityPageView({ page: p }: { page: SpecialityPage }) {
         </div>
         <span aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-b from-ivory/20 via-ivory/90 to-ivory lg:hidden" />
         <span aria-hidden className="absolute inset-0 -z-10 hidden bg-gradient-to-r from-forest-950/95 via-forest-950/75 via-50% to-forest-950/30 lg:block" />
-        <Container className="grid gap-6 pb-20 pt-16 sm:pt-20 lg:min-h-[24rem] lg:items-center lg:pb-24 lg:pt-20">
+        <Container className="grid gap-6 pb-12 sm:pb-20 pt-11 sm:pt-20 lg:min-h-[24rem] lg:items-center lg:pb-24 lg:pt-20">
           <div className="flex max-w-xl flex-col gap-5">
             <nav aria-label="Breadcrumb" className="text-xs font-medium uppercase tracking-[0.16em] text-forest-900/70 lg:text-white/75">
               <Link href="/" className="hover:text-gold-700">Home</Link> <span aria-hidden>/</span> <span className="text-forest-900 lg:text-white">{p.title}</span>
             </nav>
-            <h1 className="text-balance font-display text-[2.4rem] font-semibold leading-[1.05] text-forest-950 sm:text-7xl lg:text-white">{p.title}</h1>
+            <h1 className="text-balance font-display text-[2.1rem] font-semibold leading-[1.08] sm:leading-[1.05] text-forest-950 sm:text-7xl lg:text-white">{p.title}</h1>
             <p className="text-base leading-relaxed text-ink-soft sm:text-lg lg:text-white/90">{p.subtitle}</p>
             <div className="flex flex-wrap gap-3 pt-1">
               <CtaLink href={`${bookingHref}?from=speciality`}>Book an appointment</CtaLink>
@@ -328,7 +328,7 @@ export function SpecialityPageView({ page: p }: { page: SpecialityPage }) {
         </Container>
       </section>
 
-      <section className="relative z-10 bg-sage/25 py-10 sm:py-14 lg:-mt-20 lg:bg-transparent">
+      <section className="relative z-10 bg-sage/25 py-8 sm:py-14 lg:-mt-20 lg:bg-transparent">
         <Container>
           <dl className="grid grid-cols-2 overflow-hidden rounded-2xl border border-forest-900/10 bg-sage-100 shadow-soft sm:grid-cols-4 sm:rounded-3xl">
             {trustStats.map((s, i) => (
@@ -344,7 +344,7 @@ export function SpecialityPageView({ page: p }: { page: SpecialityPage }) {
       </section>
 
       {/* phones: the booking card below the banner */}
-      <section className="bg-ivory py-10 lg:hidden">
+      <section className="bg-ivory py-8 sm:py-10 lg:hidden">
         <Container className="max-w-xl">
           <BookConsultationCard variant="solid" from="speciality" />
         </Container>
@@ -358,11 +358,11 @@ export function SpecialityPageView({ page: p }: { page: SpecialityPage }) {
         return (
           <section key="overview" className="py-4">
             <Container>
-              <div className="space-y-12">
+              <div className="space-y-8 sm:space-y-12">
                 {sec.paragraphs.map((_, j) => (
                   <Reveal key={`${j}-${sec.questions![j]}`}>
                     {j > 0 && <h3 className="font-display text-xl font-medium leading-tight text-forest-900 sm:text-2xl">{sec.questions![j]}</h3>}
-                    <p className={cn(j > 0 && "mt-4", "text-[15px] leading-[1.85] text-forest-900/85 sm:text-base")}>
+                    <p className={cn(j > 0 && "mt-4", "text-[0.9375rem] leading-[1.85] text-forest-900/85 sm:text-base")}>
                       {segs[j].bold && <strong className="font-semibold text-forest-900">{emphasise(segs[j].bold)} </strong>}
                       {emphasise(segs[j].rest)}
                     </p>
@@ -379,7 +379,7 @@ export function SpecialityPageView({ page: p }: { page: SpecialityPage }) {
       {p.sections.some((sec) => !(sec.heading === "" && sec.questions) && !isFeatured(sec.heading)) && (
         <section className="py-4">
           <Container>
-            <div className="space-y-12 pt-8">
+            <div className="space-y-8 sm:space-y-12 pt-8">
               {p.sections.map((sec, i) => {
                 const isIntro = sec.heading === "";
                 if ((isIntro && sec.questions) || isFeatured(sec.heading)) return null;
@@ -395,12 +395,12 @@ export function SpecialityPageView({ page: p }: { page: SpecialityPage }) {
                   <Reveal key={question + i}>
                     <h3 className="font-display text-xl font-medium leading-tight text-forest-900 sm:text-2xl">{question}</h3>
                     {lead.map((t) => (
-                      <p key={t.slice(0, 40)} className="mt-4 text-[15px] leading-[1.85] text-forest-900/85 sm:text-base">{emphasise(t)}</p>
+                      <p key={t.slice(0, 40)} className="mt-4 text-[0.9375rem] leading-[1.85] text-forest-900/85 sm:text-base">{emphasise(t)}</p>
                     ))}
                     {bullets.length > 0 && <Bullets items={bullets} />}
                     {sec.table && <DataTable table={sec.table} />}
                     {rest.map((t) => (
-                      <p key={t.slice(0, 40)} className="mt-4 text-[15px] leading-[1.85] text-forest-900/85 sm:text-base">{emphasise(t)}</p>
+                      <p key={t.slice(0, 40)} className="mt-4 text-[0.9375rem] leading-[1.85] text-forest-900/85 sm:text-base">{emphasise(t)}</p>
                     ))}
                   </Reveal>
                 );
@@ -448,7 +448,7 @@ export function SpecialityPageView({ page: p }: { page: SpecialityPage }) {
 
       {/* the doctors who treat it */}
       {team.length > 0 && (
-        <section className="relative isolate overflow-hidden bg-sage/25 pb-8 pt-14 sm:pb-12 sm:pt-20">
+        <section className="relative isolate overflow-hidden bg-sage/25 pb-8 pt-10 sm:pb-12 sm:pt-20">
           <Container>
             <Reveal>
               <SectionTitle>Doctors who treat {p.title.toLowerCase()}</SectionTitle>
@@ -462,7 +462,7 @@ export function SpecialityPageView({ page: p }: { page: SpecialityPage }) {
       )}
 
       {isWeight && (
-        <section className="pt-10 sm:pt-14">
+        <section className="pt-8 sm:pt-14">
           <Container>
             <BmiCalculator />
           </Container>
@@ -470,7 +470,7 @@ export function SpecialityPageView({ page: p }: { page: SpecialityPage }) {
       )}
 
       {p.videos.length > 0 && (
-        <section className="pb-14 pt-14 sm:pb-20 sm:pt-20">
+        <section className="pb-10 pt-10 sm:pb-20 sm:pt-20">
           <Container>
             <Reveal>
               <SectionTitle>Video Testimonials</SectionTitle>
@@ -483,12 +483,12 @@ export function SpecialityPageView({ page: p }: { page: SpecialityPage }) {
       )}
 
       {/* the other specialities: white cards with an icon each, over a faded photo (pinned on desktop) */}
-      <section className="relative isolate overflow-clip py-14 sm:py-20">
+      <section className="relative isolate overflow-clip py-10 sm:py-20">
         <div aria-hidden className="absolute inset-0 -z-20 bg-cover bg-center" style={{ backgroundImage: "url('/images/experience.webp')" }} />
         <div aria-hidden className="absolute inset-0 -z-10 bg-ivory/70" />
         <Container>
           <Reveal><SectionTitle>Explore other specialities</SectionTitle></Reveal>
-          <Stagger as="ul" gap={0.05} className="mt-16 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <Stagger as="ul" gap={0.05} className="mt-10 sm:mt-16 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {others.map((s) => (
               <StaggerItem as="li" key={s.href} y={20}>
                 <Link href={s.href} className="group flex h-full cursor-pointer items-center gap-4 rounded-2xl bg-white p-5 shadow-soft ring-1 ring-forest-900/5 transition-[translate,box-shadow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 hover:shadow-lift">

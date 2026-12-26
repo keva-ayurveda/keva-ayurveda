@@ -88,7 +88,7 @@ export function CartDrawer() {
                   }}
                   aria-disabled={blocked || undefined}
                   className={cn(
-                    "inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-forest-900 px-6 text-[15px] font-semibold text-ivory shadow-soft transition-colors duration-300 hover:bg-forest-800",
+                    "inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-forest-900 px-6 text-[0.9375rem] font-semibold text-ivory shadow-soft transition-colors duration-300 hover:bg-forest-800",
                     blocked && "pointer-events-none opacity-50",
                   )}
                 >

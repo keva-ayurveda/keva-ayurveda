@@ -28,7 +28,7 @@ export function PhotoHero({
     <section aria-labelledby={id} className="relative isolate overflow-hidden bg-forest-950">
       <Image src={photo} alt="" fill priority sizes="100vw" className={`-z-20 object-cover ${position}`} />
       <span aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-r from-forest-950/95 via-forest-950/80 to-forest-950/45" />
-      <Container className="flex min-h-[20rem] flex-col pb-12 pt-4 sm:min-h-[24rem] sm:pb-16 sm:pt-6">
+      <Container className="flex min-h-[20rem] flex-col pb-9 pt-4 sm:min-h-[24rem] sm:pb-16 sm:pt-6">
         <nav aria-label="Breadcrumb" className="text-xs font-medium uppercase tracking-[0.16em] text-white/80">
           <ol className="flex flex-wrap items-center gap-x-2">
             <li>

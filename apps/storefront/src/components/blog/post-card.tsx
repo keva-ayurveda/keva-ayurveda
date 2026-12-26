@@ -51,7 +51,7 @@ export function PostCard({
       </div>
 
       <div className="flex flex-1 flex-col gap-2 p-4">
-        <Heading className="line-clamp-2 font-display text-[17px] font-semibold leading-snug tracking-tight text-forest-900">
+        <Heading className="line-clamp-2 font-display text-[1.0625rem] font-semibold leading-snug tracking-tight text-forest-900">
           <Link
             href={`/blog/${post.slug}`}
             data-card-link

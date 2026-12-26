@@ -48,7 +48,7 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="mx-auto flex max-w-lg flex-col items-center rounded-3xl bg-white/60 px-6 py-14 ring-1 ring-forest-900/[0.06] text-center">
+    <div className="mx-auto flex max-w-lg flex-col items-center rounded-3xl bg-white/60 px-6 py-10 sm:py-14 ring-1 ring-forest-900/[0.06] text-center">
       <span className="grid size-14 place-items-center rounded-full bg-sage-100 text-forest-900">
         <Sprout aria-hidden className="size-6" strokeWidth={1.5} />
       </span>

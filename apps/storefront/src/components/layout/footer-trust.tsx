@@ -39,14 +39,14 @@ export function StoreBadgeContent({ store }: { store: (typeof appStores)[number]
   );
 }
 
-const chip = "inline-flex h-10 items-center rounded-[6px] bg-white px-3 shadow-sm ring-1 ring-black/5";
+const chip = "inline-flex h-8 items-center rounded-[6px] bg-white px-2 sm:h-10 sm:px-3 shadow-sm ring-1 ring-black/5";
 
 export function FooterTrust() {
   return (
-    <div className="grid gap-10 border-t border-ivory/10 py-10 lg:grid-cols-[1fr_auto] lg:items-end lg:gap-16">
+    <div className="grid gap-4 border-ivory/10 py-5 sm:gap-10 sm:border-t sm:py-10 lg:grid-cols-[1fr_auto] lg:items-end lg:gap-16">
       <div>
         <h3 className="text-sm font-medium text-sage">Pay securely with</h3>
-        <ul className="mt-4 flex flex-wrap items-center gap-2.5">
+        <ul className="mt-2.5 flex flex-wrap items-center gap-1.5 sm:mt-4 sm:gap-2.5">
           {methods.map((m) => (
             <li key={m.name} className={chip}>
               <Image src={m.src} alt={m.name} width={m.width} height={m.height} className="h-auto w-auto" style={{ height: m.height }} />
@@ -66,7 +66,7 @@ export function FooterTrust() {
 
       <div>
         <h3 className="text-sm font-medium text-sage">The {site.name} app</h3>
-        <ul className="mt-4 flex flex-wrap gap-2.5">
+        <ul className="mt-2.5 flex flex-wrap gap-2 sm:mt-4 sm:gap-2.5">
           {appStores.map((s) =>
             s.href ? (
               <li key={s.name}>

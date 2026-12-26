@@ -91,7 +91,7 @@ async function CollectionContent({ params }: Pick<PageProps<"/collections/[handl
         </Container>
       </section>
 
-      <Container className="pb-16 sm:pb-24">
+      <Container className="pb-11 sm:pb-24">
         <div className="border-b border-forest-900/10 pb-5">
           <FilterChips chips={chips} label="Browse collections" />
         </div>

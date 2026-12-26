@@ -12,7 +12,7 @@ import { founderDoctor as f, teamDoctors } from "@/content/home";
 /** "Our Doctors": the founder gets a section of his own, then the rest of the team as cards (full panel on /doctors). */
 export function Doctors() {
   return (
-    <section aria-labelledby="doctors-title" className="relative isolate overflow-clip bg-white py-12 sm:py-16 lg:py-20">
+    <section aria-labelledby="doctors-title" className="relative isolate overflow-clip bg-white py-9 sm:py-16 lg:py-20">
       <Container>
         <Reveal slow>
           <SectionTitle id="doctors-title">Our Doctors</SectionTitle>
@@ -50,12 +50,12 @@ export function Doctors() {
                     <span className="hidden size-11 shrink-0 place-items-center rounded-full bg-sage text-forest-950 sm:grid"><GraduationCap aria-hidden className="size-5" strokeWidth={1.6} /></span>
                     <div>
                       <dt className="text-[9.5px] font-medium uppercase tracking-[0.14em] text-forest-900/60 sm:text-[11px] sm:tracking-[0.16em]">Qualifications</dt>
-                      <dd className="text-[11.5px] font-medium leading-snug text-forest-900 sm:text-[15px]">{f.credentials}</dd>
+                      <dd className="text-[11.5px] font-medium leading-snug text-forest-900 sm:text-[0.9375rem]">{f.credentials}</dd>
                     </div>
                   </div>
                 </dl>
 
-                {f.about[0] && <p className="mt-2.5 line-clamp-2 text-[13px] leading-relaxed text-ink-soft sm:mt-5 sm:line-clamp-4 sm:text-[15px]">{f.about[0]}</p>}
+                {f.about[0] && <p className="mt-2.5 line-clamp-2 text-[13px] leading-relaxed text-ink-soft sm:mt-5 sm:line-clamp-4 sm:text-[0.9375rem]">{f.about[0]}</p>}
 
                 {f.areas && (
                   <ul className="mt-2.5 flex flex-wrap gap-1.5 sm:mt-5 sm:gap-2" aria-label="Areas of expertise">
@@ -75,7 +75,7 @@ export function Doctors() {
         </Reveal>
 
         {/* ───────── the team ───────── */}
-        <Reveal slow className="mt-10 sm:mt-12">
+        <Reveal slow className="mt-7 sm:mt-12">
           <h3 className="text-center font-display text-2xl font-semibold text-forest-900 sm:text-3xl">Meet the team</h3>
           <div className="-mb-8 mt-1">
             <DoctorsRow doctors={teamDoctors} />

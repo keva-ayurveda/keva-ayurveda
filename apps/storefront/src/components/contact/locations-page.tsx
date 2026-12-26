@@ -27,7 +27,7 @@ export function LocationsPage() {
   ];
 
   return (
-    <section aria-labelledby="contact-title" className="py-10 lg:py-14">
+    <section aria-labelledby="contact-title" className="py-8 sm:py-10 lg:py-14">
       <Container>
         {/* full width, so the intro sits on one line on a desktop */}
         <header>
@@ -60,7 +60,7 @@ export function LocationsPage() {
         </dl>
 
         {locationGroups.map((group) => (
-          <section key={group.id} aria-labelledby={`${group.id}-title`} className="mt-14 lg:mt-20">
+          <section key={group.id} aria-labelledby={`${group.id}-title`} className="mt-9 sm:mt-14 lg:mt-20">
             <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b border-forest-900/10 pb-4">
               <div>
                 <h2 id={`${group.id}-title`} className="text-2xl text-forest-900 sm:text-3xl lg:text-4xl">

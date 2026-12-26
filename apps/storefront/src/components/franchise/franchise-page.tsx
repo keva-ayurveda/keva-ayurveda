@@ -171,9 +171,9 @@ export function FranchisePage() {
         </Container>
       </section>
 
-      <Container className="pb-12 lg:pb-16">
+      <Container className="pb-9 sm:pb-12 lg:pb-16">
         {/* about Keva, then what it treats, each across the full width */}
-        <div className="mt-10 space-y-12 lg:mt-14 lg:space-y-16">
+        <div className="mt-7 sm:mt-10 space-y-8 sm:space-y-12 lg:mt-14 lg:space-y-16">
           <section aria-labelledby="franchise-about">
             <h2 id="franchise-about" className={h2}>
               {about.heading}
@@ -205,7 +205,7 @@ export function FranchisePage() {
         </div>
 
         {/* why partner: three groups */}
-        <section aria-labelledby="franchise-why" className="mt-14 lg:mt-20">
+        <section aria-labelledby="franchise-why" className="mt-9 sm:mt-14 lg:mt-20">
           <h2 id="franchise-why" className={h2}>
             {why.heading}
           </h2>
@@ -224,7 +224,7 @@ export function FranchisePage() {
         </section>
 
         {/* the industry */}
-        <section aria-labelledby="franchise-industry" className="mt-14 rounded-3xl bg-sage-100 px-5 py-7 sm:px-8 sm:py-9 lg:mt-20 lg:px-10">
+        <section aria-labelledby="franchise-industry" className="mt-9 sm:mt-14 rounded-3xl bg-sage-100 px-5 py-7 sm:px-8 sm:py-9 lg:mt-20 lg:px-10">
           <h2 id="franchise-industry" className={h2}>
             {industry.heading}
           </h2>
@@ -238,7 +238,7 @@ export function FranchisePage() {
         </section>
 
         {/* the business model, as a two-column table */}
-        <section aria-labelledby="franchise-model" className="mt-14 lg:mt-20">
+        <section aria-labelledby="franchise-model" className="mt-9 sm:mt-14 lg:mt-20">
           <h2 id="franchise-model" className={h2}>
             {model.heading}
           </h2>
@@ -246,7 +246,7 @@ export function FranchisePage() {
         </section>
 
         {/* presence */}
-        <section aria-labelledby="franchise-presence" className="mt-14 lg:mt-20">
+        <section aria-labelledby="franchise-presence" className="mt-9 sm:mt-14 lg:mt-20">
           <h2 id="franchise-presence" className={h2}>
             {presence.heading}
           </h2>
@@ -260,7 +260,7 @@ export function FranchisePage() {
         </section>
 
         {/* recognitions, beside the reasons to choose Keva */}
-        <div className="mt-14 grid gap-10 lg:mt-20 lg:grid-cols-2 lg:gap-16">
+        <div className="mt-9 sm:mt-14 grid gap-7 sm:gap-10 lg:mt-20 lg:grid-cols-2 lg:gap-16">
           <section aria-labelledby="franchise-recognitions">
             <h2 id="franchise-recognitions" className={h2}>
               {recognitions.heading}
@@ -283,7 +283,7 @@ export function FranchisePage() {
         </div>
 
         {/* the live page's questions */}
-        <section aria-labelledby="franchise-faq" className="mt-14 lg:mt-20">
+        <section aria-labelledby="franchise-faq" className="mt-9 sm:mt-14 lg:mt-20">
           <h2 id="franchise-faq" className={h2}>
             {franchise.faqHeading}
           </h2>
@@ -293,7 +293,7 @@ export function FranchisePage() {
         {/* the closing invitation: the heading, who it is open to, and the way to apply */}
         <section
           aria-labelledby="franchise-join"
-          className="mt-14 rounded-3xl bg-forest-950 p-6 text-white sm:p-9 lg:mt-20 lg:p-12"
+          className="mt-9 sm:mt-14 rounded-3xl bg-forest-950 p-6 text-white sm:p-9 lg:mt-20 lg:p-12"
         >
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-10">
             <div className="min-w-0">

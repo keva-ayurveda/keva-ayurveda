@@ -165,7 +165,7 @@ export function TreatmentCta({
   text?: string;
 }) {
   return (
-    <section id="book" aria-labelledby="treatments-cta-title" className="bg-sage/25 py-14 sm:py-20">
+    <section id="book" aria-labelledby="treatments-cta-title" className="bg-sage/25 py-10 sm:py-20">
       <Container className="max-w-3xl text-center">
         <p className="text-xs font-medium uppercase tracking-[0.22em] text-forest-900/70">{eyebrow}</p>
         <h2 id="treatments-cta-title" className="mt-4 text-balance font-display text-3xl font-semibold text-forest-900 sm:text-4xl">

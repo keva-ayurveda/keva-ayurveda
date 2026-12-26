@@ -66,12 +66,12 @@ export function Accreditations({
   children?: React.ReactNode;
 }) {
   return (
-    <section aria-labelledby={id} className="py-10 sm:py-14 lg:py-16">
+    <section aria-labelledby={id} className="py-8 sm:py-14 lg:py-16">
       <Container>
         <Reveal>
-          <div className="relative isolate overflow-hidden rounded-[1.75rem] bg-forest-900 bg-[linear-gradient(140deg,var(--color-forest-800),var(--color-forest-950)_75%)] px-6 py-10 ring-1 ring-inset ring-white/10 sm:px-10 sm:py-14 lg:rounded-[2.5rem] lg:px-16 lg:py-20">
+          <div className="relative isolate overflow-hidden rounded-[1.75rem] bg-forest-900 bg-[linear-gradient(140deg,var(--color-forest-800),var(--color-forest-950)_75%)] px-6 py-8 ring-1 ring-inset ring-white/10 sm:px-10 sm:py-14 lg:rounded-[2.5rem] lg:px-16 lg:py-20">
             <div aria-hidden className="absolute inset-0 -z-10 opacity-[0.16] mix-blend-soft-light" style={{ backgroundImage: GRAIN }} />
-            <div className="grid items-center gap-12 lg:grid-cols-[1.2fr_1fr] lg:gap-14">
+            <div className="grid items-center gap-8 sm:gap-12 lg:grid-cols-[1.2fr_1fr] lg:gap-14">
               <div>
                 <h2 id={id} className="text-balance text-[1.5rem] font-semibold leading-tight text-white sm:text-4xl lg:text-5xl">
                   {title}

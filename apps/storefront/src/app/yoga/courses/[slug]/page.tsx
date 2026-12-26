@@ -43,7 +43,7 @@ export async function generateMetadata({ params }: PageProps<"/yoga/courses/[slu
 }
 
 const H2 = "font-display text-2xl font-semibold leading-tight text-forest-900 sm:text-3xl";
-const SECTION = "mt-12 border-t border-forest-900/15 pt-12";
+const SECTION = "mt-8 sm:mt-12 border-t border-forest-900/15 pt-12";
 
 export default async function YogaCoursePage({ params }: PageProps<"/yoga/courses/[slug]">) {
   const { slug } = await params;
@@ -84,7 +84,7 @@ export default async function YogaCoursePage({ params }: PageProps<"/yoga/course
         {price && paymentsOn && <CtaLink href="#enrol">Enrol in this course</CtaLink>}
       </YogaHero>
 
-      <Container className="grid gap-12 py-12 sm:py-16 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-14">
+      <Container className="grid gap-8 sm:gap-12 py-9 sm:py-16 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-14">
         <div className="min-w-0">
           <section aria-labelledby="about-title">
             <h2 id="about-title" className={H2}>
@@ -125,7 +125,7 @@ export default async function YogaCoursePage({ params }: PageProps<"/yoga/course
                     </li>
                   ))}
                 </ul>
-                <p className="mt-6 border-t border-forest-900/15 pt-5 text-[15px] leading-relaxed text-ink-soft">{consultNote}</p>
+                <p className="mt-6 border-t border-forest-900/15 pt-5 text-[0.9375rem] leading-relaxed text-ink-soft">{consultNote}</p>
               </div>
             </section>
           )}
@@ -171,7 +171,7 @@ export default async function YogaCoursePage({ params }: PageProps<"/yoga/course
                   Price
                 </h2>
                 <p className="mt-2 font-display text-4xl font-semibold text-forest-900">{price}</p>
-                <p className="mt-2 text-[15px] leading-relaxed text-ink-soft">
+                <p className="mt-2 text-[0.9375rem] leading-relaxed text-ink-soft">
                   The whole course is one payment, with nothing more to pay. It is delivered by {site.yogaProvider.name}.
                 </p>
               </>
@@ -180,7 +180,7 @@ export default async function YogaCoursePage({ params }: PageProps<"/yoga/course
                 <h2 id="enrol-title" className="font-display text-2xl font-semibold leading-tight text-forest-900">
                   {soon ? "Coming soon" : "Enrolment opens soon"}
                 </h2>
-                <p className="mt-2 text-[15px] leading-relaxed text-ink-soft">This course is not open for enrolment yet.</p>
+                <p className="mt-2 text-[0.9375rem] leading-relaxed text-ink-soft">This course is not open for enrolment yet.</p>
                 <CtaLink href={coursesPath} variant="outline" arrow={false} className="mt-5 w-full">
                   See other courses
                 </CtaLink>

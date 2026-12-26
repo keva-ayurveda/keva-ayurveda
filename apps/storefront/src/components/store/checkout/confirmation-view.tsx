@@ -154,7 +154,7 @@ export function ConfirmationView() {
       typedError ||
       (lookup.state === "not_found" ? "We couldn’t find this order with that email or number. Please check it and try again." : "");
     return (
-      <Container className="max-w-2xl py-16 sm:py-24">
+      <Container className="max-w-2xl py-11 sm:py-24">
         <p className="text-xs font-medium uppercase tracking-[0.22em] text-gold-700">Order {orderNumber}</p>
         <h1 className="mt-3 text-4xl text-forest-950 sm:text-5xl">See your order</h1>
         <p className="mt-4 text-ink-soft">
@@ -281,7 +281,7 @@ export function ConfirmationView() {
   }
 
   return (
-    <Container className="max-w-5xl pb-24 pt-10 sm:pt-16">
+    <Container className="max-w-5xl pb-12 sm:pb-24 pt-8 sm:pt-16">
       {/* The headline changes as the payment confirms: announce it. */}
       <div aria-live="polite" className="text-center">
         <span
@@ -437,7 +437,7 @@ export function ConfirmationView() {
         </div>
       </div>
 
-      <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
+      <div className="mt-7 sm:mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
         <Link
           href={`/track?number=${encodeURIComponent(orderNumber)}`}
           className="inline-flex min-h-12 items-center gap-2 rounded-full bg-forest-900 px-7 text-sm font-semibold text-ivory shadow-soft hover:bg-forest-800"
@@ -458,11 +458,11 @@ export function ConfirmationView() {
 
 export function ConfirmationSkeleton() {
   return (
-    <Container className="max-w-5xl pb-24 pt-10 sm:pt-16" aria-busy="true" aria-label="Loading your order">
+    <Container className="max-w-5xl pb-12 sm:pb-24 pt-8 sm:pt-16" aria-busy="true" aria-label="Loading your order">
       <div className="mx-auto size-16 animate-pulse rounded-full bg-cream motion-reduce:animate-none" />
       <div className="mx-auto mt-6 h-12 max-w-md animate-pulse rounded-xl bg-cream motion-reduce:animate-none" />
       <div className="mx-auto mt-4 h-5 max-w-sm animate-pulse rounded bg-cream motion-reduce:animate-none" />
-      <div className="mt-10 grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="mt-7 sm:mt-10 grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="h-72 animate-pulse rounded-3xl bg-cream/80 motion-reduce:animate-none" />
         <div className="h-72 animate-pulse rounded-3xl bg-cream/80 motion-reduce:animate-none" />
       </div>

@@ -20,7 +20,7 @@ export const metadata: Metadata = {
  */
 export default function BookConsultationPage() {
   return (
-    <section aria-labelledby="book-consultation-title" className="pb-20 pt-8 sm:pb-24 sm:pt-10">
+    <section aria-labelledby="book-consultation-title" className="pb-12 pt-8 sm:pb-24 sm:pt-10">
       <Container>
         {/* Once the booking is done the confirmation is the page: the title stays for screen readers only. */}
         <div className="group mx-auto max-w-5xl">

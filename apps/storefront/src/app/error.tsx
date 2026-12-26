@@ -20,7 +20,7 @@ export default function RouteError({ error, reset }: { error: Error & { digest?:
   }, [error]);
 
   return (
-    <section aria-labelledby="error-title" className="relative isolate overflow-clip py-20 sm:py-28 lg:py-36">
+    <section aria-labelledby="error-title" className="relative isolate overflow-clip py-12 sm:py-28 lg:py-36">
       <div aria-hidden className="bg-mesh absolute inset-0 -z-10" />
       <Container className="text-center">
         <p className="inline-block rounded-full bg-sage-100 px-4 py-1.5 text-xs font-semibold uppercase tracking-[0.2em] text-forest-900">

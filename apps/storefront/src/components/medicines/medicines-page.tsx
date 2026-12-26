@@ -23,20 +23,20 @@ export function MedicinesPage() {
         </EnquiryButton>
       </PhotoHero>
 
-      <Container className="py-10 lg:py-14">
+      <Container className="py-8 sm:py-10 lg:py-14">
         <div>
           <p className="text-pretty text-base leading-relaxed text-forest-900/85 sm:text-[1.0625rem]">{medicinesPage.intro}</p>
-          <p className="mt-5 flex gap-3 text-[15px] font-medium leading-relaxed text-forest-900">
+          <p className="mt-5 flex gap-3 text-[0.9375rem] font-medium leading-relaxed text-forest-900">
             <ShieldAlert aria-hidden className="mt-0.5 size-5 shrink-0 text-gold-700" />
             {medicinesPage.prescriptionNote}
           </p>
         </div>
 
-        <div className="mt-10 lg:mt-14">
+        <div className="mt-7 sm:mt-10 lg:mt-14">
           <MedicineFinder />
         </div>
 
-        <section aria-labelledby="medicines-disclaimer" className="mt-14 rounded-3xl bg-forest-950 p-6 text-white sm:p-8 lg:mt-20 lg:p-10">
+        <section aria-labelledby="medicines-disclaimer" className="mt-9 sm:mt-14 rounded-3xl bg-forest-950 p-6 text-white sm:p-8 lg:mt-20 lg:p-10">
           <h2 id="medicines-disclaimer" className="font-display text-2xl font-semibold sm:text-3xl">
             {medicinesPage.disclaimerHeading}
           </h2>

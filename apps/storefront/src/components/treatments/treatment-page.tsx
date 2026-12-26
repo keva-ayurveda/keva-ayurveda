@@ -9,7 +9,7 @@ import { TREATMENTS_TITLE, treatmentPath, type TreatmentEntry } from "@/content/
 import type { Treatment, TreatmentItem } from "@/content/treatments/types";
 import { cn } from "@/lib/cn";
 
-const body = "text-[15px] font-light leading-relaxed text-forest-900/85 sm:text-base";
+const body = "text-[0.9375rem] font-light leading-relaxed text-forest-900/85 sm:text-base";
 
 /** A heading for a list that has none: such a list continues the text above it. */
 const fallbackHeading = (packaged: boolean) => (packaged ? "What's included" : "Best for");
@@ -163,7 +163,7 @@ export function TreatmentPageView({
       </section>
 
       {/* the content on the left; every other treatment on the right, in view while the page scrolls */}
-      <Container className="grid gap-12 py-12 sm:py-16 lg:grid-cols-[minmax(0,1fr)_19rem] lg:gap-14">
+      <Container className="grid gap-8 sm:gap-12 py-9 sm:py-16 lg:grid-cols-[minmax(0,1fr)_19rem] lg:gap-14">
         <div className="min-w-0">
           <section id="about" aria-labelledby="about-title" className="lg:scroll-mt-8">
             <h2 id="about-title" className="font-display text-2xl font-semibold leading-tight text-forest-900 sm:text-3xl">
@@ -200,7 +200,7 @@ export function TreatmentPageView({
           </section>
 
           {sections.map(({ group, id }) => (
-            <section key={id} id={id} aria-labelledby={`${id}-title`} className="mt-12 border-t border-forest-900/15 pt-12 sm:mt-16 sm:pt-16 lg:scroll-mt-8">
+            <section key={id} id={id} aria-labelledby={`${id}-title`} className="mt-8 border-t border-forest-900/15 pt-9 sm:mt-16 sm:pt-16 lg:scroll-mt-8">
               {/* same size and alignment as the "About" heading above */}
               <h2 id={`${id}-title`} className="font-display text-2xl font-semibold leading-tight text-forest-900 sm:text-3xl">
                 {group.heading || fallbackHeading(packaged)}
@@ -230,7 +230,7 @@ export function TreatmentPageView({
                   <li key={o.id}>
                     <Link
                       href={treatmentPath(o.id)}
-                      className="flex min-h-12 items-center px-5 py-2.5 text-[15px] leading-snug text-forest-900/90 transition-colors duration-200 hover:bg-sage/30 hover:text-forest-900"
+                      className="flex min-h-12 items-center px-5 py-2.5 text-[0.9375rem] leading-snug text-forest-900/90 transition-colors duration-200 hover:bg-sage/30 hover:text-forest-900"
                     >
                       {o.name}
                     </Link>

@@ -27,7 +27,7 @@ function DiseaseListView({ title, intro, heroImage, groups }: { title: string; i
       <section className="relative isolate overflow-hidden bg-forest-950">
         <Image src={heroImage} alt="" fill priority sizes="100vw" className="-z-20 object-cover object-[70%_35%]" />
         <span aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-r from-forest-950/95 via-forest-950/80 to-forest-950/55" />
-        <Container className="flex min-h-[20rem] flex-col pb-12 pt-4 sm:min-h-[24rem] sm:pb-16 sm:pt-6">
+        <Container className="flex min-h-[20rem] flex-col pb-9 pt-4 sm:min-h-[24rem] sm:pb-16 sm:pt-6">
           <nav aria-label="Breadcrumb" className="text-xs font-medium uppercase tracking-[0.16em] text-white/80">
             <ol className="flex flex-wrap items-center gap-x-2">
               <li>
@@ -60,7 +60,7 @@ function DiseaseListView({ title, intro, heroImage, groups }: { title: string; i
         </Container>
       </section>
 
-      <section className="py-12 sm:py-16">
+      <section className="py-9 sm:py-16">
         <Container>
           <DiseaseList
             title={title}

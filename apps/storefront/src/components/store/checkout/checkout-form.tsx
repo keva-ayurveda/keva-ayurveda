@@ -114,8 +114,8 @@ function fieldError(field: FieldName, d: Draft): string {
 function Section({ step, title, children }: { step: number; title: string; children: ReactNode }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className="rounded-3xl border border-forest-900/10 bg-card/70 p-5 shadow-soft sm:p-7">
-      <div className="mb-5 flex items-center gap-3">
+    <section aria-labelledby={id} className="rounded-3xl border border-forest-900/10 bg-card/70 p-4 shadow-soft sm:p-7">
+      <div className="mb-4 flex items-center gap-3 sm:mb-5">
         <span aria-hidden className="grid size-8 place-items-center rounded-full bg-sage text-sm font-semibold text-forest-950">
           {step}
         </span>
@@ -492,7 +492,7 @@ export function CheckoutForm() {
 
   if (placed) {
     return (
-      <Container className="py-24 text-center" aria-live="polite">
+      <Container className="py-12 sm:py-24 text-center" aria-live="polite">
         <CheckCircle2 aria-hidden className="mx-auto size-12 text-gold-700" strokeWidth={1.5} />
         <p className="mt-4 font-display text-2xl text-forest-950">Order {placed} placed</p>
         <p className="mt-2 text-ink-soft">Taking you to your order confirmation…</p>
@@ -504,7 +504,7 @@ export function CheckoutForm() {
 
   if (!lines.length) {
     return (
-      <Container className="py-16">
+      <Container className="py-11 sm:py-16">
         <div className="rounded-3xl bg-cream/60">
           <EmptyCart title="Nothing to check out yet" />
         </div>
@@ -548,7 +548,7 @@ export function CheckoutForm() {
   );
 
   return (
-    <Container className="pb-40 pt-8 sm:pt-12 lg:pb-24">
+    <Container className="pb-12 pt-6 sm:pb-40 sm:pt-12 lg:pb-24">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           href="/cart"
@@ -564,7 +564,7 @@ export function CheckoutForm() {
       </div>
       <h1 className="mt-4 text-4xl text-forest-950 sm:text-5xl">Checkout</h1>
 
-      <div className="mt-8 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_25rem] lg:gap-10">
+      <div className="mt-5 grid items-start gap-5 sm:mt-8 sm:gap-8 lg:grid-cols-[minmax(0,1fr)_25rem] lg:gap-10">
         <div className="min-w-0">
           {/* Phones: the summary folds away above the form; its total is always visible. */}
           <div className="mb-6 rounded-3xl border border-forest-900/10 bg-card/70 shadow-soft lg:hidden">
@@ -588,7 +588,7 @@ export function CheckoutForm() {
             </div>
           </div>
 
-          <form id="checkout-form" noValidate onSubmit={(e) => void submit(e)} className="grid gap-6">
+          <form id="checkout-form" noValidate onSubmit={(e) => void submit(e)} className="grid gap-4 sm:gap-6">
             <Section step={1} title="Contact details">
               {authReady && !signedIn && (
                 <p className="-mt-2 mb-4 text-sm leading-relaxed text-ink-soft">
@@ -599,7 +599,7 @@ export function CheckoutForm() {
                   to fill in your details and keep this order in your account.
                 </p>
               )}
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
                 <TextField
                   {...INPUT_ATTRS.personName}
                   label="Full name"
@@ -651,7 +651,7 @@ export function CheckoutForm() {
             </Section>
 
             <Section step={2} title="Delivery address">
-              <div className="grid gap-4 sm:grid-cols-6">
+              <div className="grid gap-3 sm:grid-cols-6 sm:gap-4">
                 <TextField
                   {...INPUT_ATTRS.line}
                   label="Flat, house no., building, street"
@@ -814,11 +814,11 @@ export function CheckoutForm() {
 
 export function CheckoutSkeleton() {
   return (
-    <Container className="pb-24 pt-8 sm:pt-12" aria-busy="true" aria-label="Loading checkout">
+    <Container className="pb-12 sm:pb-24 pt-8 sm:pt-12" aria-busy="true" aria-label="Loading checkout">
       <div className="h-11 w-32 animate-pulse rounded-full bg-cream motion-reduce:animate-none" />
       <div className="mt-4 h-12 w-56 animate-pulse rounded-xl bg-cream motion-reduce:animate-none" />
       <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_25rem] lg:gap-10">
-        <div className="grid gap-6">
+        <div className="grid gap-4 sm:gap-6">
           {[0, 1, 2].map((i) => (
             <div key={i} className="h-56 animate-pulse rounded-3xl bg-cream/80 motion-reduce:animate-none" />
           ))}

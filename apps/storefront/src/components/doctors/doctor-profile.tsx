@@ -20,7 +20,7 @@ import type { Doctor } from "@/types";
 
 export const h2 = "text-balance font-display text-2xl font-semibold leading-tight text-forest-900 sm:text-3xl";
 const h3 = "text-base font-semibold leading-snug text-forest-900 sm:text-lg";
-export const body = "text-[15px] font-light leading-relaxed text-forest-900/85 sm:text-base";
+export const body = "text-[0.9375rem] font-light leading-relaxed text-forest-900/85 sm:text-base";
 const lead = cn(body, "mx-auto mt-5 max-w-3xl text-center");
 
 /** The photo behind "why consult": Keva-style treatment room, pinned on desktop so the section slides over it. */
@@ -171,7 +171,7 @@ function Approach({ approach: a }: { approach: NonNullable<DoctorProfile["approa
  */
 function Why({ why: w }: { why: NonNullable<DoctorProfile["why"]> }) {
   return (
-    <section className="relative isolate overflow-clip bg-forest-950 py-14 sm:py-20">
+    <section className="relative isolate overflow-clip bg-forest-950 py-10 sm:py-20">
       <DeferredBackdrop src={WHY_BACKDROP} className="absolute inset-0 -z-20 bg-cover bg-center motion-reduce:bg-scroll lg:bg-fixed" />
       <div aria-hidden className="absolute inset-0 -z-10 bg-forest-950/70" />
       <Container>
@@ -282,7 +282,7 @@ export function DoctorProfileSections({ doctor: d, profile: p }: { doctor: Docto
         }
         band = !band;
         return (
-          <section key={s.key} className={cn("py-12 sm:py-16", !band && "bg-sage/25")}>
+          <section key={s.key} className={cn("py-9 sm:py-16", !band && "bg-sage/25")}>
             <Container>{s.node}</Container>
           </section>
         );

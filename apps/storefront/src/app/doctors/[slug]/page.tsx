@@ -50,7 +50,7 @@ export default async function DoctorPage({ params }: PageProps<"/doctors/[slug]"
     <>
     <JsonLd data={serializeJsonLd(doctorJsonLd(d, profile, site.url))} />
     {/* profile card: a portrait on the left with name, designation, specialities and the two actions to its right; the introduction below them */}
-    <section className="pb-10 pt-8 sm:pb-12 lg:pt-10">
+    <section className="pb-8 pt-8 sm:pb-12 lg:pt-10">
       <Container>
         <Link href="/doctors" className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium text-forest-900 hover:text-gold-700">
           <ArrowLeft aria-hidden className="size-4" /> All doctors
@@ -69,7 +69,7 @@ export default async function DoctorPage({ params }: PageProps<"/doctors/[slug]"
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gold-700">{d.role}</p>
             </div>
             {(d.credentials || d.experience) && (
-              <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-[15px] text-forest-900/85 sm:text-base">
+              <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-[0.9375rem] text-forest-900/85 sm:text-base">
                 {d.credentials && (
                   <div className="flex items-center gap-2">
                     <GraduationCap aria-hidden className="size-5 shrink-0 text-forest-900" strokeWidth={1.5} />

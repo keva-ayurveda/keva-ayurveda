@@ -199,7 +199,7 @@ export function Reviews({ platforms }: { platforms: PlatformReviews[] }) {
                   <div className="mt-3 flex-1 sm:mt-4 lg:min-h-[9.75rem]">
                     <blockquote
                       className={cn(
-                        "whitespace-pre-line font-sans text-[13px] font-normal leading-relaxed text-forest-900/90 sm:text-[15px]",
+                        "whitespace-pre-line font-sans text-[13px] font-normal leading-relaxed text-forest-900/90 sm:text-[0.9375rem]",
                         long && !isOpen && "line-clamp-6",
                       )}
                     >

@@ -41,7 +41,7 @@ export function RetreatPage() {
       <section className="relative isolate overflow-hidden bg-forest-950">
         <Image src={hero.image.src} alt="" fill priority sizes="100vw" className="-z-20 object-cover" />
         <span aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-r from-forest-950/90 via-forest-950/60 to-forest-950/30" />
-        <Container className="pb-12 pt-4 sm:pb-16 sm:pt-6">
+        <Container className="pb-9 pt-4 sm:pb-16 sm:pt-6">
           <nav aria-label="Breadcrumb" className="text-xs font-medium uppercase tracking-[0.16em] text-white/80">
             <ol className="flex flex-wrap items-center gap-x-2">
               <li>
@@ -55,7 +55,7 @@ export function RetreatPage() {
               </li>
             </ol>
           </nav>
-          <div className="mt-6 grid items-center gap-10 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-16">
+          <div className="mt-6 grid items-center gap-7 sm:gap-10 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-16">
             <div>
               <h1 className="text-balance font-display text-4xl font-semibold leading-[1.05] text-white sm:text-5xl lg:text-6xl">{hero.title}</h1>
               <p className="mt-5 max-w-xl text-lg leading-relaxed text-white/90">{hero.lead}</p>
@@ -94,9 +94,9 @@ export function RetreatPage() {
       </section>
 
       {/* four reasons to stay */}
-      <section aria-label="Why stay at Balkatmane" className="py-12 sm:py-16">
+      <section aria-label="Why stay at Balkatmane" className="py-9 sm:py-16">
         <Container>
-          <ul className="grid gap-x-12 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
+          <ul className="grid gap-x-12 gap-y-7 sm:gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
             {features.map((item) => {
               const Icon = featureIcons[item.icon] ?? BadgeCheck;
               return (
@@ -112,8 +112,8 @@ export function RetreatPage() {
       </section>
 
       {/* who is behind it: Keva Ayurveda and the Balkatmane retreat, side by side */}
-      <section className="border-t border-forest-900/15 py-12 sm:py-16">
-        <Container className="grid gap-12 lg:grid-cols-2 lg:gap-24">
+      <section className="border-t border-forest-900/15 py-9 sm:py-16">
+        <Container className="grid gap-8 sm:gap-12 lg:grid-cols-2 lg:gap-24">
           {[aboutKeva, aboutBalkatmane].map((block) => (
             <div key={block.heading}>
               <h2 className={h2}>{block.heading}</h2>
@@ -130,7 +130,7 @@ export function RetreatPage() {
       </section>
 
       {/* photo gallery */}
-      <section aria-labelledby="gallery-title" className="bg-sage/25 py-12 sm:py-16">
+      <section aria-labelledby="gallery-title" className="bg-sage/25 py-9 sm:py-16">
         <Container>
           <h2 id="gallery-title" className={h2}>
             {gallery.heading}
@@ -152,7 +152,7 @@ export function RetreatPage() {
       </section>
 
       {/* packages */}
-      <section aria-labelledby="packages-title" className="py-12 sm:py-16">
+      <section aria-labelledby="packages-title" className="py-9 sm:py-16">
         <Container>
           <h2 id="packages-title" className={h2}>
             {packages.heading}
@@ -170,13 +170,13 @@ export function RetreatPage() {
             ))}
           </ul>
 
-          <div className="mt-10 divide-y divide-forest-900/15 border-y border-forest-900/15">
+          <div className="mt-7 sm:mt-10 divide-y divide-forest-900/15 border-y border-forest-900/15">
             {packages.items.map((p, i) => (
               <article
                 key={p.id}
                 id={p.id}
                 aria-labelledby={`${p.id}-title`}
-                className={`grid scroll-mt-24 items-start gap-6 py-10 sm:gap-8 lg:gap-14 ${i % 2 ? "lg:grid-cols-[minmax(0,1fr)_22rem]" : "lg:grid-cols-[22rem_minmax(0,1fr)]"}`}
+                className={`grid scroll-mt-24 items-start gap-6 py-8 sm:py-10 sm:gap-8 lg:gap-14 ${i % 2 ? "lg:grid-cols-[minmax(0,1fr)_22rem]" : "lg:grid-cols-[22rem_minmax(0,1fr)]"}`}
               >
                 <div className={`relative aspect-[4/3] overflow-hidden rounded-2xl bg-forest-900/10 ${i % 2 ? "lg:order-2" : ""}`}>
                   <Image src={p.image.src} alt={p.image.alt} fill sizes="(min-width: 1024px) 352px, 100vw" className="object-cover" />
@@ -215,7 +215,7 @@ export function RetreatPage() {
       </section>
 
       {/* yoga and Ayurveda lifestyle: a heading on the live page, with the way to Aureva Yoga */}
-      <section aria-labelledby="yoga-title" className="bg-forest-950 py-12 text-center sm:py-16">
+      <section aria-labelledby="yoga-title" className="bg-forest-950 py-9 text-center sm:py-16">
         <Container>
           <h2 id="yoga-title" className="mx-auto max-w-3xl text-balance font-display text-2xl font-semibold leading-tight text-white sm:text-3xl">
             {yoga.heading}
@@ -229,13 +229,13 @@ export function RetreatPage() {
       </section>
 
       {/* how to reach */}
-      <section aria-labelledby="reach-title" className="py-12 sm:py-16">
+      <section aria-labelledby="reach-title" className="py-9 sm:py-16">
         <Container>
           <h2 id="reach-title" className={h2}>
             {reach.heading}
           </h2>
           <p className={`${body} mt-3 max-w-3xl`}>{reach.lead}</p>
-          <ul className="mt-10 grid gap-x-14 gap-y-10 md:grid-cols-2">
+          <ul className="mt-7 sm:mt-10 grid gap-x-14 gap-y-7 sm:gap-y-10 md:grid-cols-2">
             {reach.ways.map((way) => {
               const Icon = wayIcons[way.id] ?? MapPin;
               return (
@@ -259,8 +259,8 @@ export function RetreatPage() {
       </section>
 
       {/* the enquiry form again, with the phone numbers and hours */}
-      <section id="enquire-now" aria-labelledby="enquire-title" className="scroll-mt-16 bg-sage/25 py-12 sm:py-16">
-        <Container className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-16">
+      <section id="enquire-now" aria-labelledby="enquire-title" className="scroll-mt-16 bg-sage/25 py-9 sm:py-16">
+        <Container className="grid items-start gap-7 sm:gap-10 lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-16">
           <div className="max-w-xl">
             <h2 id="enquire-title" className={h2}>
               Authentic, Affordable, Accessible Ayurveda For All!
@@ -289,12 +289,12 @@ export function RetreatPage() {
       </section>
 
       {/* partners */}
-      <section aria-labelledby="association-title" className="py-12 sm:py-16">
+      <section aria-labelledby="association-title" className="py-9 sm:py-16">
         <Container>
           <h2 id="association-title" className="text-center font-display text-xl font-semibold leading-snug text-forest-900 sm:text-2xl">
             {associations.heading}
           </h2>
-          <ul className="mt-10 flex flex-wrap justify-center gap-x-8 gap-y-10 sm:gap-x-16">
+          <ul className="mt-7 sm:mt-10 flex flex-wrap justify-center gap-x-8 gap-y-7 sm:gap-y-10 sm:gap-x-16">
             {associations.logos.map((logo) => (
               <li key={logo.src} className="h-16 w-[calc(50%-1rem)] sm:h-20 sm:w-[calc(33.333%-3rem)] lg:w-[calc(16.666%-3.5rem)]">
                 <Image

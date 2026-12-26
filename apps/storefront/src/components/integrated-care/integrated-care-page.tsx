@@ -50,7 +50,7 @@ export function IntegratedCarePage() {
         <Container className="grid gap-6 pb-20 pt-44 sm:pt-56 lg:min-h-[30rem] lg:items-center lg:pb-28 lg:pt-20">
           <div className="flex max-w-xl flex-col gap-5">
             <p className="text-xs font-semibold uppercase tracking-[0.22em] text-sage">{p.eyebrow}</p>
-            <h1 className="text-balance font-display text-[2.6rem] font-semibold leading-[1.05] text-white sm:text-6xl lg:text-7xl">{p.title}</h1>
+            <h1 className="text-balance font-display text-[2.1rem] font-semibold leading-[1.08] sm:leading-[1.05] text-white sm:text-6xl lg:text-7xl">{p.title}</h1>
             <p className="text-base leading-relaxed text-white/90 sm:text-lg">{p.intro}</p>
             <div className="flex flex-wrap gap-3 pt-1">
               <CtaLink href={`${bookingHref}?from=integrated-care`}>Book an appointment</CtaLink>
@@ -78,7 +78,7 @@ export function IntegratedCarePage() {
             <SectionTitle id="why-title">{integratedWhy.title}</SectionTitle>
           </Reveal>
           <WhyPoints points={integratedWhy.points} />
-          <p className="mt-10 text-center text-sm text-ink-soft">{integratedInsuranceNote}</p>
+          <p className="mt-7 sm:mt-10 text-center text-sm text-ink-soft">{integratedInsuranceNote}</p>
         </Container>
       </section>
 
@@ -88,7 +88,7 @@ export function IntegratedCarePage() {
           {integratedFeatures.map((f) => (
             <li key={f.title} className="flex items-center gap-3.5 rounded-2xl bg-white/[0.06] px-4 py-3.5 ring-1 ring-inset ring-white/10">
               <Icon name={f.icon} className="size-7 shrink-0 text-sage" />
-              <span className="text-[15px] font-medium leading-snug text-white sm:text-base">{f.title}</span>
+              <span className="text-[0.9375rem] font-medium leading-snug text-white sm:text-base">{f.title}</span>
             </li>
           ))}
         </ul>
@@ -101,7 +101,7 @@ export function IntegratedCarePage() {
           <span aria-hidden className="absolute inset-0 bg-gradient-to-b from-transparent via-forest-950/20 to-forest-950 lg:bg-gradient-to-r lg:via-forest-950/10 lg:via-55%" />
         </div>
         <Container className="grid lg:grid-cols-2">
-          <Reveal className="pb-12 pt-6 sm:pb-14 lg:col-start-2 lg:py-20 lg:pl-12">
+          <Reveal className="pb-9 pt-6 sm:pb-14 lg:col-start-2 lg:py-20 lg:pl-12">
             <SectionTitle id="about-title" className="text-left text-white">{integratedAbout.title}</SectionTitle>
             <div className="mt-6 space-y-4">
               {integratedAbout.paragraphs.map((t) => (
@@ -115,7 +115,7 @@ export function IntegratedCarePage() {
 
       {/* the home page's specialities (smaller cards, six to a row), then the doctors as the inner pages' small cards: the founder first, in one row that scrolls */}
       <Specialities compact />
-      <section aria-labelledby="doctors-title" className="relative isolate overflow-hidden bg-white py-10 sm:py-14">
+      <section aria-labelledby="doctors-title" className="relative isolate overflow-hidden bg-white py-8 sm:py-14">
         <Container>
           <Reveal>
             <SectionTitle id="doctors-title">Our Doctors</SectionTitle>
@@ -130,7 +130,7 @@ export function IntegratedCarePage() {
       </section>
 
       {/* the original page's testimonials are its videos and the three ratings, with no written reviews: shown on the home page's testimonial band */}
-      <section aria-labelledby="videos-title" className="bg-sage/25 pb-12 pt-8 sm:pb-16 sm:pt-10 lg:pb-20 lg:pt-12">
+      <section aria-labelledby="videos-title" className="bg-sage/25 pb-9 pt-8 sm:pb-16 sm:pt-10 lg:pb-20 lg:pt-12">
         <Container>
           <Reveal>
             <SectionTitle id="videos-title">What our patients say</SectionTitle>

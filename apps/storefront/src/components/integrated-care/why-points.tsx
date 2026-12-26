@@ -17,7 +17,7 @@ const WHY_ICONS: Record<string, LucideIcon> = {
  */
 export function WhyPoints({ points }: { points: readonly { icon: string; title: string; text: string }[] }) {
   return (
-    <ul className="mt-10 grid gap-x-10 gap-y-7 sm:mt-14 sm:grid-cols-2 sm:gap-y-10 lg:grid-cols-3">
+    <ul className="mt-7 grid gap-x-10 gap-y-7 sm:mt-14 sm:grid-cols-2 sm:gap-y-10 lg:grid-cols-3">
       {points.map((pt, i) => {
         const WhyIcon = WHY_ICONS[pt.icon] ?? Leaf;
         return (
@@ -27,7 +27,7 @@ export function WhyPoints({ points }: { points: readonly { icon: string; title: 
                 <WhyIcon aria-hidden className="size-10 shrink-0 text-gold-500" strokeWidth={1.4} />
                 <div className="min-w-0">
                   <p className="text-base font-semibold leading-snug text-forest-900 sm:mt-4 sm:text-lg">{pt.title}</p>
-                  <p className="mt-1 text-[15px] leading-relaxed text-forest-900/80 sm:text-base">{pt.text}</p>
+                  <p className="mt-1 text-[0.9375rem] leading-relaxed text-forest-900/80 sm:text-base">{pt.text}</p>
                 </div>
               </div>
             </Reveal>

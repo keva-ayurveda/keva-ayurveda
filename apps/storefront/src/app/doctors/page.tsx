@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function DoctorsPage() {
   return (
-    <section aria-labelledby="doctors-page-title" className="py-10 lg:py-14">
+    <section aria-labelledby="doctors-page-title" className="py-8 sm:py-10 lg:py-14">
       <Container>
         <h1 id="doctors-page-title" className="text-balance text-4xl text-forest-900 sm:text-5xl lg:text-6xl">
           Our Panel Of Doctors

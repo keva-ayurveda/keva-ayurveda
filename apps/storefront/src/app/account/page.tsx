@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 export default function AccountPage() {
   if (!STORE_ENABLED) notFound();
   return (
-    <section aria-labelledby="account-title" className="pb-24 pt-10 sm:pt-16">
+    <section aria-labelledby="account-title" className="pb-12 sm:pb-24 pt-8 sm:pt-16">
       <Container className="max-w-3xl">
         <p className="mb-3 flex items-center gap-3 text-xs font-medium uppercase tracking-[0.22em] text-gold-700">
           <span aria-hidden className="h-px w-8 bg-current opacity-60" />

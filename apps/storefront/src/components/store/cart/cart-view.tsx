@@ -53,7 +53,7 @@ export function CartView() {
   const settling = useCartSettling() && !hasLines;
 
   return (
-    <section aria-labelledby="cart-title" className="pb-32 pt-10 sm:pt-14 lg:pb-24">
+    <section aria-labelledby="cart-title" className="pb-12 pt-6 sm:pb-32 sm:pt-14 lg:pb-24">
       <Container>
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -80,16 +80,16 @@ export function CartView() {
         </div>
 
         {settling ? (
-          <div className="mt-10 grid gap-8 lg:grid-cols-[1fr_24rem]" aria-busy="true" aria-label="Loading your cart">
+          <div className="mt-7 sm:mt-10 grid gap-8 lg:grid-cols-[1fr_24rem]" aria-busy="true" aria-label="Loading your cart">
             <div className="h-72 animate-pulse rounded-3xl bg-cream motion-reduce:animate-none" />
             <div className="h-72 animate-pulse rounded-3xl bg-cream motion-reduce:animate-none" />
           </div>
         ) : !hasLines ? (
-          <div className="mt-10 rounded-3xl bg-cream/60">
+          <div className="mt-7 sm:mt-10 rounded-3xl bg-cream/60">
             <EmptyCart />
           </div>
         ) : (
-          <div className="mt-10 grid items-start gap-8 lg:grid-cols-[1fr_24rem] lg:gap-10">
+          <div className="mt-7 sm:mt-10 grid items-start gap-8 lg:grid-cols-[1fr_24rem] lg:gap-10">
             <div className="rounded-3xl border border-forest-900/10 bg-card/70 px-5 shadow-soft sm:px-7">
               <ul className="divide-y divide-forest-900/10" aria-label="Items in your cart">
                 {lines.map((line) => (

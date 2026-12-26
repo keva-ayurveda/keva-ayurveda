@@ -25,7 +25,7 @@ export function BodyAnalysisPage() {
         </EnquiryButton>
       </PhotoHero>
 
-      <Container className="py-10 lg:py-14">
+      <Container className="py-8 sm:py-10 lg:py-14">
         <div className="max-w-4xl space-y-4">
           {bodyAnalysis.paragraphs.map((p) => (
             <p key={p} className="text-pretty text-base leading-relaxed text-forest-900/85 sm:text-[1.0625rem]">
@@ -34,7 +34,7 @@ export function BodyAnalysisPage() {
           ))}
         </div>
 
-        <section aria-labelledby="body-analysis-doshas" className="mt-10 lg:mt-14">
+        <section aria-labelledby="body-analysis-doshas" className="mt-7 sm:mt-10 lg:mt-14">
           <h2 id="body-analysis-doshas" className="font-display text-2xl font-semibold leading-tight text-forest-900 sm:text-3xl">
             {bodyAnalysis.doshasHeading}
           </h2>

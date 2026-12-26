@@ -33,7 +33,7 @@ export function PageHero({
   const crumb = "inline-flex min-h-11 items-center underline-offset-4 transition-colors duration-200 hover:text-forest-900 hover:underline";
   return (
     <section aria-labelledby={id} className="bg-sage/25">
-      <Container className="pb-10 pt-4 sm:pt-6 lg:pb-14">
+      <Container className="pb-8 sm:pb-10 pt-4 sm:pt-6 lg:pb-14">
         <nav aria-label="Breadcrumb" className="text-xs font-medium uppercase tracking-[0.16em] text-ink-soft">
           <ol className="flex flex-wrap items-center gap-x-2">
             <li>

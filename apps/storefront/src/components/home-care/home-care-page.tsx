@@ -36,7 +36,7 @@ export function HomeCarePage() {
   return (
     <>
       <section aria-labelledby="home-care-title" className="bg-sage/25">
-        <Container className="pb-10 pt-4 sm:pt-6 lg:pb-14">
+        <Container className="pb-8 sm:pb-10 pt-4 sm:pt-6 lg:pb-14">
           <nav aria-label="Breadcrumb" className="text-xs font-medium uppercase tracking-[0.16em] text-ink-soft">
             <ol className="flex flex-wrap items-center gap-x-2">
               <li>
@@ -87,12 +87,12 @@ export function HomeCarePage() {
         </Container>
       </section>
 
-      <Container className="pb-12 lg:pb-16">
+      <Container className="pb-9 sm:pb-12 lg:pb-16">
         {/*
          * The two services, each with what the visit needs. `appointment` is the live page's anchor, kept so old
          * links to it land here; scroll-mt keeps the cards clear of the fixed header.
          */}
-        <div id="appointment" className="mt-10 scroll-mt-28 space-y-6 lg:mt-14">
+        <div id="appointment" className="mt-7 sm:mt-10 scroll-mt-28 space-y-6 lg:mt-14">
           {services.map((service) => (
             <section
               key={service.title}
@@ -122,7 +122,7 @@ export function HomeCarePage() {
                 {notes(service.requirements).map((item) => (
                   <li key={item} className="flex items-start gap-3">
                     <Check aria-hidden className="mt-0.5 size-[18px] shrink-0 text-gold-700" />
-                    <span className="text-[15px] leading-relaxed text-forest-900/85">{item}</span>
+                    <span className="text-[0.9375rem] leading-relaxed text-forest-900/85">{item}</span>
                   </li>
                 ))}
               </ul>
@@ -132,7 +132,7 @@ export function HomeCarePage() {
                 {terms(service.requirements).map((t) => (
                   <div key={t.label}>
                     <dt className="text-sm font-semibold text-forest-900">{t.label}</dt>
-                    <dd className="mt-1 text-[15px] leading-relaxed text-forest-900/80">{t.text}</dd>
+                    <dd className="mt-1 text-[0.9375rem] leading-relaxed text-forest-900/80">{t.text}</dd>
                   </div>
                 ))}
               </dl>

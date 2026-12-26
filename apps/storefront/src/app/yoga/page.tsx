@@ -70,7 +70,7 @@ export default async function YogaHubPage() {
       </YogaHero>
 
       {categories.length > 0 && (
-        <section aria-labelledby="concerns-title" className="py-14 sm:py-16">
+        <section aria-labelledby="concerns-title" className="py-10 sm:py-16">
           <Container>
             <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
               <h2 id="concerns-title" className="font-display text-3xl font-semibold leading-tight tracking-tight text-forest-900 sm:text-4xl">
@@ -103,8 +103,8 @@ export default async function YogaHubPage() {
       )}
 
       {/* light band: the portrait framed in white over a soft green block, as tall as the text beside it */}
-      <section aria-labelledby="therapist-title" className="bg-sage/25 py-16 sm:py-20">
-        <Container className="grid gap-12 lg:grid-cols-[minmax(0,4fr)_minmax(0,7fr)] lg:items-stretch lg:gap-16">
+      <section aria-labelledby="therapist-title" className="bg-sage/25 py-11 sm:py-20">
+        <Container className="grid gap-8 sm:gap-12 lg:grid-cols-[minmax(0,4fr)_minmax(0,7fr)] lg:items-stretch lg:gap-16">
           {therapist.photo && (
             <div className="relative mx-auto aspect-[4/5] w-full max-w-xs sm:max-w-sm lg:mx-0 lg:aspect-auto lg:h-full lg:max-w-none">
               <span aria-hidden className="absolute -bottom-4 -left-4 right-10 top-10 rounded-[2rem] bg-sage/60" />
@@ -135,7 +135,7 @@ export default async function YogaHubPage() {
                   <h3 className="border-b border-forest-900/25 pb-4 text-base font-semibold text-gold-700">{group.title}</h3>
                   <ul>
                     {group.items.map((item) => (
-                      <li key={item} className="border-b border-forest-900/15 py-4 text-[15px] leading-relaxed text-forest-900">
+                      <li key={item} className="border-b border-forest-900/15 py-4 text-[0.9375rem] leading-relaxed text-forest-900">
                         {item}
                       </li>
                     ))}
@@ -151,7 +151,7 @@ export default async function YogaHubPage() {
       <section
         id="how-it-works"
         aria-labelledby="how-title"
-        className="relative bg-[url('/images/store/yoga-parallax.webp')] bg-cover bg-fixed bg-center py-14 motion-reduce:bg-scroll sm:py-20"
+        className="relative bg-[url('/images/store/yoga-parallax.webp')] bg-cover bg-fixed bg-center py-10 motion-reduce:bg-scroll sm:py-20"
       >
         <div aria-hidden className="absolute inset-0 bg-ivory/80" />
         <Container className="relative">
@@ -159,7 +159,7 @@ export default async function YogaHubPage() {
             How it works
           </SectionTitle>
           <Rule />
-          <ol className="mt-10 grid gap-4 sm:mt-12 sm:grid-cols-2 lg:grid-cols-4">
+          <ol className="mt-7 grid gap-4 sm:mt-12 sm:grid-cols-2 lg:grid-cols-4">
             {howItWorks.map((step, i) => (
               <li key={step.title} className="rounded-2xl bg-white/90 p-5 shadow-soft ring-1 ring-forest-900/5 sm:p-6">
                 <div className="flex items-center gap-3">
@@ -172,17 +172,17 @@ export default async function YogaHubPage() {
                   <span className="sr-only">Step {i + 1}: </span>
                   {step.title}
                 </h3>
-                <p className="mt-1.5 text-[15px] leading-relaxed text-ink-soft">{step.text}</p>
+                <p className="mt-1.5 text-[0.9375rem] leading-relaxed text-ink-soft">{step.text}</p>
               </li>
             ))}
           </ol>
-          <div className="mt-10 flex justify-center">
+          <div className="mt-7 sm:mt-10 flex justify-center">
             <CtaLink href={coursesPath}>See all courses</CtaLink>
           </div>
         </Container>
       </section>
 
-      <section aria-labelledby="safety-title" className="bg-sage/25 py-14 sm:py-20">
+      <section aria-labelledby="safety-title" className="bg-sage/25 py-10 sm:py-20">
         <Container>
           <div className="grid overflow-hidden rounded-3xl bg-white shadow-soft ring-1 ring-forest-900/5 lg:grid-cols-2">
             <div className="relative aspect-[3/2] lg:aspect-auto lg:min-h-[30rem]">
@@ -215,10 +215,10 @@ export default async function YogaHubPage() {
         </Container>
       </section>
 
-      <section aria-labelledby="faq-title" className="py-14 sm:py-20">
+      <section aria-labelledby="faq-title" className="py-10 sm:py-20">
         <Container className="max-w-3xl">
           <SectionTitle id="faq-title">FAQ&apos;s</SectionTitle>
-          <FaqList faqs={yogaFaqs.map((f) => ({ q: f.q, a: [f.a] }))} name="yoga-faq" className="mt-10" />
+          <FaqList faqs={yogaFaqs.map((f) => ({ q: f.q, a: [f.a] }))} name="yoga-faq" className="mt-7 sm:mt-10" />
         </Container>
       </section>
 

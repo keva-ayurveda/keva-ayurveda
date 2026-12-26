@@ -57,7 +57,8 @@
     scroll-padding-top: 5rem;
   }
   /* Phones: a 15px root instead of 16px, so every rem-based size (type and spacing) is ~6% tighter
-     and sections read compact on small screens. Fixed px sizes are already small and stay as they are. */
+     and sections read compact on small screens. The type scale steps
+     down further below (phone type scale). Fixed px sizes follow neither, so write body-sized text in rem. */
   @media (max-width: 639px) {
     html {
       font-size: 93.75%;
@@ -87,6 +88,21 @@
   }
 }
 
+
+/* Phone type scale (Keva, 26 Dec 2026): 14px body, 13px secondary, 25px page titles. text-xs stays at 11.25px, the
+   smallest that reads well. Top level on purpose: inside @layer base the CSS pipeline drops these variables. */
+@media (max-width: 639px) {
+  :root {
+    --text-sm: 0.8667rem; /* 13px */
+    --text-base: 0.9334rem; /* 14px */
+    --text-lg: 1.0334rem; /* 15.5px */
+    --text-xl: 1.1334rem; /* 17px */
+    --text-2xl: 1.3334rem; /* 20px */
+    --text-3xl: 1.6667rem; /* 25px */
+    --text-4xl: 1.8667rem; /* 28px */
+    --text-5xl: 2.2667rem; /* 34px */
+  }
+}
 
 @layer utilities {
   .bg-mesh {
@@ -465,6 +481,21 @@ label:has(> input[type="checkbox"]) :is(input[type="checkbox"], a, button) {
   @media (max-width: 639px) {
     select option {
       min-height: 2.75rem; /* finger-sized rows on phones */
+    }
+  }
+}
+
+/* Spotlight chapter openers: the photo drifts slowly inside its frame as it crosses the screen. Browsers without
+   scroll-driven animations, and visitors who ask for less motion, get the still photo. */
+@keyframes spotlight-drift {
+  from { transform: scale(1.18) translateY(-5%); }
+  to { transform: scale(1.02) translateY(3%); }
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .spotlight-drift {
+      animation: spotlight-drift linear both;
+      animation-timeline: view();
     }
   }
 }

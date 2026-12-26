@@ -105,7 +105,7 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
 
   return (
     <>
-      <section className="pb-10 pt-8 sm:pt-12">
+      <section className="pb-8 sm:pb-10 pt-8 sm:pt-12">
         <Container>
           <Breadcrumbs
             className="[&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center"
@@ -128,7 +128,7 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
         </Container>
       </section>
 
-      <section aria-label="Articles" className="pb-16 sm:pb-24">
+      <section aria-label="Articles" className="pb-11 sm:pb-24">
         <Container>
           <Suspense fallback={<CategoryResultsSkeleton />}>
             <CategoryResults slug={category.slug} searchParams={searchParams} />

@@ -11,7 +11,7 @@ const crumb = "inline-flex min-h-11 items-center underline-offset-4 transition-c
 export function FranchiseApplicationPage() {
   const parent = franchiseApplicationSeo.parent;
   return (
-    <Container className="pb-12 pt-4 sm:pt-6 lg:pb-16">
+    <Container className="pb-9 sm:pb-12 pt-4 sm:pt-6 lg:pb-16">
       <nav aria-label="Breadcrumb" className="text-xs font-medium uppercase tracking-[0.16em] text-ink-soft">
         <ol className="flex flex-wrap items-center gap-x-2">
           <li>

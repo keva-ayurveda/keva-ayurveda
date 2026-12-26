@@ -16,7 +16,7 @@ export function EmptyCart({
   children?: ReactNode;
 }) {
   return (
-    <div className={cn("flex flex-col items-center px-6 py-12 text-center", className)}>
+    <div className={cn("flex flex-col items-center px-6 py-9 sm:py-12 text-center", className)}>
       <span className="grid size-16 place-items-center rounded-full bg-sage-100 text-gold-700">
         <ShoppingCart aria-hidden className="size-7" strokeWidth={1.5} />
       </span>

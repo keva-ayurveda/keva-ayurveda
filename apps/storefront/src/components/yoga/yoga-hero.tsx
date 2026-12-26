@@ -81,7 +81,7 @@ export function YogaHero({
               <h1 id="yoga-hero-title" className="mt-1.5 font-display text-2xl font-semibold leading-tight sm:text-3xl lg:text-4xl">
                 {title}
               </h1>
-              {intro && <p className="mt-2 max-w-3xl text-[15px] leading-relaxed text-white/90">{intro}</p>}
+              {intro && <p className="mt-2 max-w-3xl text-[0.9375rem] leading-relaxed text-white/90">{intro}</p>}
             </div>
             {children && <div className="flex flex-col gap-3 sm:flex-row lg:flex-col">{children}</div>}
           </div>

@@ -40,8 +40,8 @@ export function SwarnabinduPage({ year }: { year: SwarnabinduDates }) {
         </EnquiryButton>
       </PageHero>
 
-      <Container className="pb-12 lg:pb-16">
-        <section aria-labelledby="swarnabindu-features" className="mt-10 lg:mt-14">
+      <Container className="pb-9 sm:pb-12 lg:pb-16">
+        <section aria-labelledby="swarnabindu-features" className="mt-7 sm:mt-10 lg:mt-14">
           <h2 id="swarnabindu-features" className={h2}>
             {features.heading}
           </h2>
@@ -58,7 +58,7 @@ export function SwarnabinduPage({ year }: { year: SwarnabinduDates }) {
           </ul>
         </section>
 
-        <section aria-labelledby="swarnabindu-general" className="mt-12 lg:mt-16">
+        <section aria-labelledby="swarnabindu-general" className="mt-8 sm:mt-12 lg:mt-16">
           <h2 id="swarnabindu-general" className={h2}>
             {general.heading}
           </h2>
@@ -73,7 +73,7 @@ export function SwarnabinduPage({ year }: { year: SwarnabinduDates }) {
         </section>
 
         {/* `swarnabindu` is the live page's anchor for the dates; scroll-mt keeps the heading clear of the fixed header. */}
-        <section id="swarnabindu" aria-labelledby="swarnabindu-dates" className="mt-12 scroll-mt-28 lg:mt-16">
+        <section id="swarnabindu" aria-labelledby="swarnabindu-dates" className="mt-8 sm:mt-12 scroll-mt-28 lg:mt-16">
           <h2 id="swarnabindu-dates" className={h2}>
             {dates.heading(year.year)}
           </h2>

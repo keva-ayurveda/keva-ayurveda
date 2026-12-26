@@ -15,13 +15,13 @@ import { VideoTestimonials } from "./video-testimonials";
  */
 export function Testimonials() {
   return (
-    <section aria-labelledby="testimonials-title" className="bg-sage/25 pb-12 pt-8 sm:pb-16 sm:pt-10 lg:pb-24 lg:pt-14">
+    <section aria-labelledby="testimonials-title" className="bg-sage/25 pb-9 pt-8 sm:pb-16 sm:pt-10 lg:pb-24 lg:pt-14">
       <Container>
         <Reveal>
           <SectionTitle id="testimonials-title">Healing Stories</SectionTitle>
         </Reveal>
 
-        <div className="mt-10">
+        <div className="mt-7 sm:mt-10">
           <Reveal>
             <Reviews platforms={homeReviews} />
             <div className="mt-4 flex justify-center sm:mt-5">
@@ -32,7 +32,7 @@ export function Testimonials() {
           </Reveal>
         </div>
 
-        <div className="mt-12 sm:mt-16">
+        <div className="mt-8 sm:mt-16">
           <Reveal>
             <SectionTitle as="h3">What our patients say</SectionTitle>
             <VideoTestimonials ids={videoTestimonials} />

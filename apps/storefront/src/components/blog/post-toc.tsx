@@ -20,7 +20,7 @@ export function PostToc({ entries }: { entries: PostTocEntry[] }) {
             <li key={e.id} className="break-inside-avoid">
               <a
                 href={`#${e.id}`}
-                className="flex min-h-11 cursor-pointer items-center border-l-[3px] border-transparent px-5 py-1.5 text-[15px] leading-snug text-forest-900/85 transition-colors duration-200 hover:border-gold-500 hover:bg-sage-100/50 hover:font-medium hover:text-forest-900 focus-visible:border-gold-500 focus-visible:bg-sage-100/50 focus-visible:outline-none sm:px-6 sm:text-base"
+                className="flex min-h-11 cursor-pointer items-center border-l-[3px] border-transparent px-5 py-1.5 text-[0.9375rem] leading-snug text-forest-900/85 transition-colors duration-200 hover:border-gold-500 hover:bg-sage-100/50 hover:font-medium hover:text-forest-900 focus-visible:border-gold-500 focus-visible:bg-sage-100/50 focus-visible:outline-none sm:px-6 sm:text-base"
               >
                 {e.text}
               </a>

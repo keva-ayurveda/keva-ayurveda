@@ -87,7 +87,7 @@ export function CourseSearch({ categories }: { categories: YogaCatalogCategory[]
       </div>
 
       {shown.length === 0 ? (
-        <p className="mt-10 rounded-3xl border border-forest-900/10 bg-white/75 p-8 text-center text-ink-soft">
+        <p className="mt-7 sm:mt-10 rounded-3xl border border-forest-900/10 bg-white/75 p-8 text-center text-ink-soft">
           No course matches that search. Try a shorter word, such as “back” or “sleep”.
         </p>
       ) : (

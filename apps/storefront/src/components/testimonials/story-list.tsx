@@ -33,7 +33,7 @@ export function StoryList({ stories, label, after }: { stories: HealingStory[]; 
           return (
             <li key={`${story.name}-${story.text.slice(0, 32)}`} hidden={i >= shown} className="border-forest-900/10 py-5 first:pt-1 not-first:border-t sm:py-6">
               <figure>
-                <blockquote className="whitespace-pre-line text-pretty text-[15px] leading-relaxed text-forest-900/90 sm:text-base">
+                <blockquote className="whitespace-pre-line text-pretty text-[0.9375rem] leading-relaxed text-forest-900/90 sm:text-base">
                   {story.text}
                 </blockquote>
                 <figcaption className="mt-3 flex items-center gap-3">

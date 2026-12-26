@@ -96,7 +96,7 @@ export function InsurancePage() {
       <section className="relative isolate overflow-hidden bg-forest-950">
         <Image src={hero.image} alt="" fill priority sizes="100vw" className="-z-20 object-cover object-[15%_50%] lg:object-center" />
         <span aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-r from-forest-950/85 via-forest-950/40 to-transparent" />
-        <Container className="flex min-h-[20rem] flex-col pb-12 pt-4 sm:min-h-[24rem] sm:pb-16 sm:pt-6">
+        <Container className="flex min-h-[20rem] flex-col pb-9 pt-4 sm:min-h-[24rem] sm:pb-16 sm:pt-6">
           <nav aria-label="Breadcrumb" className="text-xs font-medium uppercase tracking-[0.16em] text-white/80">
             <ol className="flex flex-wrap items-center gap-x-2">
               <li>
@@ -141,8 +141,8 @@ export function InsurancePage() {
       </section>
 
       {/* GIC empanelment: the announcement beside the certificate and its details */}
-      <section aria-labelledby="gic-title" className="py-12 sm:py-16">
-        <Container className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-16">
+      <section aria-labelledby="gic-title" className="py-9 sm:py-16">
+        <Container className="grid gap-7 sm:gap-10 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-16">
           <div className="max-w-3xl">
             <h2 id="gic-title" className={h2}>
               {gic.heading}
@@ -150,7 +150,7 @@ export function InsurancePage() {
             <p className="mt-3 text-base font-medium leading-snug text-gold-700 sm:text-lg">{gic.lead}</p>
             <Paragraphs items={gic.paragraphs} />
 
-            <h3 className="mt-10 font-display text-xl font-semibold leading-snug text-forest-900">{patients.heading}</h3>
+            <h3 className="mt-7 sm:mt-10 font-display text-xl font-semibold leading-snug text-forest-900">{patients.heading}</h3>
             <Paragraphs items={patients.paragraphs} className="mt-4 space-y-4" />
             <p className={`${body} mt-4`}>{patients.listLead}</p>
             <ul className="mt-8 grid gap-x-12 gap-y-8 sm:grid-cols-2">
@@ -165,7 +165,7 @@ export function InsurancePage() {
               })}
             </ul>
 
-            <p className={`${body} mt-10`}>{gic.closing}</p>
+            <p className={`${body} mt-7 sm:mt-10`}>{gic.closing}</p>
             <p className="mt-4 font-display text-lg font-semibold text-gold-700">{gic.motto}</p>
           </div>
 
@@ -186,8 +186,8 @@ export function InsurancePage() {
       </section>
 
       {/* cashless / reimbursement and ROHINI, side by side */}
-      <section className="border-t border-forest-900/15 py-14 sm:py-20">
-        <Container className="grid gap-14 lg:grid-cols-2 lg:gap-28">
+      <section className="border-t border-forest-900/15 py-10 sm:py-20">
+        <Container className="grid gap-9 sm:gap-14 lg:grid-cols-2 lg:gap-28">
           <div aria-labelledby="cashless-title">
             <h2 id="cashless-title" className={h2}>
               {cashless.heading}
@@ -208,12 +208,12 @@ export function InsurancePage() {
       </section>
 
       {/* why choose */}
-      <section aria-labelledby="why-title" className="bg-sage/25 py-12 sm:py-16">
+      <section aria-labelledby="why-title" className="bg-sage/25 py-9 sm:py-16">
         <Container>
           <h2 id="why-title" className={`${h2} max-w-3xl`}>
             {why.heading}
           </h2>
-          <ul className="mt-10 grid gap-x-16 gap-y-8 sm:grid-cols-2 lg:gap-x-24 lg:gap-y-10">
+          <ul className="mt-7 sm:mt-10 grid gap-x-16 gap-y-8 sm:grid-cols-2 lg:gap-x-24 lg:gap-y-10">
             {why.items.map((item) => {
               const Icon = icons[item.icon] ?? Check;
               return (
@@ -228,7 +228,7 @@ export function InsurancePage() {
       </section>
 
       {/* coverage, then the insurer and TPA network */}
-      <section className="py-12 sm:py-16">
+      <section className="py-9 sm:py-16">
         <Container>
           <div className="max-w-3xl">
             <h2 className={h2}>{coverage.heading}</h2>
@@ -245,11 +245,11 @@ export function InsurancePage() {
           </div>
 
           {networks.map((group) => (
-            <div key={group.id} aria-labelledby={group.id} className="mt-10 border-t border-forest-900/15 pt-10 sm:mt-12 sm:pt-12">
+            <div key={group.id} aria-labelledby={group.id} className="mt-7 border-t border-forest-900/15 pt-10 sm:mt-12 sm:pt-12">
               <h2 id={group.id} className="text-center font-display text-xl font-semibold leading-snug text-forest-900 sm:text-2xl">
                 {group.heading}
               </h2>
-              <ul className="mt-10 flex flex-wrap justify-center gap-x-8 gap-y-10 sm:gap-x-16 sm:gap-y-14">
+              <ul className="mt-7 sm:mt-10 flex flex-wrap justify-center gap-x-8 gap-y-7 sm:gap-x-16 sm:gap-y-14">
                 {group.logos.map((l) => (
                   <LogoItem key={l.src} logo={l} />
                 ))}
@@ -260,7 +260,7 @@ export function InsurancePage() {
       </section>
 
       {/* enquiry: who to ask (the booking card was removed, Keva 26 Dec 2026: the hero's "Enquire now" opens the popup) */}
-      <section id="enquire" aria-labelledby="enquire-title" className="bg-sage/25 py-12 sm:py-16">
+      <section id="enquire" aria-labelledby="enquire-title" className="bg-sage/25 py-9 sm:py-16">
         <Container>
           <div>
             <h2 id="enquire-title" className={h2}>

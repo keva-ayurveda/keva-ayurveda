@@ -20,7 +20,7 @@ function withMailLinks(text: string) {
 /** Breadcrumb and title shared by both kinds of policy page. */
 function LegalShell({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="pb-16 pt-4 sm:pb-24 sm:pt-6">
+    <section className="pb-11 pt-4 sm:pb-24 sm:pt-6">
       <Container>
         <nav aria-label="Breadcrumb" className="text-xs font-medium uppercase tracking-[0.16em] text-ink-soft">
           <ol className="flex flex-wrap items-center gap-x-2">
@@ -61,7 +61,7 @@ export function LegalHtmlPage({ title, html }: { title: string; html: string }) 
 export function LegalPage({ title, sections, intro, footer }: { title: string; sections: TermsSection[]; intro?: ReactNode; footer?: ReactNode }) {
   return (
     <LegalShell title={title}>
-        <div className="mt-8 max-w-4xl space-y-10">
+        <div className="mt-8 max-w-4xl space-y-7 sm:space-y-10">
           {intro && <div className="space-y-3 text-base leading-relaxed text-ink-soft">{intro}</div>}
           {sections.map((s) => (
             <section key={s.id} id={s.id} aria-labelledby={`${s.id}-title`} className="scroll-mt-28">

@@ -98,7 +98,7 @@ export function BranchPage({ branch: b }: { branch: Branch }) {
       </section>
 
       {/* the address, landmark and hours, beside the numbers to call */}
-      <section aria-labelledby="branch-details-title" className="py-10 lg:py-14">
+      <section aria-labelledby="branch-details-title" className="py-8 sm:py-10 lg:py-14">
         <Container>
           <h2 id="branch-details-title" className="sr-only">{copy.details}</h2>
           {/* one card: the facts on the left, the numbers to call on the right (below them on phones) */}
@@ -149,7 +149,7 @@ export function BranchPage({ branch: b }: { branch: Branch }) {
 
       {/* About this clinic (content/branch-writeups.ts), beside the doctors who consult here */}
       {writeup && (
-        <section aria-labelledby="branch-about-title" className="pb-12 lg:pb-16">
+        <section aria-labelledby="branch-about-title" className="pb-9 sm:pb-12 lg:pb-16">
           <Container>
             <div className={`grid gap-8 ${branchDoctors.length ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:gap-12" : ""}`}>
               <div className="max-w-3xl">
@@ -205,7 +205,7 @@ export function BranchPage({ branch: b }: { branch: Branch }) {
       )}
 
       {/* What Keva treats: the site's specialities, each linking to its page */}
-      <section aria-labelledby="branch-specialities-title" className="bg-sage/25 py-12 lg:py-16">
+      <section aria-labelledby="branch-specialities-title" className="bg-sage/25 py-9 sm:py-12 lg:py-16">
         <Container>
           <h2 id="branch-specialities-title" className="text-2xl text-forest-900 sm:text-3xl lg:text-4xl">
             {copy.specialities.title}
@@ -216,7 +216,7 @@ export function BranchPage({ branch: b }: { branch: Branch }) {
       </section>
 
       {/* The other branches */}
-      <section aria-labelledby="branch-others-title" className="py-12 lg:py-16">
+      <section aria-labelledby="branch-others-title" className="py-9 sm:py-12 lg:py-16">
         <Container>
           <h2 id="branch-others-title" className="text-2xl text-forest-900 sm:text-3xl lg:text-4xl">
             {copy.others.title}
@@ -250,7 +250,7 @@ export function BranchPage({ branch: b }: { branch: Branch }) {
 
       {/* with the street view as the banner, the map sits last, just above the footer */}
       {streetView && (
-        <section aria-labelledby="branch-map-title" className="py-12 lg:py-16">
+        <section aria-labelledby="branch-map-title" className="py-9 sm:py-12 lg:py-16">
           <Container>
             <h2 id="branch-map-title" className="text-2xl text-forest-900 sm:text-3xl lg:text-4xl">
               {copy.findUs}

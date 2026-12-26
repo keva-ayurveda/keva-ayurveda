@@ -45,7 +45,7 @@ export function Essentials({ items }: { items: Essential[] }) {
   }, [active, paused, reduced, n]);
 
   return (
-    <section aria-labelledby="essentials-title" className="relative isolate overflow-clip py-12 sm:py-16 lg:py-24">
+    <section aria-labelledby="essentials-title" className="relative isolate overflow-clip py-9 sm:py-16 lg:py-24">
       {/* pinned photo (parallax): the page scrolls over it on desktop; plain background on touch / reduced motion.
           A light "wash" copy, requested only when the section nears the screen, so it never competes with the hero. */}
       <DeferredBackdrop src="/images/wash/end-to-end.webp" className="absolute inset-0 -z-20 bg-cover bg-center motion-reduce:bg-scroll lg:bg-fixed" />
@@ -121,7 +121,7 @@ export function Essentials({ items }: { items: Essential[] }) {
                       <Icon aria-hidden className="size-7 sm:size-8" strokeWidth={1.4} />
                     </span>
                     <h3 className={cn("mt-4 font-display text-2xl font-semibold transition-colors duration-700 sm:text-3xl", on ? "text-white" : "text-forest-900")}>{e.title}</h3>
-                    <p className={cn("mt-3 line-clamp-4 flex-1 font-sans text-[15px] leading-relaxed transition-colors duration-700", on ? "text-white/80" : "text-forest-900/70")}>{e.text}</p>
+                    <p className={cn("mt-3 line-clamp-4 flex-1 font-sans text-[0.9375rem] leading-relaxed transition-colors duration-700", on ? "text-white/80" : "text-forest-900/70")}>{e.text}</p>
                     <Link
                       href={e.href}
                       tabIndex={on ? 0 : -1}

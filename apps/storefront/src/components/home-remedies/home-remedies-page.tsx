@@ -17,12 +17,12 @@ import { LetterIndex } from "./letter-index";
  */
 
 function Block({ block }: { block: RemedyBlock }) {
-  if (typeof block === "string") return <p className="text-[15px] leading-relaxed text-forest-900/85">{block}</p>;
+  if (typeof block === "string") return <p className="text-[0.9375rem] leading-relaxed text-forest-900/85">{block}</p>;
   if (Array.isArray(block)) {
     return (
       <ul className="grid gap-x-8 gap-y-2 md:grid-cols-2">
         {block.map((item) => (
-          <li key={item} className="flex gap-2.5 text-[15px] leading-relaxed text-forest-900/85">
+          <li key={item} className="flex gap-2.5 text-[0.9375rem] leading-relaxed text-forest-900/85">
             <span aria-hidden className="mt-2.5 size-1.5 shrink-0 rounded-full bg-gold-500" />
             <span>{item}</span>
           </li>
@@ -83,7 +83,7 @@ export function HomeRemediesPage() {
 
       {/* the live page's opening and its note, under the banner */}
       <section aria-label="About these remedies">
-        <Container className="pt-10 sm:pt-12">
+        <Container className="pt-8 sm:pt-12">
           <div className="space-y-3">
             {homeRemedies.intro.map((p) => (
               <p key={p} className="text-pretty text-base leading-relaxed text-forest-900/85 sm:text-[1.0625rem]">
@@ -91,14 +91,14 @@ export function HomeRemediesPage() {
               </p>
             ))}
           </div>
-          <p className="mt-5 flex gap-3 text-[15px] font-medium leading-relaxed text-forest-900">
+          <p className="mt-5 flex gap-3 text-[0.9375rem] font-medium leading-relaxed text-forest-900">
             <ShieldAlert aria-hidden className="mt-0.5 size-5 shrink-0 text-gold-700" />
             {homeRemedies.note}
           </p>
         </Container>
       </section>
 
-      <Container className="py-10 lg:py-12">
+      <Container className="py-8 sm:py-10 lg:py-12">
         <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_9rem] lg:gap-12">
           <div className="lg:order-2">
             <LetterIndex label={homeRemedies.indexLabel} letters={remedyLetters.map((l) => l.letter)} />

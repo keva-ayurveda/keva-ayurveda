@@ -29,7 +29,7 @@ export function pageWindow(current: number, count: number): (number | "gap")[] {
 
 /* 44px targets (the shadcn default is 32px), the site's pill shape, and the palette's AA text colours. */
 const LINK =
-  "size-11 rounded-full text-[15px] font-medium text-forest-900 cursor-pointer transition-colors duration-200 hover:bg-sage-100";
+  "size-11 rounded-full text-[0.9375rem] font-medium text-forest-900 cursor-pointer transition-colors duration-200 hover:bg-sage-100";
 const ACTIVE = "border-forest-900 bg-forest-900 text-ivory hover:bg-forest-900 hover:text-ivory";
 const STEP = "h-11 w-auto min-w-11 gap-1.5 rounded-full px-3 sm:px-4";
 
@@ -48,7 +48,7 @@ export function BlogPagination({
   if (pageCount <= 1) return null;
   const href = (p: number) => listPageHref(base, p);
   return (
-    <Pagination aria-label={label} className="mt-12 sm:mt-16">
+    <Pagination aria-label={label} className="mt-8 sm:mt-16">
       <PaginationContent className="flex-wrap justify-center gap-1 sm:gap-1.5">
         {page > 1 && (
           <PaginationItem>

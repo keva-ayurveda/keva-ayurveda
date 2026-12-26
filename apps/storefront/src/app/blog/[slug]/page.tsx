@@ -54,7 +54,7 @@ export default async function BlogPostPage({ params }: PageProps<"/blog/[slug]">
         <div className="border-b border-forest-900/10 bg-sage-100/40">
           <Container className="grid items-center gap-8 py-8 sm:py-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-12 lg:py-12">
             <header>
-              <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[15px] text-ink-soft">
+              <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.9375rem] text-ink-soft">
                 {date && <time dateTime={post.publishedAt}>{date}</time>}
                 <span className="inline-flex items-center gap-1.5">
                   <Clock aria-hidden className="size-4 text-gold-700" strokeWidth={1.75} />
@@ -110,13 +110,13 @@ export default async function BlogPostPage({ params }: PageProps<"/blog/[slug]">
           )}
         </Container>
 
-        <Container className="max-w-5xl pb-16 pt-6 sm:pb-24 sm:pt-8">
+        <Container className="max-w-5xl pb-11 pt-6 sm:pb-24 sm:pt-8">
           <PostBody html={body} />
         </Container>
       </article>
 
       {related.length > 0 && (
-        <section aria-labelledby="related-title" className="border-t border-forest-900/10 py-14 sm:py-20">
+        <section aria-labelledby="related-title" className="border-t border-forest-900/10 py-10 sm:py-20">
           <Container>
             <h2 id="related-title" className="font-display text-3xl font-semibold text-forest-900 sm:text-4xl">
               Related articles

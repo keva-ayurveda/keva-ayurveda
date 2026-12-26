@@ -357,7 +357,7 @@ export function EnrolButton({
         </button>
       )}
 
-      <div aria-live="polite" className="mt-3 space-y-2 text-[15px]">
+      <div aria-live="polite" className="mt-3 space-y-2 text-[0.9375rem]">
         {phase === "checking" && <p className="text-ink-soft">{yogaLearn.checkingPayment}</p>}
         {notice && <p className="text-forest-900">{notice}</p>}
         {phase === "confirming" && <p className="text-ink-soft">{yogaLearn.confirming}</p>}
@@ -391,7 +391,7 @@ export function EnrolButton({
         <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto bg-white p-5 sm:max-w-md sm:p-6">
           <DialogHeader>
             <DialogTitle className="font-display text-2xl font-semibold leading-tight text-forest-900">{yogaLearn.form.title}</DialogTitle>
-            <DialogDescription className="text-[15px] text-ink-soft">{yogaLearn.form.description(courseTitle)}</DialogDescription>
+            <DialogDescription className="text-[0.9375rem] text-ink-soft">{yogaLearn.form.description(courseTitle)}</DialogDescription>
           </DialogHeader>
           <form onSubmit={onSubmit} noValidate className="grid gap-4">
             {FIELDS.map((f) => {
@@ -431,7 +431,7 @@ export function EnrolButton({
             })}
             <p className="text-sm leading-relaxed text-ink-soft">{yogaLearn.form.share}</p>
             {formError && (
-              <p role="alert" className="text-[15px] text-red-800">
+              <p role="alert" className="text-[0.9375rem] text-red-800">
                 {formError}
               </p>
             )}

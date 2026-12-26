@@ -39,7 +39,7 @@ function Group({ group }: { group: TreatmentGroup }) {
             // a card with a title and a line (the treatment's own page shows both): here, the name and what it is, or just the line
             const line = typeof item === "string" ? item : /benefit/i.test(group.heading) ? item.text : `${item.title} – ${item.text}`;
             return (
-              <li key={line} className="flex gap-3 text-[15px] leading-relaxed text-forest-900/90 sm:text-base">
+              <li key={line} className="flex gap-3 text-[0.9375rem] leading-relaxed text-forest-900/90 sm:text-base">
                 <span aria-hidden className="mt-1 grid size-5 shrink-0 place-items-center rounded-full bg-sage text-forest-950">
                   <Check className="size-3" strokeWidth={2.5} />
                 </span>
@@ -63,7 +63,7 @@ function TreatmentCard({ treatment: t }: { treatment: Treatment }) {
       <article
         id={t.id}
         aria-labelledby={`${t.id}-title`}
-        className="border-t border-forest-900/15 py-10 first:border-t-0 first:pt-0 last:pb-0 sm:py-12 lg:scroll-mt-8"
+        className="border-t border-forest-900/15 py-8 first:border-t-0 first:pt-0 last:pb-0 sm:py-12 lg:scroll-mt-8"
       >
         {/* other spellings of the id that old links use */}
         {t.altIds?.map((alt) => <span key={alt} id={alt} aria-hidden className="block lg:scroll-mt-8" />)}
@@ -149,7 +149,7 @@ export function TreatmentHubView({ hub, sibling }: { hub: TreatmentHub; sibling?
       <section className="relative isolate overflow-hidden bg-forest-950">
         {hub.heroImage && <Image src={hub.heroImage} alt="" fill priority sizes="100vw" className="-z-20 object-cover object-[70%_35%]" />}
         <span aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-r from-forest-950/95 via-forest-950/80 to-forest-950/55" />
-        <Container className="flex min-h-[20rem] flex-col pb-12 pt-4 sm:min-h-[24rem] sm:pb-16 sm:pt-6">
+        <Container className="flex min-h-[20rem] flex-col pb-9 pt-4 sm:min-h-[24rem] sm:pb-16 sm:pt-6">
           <nav aria-label="Breadcrumb" className="text-xs font-medium uppercase tracking-[0.16em] text-white/80">
             <ol className="flex flex-wrap items-center gap-x-2">
               <li>
@@ -189,7 +189,7 @@ export function TreatmentHubView({ hub, sibling }: { hub: TreatmentHub; sibling?
         </Container>
       </section>
 
-      <section className="py-10 sm:py-14">
+      <section className="py-8 sm:py-14">
         <Container className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_16rem] lg:gap-12">
           {/* phones and tablets: the list folds away */}
           <details className="group rounded-2xl border border-forest-900/10 bg-white/75 lg:hidden">
@@ -218,7 +218,7 @@ export function TreatmentHubView({ hub, sibling }: { hub: TreatmentHub; sibling?
         </Container>
       </section>
 
-      <section aria-labelledby="treatments-cta-title" className="bg-sage/25 py-14 sm:py-20">
+      <section aria-labelledby="treatments-cta-title" className="bg-sage/25 py-10 sm:py-20">
         <Container className="max-w-3xl text-center">
           <p className="text-xs font-medium uppercase tracking-[0.22em] text-forest-900/70">Talk to a doctor</p>
           <h2 id="treatments-cta-title" className="mt-4 text-balance font-display text-3xl font-semibold text-forest-900 sm:text-4xl">

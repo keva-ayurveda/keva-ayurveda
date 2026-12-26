@@ -13,7 +13,7 @@ const HOME_FAQS = 5;
 /** FAQ's: the first few questions, one answer open at a time; the rest are on /faqs. */
 export function Faq() {
   return (
-    <section aria-labelledby="faq-title" className="relative isolate overflow-clip py-12 sm:py-16 lg:py-24">
+    <section aria-labelledby="faq-title" className="relative isolate overflow-clip py-9 sm:py-16 lg:py-24">
       {/* same treatment as the category and essentials sections: pinned (parallax) light photo under a pale wash */}
       <DeferredBackdrop src="/images/wash/support.webp" className="absolute inset-0 -z-20 bg-cover bg-center motion-reduce:bg-scroll lg:bg-fixed" />
       <div aria-hidden className="absolute inset-0 -z-10 bg-ivory/85" />
@@ -21,7 +21,7 @@ export function Faq() {
         <Reveal>
           <SectionTitle id="faq-title">FAQ&apos;s</SectionTitle>
         </Reveal>
-        <Reveal delay={120} className="mx-auto mt-10 max-w-3xl">
+        <Reveal delay={120} className="mx-auto mt-7 sm:mt-10 max-w-3xl">
           <FaqList faqs={faqs.slice(0, HOME_FAQS)} name="home-faq" />
           <div className="mt-8 text-center">
             <Link

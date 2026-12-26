@@ -279,14 +279,14 @@ export function SpecialityConditions({
 }) {
   if (groups.length === 0) return null;
   return (
-    <section className="py-14 sm:py-20">
+    <section className="py-10 sm:py-20">
       <Container>
         <Reveal>
           <h2 className="font-display text-3xl font-semibold leading-tight text-forest-900 sm:text-4xl">
             Conditions we treat in {title.toLowerCase()}
           </h2>
         </Reveal>
-        <div className="mt-8 space-y-10 sm:mt-10">
+        <div className="mt-8 space-y-7 sm:space-y-10 sm:mt-10">
           {groups.map((g, i) => (
             <div key={g.label ?? i}>
               {g.label && (
@@ -305,7 +305,7 @@ export function SpecialityConditions({
                       className: "size-10 shrink-0 text-forest-900",
                       strokeWidth: 1.5,
                     })}
-                    <span className="text-sm font-medium leading-snug text-forest-900 hyphens-auto [overflow-wrap:anywhere] sm:text-[15px]">
+                    <span className="text-sm font-medium leading-snug text-forest-900 hyphens-auto [overflow-wrap:anywhere] sm:text-[0.9375rem]">
                       {name}
                     </span>
                   </li>

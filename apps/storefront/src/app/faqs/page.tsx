@@ -64,7 +64,7 @@ export default function FaqsPage() {
             <aside className="rounded-3xl bg-sage-100 p-6 ">
               <MessageCircleQuestion aria-hidden className="size-9 text-forest-900" strokeWidth={1.5} />
               <h2 className="mt-4 font-display text-2xl font-semibold text-forest-900">Still have a question?</h2>
-              <p className="mt-2 text-[15px] leading-relaxed text-ink-soft">Call us or book a visit and our team will help you. We are open {site.hours}.</p>
+              <p className="mt-2 text-[0.9375rem] leading-relaxed text-ink-soft">Call us or book a visit and our team will help you. We are open {site.hours}.</p>
               <a
                 href={tel(site.phone.consult)}
                 className="mt-5 flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full border border-forest-900/25 bg-white px-5 text-sm font-semibold text-forest-900 transition-colors duration-200 hover:border-forest-900 hover:bg-forest-900 hover:text-ivory"
@@ -77,7 +77,7 @@ export default function FaqsPage() {
         </Container>
       </section>
 
-      <section aria-labelledby="faqs-title" className="py-10 sm:py-14">
+      <section aria-labelledby="faqs-title" className="py-8 sm:py-14">
         <Container>
           <SectionTitle id="faqs-title">FAQ&apos;s</SectionTitle>
           <FaqList faqs={faqs} name="faqs" numbered className="mx-auto mt-8 max-w-3xl" />
@@ -85,14 +85,14 @@ export default function FaqsPage() {
         </Container>
       </section>
 
-      <section aria-labelledby="faqs-explore" className="bg-sage-100/60 py-10 sm:py-14 lg:py-16">
+      <section aria-labelledby="faqs-explore" className="bg-sage-100/60 py-8 sm:py-14 lg:py-16">
         <Container>
           <SectionTitle id="faqs-explore">Explore Keva Ayurveda</SectionTitle>
-          <ul className="mt-10 grid gap-5 lg:grid-cols-3">
+          <ul className="mt-7 sm:mt-10 grid gap-5 lg:grid-cols-3">
             {faqExplore.map((card) => (
               <li key={card.title} className="rounded-3xl border border-forest-900/10 bg-white p-6">
                 <h3 className="font-display text-xl font-semibold text-forest-900">{card.title}</h3>
-                <ul className="mt-4 space-y-2 text-[15px] leading-relaxed text-ink-soft">
+                <ul className="mt-4 space-y-2 text-[0.9375rem] leading-relaxed text-ink-soft">
                   {card.items.map((item) => (
                     <li key={item} className="flex gap-3">
                       <Check aria-hidden className="mt-1 size-4 shrink-0 text-gold-700" />

@@ -20,7 +20,7 @@ const GLOWS = [
  */
 export function WhyChoose() {
   return (
-    <section aria-labelledby="why-title" className="relative isolate overflow-clip py-12 lg:py-16">
+    <section aria-labelledby="why-title" className="relative isolate overflow-clip py-9 sm:py-12 lg:py-16">
       <Container>
         <Reveal slow repeat>
           <SectionTitle id="why-title">What Makes Keva Ayurveda Different</SectionTitle>

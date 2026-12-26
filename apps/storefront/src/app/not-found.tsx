@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Coming soon" };
 /** Shown for any route that does not exist yet (the site is still being built out page by page). Keeps the 404 status. */
 export default function NotFound() {
   return (
-    <section aria-labelledby="soon-title" className="relative isolate overflow-clip py-20 sm:py-28 lg:py-36">
+    <section aria-labelledby="soon-title" className="relative isolate overflow-clip py-12 sm:py-28 lg:py-36">
       <div aria-hidden className="bg-mesh absolute inset-0 -z-10" />
       <div
         aria-hidden

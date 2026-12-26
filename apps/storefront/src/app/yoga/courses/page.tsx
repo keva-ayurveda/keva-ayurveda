@@ -41,7 +41,7 @@ export default async function YogaCoursesPage() {
         ]}
       />
 
-      <Container className="py-12 sm:py-16">
+      <Container className="py-9 sm:py-16">
         {categories.length > 0 ? (
           <CourseSearch categories={categories} />
         ) : (

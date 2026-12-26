@@ -117,7 +117,7 @@ export function BookingDone({
         "flex flex-col items-center text-center",
         onFinish
           ? "py-6"
-          : "rounded-[1.75rem] border border-forest-900/10 bg-white/75 px-6 py-10 shadow-soft sm:px-10 sm:py-14",
+          : "rounded-[1.75rem] border border-forest-900/10 bg-white/75 px-6 py-8 shadow-soft sm:px-10 sm:py-14",
       )}
     >
       <span className="flex size-24 items-center justify-center rounded-full bg-sage-100 text-gold-700 sm:size-28">

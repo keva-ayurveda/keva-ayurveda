@@ -26,7 +26,7 @@ export function BookConsultationCard({ variant, from, className }: { variant: "g
       <span className={cn("grid size-11 place-items-center rounded-full", glass ? "bg-white/15 text-white" : "bg-sage text-forest-950")}>
         <CalendarCheck aria-hidden className="size-5" />
       </span>
-      <p className={cn("mt-4 text-[15px] leading-relaxed", glass ? "text-white/90" : "text-ink-soft")}>{consultationCopy.intro}</p>
+      <p className={cn("mt-4 text-[0.9375rem] leading-relaxed", glass ? "text-white/90" : "text-ink-soft")}>{consultationCopy.intro}</p>
       <CtaLink href={`${bookingHref}?from=${from}`} className="mt-5 w-full">
         Book your consultation
       </CtaLink>

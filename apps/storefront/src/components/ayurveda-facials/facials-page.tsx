@@ -23,8 +23,8 @@ export function FacialsPage() {
         </CtaLink>
       </PageHero>
 
-      <Container className="pb-12 lg:pb-16">
-        <div className="mt-10 space-y-5 lg:mt-14 lg:space-y-6">
+      <Container className="pb-9 sm:pb-12 lg:pb-16">
+        <div className="mt-7 sm:mt-10 space-y-5 lg:mt-14 lg:space-y-6">
           {facials.list.map((facial) => (
             <section
               key={facial.id}
@@ -58,7 +58,7 @@ export function FacialsPage() {
           ))}
         </div>
 
-        <section aria-labelledby="facials-video" className="mx-auto mt-14 max-w-3xl lg:mt-20">
+        <section aria-labelledby="facials-video" className="mx-auto mt-9 sm:mt-14 max-w-3xl lg:mt-20">
           <h2 id="facials-video" className="text-center font-display text-2xl font-semibold leading-tight text-forest-900 sm:text-3xl">
             {facials.video.heading}
           </h2>

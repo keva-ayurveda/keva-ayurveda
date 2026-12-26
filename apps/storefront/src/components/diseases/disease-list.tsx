@@ -60,11 +60,11 @@ export function DiseaseList({ title, intro, groups }: { title: string; intro: st
       </div>
 
       {shown.length === 0 ? (
-        <p className="mt-10 rounded-3xl border border-forest-900/10 bg-white/75 p-8 text-center text-ink-soft">
+        <p className="mt-7 sm:mt-10 rounded-3xl border border-forest-900/10 bg-white/75 p-8 text-center text-ink-soft">
           No disease matches that search. Try a shorter word, such as “pain” or “skin”.
         </p>
       ) : (
-        <div className="mt-8 space-y-10 sm:mt-10 sm:space-y-12">
+        <div className="mt-8 space-y-7 sm:mt-10 sm:space-y-12">
           {shown.map((g) => (
             <section key={g.id} aria-label={g.label ? undefined : title} aria-labelledby={g.label ? `group-${g.id}` : undefined}>
               {g.label && (

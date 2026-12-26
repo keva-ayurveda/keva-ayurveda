@@ -148,7 +148,7 @@ export default function AllProductsPage({ searchParams }: PageProps<"/shop/all">
   if (!STORE_ENABLED) notFound();
 
   return (
-    <section aria-labelledby="all-title" className="pb-16 pt-6 sm:pb-24 sm:pt-10">
+    <section aria-labelledby="all-title" className="pb-11 pt-6 sm:pb-24 sm:pt-10">
       <JsonLd data={breadcrumbLd(CRUMBS)} />
       <Container>
         <Link

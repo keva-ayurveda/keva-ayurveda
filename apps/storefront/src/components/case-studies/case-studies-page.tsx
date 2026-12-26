@@ -28,7 +28,7 @@ export function CaseStudiesPage() {
         </EnquiryButton>
       </PhotoHero>
 
-      <Container className="py-10 lg:py-14">
+      <Container className="py-8 sm:py-10 lg:py-14">
         <ol className="space-y-4 lg:space-y-5">
           {caseStudies.map((study) => (
             <li key={study.id}>

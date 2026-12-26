@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import Image from "next/image";
 import { ArrowRight, BadgeCheck, FlaskConical, MessageCircle, Phone, ReceiptIndianRupee, Stethoscope, Truck } from "lucide-react";
 import { Container } from "@/components/ui/container";
+import { WhatsAppIcon } from "@/components/layout/whatsapp-fab";
 import { cn } from "@/lib/cn";
 import { ProductShelf } from "@/components/store/catalog/product-shelf";
 import { CategoryCards } from "@/components/store/catalog/category-cards";
@@ -11,7 +12,7 @@ import { CategoryReveal } from "@/components/store/catalog/category-reveal";
 import { getShopData, productsInHandle, productsTagged, shopCategories, shopPicks } from "@/lib/catalog";
 import { PRICES_INCLUDE_TAX } from "@/lib/catalog-view";
 import { STORE_ENABLED } from "@/lib/store";
-import { bookingHref, site, tel } from "@/content/site";
+import { bookingHref, site, tel, whatsappHref } from "@/content/site";
 import { SHELVES_BEFORE_HELP, sampleShelf, shopShelves } from "@/content/shop";
 
 const DESCRIPTION =
@@ -38,7 +39,7 @@ async function ShopCategories() {
   const categories = shopCategories(await getShopData());
   if (!categories.length) return null;
   return (
-    <section aria-labelledby="categories-title" className="pt-12 sm:pt-16">
+    <section aria-labelledby="categories-title" className="pt-9 sm:pt-16">
       <Container>
         <CategoryReveal title="Shop by category" titleId="categories-title" total={categories.length} initial={CATEGORIES_SHOWN}>
           <CategoryCards categories={categories} collapseAfter={CATEGORIES_SHOWN} mobileCollapseAfter={4} />
@@ -57,7 +58,7 @@ async function ShopSamples() {
   const products = productsTagged(await getShopData(), sampleShelf.tag);
   if (!products.length) return null;
   return (
-    <div className="pt-14 sm:pt-20">
+    <div className="pt-10 sm:pt-20">
       <Container>
         <div className="lg:rounded-[1.75rem] lg:border lg:border-dashed lg:border-forest-900/25 lg:px-10 lg:py-10">
           <ProductShelf
@@ -78,6 +79,9 @@ async function ShopSamples() {
   );
 }
 
+/** The message already typed when the band's button opens WhatsApp. */
+const SHOP_HELP_MESSAGE = "Hello, I would like a doctor's help choosing the right medicine from the Keva Ayurveda shop.";
+
 /** "Ask a doctor" band, placed between the shelves. */
 function HelpBand() {
   return (
@@ -92,13 +96,18 @@ function HelpBand() {
           </p>
         </div>
         <div className="flex flex-col gap-3 sm:flex-row lg:shrink-0">
-          <Link
-            href={`${bookingHref}?from=shop-help`}
+          {/* data-chat: the booking popup takes over every other link to the WhatsApp address */}
+          <a
+            href={whatsappHref(SHOP_HELP_MESSAGE)}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-chat
+            data-analytics-placement="shop-help"
             className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-forest-900 px-7 text-sm font-semibold text-ivory transition-colors duration-300 hover:bg-forest-800"
           >
-            <MessageCircle aria-hidden className="size-4" strokeWidth={1.8} />
+            <WhatsAppIcon className="size-4" />
             Chat with a doctor
-          </Link>
+          </a>
           <a
             href={tel(site.phone.consult)}
             className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-forest-900/20 px-6 text-sm font-semibold text-forest-900 transition-colors duration-300 hover:border-forest-900/40 hover:bg-white"
@@ -138,7 +147,7 @@ async function ShopShelves() {
   );
 
   return (
-    <Container className="flex flex-col gap-16 pb-16 pt-14 sm:gap-20 sm:pb-24 sm:pt-20">
+    <Container className="flex flex-col gap-10 pb-11 pt-10 sm:gap-20 sm:pb-24 sm:pt-20">
       {/* picks: the panel only from laptop width, where the row is a grid; phones scroll it edge to edge like the other shelves */}
       {picks.products.length > 0 && (
         <div className="lg:rounded-[1.75rem] lg:bg-white/70 lg:px-10 lg:py-10 lg:ring-1 lg:ring-forest-900/[0.06]">
@@ -171,7 +180,7 @@ async function ShopShelves() {
       {total > 0 && (
         <section
           aria-labelledby="browse-all-title"
-          className="relative isolate flex flex-col gap-6 overflow-hidden rounded-[1.75rem] bg-forest-950 px-6 py-10 text-ivory sm:px-10 sm:py-12 lg:flex-row lg:items-center lg:justify-between"
+          className="relative isolate flex flex-col gap-6 overflow-hidden rounded-[1.75rem] bg-forest-950 px-6 py-8 text-ivory sm:px-10 sm:py-12 lg:flex-row lg:items-center lg:justify-between"
         >
           <div aria-hidden className="absolute inset-0 -z-10 bg-[radial-gradient(36rem_20rem_at_100%_0%,rgb(147_218_151/0.16),transparent_70%)]" />
           <div className="max-w-xl">
@@ -228,7 +237,7 @@ export default function ShopPage() {
               <p className="load-rise text-sm font-medium text-sage">The Keva Ayurveda pharmacy</p>
               <h1
                 id="shop-title"
-                className="load-rise load-d1 mt-3 max-w-xl text-balance text-[2.5rem] font-medium leading-[1.02] text-ivory sm:text-5xl lg:text-[3.6rem]"
+                className="load-rise load-d1 mt-3 max-w-xl text-balance text-[2.1rem] font-medium leading-[1.08] sm:leading-[1.05] text-ivory sm:text-5xl lg:text-[3.6rem]"
               >
                 Authentic Ayurveda, chosen by our doctors
               </h1>
@@ -251,7 +260,7 @@ export default function ShopPage() {
                   Ask a doctor first
                 </Link>
               </div>
-              <ul className="load-rise load-d4 mt-10 flex max-w-xl flex-wrap gap-x-7 gap-y-3 border-t border-ivory/10 pt-6 text-sm text-ivory/80">
+              <ul className="load-rise load-d4 mt-7 sm:mt-10 flex max-w-xl flex-wrap gap-x-7 gap-y-3 border-t border-ivory/10 pt-6 text-sm text-ivory/80">
                 <li className="flex items-center gap-2.5">
                   <BadgeCheck aria-hidden className="size-4.5 shrink-0 text-sage" strokeWidth={1.8} />
                   Doctor-curated

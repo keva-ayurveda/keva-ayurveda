@@ -121,7 +121,7 @@ export function CategoryCards({
                 </span>
               )}
               <span>
-                <span className={cn("block text-balance font-display text-[15px] font-medium leading-tight sm:text-xl", photo ? "text-ivory" : tint.text)}>
+                <span className={cn("block text-balance font-display text-[0.9375rem] font-medium leading-tight sm:text-xl", photo ? "text-ivory" : tint.text)}>
                   {c.title}
                 </span>
                 <span className={cn("mt-0.5 block text-[11px] tabular-nums sm:mt-1 sm:text-sm", photo ? "text-ivory/75" : tint.sub)}>

@@ -40,7 +40,7 @@ export function HealingStoriesPage() {
         </Container>
       </section>
 
-      <section className="bg-sage/25 py-12 sm:py-16">
+      <section className="bg-sage/25 py-9 sm:py-16">
         <Container className="flex flex-col items-center text-center">
           <h2 className="font-display text-2xl font-semibold text-forest-900 sm:text-3xl">Start your healing journey</h2>
           <p className="mt-3 max-w-xl text-base leading-relaxed text-ink-soft">Talk to a Keva Ayurveda doctor about your condition.</p>

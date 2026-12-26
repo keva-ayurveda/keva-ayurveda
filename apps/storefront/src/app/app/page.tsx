@@ -25,7 +25,7 @@ const today = [
 export default function AppComingSoonPage() {
   return (
     <>
-      <section aria-labelledby="app-title" className="relative isolate overflow-clip py-20 sm:py-28 lg:py-32">
+      <section aria-labelledby="app-title" className="relative isolate overflow-clip py-12 sm:py-28 lg:py-32">
         <div aria-hidden className="bg-mesh absolute inset-0 -z-10" />
         <div
           aria-hidden
@@ -63,13 +63,13 @@ export default function AppComingSoonPage() {
         </Container>
       </section>
 
-      <section aria-labelledby="today-title" className="pb-20 sm:pb-28">
+      <section aria-labelledby="today-title" className="pb-12 sm:pb-28">
         <Container>
           <h2 id="today-title" className="flex items-center justify-center gap-2 text-center text-2xl font-semibold text-forest-900 sm:text-3xl">
             <Leaf aria-hidden className="size-5 text-forest-700" strokeWidth={1.6} />
             Everything works on the website today
           </h2>
-          <ul className="mx-auto mt-10 grid max-w-5xl gap-4 sm:grid-cols-3">
+          <ul className="mx-auto mt-7 sm:mt-10 grid max-w-5xl gap-4 sm:grid-cols-3">
             {today.map(({ Icon, title, body, href }) => (
               <li key={title}>
                 <a
@@ -78,12 +78,12 @@ export default function AppComingSoonPage() {
                 >
                   <Icon aria-hidden className="size-6 text-forest-700" strokeWidth={1.6} />
                   <span className="mt-4 text-lg font-semibold text-forest-900 group-hover:underline">{title}</span>
-                  <span className="mt-2 text-[15px] leading-relaxed text-ink-soft">{body}</span>
+                  <span className="mt-2 text-[0.9375rem] leading-relaxed text-ink-soft">{body}</span>
                 </a>
               </li>
             ))}
           </ul>
-          <div className="mt-10 flex justify-center">
+          <div className="mt-7 sm:mt-10 flex justify-center">
             <CtaLink href="/">Back to home</CtaLink>
           </div>
         </Container>

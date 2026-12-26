@@ -26,7 +26,7 @@ const promises = [
  */
 export function StoreTeaserFallback() {
   return (
-    <section aria-hidden className="py-12 sm:py-16 lg:py-24">
+    <section aria-hidden className="py-9 sm:py-16 lg:py-24">
       <Container>
         <div className="min-h-[20rem] rounded-[1.75rem] bg-forest-950 lg:min-h-[36rem] lg:rounded-[2.25rem]" />
       </Container>
@@ -53,7 +53,7 @@ export async function StoreTeaser() {
   const shopHref = STORE_ENABLED ? "/shop" : site.store;
 
   return (
-    <section aria-labelledby="store-title" className="relative isolate overflow-clip py-12 sm:py-16 lg:py-24">
+    <section aria-labelledby="store-title" className="relative isolate overflow-clip py-9 sm:py-16 lg:py-24">
       <Container>
         <Reveal slow>
           <div className="relative isolate overflow-hidden rounded-[1.75rem] bg-forest-950 text-ivory shadow-lift lg:grid lg:min-h-[36rem] lg:grid-cols-12 lg:rounded-[2.25rem]">

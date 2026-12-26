@@ -15,7 +15,7 @@ import { SpecialityGrid } from "./speciality-grid";
  */
 export function Specialities({ compact = false }: { compact?: boolean }) {
   return (
-    <section aria-labelledby="specialities-title" className={cn("relative isolate overflow-clip", compact ? "py-10 sm:py-12 lg:py-16" : "pb-10 pt-10 sm:py-16 lg:pb-24 lg:pt-24")}>
+    <section aria-labelledby="specialities-title" className={cn("relative isolate overflow-clip", compact ? "py-8 sm:py-12 lg:py-16" : "pb-8 sm:pb-10 pt-8 sm:pt-10 sm:py-16 lg:pb-24 lg:pt-24")}>
       {/* clean backdrop: white with a soft sage glow in the top-left and bottom-right corners only, so the photo cards carry
           the section. The hero ends in plain white at every width, so a white fade over the top 7rem keeps the top-left glow
           from starting at a hard edge and hero and section read as one surface with no band. */}
