@@ -27,7 +27,8 @@ const FILTERS: { label: string; key: string; status?: string; icon: LucideIcon }
 ];
 
 const KIND_LABELS: Record<string, string> = { enquiry: 'Enquiry', callback: 'Call-back request' };
-const SOURCE_LABELS: Record<string, string> = { whatsapp: 'WhatsApp', website: 'Website', chatbot: 'Chatbot' };
+const SOURCE_LABELS: Record<string, string> = { whatsapp: 'WhatsApp', website: 'Website', chatbot: 'Website chat' };
+const SOURCES = Object.keys(SOURCE_LABELS);
 /** An enquiry is never "confirmed" for a time, so staff see plain words for the states it does reach. */
 const STATUS_LABELS: Record<AppointmentStatus, string> = {
   new: 'New',
@@ -242,6 +243,9 @@ export default function Enquiries() {
   const selectedId = params.get('id');
   const [filterKey, setFilterKey] = useState(selectedId ? 'all' : 'new');
   const filter = FILTERS.find((f) => f.key === filterKey) ?? FILTERS[0]!;
+  // WhatsApp / Website / Website chat, kept in the URL like the search (Keva, 26 Dec 2026).
+  const sourceParam = params.get('source') ?? '';
+  const source = SOURCES.includes(sourceParam) ? sourceParam : '';
   // Enquiries come from the website form (`appointments`) or the WhatsApp menu (`whatsapp_bot`).
   const { data: flags, error: flagsError } = useFeatureFlags();
   const featureOn = flags ? flags.some((f) => (APPOINTMENT_FLAGS as readonly string[]).includes(f.key) && f.enabled) : undefined;
@@ -271,9 +275,9 @@ export default function Enquiries() {
     writeParam('q', null);
   };
 
-  const { data: items = [], isLoading: loading, isPlaceholderData, error } = useAppointments({ status: filter.status, kind: KINDS, q: urlQ }, featureOn === true);
+  const { data: items = [], isLoading: loading, isPlaceholderData, error } = useAppointments({ status: filter.status, kind: KINDS, source, q: urlQ }, featureOn === true);
   // The count on the New tab (the same request as the tab itself when it is open).
-  const { data: newItems } = useAppointments({ status: 'new', kind: KINDS }, featureOn === true);
+  const { data: newItems } = useAppointments({ status: 'new', kind: KINDS, source }, featureOn === true);
   const newCount = newItems?.length ?? 0;
   const { role } = useAuth();
   const canManage = role === 'owner' || role === 'manager';
@@ -314,6 +318,17 @@ export default function Enquiries() {
               </button>
             )}
           </div>
+          <label htmlFor="enq-source" className="sr-only">
+            Source
+          </label>
+          <select id="enq-source" className="appt-source" value={source} onChange={(e) => writeParam('source', e.target.value || null)}>
+            <option value="">All sources</option>
+            {SOURCES.map((k) => (
+              <option key={k} value={k}>
+                {SOURCE_LABELS[k]}
+              </option>
+            ))}
+          </select>
           <div className="filters" role="group" aria-label="Filter enquiries">
             {FILTERS.map((f) => (
               <button
@@ -433,6 +448,21 @@ export default function Enquiries() {
             }
           >
             Nothing in “{filter.label}” matches “{urlQ}”. Try a mobile number or a name.
+          </EmptyState>
+        )
+      ) : items.length === 0 && source ? (
+        !error && (
+          <EmptyState
+            card
+            icon={SearchX}
+            title="No enquiries from this source"
+            action={
+              <button type="button" className="btn" onClick={() => writeParam('source', null)}>
+                All sources
+              </button>
+            }
+          >
+            Nothing in “{filter.label}” from {SOURCE_LABELS[source]}.
           </EmptyState>
         )
       ) : items.length === 0 ? (
