@@ -93,9 +93,8 @@ export default function Batches() {
       <div className="topbar">
         <h1>Batches</h1>
         <div className="topbar-actions">
-          <Link className="btn btn-ghost" to="/inventory">
-            <ArrowLeft size={15} aria-hidden="true" />
-            Inventory
+          <Link className="btn btn-ghost btn-icon" to="/inventory" aria-label="Back to Inventory" title="Back to Inventory">
+            <ArrowLeft size={16} aria-hidden="true" />
           </Link>
           <Link className="btn btn-primary" to="/inventory/receive">
             Receive stock

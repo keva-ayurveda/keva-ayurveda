@@ -3,6 +3,7 @@ import { BadgePercent, Plus, X } from 'lucide-react';
 import { TableCardSkeleton } from '../components/Skeleton';
 import EmptyState from '../components/EmptyState';
 import { useDiscounts, useSaveDiscount, useToggleDiscount, type Discount } from '../lib/queries';
+import { keepMeridiem } from '../components/inventory/format';
 
 function valueLabel(d: Discount): string {
   if (d.type === 'percentage') return `${(d.value ?? 0) / 100}% off`;
@@ -34,7 +35,20 @@ const istFmt = new Intl.DateTimeFormat('en-IN', {
   minute: '2-digit',
   hour12: true,
 });
-const fmtIst = (iso: string | null) => (iso ? istFmt.format(new Date(iso)) : null);
+const fmtIst = (iso: string | null) => (iso ? keepMeridiem(istFmt.format(new Date(iso))) : null);
+
+/**
+ * The active window as words: "always", "From 17 Dec, 6:59 pm", "Until 31 Dec, 11:59 pm", or both ends with an arrow.
+ * An open end is said, never shown as ∞ or a dash (Keva, 26 Dec 2026).
+ */
+function activeDates(startsAt: string | null, endsAt: string | null): string {
+  const from = fmtIst(startsAt);
+  const to = fmtIst(endsAt);
+  if (from && to) return `${from} → ${to}`;
+  if (from) return `From ${from}`;
+  if (to) return `Until ${to}`;
+  return 'always';
+}
 
 /** Effective state accounting for the active window, not just the on/off flag. */
 function effState(d: Discount): 'active' | 'scheduled' | 'expired' | 'off' {
@@ -347,15 +361,7 @@ export default function Discounts() {
                           .filter(Boolean)
                           .join(' · ') || '—'}
                       </td>
-                      <td className="muted">
-                        {d.startsAt || d.endsAt ? (
-                          <>
-                            {fmtIst(d.startsAt) ?? 'now'} → {fmtIst(d.endsAt) ?? '∞'}
-                          </>
-                        ) : (
-                          'always'
-                        )}
-                      </td>
+                      <td className="muted">{activeDates(d.startsAt, d.endsAt)}</td>
                       <td className="num">{d.usedCount}</td>
                       <td>
                         <span className={`badge ${badgeClass[state]}`}>

@@ -9,6 +9,7 @@ import { deliveryBadge, statusLabel } from '../lib/status';
 import { History, Package, Settings2, Truck, Undo2, UserRound, Wallet } from 'lucide-react';
 import OrderNotifications from '../components/OrderNotifications';
 import { BRAND_NAME } from '../lib/brand';
+import { keepMeridiem } from '../components/inventory/format';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -384,12 +385,12 @@ export default function OrderDetail() {
               {order.events.map((e: any) => (
                 <li key={e.id}>
                   <span className="muted">
-                    {new Date(e.createdAt).toLocaleString('en-IN', {
+                    {keepMeridiem(new Date(e.createdAt).toLocaleString('en-IN', {
                       day: 'numeric',
                       month: 'short',
                       hour: '2-digit',
                       minute: '2-digit',
-                    })}
+                    }))}
                   </span>{' '}
                   — {e.message ?? e.type}
                 </li>

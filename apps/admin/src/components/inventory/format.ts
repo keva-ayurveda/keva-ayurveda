@@ -87,11 +87,16 @@ const dateTimeFmt = new Intl.DateTimeFormat('en-IN', {
   hour12: true,
 });
 
+/** A clock time and its am/pm stay on one line: the space Intl puts between them becomes a no-break space. */
+export function keepMeridiem(s: string): string {
+  return s.replace(/ (am|pm)\b/gi, '\u00a0$1');
+}
+
 /** An ISO timestamp in IST: "05 Dec 2026, 4:12 pm". */
 export function fmtDateTime(iso: string | null | undefined): string {
   if (!iso) return '—';
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? iso : dateTimeFmt.format(d);
+  return Number.isNaN(d.getTime()) ? iso : keepMeridiem(dateTimeFmt.format(d));
 }
 
 /** Days-to-expiry as words. */

@@ -76,9 +76,8 @@ export default function InventoryItem() {
       <>
         <div className="topbar">
           <h1>Stock</h1>
-          <Link className="btn btn-ghost" to="/inventory">
-            <ArrowLeft size={15} aria-hidden="true" />
-            Inventory
+          <Link className="btn btn-ghost btn-icon" to="/inventory" aria-label="Back to Inventory" title="Back to Inventory">
+            <ArrowLeft size={16} aria-hidden="true" />
           </Link>
         </div>
         {error ? (
@@ -114,9 +113,8 @@ export default function InventoryItem() {
           </div>
         </div>
         <div className="topbar-actions">
-          <Link className="btn btn-ghost" to="/inventory">
-            <ArrowLeft size={15} aria-hidden="true" />
-            Inventory
+          <Link className="btn btn-ghost btn-icon" to="/inventory" aria-label="Back to Inventory" title="Back to Inventory">
+            <ArrowLeft size={16} aria-hidden="true" />
           </Link>
           <Link className="btn btn-ghost" to={`/products/${v.productId}`}>
             Product

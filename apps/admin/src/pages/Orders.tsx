@@ -6,6 +6,7 @@ import { TableSkeleton } from '../components/Skeleton';
 import EmptyState from '../components/EmptyState';
 import { deliveryBadge, statusLabel } from '../lib/status';
 import { onRowControl } from '../lib/rows';
+import { keepMeridiem } from '../components/inventory/format';
 
 const COLS = ['Order', 'Customer', 'Method', 'Payment', 'Delivery', 'Total'];
 
@@ -24,12 +25,12 @@ export function payBadge(status: string): string {
 }
 
 const when = (iso: string) =>
-  new Date(iso).toLocaleString('en-IN', {
+  keepMeridiem(new Date(iso).toLocaleString('en-IN', {
     day: 'numeric',
     month: 'short',
     hour: '2-digit',
     minute: '2-digit',
-  });
+  }));
 
 export default function Orders() {
   const [filter, setFilter] = useState('');

@@ -1,15 +1,16 @@
 // consent (Keva-owned, see CONSENT.md)
 import type { AdminAppointment, ConsentView } from '../../lib/api';
+import { keepMeridiem } from '../../components/inventory/format';
 
 const when = (iso: string) =>
-  new Date(iso).toLocaleString('en-IN', {
+  keepMeridiem(new Date(iso).toLocaleString('en-IN', {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
     hour: 'numeric',
     minute: '2-digit',
     timeZone: 'Asia/Kolkata',
-  });
+  }));
 
 /** The consent a booking points at; or, for the few saved on 24 Dec 2026 before the consents table, `answers._consent`. */
 function consentOf(item: Pick<AdminAppointment, 'consent' | 'answers'>): (Partial<ConsentView> & { at?: string }) | null {

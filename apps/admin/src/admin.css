@@ -379,6 +379,8 @@ html:has(.app),body:has(.app){height:100%;overflow:hidden}
 .btn-primary:disabled:hover{background:var(--accent);border-color:var(--accent)}
 .btn-ghost:disabled:hover{background:transparent;border-color:transparent}
 /* square icon-only button; give it an aria-label */
+/* a .btn that is only an icon (the back arrow in a topbar): square, as tall as the controls beside it; its name is the aria-label and title */
+.btn.btn-icon{padding:0;width:var(--control-h);min-width:var(--control-h);justify-content:center}
 .icon-btn{
   display:inline-flex;align-items:center;justify-content:center;flex:none;width:32px;height:32px;padding:0;
   border:1px solid transparent;border-radius:var(--r-sm);background:transparent;color:var(--ink-soft);
@@ -1190,6 +1192,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
 .panel-label{margin:0 0 8px;font-size:var(--fs-xs);font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
 .panel-actions{display:flex;gap:6px;flex-wrap:wrap}
 .panel-actions .push{margin-left:auto}
+.panel-actions.end{justify-content:flex-end}
 /* compact label/value rows; values wrap instead of clipping */
 .kv{display:grid;grid-template-columns:112px minmax(0,1fr);gap:7px 12px;margin:0;font-size:var(--fs-base);line-height:1.45}
 .kv dt{color:var(--muted)}

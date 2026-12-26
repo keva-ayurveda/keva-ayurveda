@@ -3,6 +3,7 @@ import { ArrowLeft } from 'lucide-react';
 import { useCustomer } from '../lib/queries';
 import { payBadge } from './Orders';
 import { DetailSkeleton } from '../components/Skeleton';
+import { keepMeridiem } from '../components/inventory/format';
 
 const inr = (paise: number) => `₹${Math.round(paise / 100).toLocaleString('en-IN')}`;
 
@@ -16,9 +17,8 @@ export default function CustomerDetail() {
       <>
         <div className="topbar">
           <h1>Customer</h1>
-          <Link className="btn btn-ghost" to="/customers">
-            <ArrowLeft size={15} aria-hidden="true" />
-            Customers
+          <Link className="btn btn-ghost btn-icon" to="/customers" aria-label="Back to Customers" title="Back to Customers">
+            <ArrowLeft size={16} aria-hidden="true" />
           </Link>
         </div>
         {err ? <div className="err">{String(err)}</div> : <DetailSkeleton />}
@@ -37,9 +37,8 @@ export default function CustomerDetail() {
             {customer.marketingOptIn ? 'Subscribed' : 'Not subscribed'}
           </span>
         </h1>
-        <Link className="btn btn-ghost" to="/customers">
-          <ArrowLeft size={15} aria-hidden="true" />
-          Customers
+        <Link className="btn btn-ghost btn-icon" to="/customers" aria-label="Back to Customers" title="Back to Customers">
+          <ArrowLeft size={16} aria-hidden="true" />
         </Link>
       </div>
       {err && <div className="err">{String(err)}</div>}
@@ -73,12 +72,12 @@ export default function CustomerDetail() {
                       <td>
                         <b>{o.orderNumber}</b>
                         <div className="muted">
-                          {new Date(o.createdAt).toLocaleString('en-IN', {
+                          {keepMeridiem(new Date(o.createdAt).toLocaleString('en-IN', {
                             day: 'numeric',
                             month: 'short',
                             hour: '2-digit',
                             minute: '2-digit',
-                          })}
+                          }))}
                         </div>
                       </td>
                       <td>{o.paymentMethod === 'cod' ? 'COD' : 'Prepaid'}</td>

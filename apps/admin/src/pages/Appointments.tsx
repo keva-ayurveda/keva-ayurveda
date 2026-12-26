@@ -18,6 +18,7 @@ import { useDebounced } from './blog/useDebounced';
 // appointments (Keva-owned module, see APPOINTMENTS.md)
 import { DATE_PRESETS, LOCATION_OPTIONS, dateRange, isDatePreset, isIsoDate, locationParam } from './appointments/filters';
 import { ConsentRows } from './appointments/ConsentRows';
+import { keepMeridiem } from '../components/inventory/format';
 
 /**
  * Bookings from the WhatsApp menu, the website form and the website chat. Enquiries and call-back
@@ -89,21 +90,21 @@ const IST_OFFSET_MS = 330 * 60_000;
 
 const dateTime = (iso: string | null) =>
   iso
-    ? new Date(iso).toLocaleString('en-IN', {
+    ? keepMeridiem(new Date(iso).toLocaleString('en-IN', {
         weekday: 'short',
         day: 'numeric',
         month: 'short',
         hour: 'numeric',
         minute: '2-digit',
         timeZone: 'Asia/Kolkata',
-      })
+      }))
     : '—';
 
 /** The IST day and the IST time of an instant, for the list's two-line "When" cell. */
 const dayIst = (iso: string) =>
   new Date(iso).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
 const timeIst = (iso: string) =>
-  new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+  keepMeridiem(new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }));
 
 /** The IST wall time now, as a datetime-local value (`YYYY-MM-DDTHH:mm`): the earliest an appointment can be confirmed for. */
 function nowIstInput(): string {
@@ -346,7 +347,7 @@ function Detail({ appt, canManage, onClose }: { appt: AdminAppointment; canManag
                   onChange={(e) => setLocation(e.target.value)}
                 />
               </div>
-              <div className="panel-actions">
+              <div className="panel-actions end">{/* CTAs on the right (appointments, Keva-owned module, see APPOINTMENTS.md) */}
                 <button type="button" className="btn btn-primary" disabled={busy} onClick={confirm}>
                   {appt.status === 'confirmed' ? 'Reschedule' : 'Confirm'}
                 </button>

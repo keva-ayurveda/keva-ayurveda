@@ -3,6 +3,7 @@ import { MessageCircle } from 'lucide-react';
 import { useOrderNotifications, type OrderNotification } from '../lib/queries';
 import { EVENT_LABELS } from '../lib/status';
 import type { ConsentView } from '../lib/api';
+import { keepMeridiem } from './inventory/format';
 
 /**
  * Customer-notification panel for the order detail page.
@@ -45,12 +46,12 @@ function labelOf(n: OrderNotification): string {
 /** The furthest point this message actually reached, which is what staff care about. */
 function stampOf(n: OrderNotification): string {
   const at = n.readAt ?? n.deliveredAt ?? n.sentAt ?? n.createdAt;
-  return new Date(at).toLocaleString('en-IN', {
+  return keepMeridiem(new Date(at).toLocaleString('en-IN', {
     day: 'numeric',
     month: 'short',
     hour: '2-digit',
     minute: '2-digit',
-  });
+  }));
 }
 
 export default function OrderNotifications({

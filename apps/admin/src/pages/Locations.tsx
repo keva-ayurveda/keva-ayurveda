@@ -77,9 +77,8 @@ export default function Locations() {
       <div className="topbar">
         <h1>Locations</h1>
         <div className="topbar-actions">
-          <Link className="btn btn-ghost" to="/inventory">
-            <ArrowLeft size={15} aria-hidden="true" />
-            Inventory
+          <Link className="btn btn-ghost btn-icon" to="/inventory" aria-label="Back to Inventory" title="Back to Inventory">
+            <ArrowLeft size={16} aria-hidden="true" />
           </Link>
           {canManage && (
             <button type="button" className="btn btn-primary" onClick={() => setEditing('new')}>

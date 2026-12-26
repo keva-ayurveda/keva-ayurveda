@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { AdminNotification, ActivityType } from '../lib/api';
 import { useMarkNotificationsRead } from '../lib/queries';
+import { keepMeridiem } from './inventory/format';
 
 /**
  * One line of the activity feed, shared by the bell dropdown and the Notifications page so the
@@ -135,13 +136,13 @@ export function relativeTime(iso: string, now = Date.now()): string {
 }
 
 export function fullTimestamp(iso: string): string {
-  return new Date(iso).toLocaleString('en-IN', {
+  return keepMeridiem(new Date(iso).toLocaleString('en-IN', {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
-  });
+  }));
 }
 
 export default function NotificationRow({

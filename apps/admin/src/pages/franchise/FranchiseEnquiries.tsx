@@ -7,6 +7,7 @@ import { useAuth } from '../../lib/auth';
 import { TableCardSkeleton } from '../../components/Skeleton';
 import EmptyState from '../../components/EmptyState';
 import { useDebounced } from '../blog/useDebounced';
+import { keepMeridiem } from '../../components/inventory/format';
 import {
   useFranchiseApplications,
   useUpdateFranchiseApplication,
@@ -46,7 +47,7 @@ const HEADERS = ['Received', 'Applicant', 'Location', 'Occupation', 'Status'];
 const SEARCH_MAX = 80;
 
 const dateTime = (iso: string) =>
-  new Date(iso).toLocaleString('en-IN', {
+  keepMeridiem(new Date(iso).toLocaleString('en-IN', {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
@@ -54,10 +55,10 @@ const dateTime = (iso: string) =>
     hour: 'numeric',
     minute: '2-digit',
     timeZone: 'Asia/Kolkata',
-  });
+  }));
 const day = (iso: string) =>
   new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
-const time = (iso: string) => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+const time = (iso: string) => keepMeridiem(new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }));
 const birthDate = (d: string) =>
   new Date(`${d}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 

@@ -185,9 +185,8 @@ export default function ReturnDetail() {
           <Link className="btn btn-ghost" to={`/orders/${ret.orderId}`}>
             View order
           </Link>
-          <Link className="btn btn-ghost" to="/returns">
-            <ArrowLeft size={15} aria-hidden="true" />
-            Returns
+          <Link className="btn btn-ghost btn-icon" to="/returns" aria-label="Back to Returns" title="Back to Returns">
+            <ArrowLeft size={16} aria-hidden="true" />
           </Link>
         </div>
       </div>

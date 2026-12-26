@@ -17,6 +17,7 @@ import EmptyState from '../../components/EmptyState';
 import { useDebounced } from '../blog/useDebounced';
 import { ConfirmDialog } from './YogaDialogs';
 import YogaTabs from './YogaTabs';
+import { keepMeridiem } from '../../components/inventory/format';
 
 const SEARCH_MAX = 100;
 const HEADERS = ['Paid on', 'Patient', 'Course', 'Amount', 'Payment', 'Aureva'];
@@ -53,14 +54,14 @@ export function aurevaReasonText(code: string | null): string | null {
 
 const dateTime = (iso: string | null) =>
   iso
-    ? new Date(iso).toLocaleString('en-IN', {
+    ? keepMeridiem(new Date(iso).toLocaleString('en-IN', {
         day: 'numeric',
         month: 'short',
         year: 'numeric',
         hour: 'numeric',
         minute: '2-digit',
         timeZone: 'Asia/Kolkata',
-      })
+      }))
     : 'Not set';
 
 const patientLabel = (r: Pick<YogaPaymentRow, 'patientName' | 'patientEmail' | 'patientPhone'>) =>

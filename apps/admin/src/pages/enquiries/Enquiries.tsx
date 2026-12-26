@@ -9,6 +9,7 @@ import EmptyState from '../../components/EmptyState';
 import { useDebounced } from '../blog/useDebounced';
 import { ConsentRows } from '../appointments/ConsentRows';
 import type { AdminAppointment, AppointmentStatus, AppointmentUpdate } from '../../lib/api';
+import { keepMeridiem } from '../../components/inventory/format';
 
 /**
  * Enquiries (client module, see FRANCHISE.md): the enquiries and call-back requests on a page of their own under
@@ -47,16 +48,16 @@ const HEADERS = ['Received', 'Customer', 'About', 'Source', 'Status'];
 const SEARCH_MAX = 80;
 
 const dateTime = (iso: string) =>
-  new Date(iso).toLocaleString('en-IN', {
+  keepMeridiem(new Date(iso).toLocaleString('en-IN', {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
     hour: 'numeric',
     minute: '2-digit',
     timeZone: 'Asia/Kolkata',
-  });
+  }));
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
-const time = (iso: string) => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+const time = (iso: string) => keepMeridiem(new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }));
 
 /** Menu answers worth showing: everything except the engine's own `_` keys. */
 function answerRows(answers: AdminAppointment['answers']): [string, string][] {
