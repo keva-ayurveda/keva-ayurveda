@@ -150,6 +150,11 @@ const nextConfig: NextConfig = {
   // hide the Next.js dev tools badge (the round N in the corner) during local runs
   devIndicators: false,
   cacheComponents: true,
+  experimental: {
+    // Off for builds: Vercel restores this cache between deploys, and it served an old globals.css (26 Dec 2026: the
+    // phone type scale was in the commit but not in the live CSS). A clean compile costs seconds.
+    turbopackFileSystemCacheForBuild: false,
+  },
   partialPrefetching: true,
   images: {
     // YouTube thumbnails for the video testimonials, then shop product images (see above)

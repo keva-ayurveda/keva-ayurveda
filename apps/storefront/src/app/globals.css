@@ -90,7 +90,7 @@
 
 
 /* Phone type scale (Keva, 26 Dec 2026): 14px body, 13px secondary, 25px page titles. text-xs stays at 11.25px, the
-   smallest that reads well. Top level on purpose: inside @layer base the CSS pipeline drops these variables. */
+   smallest that reads well. */
 @media (max-width: 639px) {
   :root {
     --text-sm: 0.8667rem; /* 13px */
