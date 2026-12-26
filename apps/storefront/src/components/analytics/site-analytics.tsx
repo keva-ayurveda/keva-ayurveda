@@ -21,7 +21,14 @@ import { loadSupabase } from "@/lib/auth";
  */
 
 // Before any component's effect can raise an event.
-if (typeof window !== "undefined") initAnalytics({ sensitiveCatalog: true, posthogCookieless: true });
+if (typeof window !== "undefined") {
+  initAnalytics({
+    sensitiveCatalog: true,
+    posthogCookieless: true,
+    // No ad pixel runs today. If one is added, it stays off every page whose address says something about health.
+    pixelExcludePaths: [/^\/(specialities|diseases|treatment|book-consultation|consultation|swarnabindu|account|track|products|collections|shop|search)/],
+  });
+}
 
 const STORAGE_KEY = "keva_consent";
 /** Bump to ask everyone again (e.g. when ad tags are added and the banner asks about ads too). */

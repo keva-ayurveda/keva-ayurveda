@@ -9,6 +9,7 @@ export const metadata: Metadata = {
   title: "Track your order",
   description: "Track a Keva Ayurveda shop order with your order number and the email or mobile number used at checkout.",
   alternates: { canonical: "/track" },
+  robots: { index: false, follow: true },
 };
 
 /**

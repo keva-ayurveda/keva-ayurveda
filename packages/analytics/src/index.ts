@@ -1102,7 +1102,8 @@ export const failures = {
   pageCrashed(p: { boundary: 'route' | 'global'; message: string; digest?: string }): void {
     trackPostHog('page_crashed', {
       boundary: p.boundary,
-      message: p.message.slice(0, 300),
+      // A message can quote the page or its data; on a health catalogue the digest alone finds it in Sentry.
+      message: sensitiveCatalog ? null : p.message.slice(0, 300),
       digest: p.digest ?? null,
       path: typeof window === 'undefined' ? null : window.location.pathname,
     });

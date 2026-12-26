@@ -74,6 +74,8 @@ export function pathShape(path: string): string {
   return path
     .split('?')[0]!
     .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, ':id')
+    // Post and page slugs can name a condition.
+    .replace(/^(\/v1\/(?:articles|pages))\/[^/]+/, '$1/:slug')
     .replace(/\/(?=[^/]*\d)[^/]{6,}(?=\/|$)/g, '/:id');
 }
 

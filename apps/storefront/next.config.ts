@@ -9,9 +9,8 @@ import { withSentryConfig } from "@sentry/nextjs/config";
  * content-security-policy.md, "Static vs Dynamic Rendering with CSP"). So inline scripts need
  * 'unsafe-inline', and the protection comes from the host allowlists.
  *
- * Rollout per 04 §7 T-11: the directives that cannot break the site are enforced now. The full
- * policy ships as Report-Only; enforce it (move FULL_CSP into Content-Security-Policy) after a
- * week with no violations in the browser console on staging.
+ * The full policy is enforced (26 Dec 2026). A new third-party script, frame, image host or API needs
+ * its origin added below, or the browser blocks it.
  */
 const isDev = process.env.NODE_ENV === "development";
 const origin = (url?: string) => {
@@ -27,15 +26,7 @@ const SUPABASE = origin(process.env.NEXT_PUBLIC_SUPABASE_URL);
 const SUPABASE_WS = SUPABASE.replace(/^https:/, "wss:");
 const MEDIA = origin(process.env.NEXT_PUBLIC_MEDIA_URL);
 
-const ENFORCED_CSP = [
-  "frame-ancestors 'self'",
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "upgrade-insecure-requests",
-].join("; ");
-
-const FULL_CSP = [
+const CSP = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://checkout.razorpay.com`,
   "style-src 'self' 'unsafe-inline'",
@@ -101,10 +92,10 @@ const POSTHOG_INGEST = (() => {
 const POSTHOG_ASSETS = POSTHOG_INGEST.replace("://us.i.", "://us-assets.i.").replace("://eu.i.", "://eu-assets.i.");
 
 const securityHeaders = [
-  { key: "Content-Security-Policy", value: ENFORCED_CSP },
-  { key: "Content-Security-Policy-Report-Only", value: FULL_CSP },
-  // 1 week first (04 §8); raise to max-age=63072000; includeSubDomains; preload once confirmed.
-  { key: "Strict-Transport-Security", value: "max-age=604800; includeSubDomains" },
+  { key: "Content-Security-Policy", value: CSP },
+  // Two years, like the admin and the API. No `preload`: it is very hard to undo and would bind every
+  // subdomain of kevaayurveda.com, so decide it once that domain and its subdomains are all on HTTPS.
+  { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "SAMEORIGIN" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },

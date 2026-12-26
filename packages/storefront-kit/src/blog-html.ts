@@ -14,6 +14,9 @@ const ARTICLE_TAGS = [
 
 const TEXT_ALIGN = /(?:^|;)\s*text-align\s*:\s*(left|right|center|justify)\s*(?:;|$)/i;
 
+/** An element's id is also a property of `window`, so these would stand in for a script's global. */
+const RESERVED_IDS = new Set(['posthog', 'gtag', 'fbq', 'datalayer', 'razorpay']);
+
 /**
  * Inline styles are dropped, except text alignment (imported posts use it in tables), which is kept
  * as `data-align` for the page's stylesheet. Done by hand because sanitize-html's own style filter
@@ -21,6 +24,7 @@ const TEXT_ALIGN = /(?:^|;)\s*text-align\s*:\s*(left|right|center|justify)\s*(?:
  */
 function alignOnly(attribs: Record<string, string>): Record<string, string> {
   const { style, ...rest } = attribs;
+  if (rest.id && RESERVED_IDS.has(rest.id.toLowerCase())) delete rest.id;
   delete rest['data-align'];
   const align = style ? TEXT_ALIGN.exec(style)?.[1]?.toLowerCase() : undefined;
   return align ? { ...rest, 'data-align': align } : rest;
@@ -35,7 +39,7 @@ export function sanitizeArticleHtml(html: string): string {
   return sanitize(html, {
     allowedTags: ARTICLE_TAGS,
     allowedAttributes: {
-      '*': ['class', 'id', 'title', 'data-align'],
+      '*': ['id', 'title', 'data-align'],
       a: ['href', 'target', 'rel'],
       img: ['src', 'srcset', 'sizes', 'alt', 'width', 'height', 'loading', 'decoding'],
       th: ['colspan', 'rowspan', 'scope'],

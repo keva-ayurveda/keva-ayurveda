@@ -23,7 +23,8 @@ export async function GET(request: Request, { params }: RouteContext<"/tag/[...p
     return new Response("Temporarily unavailable", { status: 503, headers: { "Retry-After": "300" } });
   }
 
-  if (!target) {
+  // Only a path on this site: an absolute or `//host` target would send the visitor elsewhere.
+  if (!target || !/^\/(?![/\\])/.test(target)) {
     return new Response("Gone", { status: 410, headers: { "Content-Type": "text/plain; charset=utf-8" } });
   }
 

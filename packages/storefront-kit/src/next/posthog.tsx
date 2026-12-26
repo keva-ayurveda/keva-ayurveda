@@ -30,6 +30,7 @@ import {
   resetUser,
 } from '@store/analytics';
 import type { GetSupabase } from '../react/auth';
+import { scrubUrl } from './scrub-url';
 
 type PostHog = (typeof import('posthog-js'))['default'];
 
@@ -60,6 +61,16 @@ export function posthogAssetsHost(ingest: string): string {
 /** The app you log into, for `ui_host`: derived so the two can't drift onto different regions. */
 export function posthogUiHost(ingest: string): string {
   return ingest.replace('.i.posthog.com', '.posthog.com');
+}
+
+/** posthog-js adds the page URL and referrer to every event itself, so they are cleaned on the way out. */
+function scrubProperties(props: Record<string, unknown> | undefined): void {
+  if (!props) return;
+  for (const [key, value] of Object.entries(props)) {
+    if (typeof value === 'string' && /(url|referrer|pathname)$/i.test(key)) props[key] = scrubUrl(value);
+    // Web vitals carry one entry per metric, each with its own $current_url.
+    else if (value && typeof value === 'object' && key.startsWith('$web_vitals')) scrubProperties(value as Record<string, unknown>);
+  }
 }
 
 export interface PostHogAnalyticsProps {
@@ -140,6 +151,14 @@ async function loadPostHog(p: PostHogAnalyticsProps) {
       capture_performance: { web_vitals: true },
       // Uncaught errors as `$exception`, so a broken page shows up in Error tracking.
       capture_exceptions: true,
+      before_send: (event) => {
+        if (event) {
+          scrubProperties(event.properties);
+          scrubProperties(event.$set);
+          scrubProperties(event.$set_once);
+        }
+        return event;
+      },
     });
   }
   // @store/analytics talks to this global instead of importing posthog-js.
@@ -177,8 +196,8 @@ function PageViews() {
   useEffect(() => {
     // Read the URL now: the visitor may have moved on by the time the SDK lands.
     const qs = searchParams.toString();
-    const path = qs ? `${pathname}?${qs}` : pathname;
-    const href = window.location.href;
+    const path = scrubUrl(qs ? `${pathname}?${qs}` : pathname);
+    const href = scrubUrl(window.location.href);
     withPostHog((ph) => ph.capture('$pageview', { $current_url: href, pathname: path }));
   }, [pathname, searchParams]);
 

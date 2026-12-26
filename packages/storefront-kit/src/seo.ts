@@ -17,11 +17,12 @@ const ALLOWED_TAGS = [
   'p', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'del',
   'h2', 'h3', 'ul', 'ol', 'li', 'a', 'blockquote', 'pre', 'code', 'span', 'img', 'hr',
 ];
-const ALLOWED_ATTR = ['href', 'target', 'rel', 'src', 'alt', 'title', 'style', 'class'];
+const ALLOWED_ATTR = ['href', 'target', 'rel', 'src', 'alt', 'title'];
 
 /**
  * Sanitise admin-authored HTML (the admin's rich-text editor) before rendering it on a public
- * page: a small allowlist of formatting tags, and only http/https/mailto/tel URLs.
+ * page: a small allowlist of formatting tags, and only http/https/mailto/tel URLs. No `style` or `class`:
+ * either could lay a link over the whole page.
  */
 export function sanitizeHtml(html: string): string {
   return sanitize(html, {
@@ -32,6 +33,12 @@ export function sanitizeHtml(html: string): string {
     // `//evil.com` inherits the page scheme and reads as relative; refuse it.
     allowProtocolRelative: false,
     disallowedTagsMode: 'discard',
+    transformTags: {
+      a: (tagName, attribs) => ({
+        tagName,
+        attribs: attribs.target === '_blank' ? { ...attribs, rel: 'noopener noreferrer' } : attribs,
+      }),
+    },
   });
 }
 
