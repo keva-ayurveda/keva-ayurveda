@@ -10,6 +10,7 @@ import { BuyBox, type BuyVariant } from "@/components/store/catalog/buy-box";
 import { ProductGallery } from "@/components/store/catalog/product-gallery";
 import { ProductGrid } from "@/components/store/catalog/product-grid";
 import { JsonLd, RxNote, TrustList } from "@/components/store/catalog/product-notes";
+import { WishlistButton } from "@/components/store/wishlist/wishlist-button";
 import { ProductPageSkeleton } from "@/components/store/catalog/skeletons";
 import { getProductPage, getRelatedProducts, productParams } from "@/lib/catalog";
 import { productCrumbs, productMetadata, productStructuredData } from "@/lib/catalog-seo";
@@ -86,7 +87,7 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[handle]">, 
         item={{ id: product.id, handle, title: product.title, priceAmount: variants[0]?.priceAmount ?? 0 }}
       />
 
-      <section aria-labelledby="product-title" className="pb-14 pt-6 sm:pt-8 lg:pb-20">
+      <section aria-labelledby="product-title" className="pb-10 sm:pb-14 pt-6 sm:pt-8 lg:pb-20">
         <Container>
           <Breadcrumbs items={crumbs} />
 
@@ -126,6 +127,8 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[handle]">, 
 
               <BuyBox title={product.title} variants={variants} initialStock={page.stock} />
 
+              <WishlistButton variant="full" productId={product.id} title={product.title} className="-mt-2" />
+
               <TrustList />
 
               {description && (
@@ -142,7 +145,7 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[handle]">, 
       </section>
 
       {related.length > 0 && (
-        <section aria-labelledby="related-title" className="border-t border-forest-900/10 bg-white/40 py-14 lg:py-20">
+        <section aria-labelledby="related-title" className="border-t border-forest-900/10 bg-white/40 py-10 sm:py-14 lg:py-20">
           <Container>
             <h2 id="related-title" className="text-3xl font-semibold text-forest-900 sm:text-4xl">
               You may also like

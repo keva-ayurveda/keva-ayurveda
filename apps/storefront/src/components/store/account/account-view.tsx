@@ -13,13 +13,14 @@ import { LOGIN_PATH } from "@/lib/auth";
 import { formatInr } from "@/components/store/cart/money";
 import { formatWhen, orderPhase, PHASE_LABEL, PHASE_TONE } from "@/components/store/checkout/order-status";
 import { cn } from "@/lib/cn";
+import { MyWishlist } from "@/components/store/wishlist/my-wishlist";
 import { MyAppointments } from "@/components/consultation/my-appointments"; // consultation (client module, see CONSULTATION.md)
 
 type Load<T> = { state: "loading" } | { state: "ready"; data: T } | { state: "error" };
 
 /**
  * The signed-in customer's account: their orders (guest orders placed with the same verified phone
- * or email are attached by the API on first load) and saved addresses. Signed out, it sends them to
+ * or email are attached by the API on first load), wishlist and saved addresses. Signed out, it sends them to
  * sign in and back here.
  */
 export function AccountView() {
@@ -125,6 +126,8 @@ export function AccountView() {
             </ul>
           ))}
       </section>
+
+      <MyWishlist accessToken={accessToken} />
 
       <MyAppointments accessToken={accessToken} />
 

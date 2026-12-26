@@ -6,10 +6,12 @@ import { cn } from "@/lib/cn";
 import { MediaPlaceholder } from "./media-placeholder";
 import { Price } from "./price";
 import { QuickAddButton } from "./quick-add-button";
+import { WishlistButton } from "@/components/store/wishlist/wishlist-button";
 
 /** Fields a card needs; ShopProduct satisfies it. */
 export type CardProduct = Pick<
   ShopProduct,
+  | "id"
   | "handle"
   | "title"
   | "priceAmount"
@@ -33,8 +35,8 @@ function percentOff(price: number, compareAt: number | null | undefined) {
 /**
  * One product in a grid: a clean photo tile with the details set on the page below it (no boxed card).
  * The title link is stretched over the whole card, so the card is one tab stop with the product name as
- * its accessible name (focus ring drawn on the photo), plus the cart button, which sits above the link
- * as its own target.
+ * its accessible name (focus ring drawn on the photo), plus the wishlist heart and the cart button, which
+ * sit above the link as their own targets.
  */
 export function ProductCard({
   product,
@@ -80,7 +82,7 @@ export function ProductCard({
         )}
 
         {(off || product.rxRequired || soldOut) && (
-          <div className="absolute inset-x-2 top-2 flex flex-wrap items-start gap-1">
+          <div className="absolute left-2 right-14 top-2 flex flex-wrap items-start gap-1">
             {soldOut ? (
               <span className="rounded-full bg-white/95 px-2 py-0.5 text-[10.5px] font-semibold text-ink-soft shadow-[0_1px_2px_rgb(13_31_23/0.08)]">
                 Sold out
@@ -99,6 +101,7 @@ export function ProductCard({
           </div>
         )}
       </div>
+      {product.id && <WishlistButton productId={product.id} title={product.title} className="absolute right-2 top-2" />}
 
       <div className={cn("flex flex-1 flex-col", compact ? "pt-2.5" : "pt-3")}>
         <Heading

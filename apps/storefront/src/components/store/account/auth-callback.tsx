@@ -46,7 +46,7 @@ export function AuthCallback() {
   }, [router, search]);
 
   return (
-    <p role="status" className="flex items-center justify-center gap-3 py-24 text-forest-900">
+    <p role="status" className="flex items-center justify-center gap-3 py-12 sm:py-24 text-forest-900">
       <Loader2 aria-hidden className="size-5 animate-spin text-gold-700 motion-reduce:animate-none" />
       Signing you in…
     </p>
