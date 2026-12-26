@@ -376,6 +376,10 @@ label:has(> input[type="checkbox"]) :is(input[type="checkbox"], a, button) {
     appearance: base-select;
     display: flex;
     align-items: center;
+    /* the chosen option stays on one line and is clipped at the field's edge rather than wrapping (base-select's
+       default button neither shrinks nor shows an ellipsis, so text-overflow would do nothing here) */
+    white-space: nowrap;
+    overflow: hidden;
   }
   ::picker(select) {
     appearance: base-select;

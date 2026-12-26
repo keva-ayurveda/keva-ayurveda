@@ -291,7 +291,7 @@ html:has(.app),body:has(.app){height:100%;overflow:hidden}
 /* No top padding: a sticky child is clamped to its containing block's *padding* box, so 30px
    here would strand `.appbar` 30px down the scrollport and let rows slide through the gap above
    it. The bar supplies that leading space itself now (see its height). */
-.content{--appbar-h:52px;--pane-pad-x:32px;padding:0 var(--pane-pad-x) 56px;height:100vh;overflow-y:auto;box-sizing:border-box;scroll-padding-top:140px}
+.content{--appbar-h:52px;--pane-pad-x:32px;--pane-pad-b:56px;padding:0 var(--pane-pad-x) var(--pane-pad-b);height:100vh;overflow-y:auto;box-sizing:border-box;scroll-padding-top:140px}
 /* was 1000px — on a 1440+ screen that left half the pane empty */
 /* .appbar is chrome, not content: it spans the whole pane rather than the text column. */
 .content>*:not(.appbar){max-width:var(--content-max)}
@@ -642,9 +642,20 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
    the ordinary popup opens, so nothing depends on it. The trigger keeps the chevron drawn above. */
 @supports (appearance:base-select){
   select:not([multiple]):not([size]),::picker(select){appearance:base-select}
-  select:not([multiple]):not([size]){cursor:pointer}
-  /* We draw our own chevron (the gradients above), so the built-in one goes. */
-  select::picker-icon{display:none}
+  /* The chosen option stays on one line: the control clips it and the picker icon below fades it out before the
+     chevron (base-select's default button neither shrinks nor shows an ellipsis, so text-overflow cannot help). */
+  select:not([multiple]):not([size]){cursor:pointer;position:relative;white-space:nowrap;overflow:hidden;background-image:none}
+  /* The built-in icon becomes the chevron (the same gradients as above) on a fade from transparent to the field's
+     background, pinned over the right edge. Chevron layers come first: the first background layer paints on top. */
+  select::picker-icon{
+    display:block;content:'';position:absolute;top:0;right:0;bottom:0;width:44px;pointer-events:none;
+    border-radius:0 calc(var(--r-sm) - 1px) calc(var(--r-sm) - 1px) 0;
+    background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%),
+      linear-gradient(90deg,transparent,var(--select-bg,var(--surface)) 40%);
+    background-position:calc(100% - 16px) 52%,calc(100% - 11px) 52%,0 0;
+    background-size:5px 5px,5px 5px,100% 100%;background-repeat:no-repeat;
+  }
+  select:disabled{--select-bg:var(--surface-disabled)}
   select:open{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-wash)}
   ::picker(select){
     box-sizing:border-box;margin:5px 0;padding:4px;
@@ -1073,7 +1084,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
 }
 @media(max-width:720px){
   .variant-row{grid-template-columns:1fr 1fr}
-  .content{--pane-pad-x:16px;--appbar-h:52px;padding-bottom:40px}
+  .content{--pane-pad-x:16px;--appbar-h:52px;--pane-pad-b:40px}
   .topbar{padding-bottom:16px}
   .topbar h1{font-size:var(--fs-xl)}
   .topbar-actions{justify-content:flex-start}
@@ -1175,7 +1186,15 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
    The list takes the spare width; the panel keeps a fixed reading width and stays in view while
    the list scrolls. Below 1200px there isn't room for both, so the panel stacks under the list. */
 .split{display:grid;grid-template-columns:minmax(0,1fr) clamp(360px,30vw,420px);gap:16px;align-items:start}
-.split-panel{position:sticky;top:calc(var(--appbar-h) + 64px);max-height:calc(100vh - var(--appbar-h) - 80px);overflow-y:auto;overscroll-behavior:contain}
+/* The panel sticks just under the page header, whatever height that wraps to (--topbar-h is measured in
+   Layout.tsx; 12px clears the header's fade), and ends at the pane's bottom padding. The old fixed 64px offset
+   and 80px bottom allowance put the panel's head under the two-line Appointments header, and at the foot of the
+   list the grid's end pushed the panel up another 24px: scrolling the panel could never reveal its title. */
+.split-panel{
+  --split-top:calc(var(--appbar-h) + var(--topbar-h,64px) + 12px);
+  position:sticky;top:var(--split-top);max-height:calc(100vh - var(--split-top) - var(--pane-pad-b));
+  overflow-y:auto;overscroll-behavior:contain;
+}
 @media(max-width:1199px){
   .split{grid-template-columns:minmax(0,1fr)}
   .split-panel{position:static;max-height:none}

@@ -5,7 +5,9 @@
 .blog-tabs a{text-decoration:none}
 
 /* list toolbar: search grows, the two filter selects keep a readable width */
-.blog-filter{flex:0 1 190px;min-width:150px;width:auto}
+/* A fixed basis: with appearance:base-select the control's natural width follows the chosen option, so a content-sized filter
+   would jump as the choice changes. The select trims a longer name with an ellipsis; the picker shows it in full. */
+.blog-filter{flex:0 1 250px;min-width:150px;width:auto}
 .blog-pager{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .blog-pager-btns{display:flex;gap:6px}
 

@@ -1,5 +1,5 @@
 import { NavLink, useLocation } from 'react-router-dom';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useIsFetching } from '@tanstack/react-query';
 import {
   BadgePercent,
@@ -154,6 +154,37 @@ export default function Layout({ children }: { children: ReactNode }) {
 
   // Navigating from the drawer closes it.
   useEffect(() => setNavOpen(false), [path]);
+
+  // --topbar-h on the pane: the real height of the page's sticky header (.topbar). The split view's record
+  // panel sticks beneath it (.split-panel in admin.css), and headers differ per page: Appointments puts its
+  // toolbar on a second line, others wrap on narrow panes. Pages render their own .topbar and some swap it as
+  // data loads, so the header is looked up again whenever the pane's DOM changes.
+  const paneRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const pane = paneRef.current;
+    if (!pane) return;
+    let bar: Element | null = null;
+    const ro = new ResizeObserver((entries) => {
+      const box = entries[0]?.borderBoxSize?.[0];
+      const h = box ? box.blockSize : entries[0]?.target.getBoundingClientRect().height;
+      if (h != null) pane.style.setProperty('--topbar-h', `${Math.round(h)}px`);
+    });
+    const attach = () => {
+      const next = pane.querySelector('.topbar');
+      if (next === bar) return;
+      if (bar) ro.unobserve(bar);
+      bar = next;
+      if (bar) ro.observe(bar);
+      else pane.style.setProperty('--topbar-h', '0px');
+    };
+    attach();
+    const mo = new MutationObserver(attach);
+    mo.observe(pane, { childList: true, subtree: true });
+    return () => {
+      mo.disconnect();
+      ro.disconnect();
+    };
+  }, []);
   useEffect(() => {
     if (!navOpen) return;
     const onKey = (e: KeyboardEvent) => {
@@ -284,7 +315,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         </div>
       </aside>
       <div className="nav-scrim" aria-hidden="true" onClick={() => setNavOpen(false)} />
-      <main className="content">
+      <main className="content" ref={paneRef}>
         {/* Sticky so the bell is reachable from anywhere in a long table, and outside the
             route-keyed wrapper below so opening the panel doesn't replay the page transition. */}
         <div className="appbar">
