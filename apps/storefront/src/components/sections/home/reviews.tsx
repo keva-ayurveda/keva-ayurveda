@@ -14,7 +14,7 @@ const LOGOS: Record<string, { src: string; w: number; h: number; wordmark: boole
 };
 
 /** A ribbon medal with a star, drawn before each platform's rating. */
-function Medal({ className }: { className?: string }) {
+export function Medal({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 40 56" aria-hidden className={className}>
       {/* ribbon: red, with a blue and white stripe down the middle */}

@@ -6,15 +6,14 @@ import { usePathname } from "next/navigation";
 import { CalendarCheck, CircleUserRound, House, Phone, ShoppingCart, UserRound } from "lucide-react";
 import { useAuth, useCart } from "@store/storefront-kit/react";
 import { useChat } from "@/components/chat/chat-provider";
-import { chatbot } from "@/content/chatbot";
-import { ctaHref, site, tel } from "@/content/site";
+import { bookingHref, site, tel } from "@/content/site";
 import { LOGIN_PATH } from "@/lib/auth";
 import { cn } from "@/lib/cn";
 import { STORE_ENABLED } from "@/lib/store";
 
 /*
- * Bottom tab bar on phones and tablets: Home, Call, Book (the booking assistant), Cart and Account. It replaces
- * the floating call / chat buttons and the header's cart and profile icons below desktop width. Carries
+ * Bottom tab bar on phones and tablets: Home, Call, Book (the booking page), Cart and Account. It replaces
+ * the header's cart and profile icons below desktop width; the booking assistant's button floats above it. Carries
  * data-floating-action, so pages with their own bottom bar (cart, checkout, sign-in) hide it like before.
  * Without the shop, only Home, Call and Book show. While the booking assistant is open, the bar slides down out
  * of view so its sheet can rise from the bottom edge of the screen.
@@ -79,7 +78,9 @@ export function MobileTabBar() {
             </a>
           </li>
           <li className="flex flex-1">
-            <BookTab />
+            <Suspense fallback={<BookTabLink here={false} />}>
+              <BookTab />
+            </Suspense>
           </li>
           {STORE_ENABLED && (
             <>
@@ -116,44 +117,20 @@ function HomeTabLink({ here }: { here: boolean }) {
   );
 }
 
-/** Opens the booking assistant; a WhatsApp link while the chat is switched off or the API can't be reached. */
+/** Reads the URL, so it renders inside <Suspense>; the fallback is the same link without the highlight. */
 function BookTab() {
-  const { enabled, isOpen, open, close } = useChat();
-  const body = (
-    <>
-      <TabIcon on={enabled && isOpen}>
+  return <BookTabLink here={usePathname() === bookingHref} />;
+}
+
+/** Goes to the booking page. The booking assistant has its own floating button on phones (chat-launcher.tsx). */
+function BookTabLink({ here }: { here: boolean }) {
+  return (
+    <Link href={`${bookingHref}?from=tab-bar`} aria-current={here ? "page" : undefined} className={cn(TAB, here && ON)}>
+      <TabIcon on={here}>
         <CalendarCheck aria-hidden className="size-5" strokeWidth={1.7} />
       </TabIcon>
       Book
-    </>
-  );
-  if (!enabled) {
-    return (
-      <a
-        href={ctaHref}
-        data-chat
-        data-analytics-placement="tab-bar"
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label="Book an appointment with Keva Ayurveda on WhatsApp"
-        className={TAB}
-      >
-        {body}
-      </a>
-    );
-  }
-  return (
-    <button
-      type="button"
-      data-chat-launcher
-      aria-haspopup="dialog"
-      aria-expanded={isOpen}
-      aria-label={chatbot.launcher.label}
-      onClick={isOpen ? close : open}
-      className={cn(TAB, isOpen && ON)}
-    >
-      {body}
-    </button>
+    </Link>
   );
 }
 

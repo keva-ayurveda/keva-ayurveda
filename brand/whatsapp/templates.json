@@ -89,6 +89,12 @@
       "bodyExamples": ["Asha", "₹400", "BTM Layout", "22 Dec 2026"]
     },
     {
+      "name": "enquiry_received",
+      "category": "utility",
+      "body": "Namaste {{1}}, we have received your enquiry with Keva Ayurveda. Our team will call you shortly. Thank you for choosing us.",
+      "bodyExamples": ["Asha"]
+    },
+    {
       "name": "login_code",
       "language": "en",
       "category": "authentication",
