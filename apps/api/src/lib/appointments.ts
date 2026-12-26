@@ -168,8 +168,10 @@ export type AppointmentSearch =
 
 /**
  * What the one admin search box means. Spaces, `+`, `-` and brackets are taken out; if digits
- * only are left, and at least 3, it is a phone search. Anything else is a text search for the
- * words as typed. Null when there is nothing to search for.
+ * only are left, however few, it is a phone search, so the list narrows from the first digit typed
+ * (appointments, Keva-owned module, see APPOINTMENTS.md: a 1-2 digit search used to look at names only
+ * and find nothing). Anything else is a text search for the words as typed. Null when there is nothing
+ * to search for.
  *
  * Phones are stored as normalizePhone leaves them: digits with the country code, `919876543210`.
  * So `+91 98765…` and `91 98765…` match as typed, and a full number typed with the trunk `0`

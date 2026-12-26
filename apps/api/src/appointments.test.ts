@@ -127,6 +127,9 @@ test('the public form cannot claim to be WhatsApp, ask for a call-back or invent
 
 test('a search of digits is a phone search, whatever spacing or punctuation it was typed with', () => {
   assert.deepEqual(parseAppointmentSearch('98765'), { kind: 'phone', pattern: '%98765%' });
+  // from the first digit typed, so the list narrows as the number is entered (Keva, 26 Dec 2026)
+  assert.deepEqual(parseAppointmentSearch('7'), { kind: 'phone', pattern: '%7%' });
+  assert.deepEqual(parseAppointmentSearch('77'), { kind: 'phone', pattern: '%77%' });
   assert.deepEqual(parseAppointmentSearch(' 98765 43210 '), { kind: 'phone', pattern: '%9876543210%' });
   assert.deepEqual(parseAppointmentSearch('[987]'), { kind: 'phone', pattern: '%987%' });
 });
@@ -145,8 +148,7 @@ test('a phone search matches the stored form (919876543210) however the number w
   assert.equal(matches('9876500000'), false);
 });
 
-test('fewer than 3 digits, or digits mixed with anything else, is a text search', () => {
-  assert.deepEqual(parseAppointmentSearch('98'), { kind: 'text', pattern: '%98%' });
+test('digits mixed with anything else is a text search', () => {
   assert.deepEqual(parseAppointmentSearch('Asha'), { kind: 'text', pattern: '%Asha%' });
   assert.deepEqual(parseAppointmentSearch('JP Nagar 7th'), { kind: 'text', pattern: '%JP Nagar 7th%' });
   assert.deepEqual(parseAppointmentSearch('asha@example.com'), { kind: 'text', pattern: '%asha@example.com%' });
