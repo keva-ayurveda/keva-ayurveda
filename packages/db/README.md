@@ -12,7 +12,7 @@ Drizzle schema (Backend §4) + RLS/trigger/storage SQL.
    ```
 3. Apply the supplemental SQL (functions, RLS, storage, grants) in order:
    ```bash
-   pnpm db:sql           # runs sql/00_functions.sql, 01_rls.sql, 02_storage.sql, 03_hardening.sql
+   pnpm db:sql           # runs sql/00_functions.sql, 01_rls.sql, 02_storage.sql, 03_hardening.sql … 09_least_privilege.sql
    ```
    All files are idempotent; re-run `pnpm db:sql` after every new migration. `08_indexes.sql` holds the
    covering indexes for foreign keys and hot sort columns (add one there for every new foreign key).
@@ -31,7 +31,7 @@ is unset, so the password never sits in shell history. It refuses to run on a no
   needed) fails if a table created in `migrations/` has no `enable row level security` in `sql/`.
   Run it in CI; when you add a table, add its `alter table … enable row level security` (and any
   read policy) to `sql/01_rls.sql`.
-- **anon / authenticated are read-only.** `sql/03_hardening.sql` revokes insert/update/delete/truncate
+- **anon / authenticated are read-only.** `sql/09_least_privilege.sql` leaves them SELECT on the public catalogue tables only; `sql/03_hardening.sql` revokes insert/update/delete/truncate
   from both roles on every table (and for future tables), so all writes go through the API (Drizzle
   as owner, or the service-role key). The one exception is `profiles` (full_name, phone,
   marketing_opt_in) for the signed-in owner of the row. Add a re-grant there only with a matching policy.

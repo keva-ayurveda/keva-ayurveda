@@ -29,24 +29,28 @@ on conflict (id) do update set
 -- every confirmation we have ever sent. Public read is required: Gmail proxies remote images
 -- and strips data URIs, so there is no way to embed the logo without a public URL.
 drop policy if exists "brand public read" on storage.objects;
+-- Files in a public bucket open by their URL without any policy. This policy only decides who can LIST
+-- the bucket, so it is staff only.
 create policy "brand public read" on storage.objects
-  for select using (bucket_id = 'brand');
+  for select using (bucket_id = 'brand' and public.is_staff());
 drop policy if exists "brand staff write" on storage.objects;
 create policy "brand staff write" on storage.objects
-  for insert with check (bucket_id = 'brand' and public.is_staff());
+  for insert with check (bucket_id = 'brand' and public.staff_can_any('{content,settings}'));
 drop policy if exists "brand staff update" on storage.objects;
 create policy "brand staff update" on storage.objects
-  for update using (bucket_id = 'brand' and public.is_staff());
+  for update using (bucket_id = 'brand' and public.staff_can_any('{content,settings}'));
 
--- product-media: public read, staff write. New uploads stay open to any staff member (product
--- images, content images and client covers share the bucket; the admin never overwrites, it uploads
--- with upsert: false). Overwriting or deleting an existing file needs a tab that manages media.
+-- product-media: files open by URL for everyone; listing is staff only. Uploading needs a tab that has
+-- an image field (`blog` and `yoga` are client-module tabs; harmless where a client has neither).
+-- Overwriting or deleting an existing file needs a tab that manages the catalogue or content.
 drop policy if exists "product-media public read" on storage.objects;
 create policy "product-media public read" on storage.objects
-  for select using (bucket_id = 'product-media');
+  for select using (bucket_id = 'product-media' and public.is_staff());
 drop policy if exists "product-media staff insert" on storage.objects;
 create policy "product-media staff insert" on storage.objects
-  for insert with check (bucket_id = 'product-media' and public.is_staff());
+  for insert with check (
+    bucket_id = 'product-media' and public.staff_can_any('{products,collections,content,blog,yoga}')
+  );
 drop policy if exists "product-media staff update" on storage.objects;
 create policy "product-media staff update" on storage.objects
   for update using (bucket_id = 'product-media' and public.staff_can_any('{products,collections,content}'));

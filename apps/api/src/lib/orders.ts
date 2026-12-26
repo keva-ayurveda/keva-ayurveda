@@ -46,6 +46,13 @@ let sequenceReady = false;
 /** Lazily create the order-number sequence (idempotent). "ORD-1001" style (Backend §4.5). */
 export async function ensureOrderSequence(): Promise<void> {
   if (sequenceReady || !db) return;
+  // Checked first: CREATE needs rights on the schema even when the sequence exists, and the API's own
+  // database role (packages/db/sql/09_least_privilege.sql) has none.
+  const [found] = (await db.execute(sql`select to_regclass('public.order_seq') is not null as ok`)) as unknown as { ok: boolean }[];
+  if (found?.ok) {
+    sequenceReady = true;
+    return;
+  }
   // DDL cannot take bind parameters (`start $1` is a syntax error), so the start value is inlined.
   // It is a validated integer from config, never user input; anything else falls back to 1001.
   const start = Number.isSafeInteger(Math.trunc(brand.orderStart)) ? Math.max(1, Math.trunc(brand.orderStart)) : 1001;
