@@ -2,32 +2,17 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { BadgeCheck, Building2, Hospital, Medal, Network, Smartphone, Star, Trees, Trophy, type LucideIcon } from "lucide-react";
 import { Container } from "@/components/ui/container";
 import { Reveal } from "@/components/ui/reveal";
 import { cn } from "@/lib/cn";
-import { growthChapters, yearsOf, type GrowthChapter, type GrowthYear, type JourneyIcon } from "@/content/spotlight";
+import { growthChapters, yearsOf, type GrowthChapter, type GrowthYear } from "@/content/spotlight";
 import { KIND } from "./kind";
+import { YearPhoto } from "./year-photo";
 
-const STOP_ICON: Record<JourneyIcon, LucideIcon> = {
-  clinic: Building2,
-  star: Star,
-  branch: Hospital,
-  trophy: Trophy,
-  nabh: BadgeCheck,
-  medal: Medal,
-  digital: Smartphone,
-  retreat: Trees,
-  network: Network,
-};
-
-/**
- * How far down a list the reader is: the line beside it fills to the reading position (55% down the viewport) and the
- * entries above that position count as read. One scroll listener per list, shared by every chapter.
- */
-function useReadingLine() {
+/** The year being read: the last entry whose top has passed 55% of the viewport (-1 before the first). */
+function useCurrentEntry() {
   const list = useRef<HTMLOListElement>(null);
-  const [state, setState] = useState({ fill: 0, active: -1 });
+  const [active, setActive] = useState(-1);
 
   useEffect(() => {
     let raf = 0;
@@ -36,13 +21,11 @@ function useReadingLine() {
       const ol = list.current;
       if (!ol) return;
       const line = window.innerHeight * 0.55;
-      const r = ol.getBoundingClientRect();
-      const fill = Math.round(Math.min(Math.max(line - r.top, 0), r.height));
-      let active = -1;
+      let last = -1;
       for (let i = 0; i < ol.children.length; i++) {
-        if (ol.children[i]!.getBoundingClientRect().top <= line) active = i;
+        if (ol.children[i]!.getBoundingClientRect().top <= line) last = i;
       }
-      setState((s) => (s.fill === fill && s.active === active ? s : { fill, active }));
+      setActive(last);
     };
     const onScroll = () => {
       if (!raf) raf = requestAnimationFrame(update);
@@ -57,135 +40,151 @@ function useReadingLine() {
     };
   }, []);
 
-  return { list, ...state };
+  return { list, active };
 }
 
 /**
- * The fifteen years in four chapters. On wide screens each chapter's name and summary stay in view on the left while
- * its years scroll past on the right; a line beside the years fills down to the reading position and the stops it
- * has passed turn sage. On phones the chapter heading sits above its years and the line runs down the left.
+ * The fifteen years in four chapters. Each opens on a full-width photo. Under it, on wide screens, a tall picture stays
+ * in view and changes with the year being read; on phones every year carries its own picture above its words.
  */
 export function JourneyChapters() {
   return (
-    <section aria-labelledby="journey-title" className="py-12 lg:py-20">
+    <section aria-labelledby="journey-title" className="pt-9 sm:pt-12 lg:pt-20">
       <Container>
         <Reveal>
           <p className="flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.18em] text-gold-700">
             <span aria-hidden className="h-px w-8 bg-current opacity-60" />
             Year by year
           </p>
-          <h2 id="journey-title" className="mt-3 max-w-3xl text-balance text-[1.75rem] leading-tight text-forest-900 sm:text-4xl lg:text-5xl">
+          <h2 id="journey-title" className="mt-3 max-w-3xl scroll-mt-28 text-balance text-[1.75rem] leading-tight text-forest-900 sm:text-4xl lg:text-5xl">
             Fifteen years, four chapters
           </h2>
-          <p className="mt-3 max-w-2xl leading-relaxed text-ink-soft">
-            The same fifteen years, read in order: which centre opened, which accreditation arrived, which award was won, and when.
-          </p>
         </Reveal>
-        <div className="mt-10 space-y-16 lg:mt-16 lg:space-y-28">
-          {growthChapters.map((c, i) => (
-            <Chapter key={c.id} chapter={c} index={i} />
-          ))}
-        </div>
       </Container>
+      <div className="mt-8 lg:mt-12">
+        {growthChapters.map((c, i) => (
+          <Chapter key={c.id} chapter={c} index={i} />
+        ))}
+      </div>
     </section>
   );
 }
 
 function Chapter({ chapter, index }: { chapter: GrowthChapter; index: number }) {
   const years = yearsOf(chapter);
-  const { list, fill, active } = useReadingLine();
-  const started = fill > 0;
+  const { list, active } = useCurrentEntry();
+  const shown = Math.max(active, 0);
   return (
-    <section aria-labelledby={`chapter-${chapter.id}`} className="lg:grid lg:grid-cols-12 lg:gap-x-12">
-      <div className="lg:col-span-4">
-        <div className="lg:sticky lg:top-28">
-          <Reveal>
-            <p className="font-display text-sm tracking-[0.16em] text-gold-700">Chapter {index + 1} of {growthChapters.length}</p>
-            <p aria-hidden className="mt-3 font-display text-4xl leading-none tabular-nums text-forest-900 sm:text-5xl">
-              {chapter.from}
-              <span className="text-forest-900/35"> – </span>
-              {chapter.to}
-            </p>
-            <h3 id={`chapter-${chapter.id}`} className="mt-3 text-2xl text-forest-900 sm:text-3xl">
+    <section aria-labelledby={`chapter-${chapter.id}`}>
+      <div className="relative isolate flex min-h-[26rem] items-end overflow-clip bg-forest-950 text-ivory lg:min-h-[78svh]">
+        <div aria-hidden className="absolute inset-0 -z-10">
+          {chapter.framed ? (
+            <FramedPrints photos={chapter.photos} />
+          ) : (
+            <>
+              {/* phones: a pair is stacked; a set of three shows its middle photo large, with the other two under the fade */}
+              <div className={cn("absolute inset-0 grid gap-1", chapter.photos.length === 2 && "grid-rows-[3fr_2fr] sm:grid-cols-2 sm:grid-rows-1", chapter.photos.length > 2 && "grid-cols-2 grid-rows-[3fr_2fr] sm:grid-cols-3 sm:grid-rows-1")}>
+                {chapter.photos.map((p, i) => (
+                  <div key={p.src} className={cn("relative overflow-hidden", chapter.photos.length > 2 && i === 1 && "order-first col-span-2 sm:order-none sm:col-span-1")}>
+                    <Image src={p.src} alt="" fill sizes={chapter.photos.length > 1 ? `(min-width: 640px) ${Math.ceil(100 / chapter.photos.length)}vw, 100vw` : "100vw"} className="spotlight-drift object-cover" style={{ objectPosition: p.position }} />
+                  </div>
+                ))}
+              </div>
+              <div className="absolute inset-0 bg-linear-to-t from-forest-950 via-forest-950/65 to-forest-950/10" />
+            </>
+          )}
+        </div>
+        <Container className="pb-9 pt-32 lg:pb-16">
+          <Reveal slow>
+            <p className="font-display text-sm tracking-[0.16em] text-brass">Chapter {index + 1} of {growthChapters.length}</p>
+            <p aria-hidden className="mt-3 font-display text-2xl tabular-nums text-ivory/85 sm:text-3xl">{chapter.from} – {chapter.to}</p>
+            <h3 id={`chapter-${chapter.id}`} className="mt-2 max-w-4xl text-balance text-4xl text-ivory sm:text-6xl lg:text-7xl">
               <span className="sr-only">{chapter.from} to {chapter.to}: </span>
               {chapter.title}
             </h3>
-            <p className="mt-3 max-w-sm leading-relaxed text-ink-soft">{chapter.summary}</p>
-            {/* which years the reader has passed, as a row of marks that fill in */}
-            <ol aria-hidden className="mt-5 flex gap-1.5">
-              {years.map((y, i) => (
-                <li key={y.year} className={cn("h-1.5 w-7 rounded-full transition-colors duration-500", started && i <= active ? "bg-sage" : "bg-forest-900/10")} />
-              ))}
-            </ol>
+            <p className="mt-4 max-w-xl leading-relaxed text-ivory/85 sm:text-lg">{chapter.summary}</p>
           </Reveal>
-        </div>
+        </Container>
       </div>
 
-      <div className="relative mt-8 lg:col-span-8 lg:mt-0">
-        <span aria-hidden className="absolute bottom-0 left-[1.3125rem] top-0 border-l-2 border-dashed border-forest-900/15" />
-        <span aria-hidden className="absolute left-[1.3125rem] top-0 w-0.5 rounded-full bg-forest-900 transition-[height] duration-150 ease-linear" style={{ height: fill }} />
-        <ol ref={list} className="relative space-y-12 lg:space-y-14">
+      <Container className="py-9 sm:py-12 lg:grid lg:grid-cols-2 lg:gap-x-16 lg:py-20">
+        <div className="hidden lg:block">
+          <div className="sticky top-28 h-[calc(100svh-9rem)] max-h-[46rem] overflow-hidden rounded-3xl bg-forest-900 shadow-lift">
+            {/* one picture ahead of the reader is loaded, so the change never shows an empty frame */}
+            {years.map((y, i) =>
+              i <= shown + 1 ? (
+                <div
+                  key={y.year}
+                  aria-hidden={i !== shown}
+                  className={cn("absolute inset-0 transition-[opacity,transform] duration-1000 ease-out motion-reduce:transition-none", i === shown ? "scale-100 opacity-100" : "scale-105 opacity-0")}
+                >
+                  <YearPhoto year={y} sizes="(min-width: 1280px) 36rem, 45vw" />
+                </div>
+              ) : null,
+            )}
+            <ol aria-hidden className="absolute right-6 bottom-8 flex flex-col gap-1.5">
+              {years.map((y, i) => (
+                <li key={y.year} className={cn("w-1 rounded-full transition-all duration-500", i === shown ? "h-8 bg-sage" : "h-3 bg-ivory/40")} />
+              ))}
+            </ol>
+          </div>
+        </div>
+        <ol ref={list} className="space-y-9 sm:space-y-14 lg:space-y-0">
           {years.map((y, i) => (
-            <YearEntry key={y.year} year={y} done={started && i <= active} current={started && i === active} />
+            <YearEntry key={y.year} year={y} current={i === shown} />
           ))}
         </ol>
-      </div>
+      </Container>
     </section>
   );
 }
 
-function YearEntry({ year: y, done, current }: { year: GrowthYear; done: boolean; current: boolean }) {
-  const StopIcon = STOP_ICON[y.map.icon];
+/** Prints hung on a green wall: along the top on phones, on the right on wide screens, clear of the chapter's title. */
+function FramedPrints({ photos }: { photos: GrowthChapter["photos"] }) {
   return (
-    <li id={`year-${y.year}`} className="relative scroll-mt-28 pl-16 sm:pl-[4.5rem]">
-      <span
-        aria-hidden
-        className={cn(
-          "absolute left-0 top-1 grid size-11 place-items-center rounded-full border-2 transition-colors duration-500",
-          done ? "border-sage bg-sage text-forest-950" : "border-forest-900/15 bg-ivory text-forest-900/70",
-          current && "ring-4 ring-sage/40",
-        )}
-      >
-        <StopIcon className="size-5" strokeWidth={1.6} />
-      </span>
+    <div className="absolute inset-0 bg-[radial-gradient(50rem_34rem_at_70%_35%,var(--color-forest-700),var(--color-forest-950)_80%)]">
+      <Container className="flex h-full items-start justify-center gap-3 pt-5 sm:gap-6 sm:pt-10 lg:items-center lg:justify-end lg:pb-24 lg:pt-0">
+        {photos.map((p, i) => (
+          <div key={p.src} className={cn("relative aspect-[10/11] w-full max-w-48 bg-white p-1.5 shadow-lift lg:max-w-72 lg:p-2.5", ["-rotate-2", "translate-y-2 rotate-1 sm:translate-y-4", "rotate-3"][i % 3])}>
+            <span className="relative block size-full">
+              <Image src={p.src} alt="" fill sizes="(min-width: 1024px) 18rem, 33vw" className="object-contain" />
+            </span>
+          </div>
+        ))}
+      </Container>
+    </div>
+  );
+}
 
-      <Reveal>
-        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <p aria-hidden className={cn("font-display text-5xl leading-none tabular-nums transition-colors duration-500 sm:text-6xl", done ? "text-forest-900" : "text-forest-900/30")}>
-            {y.year}
-          </p>
-          <h4 className="text-xl text-forest-900 sm:text-2xl">
-            <span className="sr-only">{y.year}: </span>
-            {y.title}
-          </h4>
+function YearEntry({ year: y, current }: { year: GrowthYear; current: boolean }) {
+  return (
+    <li id={`year-${y.year}`} className="scroll-mt-24 lg:flex lg:min-h-[min(62svh,34rem)] lg:flex-col lg:justify-center lg:py-10">
+      <Reveal className="lg:hidden">
+        <div className="aspect-[4/5] overflow-hidden rounded-3xl shadow-soft sm:aspect-[4/3]">
+          <YearPhoto year={y} sizes="(min-width: 1024px) 1px, 100vw" />
         </div>
-        {y.tag && <p className="mt-2 text-xs font-semibold uppercase tracking-[0.14em] text-gold-700">{y.tag}</p>}
       </Reveal>
-
-      <div className={cn("mt-4 gap-6", y.image && "sm:flex sm:items-start sm:justify-between")}>
-        <Reveal delay={90} className="min-w-0 flex-1">
-          <ul className="divide-y divide-forest-900/10 border-y border-forest-900/10">
-            {y.points.map((p) => {
-              const KindIcon = KIND[p.kind].icon;
-              return (
-                <li key={p.text} className="flex gap-3 py-2.5 text-[15px] leading-relaxed text-ink-soft">
-                  <KindIcon aria-hidden className="mt-1 size-4 shrink-0 text-forest-900" strokeWidth={1.8} />
-                  <span>
-                    <span className="sr-only">{KIND[p.kind].label}: </span>
-                    {p.text}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        </Reveal>
-        {y.image && (
-          <Reveal delay={160} className="mt-5 shrink-0 sm:mt-0">
-            <figure className="relative mr-2 size-36 border border-forest-900 bg-sand shadow-[8px_8px_0_0_var(--color-sage)] sm:size-44">
-              <Image src={y.image.src} alt={y.image.alt} fill sizes="11rem" className="object-cover" />
-            </figure>
-          </Reveal>
-        )}
+      <div className={cn("mt-6 transition-opacity duration-500 lg:mt-0", !current && "lg:opacity-55")}>
+        <p aria-hidden className="hidden font-display text-xl tabular-nums text-gold-700 lg:block">{y.year}</p>
+        <h4 className="text-2xl text-forest-900 sm:text-3xl lg:mt-1 lg:text-4xl">
+          <span className="sr-only">{y.year}: </span>
+          {y.title}
+        </h4>
+        {y.tag && <p className="mt-3 text-xs font-semibold uppercase tracking-[0.14em] text-gold-700">{y.tag}</p>}
+        <ul className="mt-5 divide-y divide-forest-900/10 border-y border-forest-900/10">
+          {y.points.map((p) => {
+            const KindIcon = KIND[p.kind].icon;
+            return (
+              <li key={p.text} className="flex gap-3 py-3 leading-relaxed text-ink-soft">
+                <KindIcon aria-hidden className="mt-1 size-4 shrink-0 text-forest-900" strokeWidth={1.8} />
+                <span>
+                  <span className="sr-only">{KIND[p.kind].label}: </span>
+                  {p.text}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
       </div>
     </li>
   );

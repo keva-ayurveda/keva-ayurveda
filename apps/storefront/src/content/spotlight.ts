@@ -17,7 +17,31 @@ export type GrowthYear = {
   /** line under the title, e.g. "New Branch: HSR Layout, Bengaluru" */
   tag?: string;
   points: { text: string; kind: MilestoneKind }[];
-  image?: { src: string; alt: string; width: number; height: number };
+  /**
+   * The pictures beside the year: one photo, a set of three (first one large), or "team" for the doctors' group
+   * portrait. Real Keva photos only. A year without one leaves this empty and shows its award in a laurel instead.
+   */
+  photos: readonly GrowthPhoto[] | "team";
+  /** what the laurel says when the year has no photo */
+  honour?: { title: string; by: string };
+  /** a real print laid over the photo: an award ceremony, a newspaper cutting, an accreditation mark */
+  prints?: readonly GrowthPhoto[];
+  /** what the photo shows. Only for real Keva places and people; mood photos carry no caption. */
+  caption?: string;
+};
+
+export type GrowthPhoto = {
+  src: string;
+  /** empty for a mood photo, which adds nothing for a screen reader */
+  alt: string;
+  /** object-position, when the subject is off centre */
+  position?: string;
+  /** a transparent cut-out (a doctor's portrait), stood on a plain ground instead of filling the frame */
+  cutout?: boolean;
+  /** a clipping, trophy or mark: shown whole in a white mount instead of filling the frame */
+  mount?: boolean;
+  /** a print that is wider than tall */
+  wide?: boolean;
 };
 
 export const spotlightIntro = {
@@ -29,6 +53,8 @@ export const spotlightIntro = {
 export const growthYears: GrowthYear[] = [
   {
     year: 2011,
+    photos: [{ src: "/doctors/panel/p27.webp", alt: "Dr. Krishna Kumar", cutout: true }],
+    caption: "Dr. Krishna Kumar, founder of Keva Ayurveda",
     map: { title: "The Beginning", summary: "Keva Ayurveda starts its journey at BTM Layout, Bengaluru.", icon: "clinic" },
     title: "The Beginning",
     tag: "The roots of Keva Ayurveda",
@@ -40,6 +66,8 @@ export const growthYears: GrowthYear[] = [
   },
   {
     year: 2012,
+    photos: [],
+    honour: { title: "Gold Star Award to Dr. Krishna Kumar", by: "Global Achievers Foundation" },
     map: { title: "First Recognition", summary: "Gold Star Award to Dr. Krishna Kumar.", icon: "star" },
     title: "First Recognition",
     points: [
@@ -49,6 +77,7 @@ export const growthYears: GrowthYear[] = [
   },
   {
     year: 2013,
+    photos: [{ src: "/integrated-care/common-area.webp", alt: "The common area and lift lobby at Keva Ayurveda", position: "15% 50%" }],
     map: { title: "Expanding Our Reach", summary: "New Branch: HSR Layout.", icon: "branch" },
     title: "Expanding Our Reach",
     tag: "New Branch: HSR Layout, Bengaluru",
@@ -59,6 +88,8 @@ export const growthYears: GrowthYear[] = [
   },
   {
     year: 2014,
+    photos: [],
+    honour: { title: "Best Ayurveda Clinic in Bangalore", by: "Just Dial" },
     map: { title: "Growing Recognition", summary: "Best Ayurveda Clinic in Bangalore – Just Dial & Fastest Growing Ayurveda Company – Silicon Review, USA.", icon: "trophy" },
     title: "Growing Recognition",
     points: [
@@ -68,6 +99,8 @@ export const growthYears: GrowthYear[] = [
   },
   {
     year: 2015,
+    photos: [],
+    honour: { title: "Best Weight Loss Centre in Karnataka", by: "Healthcare Award" },
     map: { title: "Stronger Presence", summary: "New Branch: Indiranagar.", icon: "branch" },
     title: "Strengthening Our Presence",
     tag: "New Branch: Indiranagar, Bengaluru",
@@ -78,6 +111,8 @@ export const growthYears: GrowthYear[] = [
   },
   {
     year: 2016,
+    photos: [{ src: "/doctors/panel/p22.webp", alt: "Dr. Deepika", cutout: true }],
+    caption: "Dr. Deepika, Chief Medical Officer",
     map: { title: "Clinical Excellence", summary: "Best Ayurveda Clinic – India Healthcare Awards.", icon: "trophy" },
     title: "Clinical Excellence",
     points: [
@@ -87,10 +122,10 @@ export const growthYears: GrowthYear[] = [
   },
   {
     year: 2017,
+    photos: [{ src: "/accreditations/nabh.webp", alt: "The NABH accreditation mark", mount: true }],
     map: { title: "A Landmark Year", summary: "New Branch: Marathahalli & 1st NABH Accreditation.", icon: "nabh" },
     title: "A Landmark Year",
     tag: "New Branch: Marathahalli, Bengaluru",
-    image: { src: "/awards/ab6.webp", alt: "Keva Ayurveda is now NABH accredited", width: 500, height: 550 },
     points: [
       { kind: "quality", text: "First NABH accreditation – a major milestone in structured quality standards for Ayurveda." },
       { kind: "quality", text: "Recognised as India's first NABH-accredited Ayurveda clinic." },
@@ -101,6 +136,8 @@ export const growthYears: GrowthYear[] = [
   },
   {
     year: 2018,
+    photos: [{ src: "/doctors/panel/p27.webp", alt: "Dr. Krishna Kumar", cutout: true }],
+    caption: "Dr. Krishna Kumar, founder of Keva Ayurveda",
     map: { title: "National Recognition", summary: "Mother Teresa National Award to Dr. Krishna Kumar.", icon: "medal" },
     title: "National Recognition",
     points: [
@@ -109,6 +146,8 @@ export const growthYears: GrowthYear[] = [
   },
   {
     year: 2019,
+    photos: [],
+    honour: { title: "Best NABH Ayurveda Company of the Year", by: "Zee Business Awards" },
     map: { title: "Expanding Across Bengaluru", summary: "New Branch: Whitefield.", icon: "branch" },
     title: "Expanding Across Bengaluru",
     tag: "New Branch: Whitefield, Bengaluru",
@@ -119,6 +158,8 @@ export const growthYears: GrowthYear[] = [
   },
   {
     year: 2020,
+    photos: "team",
+    caption: "Dr. Krishna Kumar and the Keva Ayurveda doctors",
     map: { title: "Taking Ayurveda Digital", summary: "Care.fit Partnership & Launch of Online Pharmacy.", icon: "digital" },
     title: "Taking Ayurveda Digital",
     tag: "Digital Healthcare Expansion",
@@ -132,6 +173,8 @@ export const growthYears: GrowthYear[] = [
   },
   {
     year: 2021,
+    photos: [],
+    honour: { title: "Best Ayurveda Hospital in Bangalore", by: "BangaloreBest.com" },
     map: { title: "Growing Our Network", summary: "New Branch: JP Nagar.", icon: "branch" },
     title: "Growing Our Healthcare Network",
     tag: "New Branch: JP Nagar, Bengaluru",
@@ -143,9 +186,11 @@ export const growthYears: GrowthYear[] = [
   },
   {
     year: 2022,
+    photos: [{ src: "/spotlight/karnataka-business-awards-2022.webp", alt: "Receiving the Best Ayurveda Hospital & Clinic award on stage at the Karnataka Business Awards 2022", position: "50% 100%" }],
+    prints: [{ src: "/spotlight/digital-transformer-2022.webp", alt: "Receiving the Digital Transformer award, June 2022" }],
+    caption: "Karnataka Business Awards and Tally MSME Honours, 2022",
     map: { title: "Reaffirming Quality", summary: "2nd NABH Accreditation.", icon: "nabh" },
     title: "Reaffirming Quality Standards",
-    image: { src: "/awards/ab2.webp", alt: "Receiving the Best Ayurveda Hospital & Clinic award at Karnataka Business Awards 2022", width: 500, height: 550 },
     points: [
       { kind: "quality", text: "Second NABH accreditation." },
       { kind: "award", text: "Best Ayurveda Hospital & Clinic – Karnataka Business Awards." },
@@ -154,6 +199,8 @@ export const growthYears: GrowthYear[] = [
   },
   {
     year: 2023,
+    photos: [{ src: "/spotlight/kannada-prabha-2023.webp", alt: "Kannada Prabha newspaper report on the India Achiever’s Award", mount: true }],
+    caption: "Kannada Prabha on the India Achiever’s Award, November 2023",
     map: { title: "Building Greater Trust", summary: "Best Business of 2023 in Ayurveda – Three Best Rated.", icon: "star" },
     title: "Building Greater Trust",
     points: [
@@ -163,6 +210,13 @@ export const growthYears: GrowthYear[] = [
   },
   {
     year: 2024,
+    photos: [
+      { src: "/retreat/bm24.jpg", alt: "Traditional tiled-roof building at Balkatmane" },
+      { src: "/retreat/bm-5.jpg", alt: "Lawn in front of the retreat building" },
+      { src: "/retreat/bm-3.jpg", alt: "The pillared veranda at Balkatmane" },
+    ],
+    prints: [{ src: "/spotlight/ayush-national-health-awards.webp", alt: "Receiving the Excellence in Panchakarma Award at the AYUSH National Health Awards", wide: true }],
+    caption: "The Balkatmane retreat, Udupi, and the AYUSH National Health Awards",
     map: { title: "A New Dimension", summary: "Hesaraghatta – 50 Rooms & Balkatmane – 8 Cottages Ayurveda Retreat.", icon: "retreat" },
     title: "A New Dimension in Ayurveda",
     tag: "Expanding into Integrated Ayurveda Facilities",
@@ -175,6 +229,8 @@ export const growthYears: GrowthYear[] = [
   },
   {
     year: 2025,
+    photos: [{ src: "/integrated-care/main-building.webp", alt: "The Keva Ayurveda main building" }],
+    caption: "The Keva Ayurveda main building",
     map: { title: "Continued Recognition", summary: "Best Ayurveda Clinic & Hospital in Bangalore – Three Best Rated.", icon: "trophy" },
     title: "Continued Recognition",
     points: [
@@ -184,10 +240,10 @@ export const growthYears: GrowthYear[] = [
   },
   {
     year: 2026,
+    photos: [{ src: "/spotlight/gic-empanelled.webp", alt: "General Insurance Council award naming Keva Ayurveda an empanelled hospital", mount: true }],
     map: { title: "Growing Beyond Bengaluru", summary: "New Branch: Nagpur, Maharashtra | 3rd NABH Accreditation | GIC Insurance Empanelment – Cashless & Reimbursement Facilities.", icon: "network" },
     title: "Growing Beyond Bengaluru",
     tag: "New Branch: Nagpur, Maharashtra",
-    image: { src: "/awards/award26.webp", alt: "General Insurance Council empanelled hospital award", width: 500, height: 500 },
     points: [
       { kind: "branch", text: "Expansion of Keva Ayurveda into Maharashtra." },
       { kind: "quality", text: "Third NABH accreditation." },
@@ -230,6 +286,13 @@ export type GrowthChapter = {
   from: number;
   to: number;
   summary: string;
+  /**
+   * The full-width opening: one large photo, or two or three side by side. Keva's own photos are at most 1024px wide, so
+   * they go in threes; one alone would be blurred across a wide screen. Hidden from screen readers.
+   */
+  photos: readonly { src: string; position?: string }[];
+  /** small photos: hung as framed prints on a green wall instead of filling the banner */
+  framed?: boolean;
 };
 
 export const growthChapters: GrowthChapter[] = [
@@ -239,6 +302,7 @@ export const growthChapters: GrowthChapter[] = [
     from: 2011,
     to: 2016,
     summary: "One clinic at BTM Layout becomes three centres across Bengaluru, and the first awards arrive.",
+    photos: [{ src: "/integrated-care/common-area.webp", position: "20% 50%" }, { src: "/integrated-care/main-building.webp", position: "50% 60%" }],
   },
   {
     id: "standard",
@@ -246,6 +310,7 @@ export const growthChapters: GrowthChapter[] = [
     from: 2017,
     to: 2019,
     summary: "The first NABH accreditation, two more centres, and national recognition for Dr. Krishna Kumar.",
+    photos: [{ src: "/retreat/spa-2.jpg" }, { src: "/integrated-care/dining-area.webp" }],
   },
   {
     id: "anywhere",
@@ -253,6 +318,8 @@ export const growthChapters: GrowthChapter[] = [
     from: 2020,
     to: 2023,
     summary: "Online consultations and the online pharmacy take Keva beyond its clinics; a second NABH accreditation follows.",
+    photos: [{ src: "/spotlight/karnataka-business-awards-2022.webp" }, { src: "/spotlight/digital-transformer-2022.webp" }, { src: "/spotlight/kannada-prabha-2023.webp" }],
+    framed: true,
   },
   {
     id: "beyond",
@@ -260,6 +327,7 @@ export const growthChapters: GrowthChapter[] = [
     from: 2024,
     to: 2026,
     summary: "A 50-room facility, a retreat in the hills, insurance cover for Ayurveda, and a first centre outside Karnataka.",
+    photos: [{ src: "/retreat/bm-6.jpg" }, { src: "/retreat/bm24.jpg" }, { src: "/retreat/bm-8.jpg" }],
   },
 ];
 
@@ -330,6 +398,7 @@ export const spotlightClosing = {
   text: "Continuing our mission to make Ayurveda accessible to more patients and families, in every centre and online.",
   primary: { label: "Book a consultation", href: "/book-consultation" },
   secondary: { label: "Find a centre", href: "/locations" },
+  photo: "/retreat/spa-1.jpg",
 } as const;
 
 /** Counts the hero quotes, read from the years above so they can never disagree with the story. */
@@ -343,12 +412,64 @@ export function spotlightStats() {
   };
 }
 
-/** What happened in a year, for the hero's year ruler: a centre opened, an accreditation, an award. */
-export function yearMarks(y: GrowthYear): { centre: boolean; nabh: boolean; award: boolean } {
+/** How many centres opened in a year; a year not listed opened none. Adds up to the presence branch's stops. */
+const OPENED: Record<number, number> = { 2011: 1, 2013: 1, 2015: 1, 2017: 1, 2019: 1, 2021: 1, 2024: 2, 2026: 1 };
+
+export type GrowthPoint = { year: number; title: string; summary: string; photo?: GrowthPhoto; opened: readonly string[]; centres: number; nabh: boolean; awards: number };
+
+/** The growth line: for each year, the centres opened, the running total, and the accreditation and awards it brought. */
+export function growthLine(): GrowthPoint[] {
   const stops = growthBranches.find((b) => b.id === "presence")?.stops ?? [];
-  return {
-    centre: !!y.tag?.startsWith("New Branch") || y.points.some((p) => p.kind === "branch" && stops.some((s) => p.text.includes(s))),
-    nabh: y.points.some((p) => /NABH accreditation/i.test(p.text)),
-    award: y.points.some((p) => p.kind === "award"),
-  };
+  let centres = 0;
+  return growthYears.map((y) => {
+    const opened = stops.slice(centres, centres + (OPENED[y.year] ?? 0));
+    centres += opened.length;
+    return {
+      year: y.year,
+      title: y.title,
+      summary: y.map.summary,
+      photo: y.photos === "team" ? { src: "/doctors/panel/p27.webp", alt: "", cutout: true } : y.photos[0],
+      opened,
+      centres,
+      nabh: y.points.some((p) => /NABH accreditation/i.test(p.text)),
+      awards: y.points.filter((p) => p.kind === "award").length,
+    };
+  });
 }
+
+/* -------------------------------------------------------------------------- */
+/*  Wall of Fame: the 21 laurels from kevaayurveda.com, as text               */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Where the old wall and Keva's year list (21 Dec 2026) disagree, the year list wins, so this page never gives two
+ * dates or names for one award: Practo was 2019 on the wall, BangaloreBest.com 2020, the second NABH accreditation
+ * 2023, and the 2013 award read "Eminent Research".
+ */
+export const wallOfFame: { title: string; lead: string; items: readonly { year: number; title: string; by: string }[] } = {
+  title: "Wall of Fame",
+  lead: "The awards, accreditations and recognitions behind the story, year by year.",
+  items: [
+    { year: 2012, title: "Gold Star Award to Dr. Krishna Kumar", by: "Global Achievers Foundation" },
+    { year: 2013, title: "Best Ayurveda Health Centre in Bangalore", by: "Emerging Research Awards" },
+    { year: 2014, title: "Best Ayurveda Clinic in Bangalore", by: "Just Dial" },
+    { year: 2014, title: "Fastest Growing Ayurveda Company", by: "Silicon Review, USA" },
+    { year: 2015, title: "Best Weight Loss Centre in Karnataka", by: "Xel Healthcare Award" },
+    { year: 2016, title: "Best Ayurveda Clinic", by: "India Healthcare Awards" },
+    { year: 2016, title: "Best Ayurveda Doctor in Bangalore", by: "Lybrate" },
+    { year: 2017, title: "Regional Ayurveda Company", by: "Times Now Award" },
+    { year: 2017, title: "Best Ayurveda Company of the Year", by: "ASSOCHAM" },
+    { year: 2017, title: "India’s first NABH-accredited Ayurveda centre", by: "Keva Ayurveda, BTM" },
+    { year: 2018, title: "Mother Teresa National Award to Dr. Krishna Kumar", by: "National Press Council of India" },
+    { year: 2019, title: "Best Ayurveda Entrepreneur, Dr. Krishna Kumar", by: "Business Excellence Awards" },
+    { year: 2019, title: "Best NABH Ayurveda Company of the Year", by: "Zee Business Awards" },
+    { year: 2020, title: "Top Rated Doctors", by: "Practo" },
+    { year: 2021, title: "Best Ayurveda Hospital in Bangalore", by: "BangaloreBest.com" },
+    { year: 2022, title: "Best Ayurveda Hospital & Clinic", by: "Karnataka Business Awards" },
+    { year: 2022, title: "Digital Transformer Award", by: "Tally MSME Honours" },
+    { year: 2022, title: "NABH-accredited Ayurveda company, second time", by: "National Accreditation Board for Hospitals" },
+    { year: 2023, title: "Best Ayurveda Clinic in Bangalore", by: "Three Best Rated" },
+    { year: 2024, title: "Best Ayurveda Clinic in Bangalore", by: "Three Best Rated" },
+    { year: 2024, title: "Best Ayurveda Panchakarma Hospital in Bangalore", by: "Indian Achiever’s Awards" },
+  ],
+};

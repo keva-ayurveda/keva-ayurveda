@@ -1,59 +1,56 @@
 import { ArrowDown } from "lucide-react";
 import { Container } from "@/components/ui/container";
 import { Reveal } from "@/components/ui/reveal";
+import { cn } from "@/lib/cn";
 import { spotlightHero } from "@/content/spotlight";
-import { YearRuler } from "./year-ruler";
+import { GrowthLine } from "./growth-line";
+import { TeamPortrait } from "./team-portrait";
 
 /**
- * The spotlight opens on the two bookends of the story, 2011 and 2026, with the fifteen years between them laid out as
- * a ruler. Type does the work: the two years are the largest things on the page, and the ruler is the one motif the
- * page keeps returning to (the chapters below carry the same marks).
+ * The spotlight opens on the people behind the story: every Keva doctor around the founder, between the story's two
+ * bookends (2011 and 2026). They stand on the line that joins the two years: one centre growing to nine.
  */
 export function SpotlightHero() {
   const { from, to } = spotlightHero;
   return (
-    <section aria-labelledby="spotlight-title" className="relative isolate overflow-clip bg-mesh pb-12 pt-10 sm:pt-14 lg:pb-20 lg:pt-20">
+    <section aria-labelledby="spotlight-title" className="relative isolate overflow-clip bg-forest-950 pb-9 sm:pb-12 pt-9 text-ivory sm:pt-16 lg:pb-20 lg:pt-20">
+      <div aria-hidden className="absolute inset-x-0 top-0 -z-10 h-[62rem] bg-[radial-gradient(46rem_30rem_at_50%_58%,rgb(147_218_151/0.3),transparent_70%),radial-gradient(60rem_26rem_at_50%_0%,rgb(44_85_64/0.75),transparent_70%)]" />
       <Container>
-        <div className="grid gap-10 lg:grid-cols-12 lg:items-end lg:gap-8">
-          <Reveal className="lg:col-span-7">
-            <p className="flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.18em] text-gold-700">
-              <span aria-hidden className="h-px w-8 bg-current opacity-60" />
-              {spotlightHero.eyebrow}
-            </p>
-            <h1 id="spotlight-title" className="mt-4 max-w-3xl text-balance text-[2.15rem] leading-[1.02] text-forest-900 sm:text-5xl lg:text-6xl xl:text-[4.4rem]">
-              {spotlightHero.title}
-            </h1>
-            <p className="mt-5 max-w-2xl text-base leading-relaxed text-ink-soft sm:text-lg">{spotlightHero.lead}</p>
-            <a href="#journey-title" className="mt-7 inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm font-semibold text-forest-900 underline-offset-4 hover:underline">
-              Read the story, year by year
-              <ArrowDown aria-hidden className="size-4" />
-            </a>
-          </Reveal>
-
-          {/* 2011 and 2026, side by side */}
-          <Reveal delay={140} className="lg:col-span-5">
-            <div className="grid grid-cols-2 overflow-hidden rounded-3xl border border-forest-900/10 bg-forest-950 text-ivory shadow-lift">
-              <Bookend year={from.year} label={from.label} detail={from.detail} muted />
-              <Bookend year={to.year} label={to.label} detail={to.detail} />
-              <p className="col-span-2 border-t border-ivory/10 px-6 py-3 font-display text-sm tracking-[0.16em] text-brass sm:px-7">{spotlightHero.vision}</p>
-            </div>
-          </Reveal>
-        </div>
-
-        <Reveal delay={240} className="mt-10 lg:mt-14">
-          <YearRuler />
+        <Reveal className="text-center">
+          <p className="flex items-center justify-center gap-3 text-xs font-semibold uppercase tracking-[0.18em] text-brass">
+            <span aria-hidden className="h-px w-8 bg-current opacity-60" />
+            {spotlightHero.eyebrow}
+            <span aria-hidden className="h-px w-8 bg-current opacity-60" />
+          </p>
+          <h1 id="spotlight-title" className="mx-auto mt-4 max-w-4xl text-balance text-[2.1rem] leading-[1.08] sm:leading-[1.05] text-ivory sm:text-5xl lg:text-6xl">
+            {spotlightHero.title}
+          </h1>
+          <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-ivory/85 sm:text-lg">{spotlightHero.lead}</p>
+          <a href="#journey-title" className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-ivory underline-offset-4 hover:underline">
+            Read the story, year by year
+            <ArrowDown aria-hidden className="size-4" />
+          </a>
         </Reveal>
+
+        {/* phones: the two years side by side above the team; wide screens: one at each shoulder of it */}
+        <Reveal delay={140} className="relative mt-6 grid grid-cols-2 gap-x-6 lg:mt-4 lg:block">
+          <Bookend year={from.year} label={from.label} detail={from.detail} className="lg:absolute lg:left-0 lg:top-10" />
+          <Bookend year={to.year} label={to.label} detail={to.detail} className="text-right lg:absolute lg:right-0 lg:top-10" />
+          <TeamPortrait className="col-span-2 mt-8 lg:mt-0" />
+        </Reveal>
+        {/* the panel's top edge is what the team stands behind */}
+        <GrowthLine />
       </Container>
     </section>
   );
 }
 
-function Bookend({ year, label, detail, muted = false }: { year: number; label: string; detail: string; muted?: boolean }) {
+function Bookend({ year, label, detail, className }: { year: number; label: string; detail: string; className?: string }) {
   return (
-    <div className={muted ? "border-r border-ivory/10 p-6 sm:p-7" : "p-6 sm:p-7"}>
-      <p className={`font-display text-5xl leading-none tabular-nums sm:text-6xl xl:text-7xl ${muted ? "text-ivory/55" : "text-sage"}`}>{year}</p>
-      <p className="mt-4 text-sm font-semibold text-ivory">{label}</p>
-      <p className="mt-1 text-sm leading-snug text-ivory/65">{detail}</p>
+    <div className={cn("lg:max-w-40", className)}>
+      <p className="font-display text-4xl leading-none tabular-nums text-sage sm:text-5xl">{year}</p>
+      <p className="mt-2 text-sm font-semibold text-ivory">{label}</p>
+      <p className="mt-0.5 text-sm leading-snug text-ivory/80">{detail}</p>
     </div>
   );
 }
