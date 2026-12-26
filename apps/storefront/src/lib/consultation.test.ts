@@ -165,6 +165,11 @@ test("primaryLabel: after pay the amount is the order's own, never the earlier f
   assert.equal(primaryLabel({ ...area, session, stopped: true }), "Book without paying");
 });
 
+test("primaryLabel: releasing an order is the second button's work, so the primary keeps its label; once payment is stopped it is the only button and says so", () => {
+  assert.equal(primaryLabel({ ...area, session, busy: "release" }), "Try again: pay ₹350");
+  assert.equal(primaryLabel({ ...area, session, stopped: true, busy: "release" }), "Sending…");
+});
+
 test("primaryLabel: labelled while sending", () => {
   assert.equal(primaryLabel({ ...area, busy: "pay" }), "Opening payment…");
   assert.equal(primaryLabel({ ...area, session, busy: "verify" }), "Confirming payment…");

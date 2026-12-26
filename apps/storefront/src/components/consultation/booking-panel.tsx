@@ -30,8 +30,8 @@ const pushPanelEntry = () =>
  *
  * Layout (Keva, 26 Dec 2026): three bands. A dark green header (title, one line, three facts with icons, close); the
  * fields on white, scrolling; and a pale green footer fixed at the bottom with the consents, the Razorpay line and the
- * buttons (the form's sticky footer). Back closes it. On phones the drawer is the full screen width with tighter
- * spacing (Keva, 26 Dec 2026); from tablets up it is a floating card set in from the edges.
+ * buttons (the form's sticky footer; on phones only the buttons, the rest scrolls with the fields). Back closes it. The drawer is flush with the right edge and the full height of
+ * the screen at every width: the whole screen on phones, with tighter spacing; half the screen from laptops up.
  *
  * Every opening starts with an empty form. Razorpay's checkout opens over
  * the panel, so while it is open the panel stops trapping focus and ignores outside presses (the checkout is outside it).
@@ -128,14 +128,11 @@ export function BookingPanel() {
           initialFocus={titleRef}
           // Its own close button, in the header (white on the dark band).
           showCloseButton={false}
-          // Phones: the sheet's own full-height, edge-to-edge drawer. From sm up a floating card: set in from the
-          // screen edges, rounded. Same modifiers as the sheet's own classes (448px cap), so these replace them.
+          // A drawer flush with the right edge, the full height of the screen, at every width (Keva, 26 Dec 2026): the
+          // sheet's own inset-y-0 / right-0 / h-dvh / w-full stand; only its 448px cap is replaced (same modifier).
           className={cn(
             "group overflow-hidden bg-white data-[side=right]:border-0",
-            "data-[side=right]:sm:inset-y-3 data-[side=right]:sm:right-3 data-[side=right]:sm:h-auto data-[side=right]:sm:w-[calc(100%-1.5rem)]",
-            "data-[side=right]:sm:rounded-2xl",
             "data-[side=right]:sm:max-w-2xl data-[side=right]:lg:max-w-[max(50vw,42rem)]",
-            "data-[side=right]:data-starting-style:translate-x-[calc(100%+1rem)] data-[side=right]:data-ending-style:translate-x-[calc(100%+1rem)]",
           )}
         >
           {/* Header: the site's dark green (the top bar, the hero's stats bar), so the panel reads as part of it.

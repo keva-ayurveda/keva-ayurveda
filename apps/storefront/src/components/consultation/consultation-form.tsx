@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type FocusEvent, type FormEvent } from "react";
-import { CircleAlert, ShieldCheck } from "lucide-react";
+import { CircleAlert, LoaderCircle, ShieldCheck } from "lucide-react";
 import { engagement } from "@store/analytics";
 import type { ConsultationConfig, ConsultationInput, ConsultationLink } from "@store/storefront-kit";
 import { openRazorpay, useAuth } from "@store/storefront-kit/react";
@@ -128,12 +128,28 @@ const COUNTRY_OPTIONS = COUNTRY_CODES.map((c) => ({ value: c.code, label: `${c.n
 
 const noop = () => () => {};
 const todayMin = () => dateBounds(new Date()).min;
+
+/**
+ * From tablets up (640px) the panel's pinned footer carries the consents and the Razorpay line above the buttons; on
+ * phones those scroll with the fields and only the buttons stay pinned, so the fields keep most of the screen
+ * (Keva, 26 Dec 2026).
+ */
+const WIDE_SCREEN = "(min-width: 640px)";
+const subscribeWideScreen = (onChange: () => void) => {
+  const mq = window.matchMedia(WIDE_SCREEN);
+  mq.addEventListener("change", onChange);
+  return () => mq.removeEventListener("change", onChange);
+};
+const isWideScreen = () => window.matchMedia(WIDE_SCREEN).matches;
 const todayMax = () => dateBounds(new Date()).max;
 
 const primaryBtn =
-  "inline-flex min-h-12 w-full cursor-pointer items-center justify-center rounded-full bg-sage px-6 text-base font-semibold text-forest-950 shadow-[0_10px_24px_-10px_rgb(60_140_70/0.55)] transition-colors duration-200 hover:bg-mint disabled:cursor-not-allowed disabled:opacity-70 sm:w-auto";
+  "inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-sage px-6 text-base font-semibold text-forest-950 shadow-[0_10px_24px_-10px_rgb(60_140_70/0.55)] transition-colors duration-200 hover:bg-mint disabled:cursor-not-allowed disabled:opacity-70 sm:w-auto";
+/** Beside the label of the one button that is working; the other button is merely disabled (Keva, 26 Dec 2026). */
+const spinner = <LoaderCircle aria-hidden className="size-4 shrink-0 animate-spin" />;
+
 const secondaryBtn =
-  "inline-flex min-h-12 w-full cursor-pointer items-center justify-center rounded-full border border-forest-900/25 bg-white/60 px-6 text-base font-semibold text-forest-900 transition-colors duration-200 hover:border-sage hover:bg-sage disabled:cursor-not-allowed disabled:opacity-70 sm:w-auto";
+  "inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-forest-900/25 bg-white/60 px-6 text-base font-semibold text-forest-900 transition-colors duration-200 hover:border-sage hover:bg-sage disabled:cursor-not-allowed disabled:opacity-70 sm:w-auto";
 
 /**
  * The booking form, built afresh once the patient leaves the confirmation (the timer, "Back to home" or any link).
@@ -200,6 +216,7 @@ function BookingForm({ onLeftDone, panel }: { onLeftDone: () => void; panel?: Pa
 
   // Today in India time, read in the browser only: the page shell is prerendered at build time.
   const minDate = useSyncExternalStore(noop, todayMin, () => "");
+  const wideScreen = useSyncExternalStore(subscribeWideScreen, isWideScreen, () => true);
   const maxDate = useSyncExternalStore(noop, todayMax, () => "");
 
   // A chat booking's payment link. Out of the address first: analytics records the address with every event.
@@ -780,11 +797,15 @@ function BookingForm({ onLeftDone, panel }: { onLeftDone: () => void; panel?: Pa
     </p>
   );
 
-  /** The two tick boxes, small and close together: in the fieldset on the page; in the panel, in the footer above the buttons (Keva, 26 Dec 2026). */
+  /**
+   * The two tick boxes, small and close together: in the fieldset on the page; in the panel, in the footer above the
+   * buttons from tablets up, and after the fields on phones (Keva, 26 Dec 2026).
+   */
+  const footerConsents = !!panel && wideScreen;
   const consentLabel = "flex cursor-pointer items-start gap-2.5 text-xs leading-snug";
   const consentBox = "mt-px size-4 shrink-0 cursor-pointer accent-gold-700";
   const consents = whatsappMode ? null : (
-    <div className={panel ? "space-y-1.5 pb-3" : cn("mt-2 space-y-1.5", wide)}>
+    <div className={panel ? cn("space-y-1.5 pb-3", !footerConsents && "mt-2") : cn("mt-2 space-y-1.5", wide)}>
       <div>
         <label className={consentLabel}>
           <input
@@ -1005,7 +1026,8 @@ function BookingForm({ onLeftDone, panel }: { onLeftDone: () => void; panel?: Pa
           error={errors.preferredDate}
         />
 
-        {!panel && consents}
+        {!footerConsents && consents}
+        {panel && !footerConsents && secureNote}
       </fieldset>
 
       {/* In the panel the fee and the buttons stay at the bottom while the fields scroll (sticky footer). */}
@@ -1017,14 +1039,14 @@ function BookingForm({ onLeftDone, panel }: { onLeftDone: () => void; panel?: Pa
         }
       >
         {/* Disabled with the rest of the form once an order is waiting for payment. */}
-        {panel && consents && (
+        {footerConsents && consents && (
           <fieldset disabled={locked || linkLoading} className="min-w-0">
             <legend className="sr-only">{copy.formTitle}</legend>
             {consents}
           </fieldset>
         )}
         {/* In the panel the Razorpay note sits above the buttons, under the consents. */}
-        {panel && secureNote}
+        {footerConsents && secureNote}
         {whatsappMode && (
           <p className="rounded-2xl border border-forest-900/10 bg-sage-100/50 px-5 py-4 text-sm leading-relaxed text-forest-950">
             {copy.status.whatsappMode}
@@ -1038,6 +1060,7 @@ function BookingForm({ onLeftDone, panel }: { onLeftDone: () => void; panel?: Pa
             onlineFee={feeView.onlineFee}
             payBusyLabel={busy === "pay" || busy === "verify" ? primary : null}
             bookLabel={sending ? copy.actions.sending : copy.actions.bookNow}
+            bookBusy={sending}
             disabled={busy !== null || linkLoading || !ready}
             onBook={() => void book()}
             fill={!!panel}
@@ -1070,6 +1093,7 @@ function BookingForm({ onLeftDone, panel }: { onLeftDone: () => void; panel?: Pa
                 ) : session ? (
                   <>
                     <button type="submit" disabled={busy !== null} className={primaryBtn}>
+                      {(busy === "pay" || busy === "verify" || (busy === "release" && unfinished === "stopped")) && spinner}
                       {primary}
                     </button>
                     {unfinished !== "stopped" && (
@@ -1079,6 +1103,7 @@ function BookingForm({ onLeftDone, panel }: { onLeftDone: () => void; panel?: Pa
                         disabled={busy !== null}
                         className={secondaryBtn}
                       >
+                        {sending && spinner}
                         {sending ? copy.actions.sending : copy.actions.bookWithoutPaying}
                       </button>
                     )}
@@ -1089,6 +1114,7 @@ function BookingForm({ onLeftDone, panel }: { onLeftDone: () => void; panel?: Pa
                     disabled={busy !== null || config.kind === "loading" || !ready}
                     className={primaryBtn}
                   >
+                    {busy !== null && spinner}
                     {primary}
                   </button>
                 )}
@@ -1145,6 +1171,7 @@ function PayChoice({
   onlineFee,
   payBusyLabel,
   bookLabel,
+  bookBusy,
   disabled,
   onBook,
   fill,
@@ -1156,13 +1183,16 @@ function PayChoice({
   /** "Opening payment…" and the like while a payment is under way; null shows the fee. */
   payBusyLabel: string | null;
   bookLabel: string;
+  /** "Book now" is the one working (its label says "Sending…"). */
+  bookBusy: boolean;
   disabled: boolean;
   onBook: () => void;
 }) {
   const c = copy.fee;
   return (
     <div className={cn("flex flex-col gap-3 sm:flex-row sm:flex-wrap", fill && "sm:flex-nowrap sm:[&>button]:flex-1")}>
-      <button type="submit" disabled={disabled} className={cn(primaryBtn, "gap-2")}>
+      <button type="submit" disabled={disabled} className={primaryBtn}>
+        {payBusyLabel && spinner}
         {payBusyLabel ?? (
           <>
             <span>
@@ -1178,6 +1208,7 @@ function PayChoice({
         )}
       </button>
       <button type="button" onClick={onBook} disabled={disabled} className={secondaryBtn}>
+        {bookBusy && spinner}
         {bookLabel}
       </button>
     </div>

@@ -189,7 +189,10 @@ export function primaryLabel(a: PaymentArea): string {
   const t = consultationCopy.actions;
   if (a.busy === "pay") return t.opening;
   if (a.busy === "verify") return t.confirming;
-  if (a.busy === "book" || a.busy === "release") return t.sending;
+  if (a.busy === "book") return t.sending;
+  // Releasing the order is the second button's work, so this one keeps its label; only once payment is stopped is it
+  // the one button left, doing the releasing itself (Keva, 26 Dec 2026).
+  if (a.busy === "release" && a.stopped) return t.sending;
   if (a.session) return a.stopped ? t.bookWithoutPaying : t.tryAgain(formatInr(a.session.amount));
   if (a.fees && !a.paymentOff) return t.pay(formatInr(a.fees.onlineFee));
   return t.bookNow;
