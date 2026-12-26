@@ -122,7 +122,6 @@ export function legacyPageRedirects(): RedirectEntry[] {
     { from: "/online-consultation", to: "/book-consultation" },
     { from: "/thank-you", to: "/" },
     // Doctors, patient stories, about.
-    { from: "/best-ayurveda-doctor-in-bangalore", to: "/doctors" },
     { from: "/video-testimonials", to: "/testimonials" },
     // Blog content pages.
     { from: "/ayurveda-recipes", to: "/category/ayurveda-recipes" },
