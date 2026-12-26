@@ -432,9 +432,10 @@ function HeaderView({ yogaEnabled, path }: { yogaEnabled: boolean; path: string 
   return (
     <PathContext.Provider value={path}>
     {/* Phones and tablets: the announcement strip scrolls away with the page (it is not part of the sticky header),
-        so sticky bars that sit under the header keep their offsets. Desktop has the nudge in the top bar below. */}
+        so sticky bars that sit under the header keep their offsets. Desktop has the nudge in the top bar below.
+        Same layer as the header, so the open menu (z-40, full screen) stays under both; following it closes the menu. */}
     {nudge && (
-      <div className="border-b border-white/10 bg-forest-950 text-xs lg:hidden">
+      <div className="relative z-50 border-b border-white/10 bg-forest-950 text-xs lg:hidden" onClick={() => setOpen(false)}>
         <Container className="flex h-8 items-center justify-center">
           <AppointmentNudge />
         </Container>
@@ -507,9 +508,10 @@ function HeaderView({ yogaEnabled, path }: { yogaEnabled: boolean; path: string 
       <div
         id="mobile-menu"
         data-lenis-prevent
-       
         className={cn(
-          "fixed inset-x-0 bottom-0 top-0 z-40 pt-20 overflow-y-auto bg-ivory px-5 pb-24 transition-all duration-500 xl:hidden",
+          // The first row starts below the header, and below the bar above it while that shows (it scrolls away on phones).
+          nudge && !scrolled ? "pt-28" : "pt-20 lg:pt-28",
+          "fixed inset-x-0 bottom-0 top-0 z-40 overflow-y-auto bg-ivory px-5 pb-24 transition-all duration-500 xl:hidden",
           open ? "visible translate-y-0 opacity-100" : "invisible -translate-y-3 opacity-0",
         )}
       >

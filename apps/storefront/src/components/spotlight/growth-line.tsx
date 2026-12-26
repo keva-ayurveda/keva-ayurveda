@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, BadgeCheck } from "lucide-react";
+import { ArrowRight, BadgeCheck, CalendarDays, MapPin, Trophy } from "lucide-react";
 import { CountUp } from "@/components/ui/count-up";
 import { cn } from "@/lib/cn";
 import { growthLine, spotlightStats } from "@/content/spotlight";
@@ -11,10 +11,10 @@ import { Laurel } from "./laurel";
 const POINTS = growthLine();
 const STATS = spotlightStats();
 const COUNTS = [
-  { value: STATS.years, label: "years" },
-  { value: STATS.centres, label: "centres" },
-  { value: STATS.nabh, label: "NABH accreditations" },
-  { value: STATS.awards, label: "awards and recognitions" },
+  { value: STATS.years, label: "years", icon: CalendarDays },
+  { value: STATS.centres, label: "centres", icon: MapPin },
+  { value: STATS.nabh, label: "NABH accreditations", icon: BadgeCheck },
+  { value: STATS.awards, label: "awards and recognitions", icon: Trophy },
 ];
 
 /* The drawing's own units; the HTML marks over it use the same numbers as percentages, so the two always line up. */
@@ -65,7 +65,12 @@ export function GrowthLine() {
         {COUNTS.map((c) => (
           <div key={c.label} className="flex flex-col bg-forest-950/80 px-5 py-5 sm:px-8 sm:py-6">
             <dt className="order-2 mt-2 text-sm text-ivory/70">{c.label}</dt>
-            <dd className="order-1 font-display text-5xl leading-none tabular-nums text-ivory sm:text-6xl"><CountUp value={c.value} /></dd>
+            <dd className="order-1 flex items-start justify-between gap-3 font-display text-5xl leading-none tabular-nums text-ivory sm:text-6xl">
+              <CountUp value={c.value} />
+              <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full border border-brass/40 bg-brass/10 text-brass sm:size-12">
+                <c.icon className="size-5 sm:size-6" strokeWidth={1.6} />
+              </span>
+            </dd>
           </div>
         ))}
       </dl>
