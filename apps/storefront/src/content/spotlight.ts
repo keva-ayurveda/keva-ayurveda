@@ -6,6 +6,11 @@
 /** What a line in a year is about; picks its icon. */
 export type MilestoneKind = "milestone" | "branch" | "award" | "quality" | "digital" | "access";
 
+/** A closer picture for one line, where its kind's icon would be vague or repeat down the list. */
+export type PointIcon =
+  | "vision" | "care" | "star" | "medal" | "partnership" | "video" | "pharmacy" | "delivery"
+  | "people" | "facility" | "retreat" | "network" | "cashless";
+
 /** Picture on a year's stop on the winding line. */
 export type JourneyIcon = "clinic" | "star" | "branch" | "trophy" | "nabh" | "medal" | "digital" | "retreat" | "network";
 
@@ -16,7 +21,7 @@ export type GrowthYear = {
   title: string;
   /** line under the title, e.g. "New Branch: HSR Layout, Bengaluru" */
   tag?: string;
-  points: { text: string; kind: MilestoneKind }[];
+  points: { text: string; kind: MilestoneKind; icon?: PointIcon }[];
   /**
    * The pictures beside the year: one photo, a set of three (first one large), or "team" for the doctors' group
    * portrait. Real Keva photos only. A year without one leaves this empty and shows its award in a laurel instead.
@@ -60,8 +65,8 @@ export const growthYears: GrowthYear[] = [
     tag: "The roots of Keva Ayurveda",
     points: [
       { kind: "branch", text: "Keva Ayurveda begins its journey with its first centre at BTM Layout, Bengaluru." },
-      { kind: "milestone", text: "Founded with a vision of making Ayurveda Authentic, Affordable and Accessible." },
-      { kind: "milestone", text: "A commitment to personalised Ayurvedic healthcare and patient-centric treatment." },
+      { kind: "milestone", icon: "vision", text: "Founded with a vision of making Ayurveda Authentic, Affordable and Accessible." },
+      { kind: "milestone", icon: "care", text: "A commitment to personalised Ayurvedic healthcare and patient-centric treatment." },
     ],
   },
   {
@@ -72,7 +77,7 @@ export const growthYears: GrowthYear[] = [
     title: "First Recognition",
     points: [
       { kind: "award", text: "Dr. Krishna Kumar receives the Gold Star Award from Global Achievers Foundation." },
-      { kind: "milestone", text: "The journey of recognition begins." },
+      { kind: "milestone", icon: "star", text: "The journey of recognition begins." },
     ],
   },
   {
@@ -111,13 +116,13 @@ export const growthYears: GrowthYear[] = [
   },
   {
     year: 2016,
-    photos: [{ src: "/doctors/panel/p22.webp", alt: "Dr. Deepika", cutout: true }],
-    caption: "Dr. Deepika, Chief Medical Officer",
+    photos: [],
+    honour: { title: "Best Ayurveda Clinic", by: "India Healthcare Awards" },
     map: { title: "Clinical Excellence", summary: "Best Ayurveda Clinic – India Healthcare Awards.", icon: "trophy" },
     title: "Clinical Excellence",
     points: [
       { kind: "award", text: "Best Ayurveda Clinic – India Healthcare Awards." },
-      { kind: "quality", text: "Continued focus on clinical quality and patient care." },
+      { kind: "quality", icon: "care", text: "Continued focus on clinical quality and patient care." },
     ],
   },
   {
@@ -128,7 +133,7 @@ export const growthYears: GrowthYear[] = [
     tag: "New Branch: Marathahalli, Bengaluru",
     points: [
       { kind: "quality", text: "First NABH accreditation – a major milestone in structured quality standards for Ayurveda." },
-      { kind: "quality", text: "Recognised as India's first NABH-accredited Ayurveda clinic." },
+      { kind: "quality", icon: "medal", text: "Recognised as India's first NABH-accredited Ayurveda clinic." },
       { kind: "award", text: "Regional Ayurveda Company – Times Now Award." },
       { kind: "award", text: "Best Ayurveda Company of the Year – ASSOCHAM." },
       { kind: "award", text: "Best Ayurveda BTM recognition." },
@@ -164,11 +169,11 @@ export const growthYears: GrowthYear[] = [
     title: "Taking Ayurveda Digital",
     tag: "Digital Healthcare Expansion",
     points: [
-      { kind: "digital", text: "Partnership with Care.fit to manage online consultations across India during COVID-19." },
-      { kind: "digital", text: "Online consultation services help patients access Ayurvedic doctors remotely." },
-      { kind: "digital", text: "Launch of Keva Ayurveda Online Pharmacy." },
-      { kind: "digital", text: "Online consultations combined with online medicine ordering and delivery, extending access beyond geographical boundaries." },
-      { kind: "award", text: "Top Rated Doctors – Practo." },
+      { kind: "digital", icon: "partnership", text: "Partnership with Care.fit to manage online consultations across India during COVID-19." },
+      { kind: "digital", icon: "video", text: "Online consultation services help patients access Ayurvedic doctors remotely." },
+      { kind: "digital", icon: "pharmacy", text: "Launch of Keva Ayurveda Online Pharmacy." },
+      { kind: "digital", icon: "delivery", text: "Online consultations combined with online medicine ordering and delivery, extending access beyond geographical boundaries." },
+      { kind: "award", icon: "star", text: "Top Rated Doctors – Practo." },
     ],
   },
   {
@@ -181,7 +186,7 @@ export const growthYears: GrowthYear[] = [
     points: [
       { kind: "award", text: "Best Ayurveda Hospital in Bangalore – BangaloreBest.com." },
       { kind: "award", text: "Best Ayurveda of 2021 – Three Best Rated." },
-      { kind: "milestone", text: "Continued expansion of patient-centred treatment services." },
+      { kind: "milestone", icon: "care", text: "Continued expansion of patient-centred treatment services." },
     ],
   },
   {
@@ -205,7 +210,7 @@ export const growthYears: GrowthYear[] = [
     title: "Building Greater Trust",
     points: [
       { kind: "award", text: "Best Business of 2023 in Ayurveda – Three Best Rated." },
-      { kind: "milestone", text: "Continued growth in patient trust and recognition." },
+      { kind: "milestone", icon: "people", text: "Continued growth in patient trust and recognition." },
     ],
   },
   {
@@ -221,8 +226,8 @@ export const growthYears: GrowthYear[] = [
     title: "A New Dimension in Ayurveda",
     tag: "Expanding into Integrated Ayurveda Facilities",
     points: [
-      { kind: "branch", text: "Hesaraghatta: Development of a 50-room Ayurveda healthcare facility." },
-      { kind: "branch", text: "Balkatmane: Introduction of an Ayurveda retreat with 8 cottages." },
+      { kind: "branch", icon: "facility", text: "Hesaraghatta: Development of a 50-room Ayurveda healthcare facility." },
+      { kind: "branch", icon: "retreat", text: "Balkatmane: Introduction of an Ayurveda retreat with 8 cottages." },
       { kind: "access", text: "Ayurveda treatments become eligible for insurance reimbursement, subject to applicable policy conditions." },
       { kind: "award", text: "Best Ayurveda Clinic & Hospital in Bangalore – Three Best Rated." },
     ],
@@ -235,7 +240,7 @@ export const growthYears: GrowthYear[] = [
     title: "Continued Recognition",
     points: [
       { kind: "award", text: "Best Ayurveda Clinic & Hospital in Bangalore – Three Best Rated." },
-      { kind: "milestone", text: "Strengthening the Keva healthcare network and patient experience." },
+      { kind: "milestone", icon: "network", text: "Strengthening the Keva healthcare network and patient experience." },
     ],
   },
   {
@@ -248,8 +253,8 @@ export const growthYears: GrowthYear[] = [
       { kind: "branch", text: "Expansion of Keva Ayurveda into Maharashtra." },
       { kind: "quality", text: "Third NABH accreditation." },
       { kind: "access", text: "GIC insurance empanelment." },
-      { kind: "access", text: "Cashless and reimbursement healthcare facilities through applicable insurance arrangements." },
-      { kind: "milestone", text: "Taking accessible Ayurveda to more patients and families." },
+      { kind: "access", icon: "cashless", text: "Cashless and reimbursement healthcare facilities through applicable insurance arrangements." },
+      { kind: "milestone", icon: "people", text: "Taking accessible Ayurveda to more patients and families." },
     ],
   },
 ];

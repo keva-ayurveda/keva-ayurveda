@@ -6,7 +6,7 @@ import { Container } from "@/components/ui/container";
 import { Reveal } from "@/components/ui/reveal";
 import { cn } from "@/lib/cn";
 import { growthChapters, yearsOf, type GrowthChapter, type GrowthYear } from "@/content/spotlight";
-import { KIND } from "./kind";
+import { KIND, POINT_ICON } from "./kind";
 import { YearPhoto } from "./year-photo";
 
 /** The year being read: the last entry whose top has passed 55% of the viewport (-1 before the first). */
@@ -173,10 +173,10 @@ function YearEntry({ year: y, current }: { year: GrowthYear; current: boolean })
         {y.tag && <p className="mt-3 text-xs font-semibold uppercase tracking-[0.14em] text-gold-700">{y.tag}</p>}
         <ul className="mt-5 divide-y divide-forest-900/10 border-y border-forest-900/10">
           {y.points.map((p) => {
-            const KindIcon = KIND[p.kind].icon;
+            const PointIcon = p.icon ? POINT_ICON[p.icon] : KIND[p.kind].icon;
             return (
               <li key={p.text} className="flex gap-3 py-3 leading-relaxed text-ink-soft">
-                <KindIcon aria-hidden className="mt-1 size-4 shrink-0 text-forest-900" strokeWidth={1.8} />
+                <PointIcon aria-hidden className="mt-1 size-4 shrink-0 text-forest-900" strokeWidth={1.8} />
                 <span>
                   <span className="sr-only">{KIND[p.kind].label}: </span>
                   {p.text}
