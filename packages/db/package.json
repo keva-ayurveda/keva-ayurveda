@@ -22,7 +22,7 @@
   "dependencies": {
     "@opentelemetry/api": "^1.10.0",
     "@store/core": "workspace:*",
-    "@supabase/supabase-js": "^2.47.10",
+    "@supabase/supabase-js": "^2.121.0",
     "drizzle-orm": "^0.45.2",
     "postgres": "^3.4.5"
   },
@@ -30,6 +30,6 @@
     "@types/node": "^20.17.12",
     "dotenv": "^16.4.7",
     "drizzle-kit": "^0.31.11",
-    "tsx": "^4.19.2"
+    "tsx": "^4.23.16"
   }
 }
