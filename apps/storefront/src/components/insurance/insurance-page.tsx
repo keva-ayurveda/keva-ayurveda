@@ -72,14 +72,14 @@ function Paragraphs({ items, className }: { items: readonly string[]; className?
 
 function LogoItem({ logo }: { logo: Logo }) {
   return (
-    // four to a row (two on phones); a short last row stays centred
-    <li className="h-16 w-[calc(50%-1rem)] sm:h-20 sm:w-[calc(25%-3rem)]">
+    // four to a row (three, smaller, on phones); a short last row stays centred
+    <li className="h-11 w-[calc(33.333%-1rem)] sm:h-20 sm:w-[calc(25%-3rem)]">
       <Image
         src={logo.src}
         alt={logo.name}
         width={logo.width}
         height={logo.height}
-        sizes="(min-width: 640px) 220px, 45vw"
+        sizes="(min-width: 640px) 220px, 30vw"
         // next/image does not resize vector files; they are served as they are
         unoptimized={logo.src.endsWith(".svg")}
         className="size-full object-contain"
@@ -249,7 +249,7 @@ export function InsurancePage() {
               <h2 id={group.id} className="text-center font-display text-xl font-semibold leading-snug text-forest-900 sm:text-2xl">
                 {group.heading}
               </h2>
-              <ul className="mt-7 sm:mt-10 flex flex-wrap justify-center gap-x-8 gap-y-7 sm:gap-x-16 sm:gap-y-14">
+              <ul className="mt-7 sm:mt-10 flex flex-wrap justify-center gap-x-6 gap-y-6 sm:gap-x-16 sm:gap-y-14">
                 {group.logos.map((l) => (
                   <LogoItem key={l.src} logo={l} />
                 ))}
