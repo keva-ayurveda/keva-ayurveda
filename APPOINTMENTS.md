@@ -34,6 +34,14 @@ Related Keva modules: enquiries and franchise (see FRANCHISE.md), consultation (
   per request: `answers._staffAlert` is claimed under a row lock before sending. The email has name, phone, email,
   type, source, branch, preferred date, payment state and an admin link (`ADMIN_BASE_URL`). It never has the concern,
   the typed answers or the note. Keva's list (25 Dec 2026): help@, info@kevaayurveda.com and drkrish123@gmail.com.
+- **Enquiry received, on WhatsApp** (`lib/enquiry-notify.ts`, 26 Dec 2026). An enquiry from the website form
+  (`routes/appointments.ts`, `kind: "enquiry"`) sends the person the `enquiry_received` template with their name:
+  "Namaste Asha, we have received your enquiry with Keva Ayurveda. Our team will call you shortly." The form has no
+  email field, so this is their only message. Not sent when WhatsApp is not set up, the "send me updates" box was
+  unticked, the number is unusable or opted out (STOP), or test mode does not allow the number. A failed send is
+  logged (appointment id and error code) and never fails the enquiry. **Before it can work:** the template in
+  `brand/whatsapp/templates.json` must be submitted to Meta and approved (`scripts/whatsapp-templates.mjs --only
+  enquiry_received`, see `docs/whatsapp-templates.md`), and `WHATSAPP_ACCESS_TOKEN` must be valid.
 - Location, date and source are kept in the page address (`?location=&date=&from=&to=&source=`).
 - **Earliest confirmation time.** Staff cannot confirm or move an appointment to a past time, or to a day before the
   one the customer booked (`preferred_date`, India time). The admin picker blocks it and the API refuses it

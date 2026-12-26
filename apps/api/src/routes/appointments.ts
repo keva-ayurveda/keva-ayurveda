@@ -5,6 +5,7 @@ import { recordFormConsent } from '../lib/consent';
 import { isFeatureEnabled } from '../lib/feature-flags';
 import { captureAppointmentCreated } from '../lib/posthog';
 import { alertStaff } from '../lib/staff-alert'; // appointments (Keva-owned module, see APPOINTMENTS.md)
+import { notifyEnquiryReceived } from '../lib/enquiry-notify'; // appointments (Keva-owned module, see APPOINTMENTS.md)
 
 /**
  * Public website booking form (docs/plans/whatsapp-cloud-api.md, Phase 4 item 3).
@@ -57,6 +58,11 @@ export async function appointmentRoutes(app: FastifyInstance) {
       );
       // appointments (Keva-owned module, see APPOINTMENTS.md): email the staff about the new request
       void alertStaff(row.id, req.log);
+      // appointments (Keva-owned module, see APPOINTMENTS.md): tell the person on WhatsApp that their enquiry
+      // arrived. Enquiries only: a booking has its own messages.
+      if (d.kind === 'enquiry') {
+        void notifyEnquiryReceived(row.id, { name: d.name, phone: d.phone, whatsappUpdates: d.whatsappUpdates }, req.log);
+      }
     }
     return { ok: true };
   });
