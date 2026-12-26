@@ -41,12 +41,14 @@ services:
       # customer-facing origin, not a list. The `www.` alias is derived automatically.
       - key: APP_BASE_URL
         value: https://www.kevaayurveda.com
+      # The address the admin is served from today; staff alert emails link to it. Change it to
+      # https://admin.kevaayurveda.com once that domain is live (already allowed below).
       - key: ADMIN_BASE_URL
-        value: https://admin.kevaayurveda.com
+        value: https://admin.keva.thecoderhouse.com
       # Other addresses the site is served from. They only need CORS, nothing links to them.
       # The storefront and the admin run on these until the main domain moves to them.
       - key: EXTRA_CORS_ORIGINS
-        value: https://keva-ayurveda.thecoderhouse.com,https://admin.keva-ayurveda.thecoderhouse.com
+        value: https://keva-ayurveda.thecoderhouse.com,https://admin.keva-ayurveda.thecoderhouse.com,https://admin.kevaayurveda.com
 
       # Authenticates the storefront cache purge the API fires after an admin write
       # (apps/api/src/lib/storefront-cache.ts). Must be byte-identical to the storefront's
