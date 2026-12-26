@@ -779,11 +779,14 @@ function BookingForm({ onLeftDone, panel }: { onLeftDone: () => void; panel?: Pa
   /**
    * Every required field filled in and valid, and the consent box ticked: the booking buttons stay off until then
    * (Keva, 26 Dec 2026). The WhatsApp route asks for fewer fields and has no tick box.
+   *
+   * The check reads today's date, which a prerendered page may not do (the build fails), so it waits for `minDate`:
+   * empty while prerendering and hydrating, when the form is blank and the buttons are off anyway.
    */
-  const missing = validateConsultation(values, undefined, country);
-  const ready = whatsappMode
-    ? WHATSAPP_FIELDS.every((field) => !missing[field])
-    : Object.keys(missing).length === 0 && contactConsent;
+  const missing = minDate ? validateConsultation(values, undefined, country) : null;
+  const ready =
+    missing !== null &&
+    (whatsappMode ? WHATSAPP_FIELDS.every((field) => !missing[field]) : Object.keys(missing).length === 0 && contactConsent);
   const f = copy.fields;
   const locked = !!session;
   /** Spans both columns, on the same switch as the fieldset's columns. */
