@@ -11,7 +11,7 @@
     "test": "tsx --test 'src/**/*.test.ts'"
   },
   "devDependencies": {
-    "@types/node": "^20.17.12",
+    "@types/node": "^26.6.12",
     "tsx": "^4.19.2"
   }
 }
