@@ -162,8 +162,8 @@ export function Footer() {
         {/* ways to pay, and the app */}
         <FooterTrust />
 
-        {/* legal; on phones the left inset keeps the words clear of the floating WhatsApp button at the end of the page */}
-        <div className="flex flex-col gap-1 border-t border-ivory/10 py-4 text-xs max-lg:pl-16 max-sm:min-h-20 max-sm:justify-center sm:gap-3 sm:py-8 sm:text-[13px] text-ivory/55 sm:flex-row sm:items-center sm:justify-between">
+        {/* legal; below desktop width the right inset keeps the words clear of the floating chat button at the end of the page */}
+        <div className="flex flex-col gap-1 border-t border-ivory/10 py-4 text-xs max-lg:pr-16 max-sm:min-h-20 max-sm:justify-center sm:gap-3 sm:py-8 sm:text-[13px] text-ivory/55 sm:flex-row sm:items-center sm:justify-between">
           <p>
             © 2018–25 {site.name}. All rights reserved. Serving since 2011.
             <span aria-hidden className="mx-2 text-ivory/25">|</span>
