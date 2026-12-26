@@ -195,7 +195,9 @@ function Detail({ appt, canManage, onClose }: { appt: AdminAppointment; canManag
       <div className="panel-head">
         <div className="panel-head-text">
           <h2 className="panel-title">
-            {who}
+            <span className="panel-title-text" title={who}>
+              {who}
+            </span>
             <span className={`badge ${statusBadge(appt.status)}`}>{appt.status.replace(/_/g, ' ')}</span>
             {/* consultation (client module, see CONSULTATION.md) */}
             <ConsultationBadge answers={appt.answers} />
@@ -337,9 +339,10 @@ function Detail({ appt, canManage, onClose }: { appt: AdminAppointment; canManag
                     </button>
                   </>
                 )}
+                {/* beside Confirm, solid red (appointments, Keva-owned module, see APPOINTMENTS.md) */}
                 <button
                   type="button"
-                  className="btn btn-ghost btn-danger push"
+                  className="btn btn-danger-solid"
                   disabled={busy}
                   onClick={() => {
                     if (window.confirm('Cancel this appointment? The customer is not messaged.')) {

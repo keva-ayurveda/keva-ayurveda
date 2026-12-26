@@ -95,7 +95,9 @@ function Detail({ item, canManage, onClose }: { item: AdminAppointment; canManag
       <div className="panel-head">
         <div className="panel-head-text">
           <h2 className="panel-title">
-            {who}
+            <span className="panel-title-text" title={who}>
+              {who}
+            </span>
             <span className={`badge ${STATUS_BADGE[item.status]}`}>{STATUS_LABELS[item.status]}</span>
           </h2>
           <p className="panel-meta">

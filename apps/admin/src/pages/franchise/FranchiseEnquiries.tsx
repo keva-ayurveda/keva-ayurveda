@@ -88,7 +88,9 @@ function Detail({ item, canManage, onClose }: { item: FranchiseApplication; canM
       <div className="panel-head">
         <div className="panel-head-text">
           <h2 className="panel-title">
-            {item.name}
+            <span className="panel-title-text" title={item.name}>
+              {item.name}
+            </span>
             <span className={`badge ${STATUS_BADGE[item.status]}`}>{STATUS_LABELS[item.status]}</span>
           </h2>
           <p className="panel-meta">Franchise application · received {dateTime(item.createdAt)}</p>
