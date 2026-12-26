@@ -71,9 +71,11 @@ services:
       # CATALOG_PROFILE=health.
       - key: SENSITIVE_CATALOG
         value: ""
-      # Staff must sign in with TOTP MFA (aal2) to use the admin API. Only set "false" locally.
+      # Staff TOTP MFA (aal2) on the admin API. Off for Keva by the owner's decision (26 Dec 2026): a password
+      # alone opens the admin. Must match VITE_STAFF_MFA_REQUIRED on the admin's Vercel project, or every
+      # admin call fails with 403 MFA_REQUIRED.
       - key: STAFF_MFA_REQUIRED
-        value: "true"
+        value: "false"
       # Signs newsletter unsubscribe links. Generated once; changing it breaks links already sent.
       - key: NEWSLETTER_UNSUBSCRIBE_SECRET
         generateValue: true
