@@ -8,13 +8,14 @@
  */
 import './loadenv';
 import * as Sentry from '@sentry/node';
+import { stripQueryParams } from './lib/log-redact';
 
 const dsn = process.env.SENTRY_DSN?.trim();
 const production = process.env.NODE_ENV === 'production';
 
 /** Anything that looks like an email address or a phone number, in text that could quote a customer. */
 function scrub(text: string): string {
-  return text
+  return stripQueryParams(text)
     .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '[email]')
     .replace(/(?<!\w)\+?\d[\d\s().-]{8,}\d(?!\w)/g, '[number]');
 }
@@ -55,6 +56,13 @@ if (dsn) {
       for (const ex of event.exception?.values ?? []) if (ex.value) ex.value = scrub(ex.value);
       if (event.message) event.message = scrub(event.message);
       return event;
+    },
+    beforeSendLog(log) {
+      if (typeof log.message === 'string') log.message = scrub(log.message);
+      for (const [key, value] of Object.entries(log.attributes ?? {})) {
+        if (typeof value === 'string' && /err|message|stack/i.test(key)) log.attributes![key] = scrub(value);
+      }
+      return log;
     },
   });
 }

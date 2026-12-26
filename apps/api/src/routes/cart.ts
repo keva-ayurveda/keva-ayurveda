@@ -5,6 +5,7 @@ import { db, schema } from '@store/db';
 import type { PaymentMethod } from '@store/core';
 import { loadAuthorizedCart, newSessionToken, serializeCart } from '../lib/carts';
 import { getUserId } from '../lib/auth';
+import { requireUuidParams } from '../lib/uuid-params';
 
 function methodOf(v: unknown): PaymentMethod {
   return v === 'cod' ? 'cod' : 'prepaid';
@@ -54,6 +55,7 @@ function stockShortfall(available: number, inCart: number) {
 
 /** Cart endpoints — guest (session token) + customer. All writes are server-authoritative. */
 export async function cartRoutes(app: FastifyInstance) {
+  app.addHook('preHandler', requireUuidParams);
   const addItemBody = z.object({
     variantId: z.string().uuid(),
     quantity: z.number().int().min(1).max(20).default(1),

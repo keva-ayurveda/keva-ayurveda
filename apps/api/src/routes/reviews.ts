@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { and, asc, desc, eq } from 'drizzle-orm';
 import { db, schema } from '@store/db';
 import { getUserId, requireAuth } from '../lib/auth';
+import { requireUuidParams } from '../lib/uuid-params';
 import {
   EMPTY_SUMMARY,
   hasPurchased,
@@ -33,6 +34,7 @@ const upsertSchema = z.object({
 });
 
 export async function reviewRoutes(app: FastifyInstance) {
+  app.addHook('preHandler', requireUuidParams);
   /**
    * Public review list + rating summary for a product. Anonymous callers see only
    * approved reviews; a signed-in caller additionally sees their own row whatever its

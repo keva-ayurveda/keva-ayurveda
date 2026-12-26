@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { and, desc, eq, isNull, or, sql } from 'drizzle-orm';
@@ -111,6 +112,8 @@ const trackQuerySchema = z.object({
 });
 
 export async function orderRoutes(app: FastifyInstance) {
+  // Built on first use: the rate-limit plugin decorates createRateLimit.
+  let contactLimit: ReturnType<FastifyInstance['createRateLimit']> | null = null;
   // Guest order tracking — public. Match order number + phone OR email (Backend §7.1).
   // 10/min per IP: a correct guess returns an order's items and status, so this is the brake on
   // enumerating order numbers against a known phone or email. Still GET for existing clients; the
@@ -121,6 +124,20 @@ export async function orderRoutes(app: FastifyInstance) {
     if (!parsed.success) return reply.code(400).send({ error: 'order number and contact required' });
     const number = parsed.data.number;
     const contact = parsed.data.contact.toLowerCase();
+
+    // Order numbers run in sequence, so someone who knows a customer's phone or email could try them
+    // all from many addresses. Capping tries per contact stops that whatever the IP.
+    const contactKey = normalizePhone(parsed.data.contact) ?? contact;
+    contactLimit ??= app.createRateLimit({
+      max: 20,
+      timeWindow: '10 minutes',
+      keyGenerator: (r) => `track-contact:${(r as FastifyRequest & { trackContact?: string }).trackContact}`,
+    });
+    (req as FastifyRequest & { trackContact?: string }).trackContact = createHash('sha256').update(contactKey).digest('base64url');
+    const limit = await contactLimit(req);
+    if (!limit.isAllowed && limit.isExceeded) {
+      return reply.header('retry-after', limit.ttlInSeconds).code(429).send({ error: 'rate_limited' });
+    }
 
     const [order] = await db
       .select()

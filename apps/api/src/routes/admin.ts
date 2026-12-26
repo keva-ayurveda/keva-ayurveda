@@ -5,6 +5,8 @@ import { db, schema } from '@store/db';
 import { requirePermission, requireRoutePermission, requireStaff, type StaffContext } from '../lib/auth';
 import { cleanTabs, effectiveTabs, isPermission, type Permission } from '../lib/permissions';
 import { auditAfter, auditInTx } from '../lib/audit';
+import { requireUuidParams } from '../lib/uuid-params';
+import { sanitizeHtml } from '@store/db/html';
 import {
   buildActivityFeed,
   markAllNotificationsRead,
@@ -88,23 +90,6 @@ function formatLocation(a: unknown): string | null {
   return `${place}, ${country}`;
 }
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/**
- * Every path parameter in this plugin (`:id`, `:userId`) is a uuid primary key. Rejecting
- * anything else up front turns a malformed id into a 400 instead of a Postgres cast error (500)
- * and keeps arbitrary strings out of queries and audit rows. A new non-uuid parameter must use a
- * name other than `id` that does not end in `Id`.
- */
-async function requireUuidParams(req: FastifyRequest, reply: FastifyReply) {
-  const params = (req.params ?? {}) as Record<string, unknown>;
-  for (const [name, value] of Object.entries(params)) {
-    if (!/(^id|Id)$/.test(name)) continue;
-    if (typeof value !== 'string' || !UUID_RE.test(value)) {
-      return reply.code(400).send({ error: 'invalid', field: name });
-    }
-  }
-}
 
 /** Cap on free-text search input — long patterns cost ILIKE scans and serve no admin need. */
 const SEARCH_MAX = 100;
@@ -664,7 +649,7 @@ export async function adminRoutes(app: FastifyInstance) {
         .values({
           title: input.title,
           handle: input.handle,
-          description: input.description ?? null,
+          description: sanitizeHtml(input.description),
           productType: input.productType ?? null,
           vendor: input.vendor ?? brand.name,
           category: input.category ?? null,
@@ -752,6 +737,8 @@ export async function adminRoutes(app: FastifyInstance) {
     const patch: Record<string, unknown> = { ...fields, updatedAt: new Date() };
     if (tags !== undefined) patch.tags = cleanTags(tags) ?? [];
     if (fields.status === 'active') patch.publishedAt = new Date();
+    // Cleaned on save as well as at render, so the app, assistants and emails get safe HTML too.
+    if (fields.description !== undefined) patch.description = sanitizeHtml(fields.description);
 
     // The GST rate changes what customers are charged and the prescription flag what checkout
     // demands, so a change to either is audited with the value it replaced.
@@ -1074,7 +1061,7 @@ export async function adminRoutes(app: FastifyInstance) {
         .values({
           title: body.data.title,
           handle,
-          description: body.data.description ?? null,
+          description: sanitizeHtml(body.data.description),
           seoTitle: body.data.seoTitle ?? null,
           seoDescription: body.data.seoDescription ?? null,
           isFeatured: body.data.isFeatured ?? false,
@@ -1125,6 +1112,7 @@ export async function adminRoutes(app: FastifyInstance) {
     const { productIds, published, ...rest } = body.data;
     const fields = {
       ...rest,
+      ...(rest.description === undefined ? {} : { description: sanitizeHtml(rest.description) }),
       ...(published === undefined
         ? {}
         : { publishedAt: published ? sql`coalesce(${schema.collections.publishedAt}, now())` : null }),

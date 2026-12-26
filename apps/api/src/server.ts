@@ -59,8 +59,9 @@ app.addContentTypeParser('application/json', { parseAs: 'string' }, (_req, body,
   if (!raw) return done(null, undefined);
   try {
     done(null, JSON.parse(raw));
-  } catch (err) {
-    done(err as Error, undefined);
+  } catch {
+    // A 400, not a 500: the caller sent something that isn't JSON. Fixed text, so the body is never echoed.
+    done(Object.assign(new Error('invalid_json'), { statusCode: 400 }), undefined);
   }
 });
 
@@ -171,12 +172,14 @@ app.setErrorHandler((err: FastifyError, req, reply) => {
   if (statusCode >= 500) {
     // Route pattern, not the URL: groups by endpoint and keeps ids and PINs out of the event.
     // Class and code only — messages can quote customer data. See lib/posthog.ts.
+    // Drizzle wraps the driver's error: the SQLSTATE and class are on its cause.
+    const source = (err.cause instanceof Error ? err.cause : err) as FastifyError;
     captureApiError({
       route: req.routeOptions?.url ?? 'unknown',
       method: req.method,
       status: statusCode,
-      code: err.code,
-      errorClass: err.name || err.constructor?.name,
+      code: err.code ?? source.code,
+      errorClass: source.name || source.constructor?.name,
     });
     reply.code(500).send({ error: 'internal_error' });
   } else {
@@ -186,7 +189,6 @@ app.setErrorHandler((err: FastifyError, req, reply) => {
 
 app.get('/health', async () => ({
   status: 'ok',
-  env: env.NODE_ENV,
   supabase: supabaseAdmin ? 'configured' : 'not-configured',
   database: env.DATABASE_URL ? 'configured' : 'not-configured',
 }));

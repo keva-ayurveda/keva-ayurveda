@@ -1,7 +1,7 @@
 import { capturePaymentFailed, captureApiError } from '../lib/posthog';
 import crypto from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { db, schema } from '@store/db';
 import { razorpay } from '../lib/razorpay';
 import { confirmOrderPaid } from '../lib/orders';
@@ -122,19 +122,18 @@ export async function webhookRoutes(app: FastifyInstance) {
 
     const payload = req.body as any;
     const event: string = payload?.event ?? 'unknown';
-    // Without Razorpay's event id, fall back to type + entity id: refund.created and
-    // refund.processed share a refund id (as payment.authorized / payment.captured share a
-    // payment id), so the entity id alone would drop the second event as a duplicate.
-    const headerEventId = req.headers['x-razorpay-event-id'] as string | undefined;
+    // Keyed on what Razorpay signed: event type + entity id. The x-razorpay-event-id header is outside
+    // the signature, so a replayed body with a new header would pass as a new event. The type is part of
+    // the key because refund.created and refund.processed share a refund id (as payment.authorized and
+    // payment.captured share a payment id).
     const entityId: string | undefined =
       payload?.payload?.refund?.entity?.id ??
       payload?.payload?.payment?.entity?.id ??
       payload?.payload?.order?.entity?.id;
     const eventId =
-      headerEventId ??
-      (entityId
+      entityId
         ? `${event}:${entityId}`
-        : `${event}:${crypto.createHash('sha256').update(raw).digest('hex')}`);
+        : `${event}:${crypto.createHash('sha256').update(raw).digest('hex')}`;
     const eventWhere = and(eq(schema.webhookEvents.provider, 'razorpay'), eq(schema.webhookEvents.eventId, eventId));
 
     // Idempotency via the unique (provider,event_id). A row that exists is a duplicate unless
@@ -205,7 +204,14 @@ export async function webhookRoutes(app: FastifyInstance) {
           await db
             .update(schema.payments)
             .set({ status: 'failed' })
-            .where(eq(schema.payments.providerOrderId, providerOrderId));
+            // Events can arrive out of order, and a shopper can fail once and then pay: a late failure
+            // must never overwrite a captured or refunded payment.
+            .where(
+              and(
+                eq(schema.payments.providerOrderId, providerOrderId),
+                inArray(schema.payments.status, ['created', 'authorized']),
+              ),
+            );
           // yoga (client module, see YOGA.md): never let it fail the shop event
           await markYogaPaymentFailed(providerOrderId).catch((e) => req.log.error(e));
           await markConsultationPaymentFailed(providerOrderId).catch((e) => req.log.error(e)); // consultation (client module, see CONSULTATION.md)

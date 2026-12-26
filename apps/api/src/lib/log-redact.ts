@@ -39,6 +39,29 @@ export const REDACT_PATHS = [
   'err.cause.parameters',
 ];
 
+/**
+ * Drizzle's query error puts every bound value (names, phones, addresses) in its message, after
+ * `params:`. Cut that part out, up to the first stack line, and keep the SQL.
+ */
+export function stripQueryParams(text: string): string {
+  return text.replace(/\nparams: [\s\S]*?(?=\n\s+at |$)/g, '\nparams: [redacted]');
+}
+
+/** An error for the log: no bound values, and the driver's own code and reason, which Drizzle puts under `cause`. */
+export function serializeError(err: unknown): unknown {
+  if (!(err instanceof Error)) return err;
+  const e = err as Error & Record<string, unknown>;
+  const cause = e.cause instanceof Error ? (e.cause as Error & { code?: unknown }) : undefined;
+  return {
+    ...e,
+    type: e.name,
+    message: stripQueryParams(e.message),
+    stack: stripQueryParams(e.stack ?? ''),
+    params: undefined,
+    ...(cause ? { cause: { type: cause.name, code: cause.code, message: stripQueryParams(cause.message) } } : {}),
+  };
+}
+
 /** Path only — everything after `?` is dropped, never logged. */
 export function pathOnly(url: string | undefined): string {
   if (!url) return '';
@@ -52,6 +75,7 @@ export const loggerOptions: LoggerOptions = {
   level: process.env.LOG_LEVEL || 'info',
   redact: { paths: REDACT_PATHS, censor: '[redacted]' },
   serializers: {
+    err: serializeError as (err: unknown) => { type: string; message: string; stack: string },
     req(req) {
       return {
         method: req.method,
