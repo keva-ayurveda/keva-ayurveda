@@ -11,4 +11,3 @@ export const KIND: Record<MilestoneKind, { icon: LucideIcon; label: string }> = 
   milestone: { icon: Sprout, label: "Milestone" },
 };
 
-export const KIND_ORDER: MilestoneKind[] = ["branch", "award", "quality", "digital", "access", "milestone"];

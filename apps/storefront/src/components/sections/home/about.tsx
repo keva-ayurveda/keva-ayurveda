@@ -5,18 +5,24 @@ import { Icon } from "@/components/ui/icon";
 import { Reveal } from "@/components/ui/reveal";
 import { cn } from "@/lib/cn";
 import { aboutPage } from "@/content/home";
-import { GrowthJourney } from "@/components/spotlight/growth-journey";
-import { spotlightIntro } from "@/content/spotlight";
+import { SpotlightHero } from "@/components/spotlight/spotlight-hero";
+import { RatingsStrip } from "@/components/spotlight/ratings-strip";
+import { JourneyChapters } from "@/components/spotlight/journey-chapters";
+import { GrowthTree } from "@/components/spotlight/growth-tree";
+import { SpotlightClosing } from "@/components/spotlight/spotlight-closing";
 
 /**
- * About Us page, built from kevaayurveda.com/about-us:
- * intro → story + registration → journey year by year (scroll-driven) → why choose → explore lists.
- * overflow-clip (not hidden) is kept from the earlier pinned journey; harmless.
+ * The Spotlight page (served at /about-us): Keva's story from 2011 to 2026.
+ * hero (2011 | 2026 and the year ruler) → ratings → the about story + registration → the years in four chapters →
+ * the growth tree → the closing vision → why choose → explore lists.
  */
 export function About() {
   return (
     <>
-      {/* Intro on a pinned (parallax) photo */}
+      <SpotlightHero />
+      <RatingsStrip />
+
+      {/* Who Keva is, before the years: the story card and the registration card from the About page */}
       <section aria-labelledby="about-title" className="relative isolate overflow-clip py-12 lg:py-16">
         <div
           aria-hidden
@@ -26,9 +32,9 @@ export function About() {
         <div aria-hidden className="absolute inset-0 -z-10 bg-ivory/90" />
         <Container>
           <Reveal>
-            <h1 id="about-title" className="max-w-3xl text-balance text-3xl text-forest-900 sm:text-5xl lg:text-6xl">{aboutPage.title}</h1>
+            <h2 id="about-title" className="max-w-3xl text-balance text-3xl text-forest-900 sm:text-4xl lg:text-5xl">{aboutPage.title}</h2>
             <span aria-hidden className="mt-4 block h-0.5 w-20 bg-sage" />
-            <p className="mt-5 max-w-4xl text-base sm:text-lg leading-relaxed text-ink-soft">{aboutPage.lead}</p>
+            <p className="mt-5 max-w-4xl text-base leading-relaxed text-ink-soft sm:text-lg">{aboutPage.lead}</p>
             <ul className="mt-6 flex flex-wrap gap-2" aria-label="What Keva Ayurveda is">
               {aboutPage.services.map((s) => (
                 <li key={s} className="rounded-full bg-sage px-4 py-1.5 text-sm font-medium text-forest-950">{s}</li>
@@ -39,7 +45,7 @@ export function About() {
           <div className="mt-10 grid gap-4 lg:grid-cols-2">
             <Reveal>
               <article className="h-full rounded-3xl bg-ivory/90 p-6 shadow-soft sm:p-8">
-                <h2 className="font-display text-2xl text-forest-900 sm:text-3xl">About Keva Ayurveda</h2>
+                <h3 className="font-display text-2xl text-forest-900 sm:text-3xl">About Keva Ayurveda</h3>
                 <p className="mt-3 leading-relaxed text-ink-soft">{aboutPage.story}</p>
               </article>
             </Reveal>
@@ -53,19 +59,9 @@ export function About() {
         </Container>
       </section>
 
-      {/* Journey, year by year */}
-      <section aria-labelledby="journey-title" className="relative overflow-clip py-10 lg:py-14">
-        <Container>
-          <Reveal>
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gold-700">{spotlightIntro.eyebrow}</p>
-            <h2 id="journey-title" className="mt-2 max-w-3xl text-balance text-[1.65rem] leading-tight text-forest-900 sm:text-4xl lg:text-5xl">{spotlightIntro.title}</h2>
-            <p className="mt-3 max-w-3xl leading-relaxed text-ink-soft">{spotlightIntro.lead}</p>
-          </Reveal>
-          <div className="mt-8 lg:mt-12">
-            <GrowthJourney />
-          </div>
-        </Container>
-      </section>
+      <JourneyChapters />
+      <GrowthTree />
+      <SpotlightClosing />
 
       <WhyTiles id="why-title" title="Why Choose Keva Ayurveda" items={aboutPage.why} />
       <ExploreLists id="explore-title" title="Explore Keva Ayurveda" groups={aboutPage.explore} />

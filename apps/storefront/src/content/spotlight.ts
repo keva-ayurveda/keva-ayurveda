@@ -197,3 +197,158 @@ export const growthYears: GrowthYear[] = [
     ],
   },
 ];
+
+/* -------------------------------------------------------------------------- */
+/*  The spotlight page around the years: hero, ratings, chapters, tree, close  */
+/* -------------------------------------------------------------------------- */
+
+/** The two bookends of the story, as the hero shows them. */
+export const spotlightHero = {
+  eyebrow: spotlightIntro.eyebrow,
+  title: spotlightIntro.title,
+  lead: spotlightIntro.lead,
+  from: { year: 2011, label: "Our Beginning", detail: "One clinic at BTM Layout, Bengaluru" },
+  to: { year: 2026, label: "Our Growing Network", detail: "Nine centres across Karnataka and Maharashtra" },
+  vision: "Authentic. Affordable. Accessible.",
+} as const;
+
+/** Patient ratings, as displayed on each platform (the counts move as new reviews arrive). */
+export const spotlightRatings = {
+  title: "Rated by the patients we treat",
+  note: "Ratings and counts as displayed on each platform; they change as new reviews arrive.",
+  items: [
+    { platform: "Practo", rating: 4.8, count: 4112 },
+    { platform: "Google", rating: 4.5, count: 1408 },
+    { platform: "Lybrate", rating: 4.3, count: 900 },
+  ],
+} as const;
+
+/** The years read in four chapters; each covers a run of `growthYears`. */
+export type GrowthChapter = {
+  id: string;
+  title: string;
+  from: number;
+  to: number;
+  summary: string;
+};
+
+export const growthChapters: GrowthChapter[] = [
+  {
+    id: "roots",
+    title: "Putting down roots",
+    from: 2011,
+    to: 2016,
+    summary: "One clinic at BTM Layout becomes three centres across Bengaluru, and the first awards arrive.",
+  },
+  {
+    id: "standard",
+    title: "Raising the standard",
+    from: 2017,
+    to: 2019,
+    summary: "The first NABH accreditation, two more centres, and national recognition for Dr. Krishna Kumar.",
+  },
+  {
+    id: "anywhere",
+    title: "Ayurveda, anywhere",
+    from: 2020,
+    to: 2023,
+    summary: "Online consultations and the online pharmacy take Keva beyond its clinics; a second NABH accreditation follows.",
+  },
+  {
+    id: "beyond",
+    title: "Growing beyond Bengaluru",
+    from: 2024,
+    to: 2026,
+    summary: "A 50-room facility, a retreat in the hills, insurance cover for Ayurveda, and a first centre outside Karnataka.",
+  },
+];
+
+/** The years of a chapter, in order. */
+export const yearsOf = (chapter: GrowthChapter): GrowthYear[] => growthYears.filter((y) => y.year >= chapter.from && y.year <= chapter.to);
+
+/** The growth tree: five branches that run through the fifteen years. */
+export type GrowthBranch = {
+  id: string;
+  title: string;
+  years: string;
+  text: string;
+  kind: MilestoneKind;
+  /** The centres in the order they opened (the first branch only). */
+  stops?: readonly string[];
+};
+
+export const growthTree = {
+  eyebrow: "The Keva growth tree",
+  title: "Five branches. One vision.",
+  span: "2011 → 2026",
+  lead: "Fifteen years read as one tree: every centre, accreditation, digital service and award grows from the same root, a vision of Ayurveda that is authentic, affordable and accessible.",
+} as const;
+
+export const growthBranches: GrowthBranch[] = [
+  {
+    id: "presence",
+    title: "Growing our presence",
+    years: "2011 – 2026",
+    kind: "branch",
+    text: "From one clinic to nine centres, including a 50-room facility at Hesaraghatta and a retreat at Balkatmane.",
+    stops: ["BTM Layout", "HSR Layout", "Indiranagar", "Marathahalli", "Whitefield", "JP Nagar", "Hesaraghatta", "Balkatmane", "Nagpur"],
+  },
+  {
+    id: "quality",
+    title: "Clinical excellence",
+    years: "2017 · 2022 · 2026",
+    kind: "quality",
+    text: "First, second and third NABH accreditations, reflecting a continued commitment to healthcare quality standards.",
+  },
+  {
+    id: "digital",
+    title: "Digital Ayurveda",
+    years: "2020 onwards",
+    kind: "digital",
+    text: "The Care.fit partnership, online consultations across India, the Keva Ayurveda Online Pharmacy and medicine delivery.",
+  },
+  {
+    id: "access",
+    title: "Making Ayurveda accessible",
+    years: "2024 onwards",
+    kind: "access",
+    text: "Insurance reimbursement eligibility for Ayurveda treatments, then GIC empanelment with cashless and reimbursement facilities in 2026, subject to policy terms.",
+  },
+  {
+    id: "awards",
+    title: "Awards and recognition",
+    years: "2012 – 2025",
+    kind: "award",
+    text: "National and regional awards, healthcare recognitions, business excellence awards and patient-rating recognitions.",
+  },
+];
+
+/** The close of the story, under the tree. */
+export const spotlightClosing = {
+  title: "Our vision continues",
+  line: "Authentic. Affordable. Accessible.",
+  text: "Continuing our mission to make Ayurveda accessible to more patients and families, in every centre and online.",
+  primary: { label: "Book a consultation", href: "/book-consultation" },
+  secondary: { label: "Find a centre", href: "/locations" },
+} as const;
+
+/** Counts the hero quotes, read from the years above so they can never disagree with the story. */
+export function spotlightStats() {
+  const points = growthYears.flatMap((y) => y.points);
+  return {
+    years: growthYears[growthYears.length - 1]!.year - growthYears[0]!.year,
+    centres: growthBranches.find((b) => b.id === "presence")?.stops?.length ?? 0,
+    nabh: points.filter((p) => /NABH accreditation/i.test(p.text)).length,
+    awards: points.filter((p) => p.kind === "award").length,
+  };
+}
+
+/** What happened in a year, for the hero's year ruler: a centre opened, an accreditation, an award. */
+export function yearMarks(y: GrowthYear): { centre: boolean; nabh: boolean; award: boolean } {
+  const stops = growthBranches.find((b) => b.id === "presence")?.stops ?? [];
+  return {
+    centre: !!y.tag?.startsWith("New Branch") || y.points.some((p) => p.kind === "branch" && stops.some((s) => p.text.includes(s))),
+    nabh: y.points.some((p) => /NABH accreditation/i.test(p.text)),
+    award: y.points.some((p) => p.kind === "award"),
+  };
+}
