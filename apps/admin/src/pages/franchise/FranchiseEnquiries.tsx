@@ -68,6 +68,8 @@ const place = (a: FranchiseApplication) => [a.city, a.state, /^india$/i.test(a.c
 function Detail({ item, canManage, onClose }: { item: FranchiseApplication; canManage: boolean; onClose: () => void }) {
   const update = useUpdateFranchiseApplication();
   const [note, setNote] = useState(item.note ?? '');
+  /** The note differs from the saved one: Save note turns solid (spaces at the ends are not a change). */
+  const noteChanged = note.trim() !== (item.note ?? '').trim();
   const [err, setErr] = useState('');
   const [ok, setOk] = useState('');
   const busy = update.isPending;
@@ -205,8 +207,8 @@ function Detail({ item, canManage, onClose }: { item: FranchiseApplication; canM
             <div className="panel-actions">
               <button
                 type="button"
-                className="btn btn-sm push"
-                disabled={busy || note === (item.note ?? '')}
+                className={noteChanged ? 'btn btn-primary btn-sm push' : 'btn btn-sm push'}
+                disabled={busy || !noteChanged}
                 onClick={() => run({ note: note.trim() || null }, 'Note saved')}
               >
                 Save note
