@@ -1,6 +1,9 @@
 import { useId, useMemo, useState } from 'react';
+import { checkWholeNumber } from '@store/core';
+import { fieldAttrs } from '../../lib/field-attrs';
 import {
   inventoryErrorMessage,
+  NOTE_MAX,
   useAdjustStock,
   useLocations,
   type AdjustKind,
@@ -9,6 +12,9 @@ import {
 } from '../../lib/inventory-api';
 import Dialog from './Dialog';
 import { expiryIn, fmtDate, parseWhole, qty, REASON_LABELS } from './format';
+
+/** What is wrong with a field, shown under it; the API's refusals stay in the banner. */
+type Errors = Partial<Record<'location' | 'lot' | 'quantity' | 'note', string>>;
 
 const TITLES: Record<AdjustKind, string> = {
   adjust: 'Adjust stock',
@@ -90,6 +96,8 @@ export default function AdjustDialog({
   const [reason, setReason] = useState<AdjustReason>(REASONS[kind][0]!);
   const [note, setNote] = useState('');
   const [err, setErr] = useState('');
+  const [errors, setErrors] = useState<Errors>({});
+  const clearError = (field: keyof Errors) => setErrors((e) => (e[field] ? { ...e, [field]: undefined } : e));
 
   const chosen = locationOptions.find((l) => l.id === locationId) ?? null;
   const level = chosen?.level ?? null;
@@ -113,17 +121,19 @@ export default function AdjustDialog({
   function submit(e: React.FormEvent) {
     e.preventDefault();
     setErr('');
-    if (!locationId) return setErr('Choose a location.');
-    if (tracked && !lot) return setErr('This variant is batch-tracked. Choose the batch.');
+    const problems: Errors = {};
+    if (!locationId) problems.location = 'Choose a location.';
+    if (tracked && !lot) problems.lot = 'This variant is batch-tracked. Choose the batch.';
     const n = parseWhole(quantity, kind === 'count' ? 0 : 1);
-    if (n === null) {
-      return setErr(kind === 'count' ? 'Enter the counted figure: a whole number, 0 or more.' : 'Enter a whole number, 1 or more.');
-    }
-    if (n > max) {
+    const quantityProblem = checkWholeNumber(quantity, { min: kind === 'count' ? 0 : 1 });
+    if (quantityProblem) problems.quantity = quantityProblem;
+    else if (n !== null && n > max) {
       const what = kind === 'write_off' ? 'unavailable' : 'available';
-      return setErr(`Only ${qty(max)} ${what} unit${max === 1 ? '' : 's'} here${tracked && lot ? ' in this batch' : ''}.`);
+      problems.quantity = `Only ${qty(max)} ${what} unit${max === 1 ? '' : 's'} here${tracked && lot ? ' in this batch' : ''}.`;
     }
-    if (reason === 'other' && !note.trim()) return setErr('Add a note saying why.');
+    if (reason === 'other' && !note.trim()) problems.note = 'Add a note saying why.';
+    setErrors(problems);
+    if (Object.keys(problems).length || n === null) return;
     if (
       kind === 'write_off' &&
       !confirm(`Write off ${qty(n)} unit${n === 1 ? '' : 's'} at ${chosen?.name ?? 'this location'}? This cannot be undone.`)
@@ -164,14 +174,17 @@ export default function AdjustDialog({
             {err}
           </div>
         )}
-        <div className="field">
+        <div className="field" data-error={errors.location}>
           <label htmlFor={`${id}-loc`}>Location</label>
           <select
             id={`${id}-loc`}
             value={locationId}
+            aria-invalid={errors.location ? true : undefined}
             onChange={(e) => {
               setLocationId(e.target.value);
               setBatchId('');
+              clearError('location');
+              clearError('lot');
             }}
             required
           >
@@ -190,9 +203,18 @@ export default function AdjustDialog({
         </div>
 
         {tracked && (
-          <div className="field">
+          <div className="field" data-error={errors.lot}>
             <label htmlFor={`${id}-lot`}>Batch</label>
-            <select id={`${id}-lot`} value={lot?.id ?? ''} onChange={(e) => setBatchId(e.target.value)} required>
+            <select
+              id={`${id}-lot`}
+              value={lot?.id ?? ''}
+              aria-invalid={errors.lot ? true : undefined}
+              onChange={(e) => {
+                setBatchId(e.target.value);
+                clearError('lot');
+              }}
+              required
+            >
               <option value="" disabled>
                 {lots.length ? 'Choose a batch' : 'No batches at this location'}
               </option>
@@ -231,18 +253,19 @@ export default function AdjustDialog({
         )}
 
         <div className="row">
-          <div className="field">
+          <div className="field" data-error={errors.quantity}>
             <label htmlFor={`${id}-qty`}>{kind === 'count' ? 'Counted on hand' : 'Units'}</label>
             <input
               id={`${id}-qty`}
               className="input"
-              type="number"
-              inputMode="numeric"
-              min={kind === 'count' ? 0 : 1}
-              max={Number.isFinite(max) ? max : undefined}
-              step={1}
+              {...fieldAttrs.wholeNumber}
+              maxLength={7}
               value={quantity}
-              onChange={(e) => setQuantity(e.target.value)}
+              aria-invalid={errors.quantity ? true : undefined}
+              onChange={(e) => {
+                setQuantity(e.target.value);
+                clearError('quantity');
+              }}
               aria-describedby={`${id}-qty-hint`}
               autoFocus
               required
@@ -271,14 +294,19 @@ export default function AdjustDialog({
           </div>
         </div>
 
-        <div className="field">
+        <div className="field" data-error={errors.note}>
           <label htmlFor={`${id}-note`}>Note{reason === 'other' ? '' : ' (optional)'}</label>
           <textarea
             id={`${id}-note`}
             rows={2}
-            maxLength={500}
+            maxLength={NOTE_MAX}
+            required={reason === 'other'}
             value={note}
-            onChange={(e) => setNote(e.target.value)}
+            aria-invalid={errors.note ? true : undefined}
+            onChange={(e) => {
+              setNote(e.target.value);
+              clearError('note');
+            }}
           />
         </div>
 

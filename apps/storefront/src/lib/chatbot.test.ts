@@ -113,6 +113,31 @@ test("name, mobile and optional email checks", () => {
   assert.equal(validateEmail("asha@example.com"), null);
 });
 
+test("a name is letters only (the shared rule), up to 80 characters", () => {
+  assert.equal(validateName("Asha 2"), "invalid_chars");
+  assert.equal(validateName("Asha@Rao"), "invalid_chars");
+  assert.equal(validateName("आशा राव"), null);
+  assert.equal(validateName("Mary-Anne D'Souza Jr."), null);
+  assert.equal(validateName("x".repeat(80)), null);
+  assert.equal(validateName("x".repeat(81)), "too_long");
+  assert.match(chatbot.errors.name.too_long, /80/);
+});
+
+test("a mobile number may carry +91, 0091 or a trunk 0, but never an extra digit", () => {
+  assert.equal(normalisePhone("0091 98765 43210"), "9876543210");
+  assert.equal(normalisePhone("919876543210"), "9876543210");
+  assert.equal(normalisePhone("9876543210"), "9876543210");
+  assert.equal(normalisePhone("98765432101"), null);
+  assert.equal(normalisePhone("5876543210"), null);
+  assert.equal(validatePhone(" "), "required");
+  assert.equal(validatePhone("98765432101"), "invalid");
+});
+
+test("an email over 254 characters is too long, as the API says", () => {
+  assert.equal(validateEmail(`${"a".repeat(250)}@b.co`), "too_long");
+  assert.equal(validateEmail("asha@@example.com"), "invalid");
+});
+
 test("WhatsApp markup and links become parts; links to the store's site become paths", () => {
   const parts = formatWhatsappText("✨ *Authentic* care, _today_. See https://www.kevaayurveda.com/medical-insurance/ or https://wa.me/919071208079.", [
     "kevaayurveda.com",

@@ -63,6 +63,7 @@ export default function Customers() {
                 type="search"
                 aria-label="Search customers"
                 placeholder="Search by name, email or location"
+                maxLength={100}
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
               />

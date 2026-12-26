@@ -30,7 +30,8 @@ import { useQuote } from "@/components/store/cart/use-quote";
 import { CheckoutSummary } from "./checkout-summary";
 import { refineCheckoutError } from "./errors";
 import { SelectField, TextField } from "./form-field";
-import { EMAIL_RE, IN_STATES, isState, MOBILE_RE, PIN_RE, typedMobile } from "./india";
+import { checkEmail, checkINMobile, checkPersonName, checkPincode, checkText, INPUT_ATTRS } from "@store/core";
+import { IN_STATES, isState, MOBILE_INPUT_MAX, MOBILE_RE, typedMobile } from "./india";
 import { stashOrder } from "./order-stash";
 import { codAdvance } from "./order-totals";
 import { methodAvailability, PaymentOptions } from "./payment-options";
@@ -49,7 +50,7 @@ interface Draft {
   state: string;
   whatsappOptIn: boolean;
 }
-type FieldName = Exclude<keyof Draft, "whatsappOptIn" | "line2">;
+type FieldName = Exclude<keyof Draft, "whatsappOptIn">;
 type Errors = Partial<Record<FieldName, string>>;
 
 const EMPTY: Draft = {
@@ -76,24 +77,33 @@ function readDraft(): Draft {
 }
 
 /** Field order, top to bottom: the first invalid one gets focus after a failed submit. */
-const FIELDS: FieldName[] = ["name", "phone", "email", "line1", "pincode", "city", "state"];
+const FIELDS: FieldName[] = ["name", "phone", "email", "line1", "line2", "pincode", "city", "state"];
 
+/**
+ * What is wrong with one field, or "" when it is fine. The rules are the shared ones in @store/core, which the
+ * API applies to the same body; an empty required field gets this form's own wording.
+ */
 function fieldError(field: FieldName, d: Draft): string {
   switch (field) {
     case "name":
-      return d.name.trim().length < 2 ? "Enter your full name." : "";
+      if (!d.name.trim()) return "Enter your full name.";
+      return checkPersonName(d.name) ? "Enter your full name, using letters only." : "";
     case "phone":
       if (!d.phone) return "Enter your 10-digit mobile number.";
-      return MOBILE_RE.test(d.phone) ? "" : "Enter a valid 10-digit mobile number starting with 6, 7, 8 or 9.";
+      return checkINMobile(d.phone) ?? "";
     case "email":
       if (!d.email.trim()) return "Enter your email so we can send your order confirmation.";
-      return EMAIL_RE.test(d.email.trim()) ? "" : "Enter a valid email address, like name@example.com.";
+      return checkEmail(d.email) ?? "";
     case "line1":
-      return d.line1.trim() ? "" : "Enter your flat or house number and street.";
+      if (!d.line1.trim()) return "Enter your flat or house number and street.";
+      return checkText(d.line1, { min: 3, max: 200 }) ?? "";
+    case "line2":
+      return checkText(d.line2, { required: false, max: 200 }) ?? "";
     case "pincode":
-      return PIN_RE.test(d.pincode) ? "" : "Enter a valid 6-digit PIN code.";
+      return checkPincode(d.pincode) ?? "";
     case "city":
-      return d.city.trim() ? "" : "Enter your city or town.";
+      if (!d.city.trim()) return "Enter your city or town.";
+      return checkText(d.city, { min: 2, max: 80 }) ?? "";
     case "state":
       return isState(d.state) ? "" : "Select your state.";
   }
@@ -312,7 +322,7 @@ export function CheckoutForm() {
     const next = { ...draft, [field]: value };
     setDraft(next);
     // Fixing a field clears its error as soon as it is right; it never nags mid-typing.
-    if (field !== "whatsappOptIn" && field !== "line2" && errors[field as FieldName]) {
+    if (field !== "whatsappOptIn" && errors[field as FieldName]) {
       setErrors((e) => ({ ...e, [field]: fieldError(field as FieldName, next) }));
     }
   }
@@ -591,22 +601,21 @@ export function CheckoutForm() {
               )}
               <div className="grid gap-4 sm:grid-cols-2">
                 <TextField
+                  {...INPUT_ATTRS.personName}
                   label="Full name"
                   className="sm:col-span-2"
                   name="name"
-                  autoComplete="name"
                   value={draft.name}
                   onChange={(e) => update("name", e.target.value)}
                   onBlur={() => blur("name")}
                   error={errors.name}
                 />
                 <TextField
+                  {...INPUT_ATTRS.inMobile}
                   label="Mobile number"
                   prefix="+91"
-                  type="tel"
-                  inputMode="numeric"
                   name="phone"
-                  autoComplete="tel-national"
+                  maxLength={MOBILE_INPUT_MAX}
                   placeholder="98765 43210"
                   value={draft.phone}
                   onChange={(e) => update("phone", typedMobile(e.target.value))}
@@ -615,12 +624,9 @@ export function CheckoutForm() {
                   hint="For delivery updates from the courier."
                 />
                 <TextField
+                  {...INPUT_ATTRS.email}
                   label="Email"
-                  type="email"
-                  inputMode="email"
                   name="email"
-                  autoComplete="email"
-                  spellCheck={false}
                   value={draft.email}
                   onChange={(e) => update("email", e.target.value)}
                   onBlur={() => blur("email")}
@@ -647,6 +653,7 @@ export function CheckoutForm() {
             <Section step={2} title="Delivery address">
               <div className="grid gap-4 sm:grid-cols-6">
                 <TextField
+                  {...INPUT_ATTRS.line}
                   label="Flat, house no., building, street"
                   className="sm:col-span-6"
                   name="address-line1"
@@ -657,6 +664,7 @@ export function CheckoutForm() {
                   error={errors.line1}
                 />
                 <TextField
+                  {...INPUT_ATTRS.line}
                   label="Area, locality or landmark"
                   optional
                   className="sm:col-span-6"
@@ -664,24 +672,25 @@ export function CheckoutForm() {
                   autoComplete="address-line2"
                   value={draft.line2}
                   onChange={(e) => update("line2", e.target.value)}
+                  onBlur={() => blur("line2")}
+                  error={errors.line2}
                 />
                 <TextField
+                  {...INPUT_ATTRS.pincode}
                   label="PIN code"
                   className="sm:col-span-2"
-                  inputMode="numeric"
                   name="postal-code"
-                  autoComplete="postal-code"
-                  maxLength={6}
                   value={draft.pincode}
                   onChange={(e) => update("pincode", e.target.value.replace(/\D/g, "").slice(0, 6))}
                   onBlur={() => blur("pincode")}
-                  error={errors.pincode ?? (pinUnserviceable ? "We don’t deliver here yet." : undefined)}
+                  error={errors.pincode || (pinUnserviceable ? "We don’t deliver here yet." : undefined)}
                 />
                 <TextField
                   label="City or town"
                   className="sm:col-span-2"
                   name="city"
                   autoComplete="address-level2"
+                  maxLength={80}
                   value={draft.city}
                   onChange={(e) => update("city", e.target.value)}
                   onBlur={() => blur("city")}

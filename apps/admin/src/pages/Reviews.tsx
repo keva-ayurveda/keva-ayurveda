@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { CircleCheck, EyeOff, Inbox, MessageSquareDot, Star, type LucideIcon } from 'lucide-react';
+import { checkText } from '@store/core';
+import { fieldAttrs } from '../lib/field-attrs';
 import {
   useDeleteReview,
   useReviewCounts,
@@ -38,7 +40,19 @@ function ReviewRow({ r }: { r: AdminReview }) {
   const remove = useDeleteReview();
   const [replying, setReplying] = useState(false);
   const [reply, setReply] = useState(r.staffReply ?? '');
+  const [replyErr, setReplyErr] = useState('');
   const busy = update.isPending || remove.isPending;
+
+  function saveReply() {
+    // Blank clears the reply; otherwise the shared text rule (trimmed, within the API's 2000).
+    const problem = checkText(reply, { required: false, max: 2000 });
+    setReplyErr(problem ?? '');
+    if (problem) return;
+    update.mutate(
+      { id: r.id, patch: { staffReply: reply.trim() || null } },
+      { onSuccess: () => setReplying(false), onError: (e) => setReplyErr(String(e)) },
+    );
+  }
 
   return (
     <tr>
@@ -69,24 +83,23 @@ function ReviewRow({ r }: { r: AdminReview }) {
 
         {replying && (
           <div style={{ marginTop: 8, display: 'grid', gap: 8 }}>
-            <textarea
-              value={reply}
-              rows={3}
-              maxLength={2000}
-              placeholder="Reply publicly under this review…"
-              onChange={(e) => setReply(e.target.value)}
-            />
+            {/* A .field so the message renders under the box (admin.css reads data-error); its own margin is the grid gap. */}
+            <div className="field" style={{ margin: 0 }} data-error={replyErr || undefined}>
+              <textarea
+                value={reply}
+                rows={3}
+                {...fieldAttrs.note}
+                aria-label="Reply to this review"
+                aria-invalid={replyErr ? true : undefined}
+                placeholder="Reply publicly under this review…"
+                onChange={(e) => {
+                  setReply(e.target.value);
+                  if (replyErr) setReplyErr('');
+                }}
+              />
+            </div>
             <div style={{ display: 'flex', gap: 8 }}>
-              <button
-                className="btn btn-primary"
-                disabled={busy}
-                onClick={() =>
-                  update.mutate(
-                    { id: r.id, patch: { staffReply: reply.trim() || null } },
-                    { onSuccess: () => setReplying(false) },
-                  )
-                }
-              >
+              <button className="btn btn-primary" disabled={busy} onClick={saveReply}>
                 Save reply
               </button>
               <button className="btn btn-ghost" disabled={busy} onClick={() => setReplying(false)}>
@@ -171,7 +184,7 @@ export default function Reviews() {
           ))}
         </div>
       </div>
-      {error && <div className="err">{String(error)}</div>}
+      {error && <div className="err" role="alert">{String(error)}</div>}
       {loading ? (
         <TableCardSkeleton
           headers={['Product', 'Rating', 'Review', 'Customer', 'Status']}

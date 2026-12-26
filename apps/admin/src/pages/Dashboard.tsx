@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { ArrowRight, ChartColumn, Table2, TrendingDown, TrendingUp } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { checkIsoDate, isRealIsoDate } from '@store/core';
 import { Skel } from '../components/Skeleton';
 import { ConsultationFeeMix } from './consultation/ConsultationFeeMix'; // consultation (client module, see CONSULTATION.md)
 import {
@@ -58,8 +59,6 @@ function isPreset(v: string | null): v is RangePreset {
   return RANGE_PRESETS.some((p) => p.id === v);
 }
 
-const ISO = /^\d{4}-\d{2}-\d{2}$/;
-
 function useRange() {
   const [params, setParams] = useSearchParams();
   const today = istToday();
@@ -69,7 +68,8 @@ function useRange() {
   if (preset === 'custom') {
     const from = params.get('from') ?? '';
     const to = params.get('to') ?? '';
-    if (ISO.test(from) && ISO.test(to)) range = { from, to };
+    // Only real dates from the URL; anything else falls back to the last 30 days.
+    if (isRealIsoDate(from) && isRealIsoDate(to)) range = { from, to };
   }
   const choose = (next: RangePreset, custom?: { from: string; to: string }) => {
     const p = new URLSearchParams();
@@ -128,7 +128,7 @@ export default function Dashboard() {
       </div>
 
       <div className="dash">
-        {q.error && <div className="err">{errorText(q.error)}</div>}
+        {q.error && <div className="err" role="alert">{errorText(q.error)}</div>}
 
         {data ? (
           <div className={`dash-body${stale ? ' is-stale' : ''}`} aria-busy={stale}>
@@ -172,14 +172,17 @@ function CustomRange({
   onApply: (r: { from: string; to: string }) => void;
 }) {
   const [draft, setDraft] = useState({ from, to });
+  // Both real dates, neither ahead of today (the shared date rule), in order, and within the report's span.
   const problem =
-    !ISO.test(draft.from) || !ISO.test(draft.to)
+    !draft.from || !draft.to
       ? 'Choose both dates.'
-      : draft.from > draft.to
-        ? 'The start date is after the end date.'
-        : daysInclusive(draft.from, draft.to) > MAX_REPORT_DAYS
-          ? `Choose at most ${MAX_REPORT_DAYS} days.`
-          : null;
+      : (checkIsoDate(draft.from, { max: today }) ??
+        checkIsoDate(draft.to, { max: today }) ??
+        (draft.from > draft.to
+          ? 'The start date is after the end date.'
+          : daysInclusive(draft.from, draft.to) > MAX_REPORT_DAYS
+            ? `Choose at most ${MAX_REPORT_DAYS} days.`
+            : null));
   const changed = draft.from !== from || draft.to !== to;
   return (
     <form

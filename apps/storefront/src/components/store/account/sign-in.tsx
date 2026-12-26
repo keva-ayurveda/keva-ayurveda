@@ -5,7 +5,9 @@ import { browser } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, CircleAlert, Loader2, Mail, MessageCircle, Smartphone } from "lucide-react";
 import { engagement } from "@store/analytics";
+import { INPUT_ATTRS, VALIDATION_MESSAGES } from "@store/core";
 import { safeNextPath, signInWithGoogle, useAuth, useEmailOtp, usePhoneOtp } from "@store/storefront-kit/react";
+import { MOBILE_INPUT_MAX } from "@/components/store/checkout/india";
 import { storeApi } from "@/lib/store";
 import { CALLBACK_PATH, loadSupabase, type AuthProviders } from "@/lib/auth";
 import type { SignInOptions } from "@/lib/sign-in-options";
@@ -199,7 +201,14 @@ function PhoneForm({
   });
   const onWhatsapp = channels.whatsapp && !otp.viaSms;
   const [touched, setTouched] = useState(false);
-  const invalid = touched && otp.phone.length > 0 && !otp.phoneValid;
+  const [submitted, setSubmitted] = useState(false);
+  // An empty number is only flagged after a submit; a wrong one once the field has been left.
+  const phoneError =
+    submitted && !otp.phone
+      ? "Enter your mobile number."
+      : touched && otp.phone.length > 0 && !otp.phoneValid
+        ? VALIDATION_MESSAGES.inMobile
+        : "";
 
   if (otp.step === "verify") {
     return (
@@ -240,6 +249,7 @@ function PhoneForm({
       onSubmit={(e) => {
         e.preventDefault();
         setTouched(true);
+        setSubmitted(true);
         if (otp.phoneValid && !otp.busy) void otp.sendCode();
       }}
     >
@@ -255,23 +265,22 @@ function PhoneForm({
           +91
         </span>
         <input
+          {...INPUT_ATTRS.inMobile}
           id="signin-phone"
-          type="tel"
-          inputMode="numeric"
-          autoComplete="tel-national"
+          maxLength={MOBILE_INPUT_MAX}
           placeholder="98765 43210"
           value={otp.phone}
           onChange={(e) => otp.setPhone(e.target.value)}
           onBlur={() => setTouched(true)}
-          aria-invalid={invalid || undefined}
-          aria-describedby={invalid ? "signin-phone-error" : undefined}
+          aria-invalid={!!phoneError || undefined}
+          aria-describedby={phoneError ? "signin-phone-error" : undefined}
           className={input}
           autoFocus
         />
       </div>
-      {invalid && (
+      {phoneError && (
         <p id="signin-phone-error" className="mt-1.5 text-sm text-destructive">
-          Enter a 10-digit mobile number starting with 6, 7, 8 or 9.
+          {phoneError}
         </p>
       )}
       {otp.error && <Alert>{otp.error}</Alert>}
@@ -295,7 +304,13 @@ function EmailForm({ onSignedIn, onUsePhone }: { onSignedIn: () => void; onUsePh
   const compact = useContext(Compact);
   const otp = useEmailOtp({ getSupabase: loadSupabase, onSignedIn });
   const [touched, setTouched] = useState(false);
-  const invalid = touched && otp.email.length > 0 && !otp.emailValid;
+  const [submitted, setSubmitted] = useState(false);
+  const emailError =
+    submitted && !otp.email
+      ? "Enter your email address."
+      : touched && otp.email.length > 0 && !otp.emailValid
+        ? VALIDATION_MESSAGES.email
+        : "";
 
   if (otp.step === "verify") {
     return (
@@ -320,6 +335,7 @@ function EmailForm({ onSignedIn, onUsePhone }: { onSignedIn: () => void; onUsePh
       onSubmit={(e) => {
         e.preventDefault();
         setTouched(true);
+        setSubmitted(true);
         if (otp.emailValid && !otp.busy) void otp.sendCode();
       }}
     >
@@ -329,22 +345,20 @@ function EmailForm({ onSignedIn, onUsePhone }: { onSignedIn: () => void; onUsePh
         Email
       </label>
       <input
+        {...INPUT_ATTRS.email}
         id="signin-email"
-        type="email"
-        inputMode="email"
-        autoComplete="email"
         placeholder="name@example.com"
         value={otp.email}
         onChange={(e) => otp.setEmail(e.target.value.trim())}
         onBlur={() => setTouched(true)}
-        aria-invalid={invalid || undefined}
-        aria-describedby={invalid ? "signin-email-error" : undefined}
+        aria-invalid={!!emailError || undefined}
+        aria-describedby={emailError ? "signin-email-error" : undefined}
         className={input}
         autoFocus
       />
-      {invalid && (
+      {emailError && (
         <p id="signin-email-error" className="mt-1.5 text-sm text-destructive">
-          Enter a valid email address, like name@example.com.
+          {emailError}
         </p>
       )}
       {otp.error && <Alert>{otp.error}</Alert>}
@@ -405,12 +419,8 @@ function CodeStep({
       </label>
       <div className="relative">
         <input
+          {...INPUT_ATTRS.otp}
           id="signin-code"
-          type="text"
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          pattern="[0-9]*"
-          maxLength={6}
           value={otp.code}
           onChange={(e) => otp.setCode(e.target.value)}
           disabled={otp.busy}

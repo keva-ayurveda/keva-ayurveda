@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { CircleCheck, CircleX, FileClock, Inbox, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { checkIsoDate, checkWholeNumber } from '@store/core';
 import { useAuth } from '../lib/auth';
+import { fieldAttrs, requiredText } from '../lib/field-attrs';
 import { TableCardSkeleton } from '../components/Skeleton';
 import {
   istDatePlus,
@@ -137,7 +139,7 @@ export default function Prescriptions() {
           Prescription checks are off, so checkout does not ask for one. Turn them on in the settings below.
         </p>
       )}
-      {(err || list.error) && <div className="err">{err || prescriptionErrorMessage(list.error)}</div>}
+      {(err || list.error) && <div className="err" role="alert">{err || prescriptionErrorMessage(list.error)}</div>}
 
       {list.isLoading || !role ? (
         <TableCardSkeleton headers={['Customer', 'Order', 'File', 'Status', 'Received']} rows={5} />
@@ -257,11 +259,16 @@ function ApproveModal({
   const approve = useApprovePrescription();
   const [validUntil, setValidUntil] = useState(() => istDatePlus(validityDays));
   const [err, setErr] = useState('');
+  const [dateErr, setDateErr] = useState('');
   const today = istDatePlus(0);
+  const latest = istDatePlus(730);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setErr('');
+    const problem = checkIsoDate(validUntil, { min: today, max: latest });
+    setDateErr(problem ?? '');
+    if (problem) return;
     try {
       await approve.mutateAsync({ id: prescription.id, validUntil });
       onClose();
@@ -280,20 +287,24 @@ function ApproveModal({
             : ''}
           The customer can use it for new orders until the date below.
         </p>
-        <div className="field">
+        <div className="field" data-error={dateErr || undefined}>
           <label htmlFor="rx-valid-until">Valid until</label>
           <input
             id="rx-valid-until"
             className="input"
             type="date"
             min={today}
-            max={istDatePlus(730)}
+            max={latest}
             value={validUntil}
-            onChange={(e) => setValidUntil(e.target.value)}
+            aria-invalid={dateErr ? true : undefined}
+            onChange={(e) => {
+              setValidUntil(e.target.value);
+              if (dateErr) setDateErr('');
+            }}
             required
           />
         </div>
-        {err && <div className="err">{err}</div>}
+        {err && <div className="err" role="alert">{err}</div>}
         <div className="row-actions">
           <button type="button" className="btn btn-ghost" onClick={onClose}>
             Cancel
@@ -350,15 +361,15 @@ function RejectModal({ prescription, onClose }: { prescription: AdminPrescriptio
             <input
               className="input"
               aria-label="Other reason"
+              {...requiredText}
               value={other}
               maxLength={200}
               onChange={(e) => setOther(e.target.value)}
-              required
               autoFocus
             />
           </div>
         )}
-        {err && <div className="err">{err}</div>}
+        {err && <div className="err" role="alert">{err}</div>}
         <div className="row-actions">
           <button type="button" className="btn btn-ghost" onClick={onClose}>
             Cancel
@@ -405,7 +416,9 @@ function SettingsCard() {
   }, [seed]);
 
   const days = Number(validityDays);
-  const daysValid = Number.isInteger(days) && days >= 1 && days <= 730;
+  // Checked as it is typed: the Save button follows it.
+  const daysErr = checkWholeNumber(validityDays, { min: 1, max: 730 });
+  const daysValid = !daysErr;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -425,7 +438,7 @@ function SettingsCard() {
         Applies to products marked prescription-only. Customers must be signed in to upload a prescription.
         {!canEdit && ' Only the store owner can change these settings.'}
       </p>
-      {error && <div className="err">{prescriptionErrorMessage(error)}</div>}
+      {error && <div className="err" role="alert">{prescriptionErrorMessage(error)}</div>}
       <fieldset disabled={!canEdit} style={{ border: 'none', padding: 0, margin: 0 }}>
         <div className="field" role="radiogroup" aria-label="Mode">
           {MODES.map((m) => (
@@ -447,18 +460,18 @@ function SettingsCard() {
             </label>
           ))}
         </div>
-        <div className="field" style={{ maxWidth: 220 }}>
+        <div className="field" style={{ maxWidth: 220 }} data-error={daysErr || undefined}>
           <label htmlFor="rx-validity">Approval valid for (days)</label>
           <input
             id="rx-validity"
             className="input"
-            type="number"
-            min={1}
-            max={730}
+            {...fieldAttrs.wholeNumber}
+            required
+            maxLength={3}
             value={validityDays}
+            aria-invalid={daysErr ? true : undefined}
             onChange={(e) => setValidityDays(e.target.value)}
           />
-          {!daysValid && <span className="err-inline">Between 1 and 730 days.</span>}
         </div>
       </fieldset>
       {msg && <div className={msg.ok ? 'ok' : 'err'}>{msg.text}</div>}

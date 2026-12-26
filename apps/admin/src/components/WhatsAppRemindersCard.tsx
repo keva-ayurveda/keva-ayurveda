@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BellRing } from 'lucide-react';
 import { useSaveWhatsAppReminders, useWhatsAppReminders } from '../lib/queries';
 import { BlockSkeleton } from './Skeleton';
+
+const HOURS_MESSAGE = 'Enter up to three whole numbers of hours between 1 and 168, separated by commas.';
 
 /**
  * Settings → Appointment reminders: a WhatsApp reminder (the approved `appointment_reminder`
@@ -14,6 +16,7 @@ export function WhatsAppRemindersCard({ canEdit }: { canEdit: boolean }) {
   const [hours, setHours] = useState('');
   const [err, setErr] = useState('');
   const [ok, setOk] = useState('');
+  const hoursRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (data) setHours(data.hoursBefore.join(', '));
@@ -34,8 +37,13 @@ export function WhatsAppRemindersCard({ canEdit }: { canEdit: boolean }) {
     setErr('');
     setOk('');
     const hoursBefore = parseHours(hours);
+    // No <form> here: the message goes on the field itself through the constraint validation API,
+    // and lib/inline-validation shows it under the field when checkValidity fires `invalid`.
+    const input = hoursRef.current;
+    input?.setCustomValidity(hoursBefore ? '' : HOURS_MESSAGE);
     if (!hoursBefore) {
-      setErr('Enter up to three whole numbers of hours between 1 and 168, separated by commas.');
+      input?.checkValidity();
+      input?.focus();
       return;
     }
     try {
@@ -97,12 +105,18 @@ export function WhatsAppRemindersCard({ canEdit }: { canEdit: boolean }) {
             <label htmlFor="wa-reminder-hours">Hours before the appointment</label>
             <input
               id="wa-reminder-hours"
+              ref={hoursRef}
               className="input"
               value={hours}
               disabled={!canEdit}
               inputMode="numeric"
+              autoComplete="off"
+              maxLength={13}
               placeholder="24"
-              onChange={(e) => setHours(e.target.value)}
+              onChange={(e) => {
+                e.currentTarget.setCustomValidity('');
+                setHours(e.target.value);
+              }}
             />
             <span className="field-hint">For example 24, or 24, 2 for two reminders.</span>
           </div>

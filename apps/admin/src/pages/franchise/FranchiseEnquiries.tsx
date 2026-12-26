@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router-dom';
 import { PhoneIcon, WhatsAppIcon } from '../../components/ContactIcons';
 import { useFeatureFlags } from '../../lib/queries';
 import { useAuth } from '../../lib/auth';
+import { fieldAttrs } from '../../lib/field-attrs';
 import { TableCardSkeleton } from '../../components/Skeleton';
 import EmptyState from '../../components/EmptyState';
 import { useDebounced } from '../blog/useDebounced';
@@ -195,7 +196,7 @@ function Detail({ item, canManage, onClose }: { item: FranchiseApplication; canM
               <textarea
                 id="franchise-note"
                 rows={3}
-                maxLength={2000}
+                {...fieldAttrs.note}
                 value={note}
                 placeholder="Visible to staff only"
                 onChange={(e) => setNote(e.target.value)}
@@ -369,14 +370,14 @@ export default function FranchiseEnquiries() {
           </div>
         </div>
       </div>
-      {flagsError && <div className="err">{String(flagsError)}</div>}
+      {flagsError && <div className="err" role="alert">{String(flagsError)}</div>}
       {featureOn === false && (
         <p className="muted">
           The website is not taking applications right now: &ldquo;Website bookings&rdquo; is off, so the form sends applicants
           to WhatsApp. Applications already received are listed below.
         </p>
       )}
-      {error && <div className="err">{String(error)}</div>}
+      {error && <div className="err" role="alert">{String(error)}</div>}
       {loading || featureOn === undefined ? (
         <TableCardSkeleton headers={HEADERS} rows={6} />
       ) : items.length === 0 && urlQ ? (

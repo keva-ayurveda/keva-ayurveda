@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import { Loader2, Tag, X } from "lucide-react";
 import { ecommerce } from "@store/analytics";
+import { checkDiscountCode, INPUT_ATTRS, VALIDATION_MESSAGES } from "@store/core";
 import type { PaymentMethod, Totals } from "@store/storefront-kit";
 import { useCart } from "@store/storefront-kit/react";
 import { storeApi } from "@/lib/store";
@@ -38,8 +39,10 @@ export function DiscountCodeField({
 
   async function apply() {
     const code = value.trim().toUpperCase();
-    if (!code) {
-      setError("Enter a code first.");
+    // The shared shape rule (@store/core) first, so a typo never reaches the API.
+    const problem = checkDiscountCode(code);
+    if (problem) {
+      setError(problem === VALIDATION_MESSAGES.required ? "Enter a code first." : problem);
       return;
     }
     if (!stored) return;
@@ -129,6 +132,7 @@ export function DiscountCodeField({
       </label>
       <div className="flex gap-2">
         <input
+          {...INPUT_ATTRS.discountCode}
           id={inputId}
           // Opened deliberately, so take the shopper straight to the field.
           autoFocus
@@ -144,9 +148,6 @@ export function DiscountCodeField({
               void apply();
             }
           }}
-          autoComplete="off"
-          autoCapitalize="characters"
-          spellCheck={false}
           aria-invalid={!!error}
           aria-describedby={error ? errorId : undefined}
           className="h-12 min-w-0 flex-1 rounded-xl border border-forest-900/20 bg-white/80 px-4 text-base uppercase tracking-wide text-forest-950 placeholder:normal-case placeholder:tracking-normal placeholder:text-ink-soft/70 focus:border-gold-500 focus:outline-none focus-visible:ring-3 focus-visible:ring-gold-500/30 aria-invalid:border-destructive"

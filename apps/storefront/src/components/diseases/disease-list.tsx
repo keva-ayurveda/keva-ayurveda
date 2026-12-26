@@ -49,6 +49,7 @@ export function DiseaseList({ title, intro, groups }: { title: string; intro: st
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Arthritis, migraine, psoriasis…"
               autoComplete="off"
+              maxLength={100}
               className="h-12 rounded-full border-forest-900/25 bg-white pl-12 pr-5 text-base text-forest-900 placeholder:text-ink-soft focus-visible:border-gold-500 focus-visible:ring-gold-500 md:text-base"
             />
           </div>

@@ -1,5 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { checkRupees, checkSlug, checkText, checkWholeNumber, VALIDATION_MESSAGES } from '@store/core';
+import { fieldAttrs, requiredText } from '../../lib/field-attrs';
 import {
   paiseToRupees,
   rupeesToPaise,
@@ -22,8 +24,17 @@ import './yoga.css';
 
 const STATUSES: CourseStatus[] = ['hidden', 'coming_soon', 'live'];
 
-const DIGITS = /^\d+$/;
+/** Aureva's own course ids (not a shared rule: only this integration has them). */
 const AUREVA_ID = /^[a-z0-9_]{1,64}$/;
+const AUREVA_ID_PATTERN = AUREVA_ID.source.replace(/^\^|\$$/g, '');
+const AUREVA_ID_MESSAGE = 'Aureva course ID can use lowercase letters, digits and underscores only, up to 64 characters.';
+/** The API's bounds (apps/api/src/lib/yoga-admin.ts). */
+const SLUG_MIN = 2;
+const SLUG_MAX_LEN = 80;
+const LENGTH_MAX_DAYS = 3650;
+const POSITION_MAX = 100_000;
+/** At least ₹1: a priced course is sold through Razorpay. */
+const PRICE_MIN_PAISE = 100;
 
 /** Keyed on the course id, so state is never shared between two courses. */
 export default function YogaCourseForm() {
@@ -170,6 +181,10 @@ function detailsInit(course: CourseRowOnly | YogaCourseDetail | null) {
   };
 }
 
+type DetailsForm = ReturnType<typeof detailsInit>;
+/** What is wrong with a field, shown under it. */
+type DetailsErrors = Partial<Record<keyof DetailsForm, string>>;
+
 function DetailsCard({ course, canManage }: { course: YogaCourseDetail | null; canManage: boolean }) {
   const uid = useId();
   const navigate = useNavigate();
@@ -180,13 +195,20 @@ function DetailsCard({ course, canManage }: { course: YogaCourseDetail | null; c
   const f = card.value;
   const [confirming, setConfirming] = useState(false);
   const [err, setErr] = useState('');
+  const [errors, setErrors] = useState<DetailsErrors>({});
   const [slugErr, setSlugErr] = useState('');
   const [ok, setOk] = useState('');
-  const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => card.setValue((p) => ({ ...p, [k]: v }));
+  const set = <K extends keyof DetailsForm>(k: K, v: DetailsForm[K]) => {
+    card.setValue((p) => ({ ...p, [k]: v }));
+    setErrors((e) => (e[k] ? { ...e, [k]: undefined } : e));
+    if (k === 'slug') setSlugErr('');
+  };
   const locked = course?.status === 'live';
   // "Live" needs both answers; the server enforces it too (409 not_sellable).
-  const sellable = rupeesToPaise(f.price) !== null && Number(f.price) > 0 && AUREVA_ID.test(f.aurevaCourseId.trim());
+  const pricePaise = rupeesToPaise(f.price);
+  const sellable = pricePaise !== null && pricePaise >= PRICE_MIN_PAISE && AUREVA_ID.test(f.aurevaCourseId.trim());
   const busy = create.isPending || update.isPending;
+  const slugMessage = errors.slug || slugErr;
 
   function save(e: React.FormEvent) {
     e.preventDefault();
@@ -199,17 +221,22 @@ function DetailsCard({ course, canManage }: { course: YogaCourseDetail | null; c
     setErr('');
     setSlugErr('');
     setOk('');
-    const lenText = f.lengthDays.trim();
-    const length = lenText === '' ? null : Number(lenText);
-    const position = Number(f.position.trim());
-    if (lenText !== '' && (!DIGITS.test(lenText) || !length || length < 1)) return setErr('Length must be a whole number of days, at least 1.');
-    if (!DIGITS.test(f.position.trim())) return setErr('Order must be a whole number, 0 or more.');
-    const priceText = f.price.trim();
-    const price = priceText === '' ? null : rupeesToPaise(priceText);
-    if (priceText !== '' && (price === null || price < 1)) return setErr('Price must be an amount in rupees above zero, for example 1999 or 1999.50.');
+    const problems: DetailsErrors = {};
+    const put = (k: keyof DetailsForm, problem: string | null) => {
+      if (problem) problems[k] = problem;
+    };
+    put('title', checkText(f.title, { max: 160 }));
+    put('slug', checkSlug(f.slug, { max: SLUG_MAX_LEN }) ?? (f.slug.trim().length < SLUG_MIN ? VALIDATION_MESSAGES.tooShort(SLUG_MIN) : null));
+    put('categoryId', f.categoryId ? null : VALIDATION_MESSAGES.required);
+    put('lengthDays', checkWholeNumber(f.lengthDays, { required: false, min: 1, max: LENGTH_MAX_DAYS }));
+    put('position', checkWholeNumber(f.position, { min: 0, max: POSITION_MAX }));
+    put('price', checkRupees(f.price, { required: false, minPaise: PRICE_MIN_PAISE }));
     const aurevaCourseId = f.aurevaCourseId.trim();
-    if (aurevaCourseId !== '' && !AUREVA_ID.test(aurevaCourseId))
-      return setErr('Aureva course ID can use lowercase letters, digits and underscores only, up to 64 characters.');
+    if (aurevaCourseId !== '' && !AUREVA_ID.test(aurevaCourseId)) problems.aurevaCourseId = AUREVA_ID_MESSAGE;
+    setErrors(problems);
+    if (Object.keys(problems).length) return;
+
+    const lenText = f.lengthDays.trim();
     const input: CourseInput = {
       slug: f.slug.trim(),
       title: f.title.trim(),
@@ -217,10 +244,10 @@ function DetailsCard({ course, canManage }: { course: YogaCourseDetail | null; c
       subtitle: f.subtitle.trim() || null,
       description: f.description.trim() || null,
       keywords: f.keywords.trim() || null,
-      lengthDays: length,
+      lengthDays: lenText === '' ? null : Number(lenText),
       status: f.status,
-      position,
-      price,
+      position: Number(f.position.trim()),
+      price: f.price.trim() === '' ? null : pricePaise,
       aurevaCourseId: aurevaCourseId || null,
     };
     try {
@@ -248,34 +275,49 @@ function DetailsCard({ course, canManage }: { course: YogaCourseDetail | null; c
       <Msg err={err} ok={ok} />
       <fieldset disabled={!canManage || busy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
         <div className="yoga-grid">
-          <div className="field">
+          <div className="field" data-error={errors.title || undefined}>
             <label htmlFor={`${uid}-title`}>Title</label>
-            <input id={`${uid}-title`} className="input" required maxLength={160} value={f.title} onChange={(e) => set('title', e.target.value)} />
+            <input
+              id={`${uid}-title`}
+              className="input"
+              {...requiredText}
+              maxLength={160}
+              value={f.title}
+              aria-invalid={errors.title ? true : undefined}
+              onChange={(e) => set('title', e.target.value)}
+            />
           </div>
-          <div className="field" data-error={slugErr ? '' : undefined}>
+          {/* The message is shown in the hint's place (yoga-cell-err); data-error="" only turns the field red. */}
+          <div className="field" data-error={slugMessage ? '' : undefined}>
             <label htmlFor={`${uid}-slug`}>Slug (web address)</label>
             <input
               id={`${uid}-slug`}
               className="input"
+              {...fieldAttrs.slug}
               required
-              minLength={2}
-              maxLength={80}
-              pattern="[a-z0-9]+(-[a-z0-9]+)*"
+              minLength={SLUG_MIN}
+              maxLength={SLUG_MAX_LEN}
               value={f.slug}
-              aria-invalid={slugErr ? true : undefined}
+              aria-invalid={slugMessage ? true : undefined}
               aria-describedby={`${uid}-slug-h`}
               onChange={(e) => set('slug', e.target.value)}
             />
-            <span id={`${uid}-slug-h`} className={slugErr ? 'yoga-cell-err' : 'field-hint'} role={slugErr ? 'alert' : undefined}>
-              {slugErr ||
+            <span id={`${uid}-slug-h`} className={slugMessage ? 'yoga-cell-err' : 'field-hint'} role={slugMessage ? 'alert' : undefined}>
+              {slugMessage ||
                 (locked
                   ? 'The course is live, so the slug cannot change. Set it to hidden or coming soon to change it.'
                   : 'Lowercase letters, digits and hyphens.')}
             </span>
           </div>
-          <div className="field">
+          <div className="field" data-error={errors.categoryId || undefined}>
             <label htmlFor={`${uid}-cat`}>Category</label>
-            <select id={`${uid}-cat`} required value={f.categoryId} onChange={(e) => set('categoryId', e.target.value)}>
+            <select
+              id={`${uid}-cat`}
+              required
+              value={f.categoryId}
+              aria-invalid={errors.categoryId ? true : undefined}
+              onChange={(e) => set('categoryId', e.target.value)}
+            >
               <option value="">Choose a category</option>
               {categories.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -304,39 +346,61 @@ function DetailsCard({ course, canManage }: { course: YogaCourseDetail | null; c
               </span>
             )}
           </div>
-          <div className="field">
+          <div className="field" data-error={errors.price || undefined}>
             <label htmlFor={`${uid}-price`}>Price (₹)</label>
             <input
               id={`${uid}-price`}
               className="input"
-              inputMode="decimal"
+              {...fieldAttrs.rupees}
               placeholder="1999"
               value={f.price}
+              aria-invalid={errors.price ? true : undefined}
               onChange={(e) => set('price', e.target.value)}
             />
             <span className="field-hint">One-time payment, in rupees. Empty means not priced.</span>
           </div>
-          <div className="field">
+          <div className="field" data-error={errors.aurevaCourseId || undefined}>
             <label htmlFor={`${uid}-aid`}>Aureva course ID</label>
             <input
               id={`${uid}-aid`}
               className="input"
               maxLength={64}
+              pattern={AUREVA_ID_PATTERN}
+              data-message={AUREVA_ID_MESSAGE}
               autoCapitalize="none"
+              autoCorrect="off"
               spellCheck={false}
               placeholder="meru_dhanda"
               value={f.aurevaCourseId}
+              aria-invalid={errors.aurevaCourseId ? true : undefined}
               onChange={(e) => set('aurevaCourseId', e.target.value)}
             />
             <span className="field-hint">Exactly as Aureva gives it: lowercase letters, digits, underscores.</span>
           </div>
-          <div className="field">
+          <div className="field" data-error={errors.lengthDays || undefined}>
             <label htmlFor={`${uid}-len`}>Length in days (optional)</label>
-            <input id={`${uid}-len`} className="input" inputMode="numeric" value={f.lengthDays} onChange={(e) => set('lengthDays', e.target.value)} />
+            <input
+              id={`${uid}-len`}
+              className="input"
+              {...fieldAttrs.wholeNumber}
+              maxLength={4}
+              value={f.lengthDays}
+              aria-invalid={errors.lengthDays ? true : undefined}
+              onChange={(e) => set('lengthDays', e.target.value)}
+            />
           </div>
-          <div className="field">
+          <div className="field" data-error={errors.position || undefined}>
             <label htmlFor={`${uid}-pos`}>Order in lists</label>
-            <input id={`${uid}-pos`} className="input" inputMode="numeric" value={f.position} onChange={(e) => set('position', e.target.value)} />
+            <input
+              id={`${uid}-pos`}
+              className="input"
+              {...fieldAttrs.wholeNumber}
+              required
+              maxLength={6}
+              value={f.position}
+              aria-invalid={errors.position ? true : undefined}
+              onChange={(e) => set('position', e.target.value)}
+            />
           </div>
         </div>
         <div className="field">

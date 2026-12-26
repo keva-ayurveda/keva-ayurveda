@@ -1,12 +1,18 @@
 import { useId, useState } from 'react';
+import { checkWholeNumber } from '@store/core';
+import { fieldAttrs } from '../../lib/field-attrs';
 import {
   inventoryErrorMessage,
+  NOTE_MAX,
   useLocations,
   useTransferStock,
   type InventoryDetail,
 } from '../../lib/inventory-api';
 import Dialog from './Dialog';
 import { expiryIn, fmtDate, parseWhole, qty } from './format';
+
+/** What is wrong with a field, shown under it; the API's refusals stay in the banner. */
+type Errors = Partial<Record<'from' | 'to' | 'lot' | 'quantity', string>>;
 
 /**
  * Move available units to another active location (POST /v1/admin/inventory/transfer). Every
@@ -37,6 +43,8 @@ export default function TransferDialog({
   const [quantity, setQuantity] = useState('');
   const [note, setNote] = useState('');
   const [err, setErr] = useState('');
+  const [errors, setErrors] = useState<Errors>({});
+  const clearError = (field: keyof Errors) => setErrors((e) => (e[field] ? { ...e, [field]: undefined } : e));
 
   const from = detail.levels.find((l) => l.locationId === fromId) ?? null;
   const destinations = (locations ?? []).filter((l) => l.isActive && l.id !== fromId);
@@ -47,13 +55,17 @@ export default function TransferDialog({
   function submit(e: React.FormEvent) {
     e.preventDefault();
     setErr('');
-    if (!fromId) return setErr('Choose the location to move units from.');
-    if (!toId) return setErr('Choose the destination location.');
-    if (toId === fromId) return setErr('Choose a destination that is different from the source location.');
-    if (tracked && !lot) return setErr('This variant is batch-tracked. Choose the batch to move.');
+    const problems: Errors = {};
+    if (!fromId) problems.from = 'Choose the location to move units from.';
+    if (!toId) problems.to = 'Choose the destination location.';
+    else if (toId === fromId) problems.to = 'Choose a destination that is different from the source location.';
+    if (tracked && !lot) problems.lot = 'This variant is batch-tracked. Choose the batch to move.';
     const n = parseWhole(quantity, 1);
-    if (n === null) return setErr('Enter a whole number, 1 or more.');
-    if (n > max) return setErr(`Only ${qty(max)} available unit${max === 1 ? '' : 's'} can move from here.`);
+    const quantityProblem = checkWholeNumber(quantity, { min: 1 });
+    if (quantityProblem) problems.quantity = quantityProblem;
+    else if (n !== null && n > max) problems.quantity = `Only ${qty(max)} available unit${max === 1 ? '' : 's'} can move from here.`;
+    setErrors(problems);
+    if (Object.keys(problems).length || n === null) return;
     const toName = destinations.find((l) => l.id === toId)?.name ?? 'the destination';
     transfer.mutate(
       {
@@ -92,15 +104,18 @@ export default function TransferDialog({
         ) : (
           <>
             <div className="row">
-              <div className="field">
+              <div className="field" data-error={errors.from}>
                 <label htmlFor={`${id}-from`}>From</label>
                 <select
                   id={`${id}-from`}
                   value={fromId}
+                  aria-invalid={errors.from ? true : undefined}
                   onChange={(e) => {
                     setFromId(e.target.value);
                     setBatchId('');
                     if (e.target.value === toId) setToId('');
+                    clearError('from');
+                    clearError('lot');
                   }}
                 >
                   {sources.map((l) => (
@@ -110,9 +125,18 @@ export default function TransferDialog({
                   ))}
                 </select>
               </div>
-              <div className="field">
+              <div className="field" data-error={errors.to}>
                 <label htmlFor={`${id}-to`}>To</label>
-                <select id={`${id}-to`} value={toId} onChange={(e) => setToId(e.target.value)} required>
+                <select
+                  id={`${id}-to`}
+                  value={toId}
+                  aria-invalid={errors.to ? true : undefined}
+                  onChange={(e) => {
+                    setToId(e.target.value);
+                    clearError('to');
+                  }}
+                  required
+                >
                   <option value="" disabled>
                     {locLoading
                       ? 'Loading locations…'
@@ -130,9 +154,18 @@ export default function TransferDialog({
             </div>
 
             {tracked && (
-              <div className="field">
+              <div className="field" data-error={errors.lot}>
                 <label htmlFor={`${id}-lot`}>Batch</label>
-                <select id={`${id}-lot`} value={lot?.id ?? ''} onChange={(e) => setBatchId(e.target.value)} required>
+                <select
+                  id={`${id}-lot`}
+                  value={lot?.id ?? ''}
+                  aria-invalid={errors.lot ? true : undefined}
+                  onChange={(e) => {
+                    setBatchId(e.target.value);
+                    clearError('lot');
+                  }}
+                  required
+                >
                   <option value="" disabled>
                     {lots.length ? 'Choose a batch' : 'No unexpired batches with units here'}
                   </option>
@@ -146,18 +179,19 @@ export default function TransferDialog({
               </div>
             )}
 
-            <div className="field">
+            <div className="field" data-error={errors.quantity}>
               <label htmlFor={`${id}-qty`}>Units</label>
               <input
                 id={`${id}-qty`}
                 className="input"
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={Number.isFinite(max) ? max : undefined}
-                step={1}
+                {...fieldAttrs.wholeNumber}
+                maxLength={7}
                 value={quantity}
-                onChange={(e) => setQuantity(e.target.value)}
+                aria-invalid={errors.quantity ? true : undefined}
+                onChange={(e) => {
+                  setQuantity(e.target.value);
+                  clearError('quantity');
+                }}
                 aria-describedby={`${id}-qty-hint`}
                 required
               />
@@ -168,7 +202,7 @@ export default function TransferDialog({
 
             <div className="field">
               <label htmlFor={`${id}-note`}>Note (optional)</label>
-              <textarea id={`${id}-note`} rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+              <textarea id={`${id}-note`} rows={2} maxLength={NOTE_MAX} value={note} onChange={(e) => setNote(e.target.value)} />
             </div>
           </>
         )}

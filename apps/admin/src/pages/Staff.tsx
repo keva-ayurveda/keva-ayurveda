@@ -12,6 +12,7 @@ import {
   useToggleStaffActive,
 } from '../lib/queries';
 import { useAuth } from '../lib/auth';
+import { fieldAttrs } from '../lib/field-attrs';
 import { TableCardSkeleton } from '../components/Skeleton';
 import TabAccessPicker, { TabChips } from '../components/TabAccessPicker';
 
@@ -209,7 +210,7 @@ export default function Staff() {
               <label>Email</label>
               <input
                 className="input"
-                type="email"
+                {...fieldAttrs.email}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required

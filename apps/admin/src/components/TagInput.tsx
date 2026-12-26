@@ -7,9 +7,14 @@ const Chevron = (
   </svg>
 );
 
+/** A tag is a short label; a product carries a handful of them, not a paragraph. */
+const MAX_TAG_LENGTH = 40;
+const MAX_TAGS = 30;
+
 /**
  * Tag pills. Pick a suggestion from the dropdown → it becomes a pill instantly. Or type a new
- * tag and press Enter/comma to create it. × or Backspace (on empty input) removes.
+ * tag and press Enter/comma to create it. × or Backspace (on empty input) removes. Up to 30 tags
+ * of 40 characters each; past that, nothing more is added.
  */
 export default function TagInput({
   value,
@@ -38,9 +43,11 @@ export default function TagInput({
 
   const has = (t: string) => value.some((v) => v.toLowerCase() === t.toLowerCase());
 
+  const full = value.length >= MAX_TAGS;
+
   const add = (raw: string) => {
     const t = raw.replace(/,$/, '').trim();
-    if (!t) return;
+    if (!t || t.length > MAX_TAG_LENGTH || full) return;
     if (!has(t)) onChange([...value, t]);
     setDraft('');
     inputRef.current?.focus();
@@ -48,8 +55,9 @@ export default function TagInput({
   const remove = (i: number) => onChange(value.filter((_, j) => j !== i));
 
   const query = draft.trim().toLowerCase();
-  const available = suggestions.filter((s) => !has(s) && s.toLowerCase().includes(query));
+  const available = full ? [] : suggestions.filter((s) => !has(s) && s.toLowerCase().includes(query));
   const exact = has(draft.trim()) || suggestions.some((s) => s.toLowerCase() === query);
+  const canCreate = !!query && !exact && !full;
 
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' || e.key === ',') {
@@ -76,7 +84,9 @@ export default function TagInput({
         ref={inputRef}
         className="pill-input"
         value={draft}
-        placeholder={value.length ? '' : placeholder}
+        maxLength={MAX_TAG_LENGTH}
+        autoComplete="off"
+        placeholder={full ? `Up to ${MAX_TAGS} tags` : value.length ? '' : placeholder}
         onFocus={() => setOpen(true)}
         onChange={(e) => {
           setDraft(e.target.value);
@@ -95,7 +105,7 @@ export default function TagInput({
       >
         {Chevron}
       </button>
-      {open && (available.length > 0 || (!!query && !exact)) && (
+      {open && (available.length > 0 || canCreate) && (
         <div className="pill-menu">
           {available.map((s) => (
             // onMouseDown-preventDefault keeps input focus so the click registers before blur.
@@ -109,7 +119,7 @@ export default function TagInput({
               {s}
             </button>
           ))}
-          {query && !exact && (
+          {canCreate && (
             <button
               type="button"
               className="pill-opt create"

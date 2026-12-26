@@ -32,7 +32,20 @@ import { mailDetached } from '../lib/emails/context';
 import { sendOrderShipped } from '../lib/emails/order-shipped';
 import { sendOrderDelivered } from '../lib/emails/order-delivered';
 import { sendOrderCancelled } from '../lib/emails/order-cancelled';
-import { DEFAULT_SELLER, getSeller, isValidGstin } from '../lib/seller';
+import { DEFAULT_SELLER, getSeller } from '../lib/seller';
+import {
+  zDiscountCode,
+  zEmail,
+  zHttpUrl,
+  zMachineKey,
+  zOptionalGstin,
+  zOptionalHsn,
+  zOptionalPhoneAsTyped,
+  zOptionalPincode,
+  zOptionalSku,
+  zSlug,
+  zText,
+} from '../lib/validators';
 import { issueRefund } from '../lib/refunds';
 import { reversePickupAvailable, serializeReturn } from '../lib/returns';
 import {
@@ -103,7 +116,7 @@ const variantInput = z.object({
   option3: z.string().nullable().optional(),
   priceAmount: z.number().int().nonnegative(),
   compareAtAmount: z.number().int().nonnegative().nullable().optional(),
-  sku: z.string().nullable().optional(),
+  sku: zOptionalSku,
   /**
    * The stock figure typed in the form (total available across locations), sent only when the user
    * edited it. Absent leaves stock as it is. For an existing variant it comes with
@@ -118,7 +131,7 @@ const variantInput = z.object({
   lengthCm: z.number().int().positive().max(200).nullable().optional(),
   breadthCm: z.number().int().positive().max(200).nullable().optional(),
   heightCm: z.number().int().positive().max(200).nullable().optional(),
-  hsnCode: z.string().max(12).nullable().optional(),
+  hsnCode: zOptionalHsn,
   // Stock management (docs/store-operations.md §1). Paise per unit; never shown to customers.
   costAmount: z.number().int().nonnegative().max(1_000_000_000).nullable().optional(),
   /** Null uses settings.inventory.lowStockThreshold. */
@@ -197,17 +210,14 @@ const metafieldsInput = z.record(z.string(), z.array(z.string()));
 const mediaInput = z.array(
   z.object({
     color: z.string().nullable().optional(),
-    url: z.string().url(),
+    url: zHttpUrl,
     alt: z.string().nullable().optional(),
   }),
 );
 
 const productInput = z.object({
-  title: z.string().min(1),
-  handle: z
-    .string()
-    .min(1)
-    .regex(/^[a-z0-9-]+$/, 'handle must be lowercase, digits and hyphens'),
+  title: zText(200),
+  handle: zSlug,
   description: z.string().nullable().optional(),
   productType: z.string().nullable().optional(),
   vendor: z.string().nullable().optional(),
@@ -1041,7 +1051,7 @@ export async function adminRoutes(app: FastifyInstance) {
     if (!db) return reply.code(503).send({ error: 'database not configured' });
     const body = z
       .object({
-        title: z.string().min(1).max(120),
+        title: zText(120),
         description: z.string().nullable().optional(),
         seoTitle: seoOverride(70),
         seoDescription: seoOverride(200),
@@ -1310,7 +1320,7 @@ export async function adminRoutes(app: FastifyInstance) {
       .object({
         carrier: z.string().min(1).max(80),
         trackingNumber: z.string().max(120).nullable().optional(),
-        trackingUrl: z.string().url().max(400).nullable().optional(),
+        trackingUrl: zHttpUrl.nullable().optional(),
       })
       .safeParse(req.body);
     if (!body.success) return reply.code(400).send({ error: 'invalid' });
@@ -2097,7 +2107,7 @@ export async function adminRoutes(app: FastifyInstance) {
     const body = z
       .object({
         title: z.string().min(1).max(120),
-        code: z.string().trim().max(64).nullable().optional(),
+        code: z.union([z.literal(''), zDiscountCode]).nullable().optional(),
         method: z.enum(['automatic', 'code']),
         type: z.enum(['percentage', 'fixed_amount', 'free_shipping', 'buy_x_get_y']),
         value: z.number().int().nonnegative().nullable().optional(),
@@ -2213,7 +2223,7 @@ export async function adminRoutes(app: FastifyInstance) {
     if (!supabaseAdmin) return reply.code(503).send({ error: 'auth not configured' });
     const body = z
       .object({
-        email: z.string().trim().toLowerCase().email().max(254),
+        email: zEmail,
         password: STAFF_PASSWORD.optional(),
         role: z.enum(schema.staffRole.enumValues).default('staff'),
         tabs: tabsInput,
@@ -2443,20 +2453,21 @@ export async function adminRoutes(app: FastifyInstance) {
           .optional(),
         seller: z
           .object({
-            name: z.string().max(120),
-            // Blank is allowed (pre-registration); a non-blank value must be a real GSTIN, since
-            // Carriers reject the consignment rather than warning us.
-            gstin: z.string().max(15).refine((g) => !g || isValidGstin(g), 'invalid GSTIN'),
-            addressLine1: z.string().max(200),
-            addressLine2: z.string().max(200),
-            city: z.string().max(80),
-            state: z.string().max(80),
-            pincode: z.string().max(6),
-            phone: z.string().max(20),
-            returnAddressLine1: z.string().max(200),
-            returnCity: z.string().max(80),
-            returnState: z.string().max(80),
-            returnPincode: z.string().max(6),
+            name: z.string().trim().max(120),
+            // Blank is allowed (pre-registration); a non-blank value must be a real GSTIN (shape and
+            // check character), since carriers reject the consignment rather than warning us.
+            gstin: zOptionalGstin,
+            addressLine1: z.string().trim().max(200),
+            addressLine2: z.string().trim().max(200),
+            city: z.string().trim().max(80),
+            state: z.string().trim().max(80),
+            pincode: zOptionalPincode,
+            // Kept as typed (carriers take it as is), but it must be a real number or blank.
+            phone: zOptionalPhoneAsTyped,
+            returnAddressLine1: z.string().trim().max(200),
+            returnCity: z.string().trim().max(80),
+            returnState: z.string().trim().max(80),
+            returnPincode: zOptionalPincode,
           })
           .partial()
           .optional(),
@@ -2515,11 +2526,8 @@ export async function adminRoutes(app: FastifyInstance) {
 
   // ---------------- Content: pages ----------------
   const pageInput = z.object({
-    slug: z
-      .string()
-      .min(1)
-      .regex(/^[a-z0-9-]+$/, 'slug must be lowercase, digits and hyphens'),
-    title: z.string().min(1).max(160),
+    slug: zSlug,
+    title: zText(160),
     // Rich-text HTML from the editor. 200k characters is far beyond any real policy page or
     // article, and stops a runaway paste (or a hostile client) from storing megabytes per row.
     body: z.string().max(200_000).nullable().optional(),
@@ -2612,11 +2620,11 @@ export async function adminRoutes(app: FastifyInstance) {
 
   // ---------------- Content: homepage blocks ----------------
   const contentBlockInput = z.object({
-    key: z.string().min(1).max(80),
-    type: z.string().min(1).max(40),
+    key: zMachineKey,
+    type: zText(40),
     data: z.unknown(),
     isActive: z.boolean().optional(),
-    position: z.number().int().optional(),
+    position: z.number().int().min(0).max(9999).optional(),
   });
 
   app.get('/v1/admin/content-blocks', perm('content.read'), async () => {

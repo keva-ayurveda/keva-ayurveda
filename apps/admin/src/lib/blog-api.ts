@@ -4,6 +4,7 @@
  * is right everywhere it is shown (lists, filters, the post editor) without each page knowing.
  */
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { SLUG_MAX, slugify as coreSlugify } from '@store/core';
 import { api } from './api';
 import { SITE_HOST } from './brand';
 
@@ -89,13 +90,11 @@ export function blogPostUrl(slug: string): string {
 
 /** Lowercase words joined by single hyphens. `typing` keeps a trailing hyphen so one can be typed. */
 export function slugify(s: string, typing = false): string {
-  const out = s
-    .toLowerCase()
-    .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+/, '');
-  return typing ? out : out.replace(/-+$/, '');
+  const out = coreSlugify(s);
+  if (!typing || !out || out.length >= SLUG_MAX) return out;
+  // While typing, a separator just typed stays as a trailing hyphen, so "summer-" can become "summer-sale".
+  const tail = s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().slice(-1);
+  return /[a-z0-9]/.test(tail) ? out : `${out}-`;
 }
 
 /** HTTP status of a failed request. lib/api.ts throws `Error("<status>: <body>")`. */

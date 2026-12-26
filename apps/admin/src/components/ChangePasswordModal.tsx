@@ -1,5 +1,10 @@
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { flag } from '../lib/field-attrs';
+
+/** Same policy the API applies to staff passwords: 12+, and bcrypt ignores bytes past 72. */
+const PASSWORD_MIN = 12;
+const PASSWORD_MAX = 72;
 
 export default function ChangePasswordModal({ onClose }: { onClose: () => void }) {
   const [password, setPassword] = useState('');
@@ -7,12 +12,24 @@ export default function ChangePasswordModal({ onClose }: { onClose: () => void }
   const [err, setErr] = useState('');
   const [saving, setSaving] = useState(false);
 
-  async function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setErr('');
-    // Same policy the API applies to staff passwords: 12+, and bcrypt ignores bytes past 72.
-    if (password.length < 12 || password.length > 72) return setErr('Use 12 to 72 characters.');
-    if (password !== confirm) return setErr('Passwords don’t match.');
+    const form = e.currentTarget;
+    // The form is `noValidate`: the length rule and the match are flagged on their fields, then
+    // checkValidity reports every broken control and lib/inline-validation shows its message.
+    flag(
+      form,
+      'password',
+      password.length < PASSWORD_MIN || password.length > PASSWORD_MAX
+        ? `Use ${PASSWORD_MIN} to ${PASSWORD_MAX} characters.`
+        : null,
+    );
+    flag(form, 'confirm', confirm && password !== confirm ? 'Passwords don’t match.' : null);
+    if (!form.checkValidity()) {
+      form.querySelector<HTMLElement>('input:invalid, select:invalid, textarea:invalid')?.focus();
+      return;
+    }
     setSaving(true);
     try {
       const { error } = await supabase!.auth.updateUser({ password });
@@ -29,18 +46,29 @@ export default function ChangePasswordModal({ onClose }: { onClose: () => void }
     <div className="modal-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal-panel">
         <h3>Change password</h3>
-        <form onSubmit={submit}>
-          {err && <div className="err">{err}</div>}
+        <form onSubmit={submit} noValidate>
+          {err && (
+            <div className="err" role="alert">
+              {err}
+            </div>
+          )}
           <div className="field">
             <label>New password</label>
             <input
               className="input"
+              name="password"
               type="password"
+              autoComplete="new-password"
               autoFocus
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              minLength={12}
-              maxLength={72}
+              onChange={(e) => {
+                // The confirmation is checked against this one, so its flag lapses as well.
+                e.currentTarget.setCustomValidity('');
+                if (e.currentTarget.form) flag(e.currentTarget.form, 'confirm', null);
+                setPassword(e.target.value);
+              }}
+              minLength={PASSWORD_MIN}
+              maxLength={PASSWORD_MAX}
               required
             />
           </div>
@@ -48,11 +76,16 @@ export default function ChangePasswordModal({ onClose }: { onClose: () => void }
             <label>Confirm password</label>
             <input
               className="input"
+              name="confirm"
               type="password"
+              autoComplete="new-password"
               value={confirm}
-              onChange={(e) => setConfirm(e.target.value)}
-              minLength={12}
-              maxLength={72}
+              onChange={(e) => {
+                e.currentTarget.setCustomValidity('');
+                setConfirm(e.target.value);
+              }}
+              minLength={PASSWORD_MIN}
+              maxLength={PASSWORD_MAX}
               required
             />
           </div>

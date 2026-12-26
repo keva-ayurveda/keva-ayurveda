@@ -68,7 +68,20 @@ test("validateConsultation: the number is the bare 10 digits of an Indian mobile
 test("validateConsultation: a malformed email fails, optional text has length limits", () => {
   assert.ok(validateConsultation({ ...valid, email: "asha@" }, NOW).email);
   assert.equal(validateConsultation({ ...valid, email: "asha@example.com" }, NOW).email, undefined);
-  assert.ok(validateConsultation({ ...valid, name: "x".repeat(81) }, NOW).name);
+  // the shared cap of 254 characters, as the API applies it
+  assert.equal(validateConsultation({ ...valid, email: `${"a".repeat(250)}@b.co` }, NOW).email, consultationCopy.errors.email);
+  assert.equal(validateConsultation({ ...valid, name: "x".repeat(81) }, NOW).name, consultationCopy.errors.nameLong);
+});
+
+test("validateConsultation: a name is letters only (any script), with the few marks names carry", () => {
+  const e = consultationCopy.errors;
+  for (const name of ["Asha Rao", "आशा राव", "Mary-Anne D'Souza Jr."]) {
+    assert.equal(validateConsultation({ ...valid, name }, NOW).name, undefined, name);
+  }
+  assert.equal(validateConsultation({ ...valid, name: "Asha 2" }, NOW).name, e.nameLetters);
+  assert.equal(validateConsultation({ ...valid, name: "A" }, NOW).name, e.nameLetters);
+  assert.equal(validateConsultation({ ...valid, name: "<b>Asha</b>" }, NOW).name, e.nameLetters);
+  assert.equal(validateConsultation({ ...valid, name: " " }, NOW).name, e.name);
 });
 
 test("validateConsultation: the date must be today to 5 days ahead, India time", () => {

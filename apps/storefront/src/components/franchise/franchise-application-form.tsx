@@ -4,15 +4,17 @@ import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } fr
 import { useRouter } from "next/navigation";
 import { Check, CircleAlert, LoaderCircle } from "lucide-react";
 import { engagement } from "@store/analytics";
+import { digitsOf, INPUT_ATTRS } from "@store/core";
 import { CtaLink } from "@/components/ui/cta-link";
 import { TextField, lineLabel } from "@/components/store/checkout/form-field";
-import { PIN_RE, typedMobile } from "@/components/store/checkout/india";
+import { MOBILE_INPUT_MAX, PIN_RE, typedMobile } from "@/components/store/checkout/india";
 import { franchiseApplication as copy } from "@/content/franchise-application";
 import { site } from "@/content/site";
 import { cn } from "@/lib/cn";
 import {
   EMPTY_FRANCHISE,
   LONG_ANSWERS,
+  LONG_ANSWER_MAX,
   franchiseFieldError,
   franchiseWhatsappHref,
   isIndia,
@@ -81,6 +83,7 @@ function TextArea({
         id={id}
         name={name}
         rows={3}
+        maxLength={LONG_ANSWER_MAX}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onBlur={onBlur}
@@ -347,7 +350,7 @@ function ApplicationForm({ intro, onSent }: { intro: ReactNode; onSent: () => vo
           className="absolute -left-[9999px] h-px w-px opacity-0"
         />
         <Group heading={copy.groups.you}>
-          <TextField label={star(l.name)} autoComplete="name" maxLength={80} {...text("name")} />
+          <TextField {...INPUT_ATTRS.personName} label={star(l.name)} {...text("name")} />
           {/* The latest date the picker offers (18 years ago) is set when the field is opened: today's date must not be read while the page is prerendered. */}
           <TextField
             label={star(l.dateOfBirth)}
@@ -361,19 +364,19 @@ function ApplicationForm({ intro, onSent }: { intro: ReactNode; onSent: () => vo
           <TextField label={star(l.education)} maxLength={100} {...text("education")} />
           <TextField label={star(l.occupation)} autoComplete="organization-title" maxLength={100} {...text("occupation")} />
           <TextField
+            {...INPUT_ATTRS.inMobile}
             label={star(l.phone)}
             prefix="+91"
-            type="tel"
-            inputMode="numeric"
-            autoComplete="tel-national"
+            maxLength={MOBILE_INPUT_MAX}
             {...text("phone", { onChange: (e) => set("phone")(typedMobile(e.target.value)) })}
           />
-          <TextField label={star(l.email)} type="email" autoComplete="email" maxLength={254} {...text("email")} />
+          <TextField {...INPUT_ATTRS.email} label={star(l.email)} {...text("email")} />
         </Group>
 
         <Group heading={copy.groups.address}>
-          <TextField label={star(l.addressLine1)} autoComplete="address-line1" maxLength={120} className="sm:col-span-2" {...text("addressLine1")} />
+          <TextField {...INPUT_ATTRS.line} label={star(l.addressLine1)} autoComplete="address-line1" maxLength={120} className="sm:col-span-2" {...text("addressLine1")} />
           <TextField
+            {...INPUT_ATTRS.line}
             label={l.addressLine2}
             optional
             autoComplete="address-line2"
@@ -381,12 +384,13 @@ function ApplicationForm({ intro, onSent }: { intro: ReactNode; onSent: () => vo
             className="sm:col-span-2"
             {...text("addressLine2", { "aria-required": undefined })}
           />
+          {/* India: six digits only, as on the checkout; elsewhere a postcode as typed. */}
           <TextField
+            {...(isIndia(values.country) ? INPUT_ATTRS.pincode : INPUT_ATTRS.postcode)}
             label={star(l.pinCode)}
-            autoComplete="postal-code"
-            inputMode={isIndia(values.country) ? "numeric" : "text"}
-            maxLength={10}
-            {...text("pinCode")}
+            {...text("pinCode", {
+              onChange: (e) => set("pinCode")(isIndia(values.country) ? digitsOf(e.target.value).slice(0, 6) : e.target.value),
+            })}
             status={
               !errors.pinCode && lookUp && pin !== "idle" ? (
                 <p role="status" className="mt-1.5 flex items-start gap-1.5 text-sm text-ink-soft">
@@ -396,9 +400,9 @@ function ApplicationForm({ intro, onSent }: { intro: ReactNode; onSent: () => vo
               ) : null
             }
           />
-          <TextField label={star(l.city)} autoComplete="address-level2" maxLength={60} {...text("city")} />
-          <TextField label={star(l.state)} autoComplete="address-level1" maxLength={60} {...text("state")} />
-          <TextField label={star(l.country)} autoComplete="country-name" maxLength={60} {...text("country")} />
+          <TextField {...INPUT_ATTRS.place} label={star(l.city)} autoComplete="address-level2" {...text("city")} />
+          <TextField {...INPUT_ATTRS.place} label={star(l.state)} autoComplete="address-level1" {...text("state")} />
+          <TextField {...INPUT_ATTRS.place} label={star(l.country)} autoComplete="country-name" {...text("country")} />
         </Group>
 
         <Group heading={copy.groups.business}>

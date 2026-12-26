@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { CircleAlert, CircleCheck } from "lucide-react";
 import { engagement } from "@store/analytics";
+import { INPUT_ATTRS } from "@store/core";
 import { SelectField, TextField } from "@/components/store/checkout/form-field";
-import { typedMobile } from "@/components/store/checkout/india";
+import { MOBILE_INPUT_MAX, typedMobile } from "@/components/store/checkout/india";
 import { retreatForm as copy } from "@/content/retreat";
 import { site } from "@/content/site";
 import {
@@ -21,6 +22,9 @@ const FORM = "retreat_enquiry";
 
 type Status = "idle" | "sending" | "done" | "invalid" | "failed";
 
+/** Field order on screen, so focus goes to the first one that needs fixing. */
+const FIELD_ORDER = ["name", "email", "phone", "consent"] as const;
+
 /**
  * The retreat enquiry form: name, email and mobile, with the month, package and number of days the
  * visitor has in mind. Saved through POST /v1/appointments as an enquiry (lib/retreat-enquiry.ts).
@@ -32,6 +36,7 @@ export function RetreatEnquiryForm({ className }: { className?: string }) {
   const [status, setStatus] = useState<Status>("idle");
   const [fallbackHref, setFallbackHref] = useState(() => retreatWhatsappHref(EMPTY_RETREAT, WHATSAPP_DIGITS));
   const honeypot = useRef<HTMLInputElement>(null);
+  const form = useRef<HTMLFormElement>(null);
   const started = useRef(false);
 
   // Inline on the retreat page: on screen as soon as the page is, so "opened" is the page itself.
@@ -51,7 +56,13 @@ export function RetreatEnquiryForm({ className }: { className?: string }) {
     if (status === "sending") return;
     const found = validateRetreat(values);
     setErrors(found);
-    if (Object.keys(found).length > 0) return;
+    const first = FIELD_ORDER.find((field) => found[field]);
+    if (first) {
+      // The first field that needs fixing takes focus, as on the booking form.
+      const el = form.current?.elements.namedItem(first);
+      (el instanceof RadioNodeList ? (el[0] as HTMLElement | undefined) : (el as HTMLElement | null))?.focus();
+      return;
+    }
     setStatus("sending");
     if (!BOOKINGS_ENABLED) {
       engagement.appointmentRequestFailed({ reason: "unavailable", form: FORM });
@@ -90,6 +101,7 @@ export function RetreatEnquiryForm({ className }: { className?: string }) {
   const complete = Object.keys(validateRetreat(values)).length === 0;
   return (
     <form
+      ref={form}
       noValidate
       onSubmit={onSubmit}
       onFocus={() => {
@@ -111,25 +123,22 @@ export function RetreatEnquiryForm({ className }: { className?: string }) {
         className="absolute -left-[9999px] h-px w-px opacity-0"
       />
       <TextField
+        {...INPUT_ATTRS.personName}
         compact
         label={`${f.name} *`}
         name="name"
         aria-required
-        autoComplete="name"
-        maxLength={80}
         value={values.name}
         onChange={(e) => set("name")(e.target.value)}
         error={errors.name}
         className="sm:col-span-2"
       />
       <TextField
+        {...INPUT_ATTRS.email}
         compact
         label={`${f.email} *`}
         name="email"
-        type="email"
         aria-required
-        autoComplete="email"
-        maxLength={254}
         value={values.email}
         onChange={(e) => set("email")(e.target.value)}
         error={errors.email}
@@ -137,14 +146,13 @@ export function RetreatEnquiryForm({ className }: { className?: string }) {
       />
       {/* Its own row: beside another field, the fixed +91 prefix left room for only 8 of the 10 digits. */}
       <TextField
+        {...INPUT_ATTRS.inMobile}
         compact
         label={`${f.phone} *`}
         prefix="+91"
         name="phone"
         aria-required
-        type="tel"
-        inputMode="numeric"
-        autoComplete="tel-national"
+        maxLength={MOBILE_INPUT_MAX}
         value={values.phone}
         onChange={(e) => set("phone")(typedMobile(e.target.value))}
         error={errors.phone}
@@ -190,6 +198,7 @@ export function RetreatEnquiryForm({ className }: { className?: string }) {
             name="consent"
             aria-required
             aria-invalid={!!errors.consent || undefined}
+            aria-describedby={errors.consent ? "retreat-consent-error" : undefined}
             checked={values.consent}
             onChange={(e) => set("consent")(e.target.checked)}
             className="mt-px size-4 shrink-0 cursor-pointer accent-gold-700"
@@ -197,7 +206,7 @@ export function RetreatEnquiryForm({ className }: { className?: string }) {
           <span>{copy.consent} *</span>
         </label>
         {errors.consent && (
-          <p className="mt-1.5 flex items-start gap-1.5 text-sm text-destructive">
+          <p id="retreat-consent-error" className="mt-1.5 flex items-start gap-1.5 text-sm text-destructive">
             <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
             {errors.consent}
           </p>

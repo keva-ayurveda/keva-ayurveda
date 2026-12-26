@@ -57,9 +57,7 @@ export function returnAddressOf(seller: SellerIdentity) {
 }
 
 /**
- * GSTIN: 2-digit state code + 10-char PAN + entity code + a literal 'Z' + checksum character.
- * The 14th character is fixed as 'Z' by the spec, so anything else is a typo, not a variant.
+ * GSTIN: 2-digit state code + 10-char PAN + entity code + a literal 'Z' + a check character. The rule
+ * (shape and check character) lives in @store/core so the admin's settings form judges it the same way.
  */
-export function isValidGstin(gstin: string): boolean {
-  return /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(gstin.toUpperCase());
-}
+export { isValidGstin } from '@store/core';

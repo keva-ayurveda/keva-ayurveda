@@ -66,6 +66,7 @@ export const consultationCopy = {
   errors: {
     name: "Please enter your name.",
     nameLong: "Please keep your name under 80 characters.",
+    nameLetters: "Please enter your name using letters only.",
     phone: "Please enter a valid 10-digit mobile number starting with 6, 7, 8 or 9.",
     phoneIntl: "Please enter a valid mobile number.",
     email: "Please enter a valid email address, or leave it empty.",

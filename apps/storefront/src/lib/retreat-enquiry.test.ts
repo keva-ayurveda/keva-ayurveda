@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { retreatForm } from "../content/retreat";
 import { EMPTY_RETREAT, retreatSummary, retreatWhatsappHref, toRetreatInput, validateRetreat, type RetreatValues } from "./retreat-enquiry";
 
 const filled: RetreatValues = {
@@ -18,10 +19,18 @@ test("validateRetreat: name, email, a 10-digit Indian mobile and the consent tic
   assert.deepEqual(validateRetreat({ ...filled, month: "", package: "", days: "" }), {});
 });
 
-test("validateRetreat: refuses a mobile that is short or starts below 6, and an email without a domain", () => {
+test("validateRetreat: refuses a mobile that is short or starts below 6, and an email without a domain or over 254 characters", () => {
   assert.ok(validateRetreat({ ...filled, phone: "98765" }).phone);
   assert.ok(validateRetreat({ ...filled, phone: "5876543210" }).phone);
-  assert.ok(validateRetreat({ ...filled, email: "asha@" }).email);
+  assert.equal(validateRetreat({ ...filled, email: "asha@" }).email, retreatForm.errors.email);
+  assert.equal(validateRetreat({ ...filled, email: `${"a".repeat(250)}@b.co` }).email, retreatForm.errors.email);
+});
+
+test("validateRetreat: a name is letters only, with its own message; an empty one keeps the plain one", () => {
+  assert.equal(validateRetreat({ ...filled, name: "Asha 2" }).name, retreatForm.errors.nameLetters);
+  assert.equal(validateRetreat({ ...filled, name: "A" }).name, retreatForm.errors.nameLetters);
+  assert.equal(validateRetreat({ ...filled, name: "  " }).name, retreatForm.errors.name);
+  assert.deepEqual(validateRetreat({ ...filled, name: "आशा राव" }), {});
 });
 
 test("retreatSummary: lists only what the visitor chose", () => {

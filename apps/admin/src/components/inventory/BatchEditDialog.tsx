@@ -1,4 +1,6 @@
 import { useId, useState } from 'react';
+import { checkIsoDate, checkText } from '@store/core';
+import { fieldAttrs, requiredText } from '../../lib/field-attrs';
 import {
   BATCH_NUMBER_MAX,
   inventoryErrorMessage,
@@ -9,7 +11,10 @@ import {
   type UpdateBatchInput,
 } from '../../lib/inventory-api';
 import Dialog from './Dialog';
-import { isIsoDate, todayIst } from './format';
+import { todayIst } from './format';
+
+/** What is wrong with a field, shown under it; the API's refusals stay in the banner. */
+type Errors = Partial<Record<'number' | 'mfg' | 'expiry', string>>;
 
 /**
  * Fix a lot's number, dates or supplier (PATCH /v1/admin/inventory/batches/:id). Owner and
@@ -32,6 +37,8 @@ export default function BatchEditDialog({
   const [expiryDate, setExpiryDate] = useState(batch.expiryDate ?? '');
   const [supplier, setSupplier] = useState(batch.supplier ?? '');
   const [err, setErr] = useState('');
+  const [errors, setErrors] = useState<Errors>({});
+  const clearError = (field: keyof Errors) => setErrors((e) => (e[field] ? { ...e, [field]: undefined } : e));
   // The API refuses date changes once the expiry job has moved the lot (expiredAt set).
   const datesLocked = !!batch.expiredAt;
 
@@ -39,14 +46,22 @@ export default function BatchEditDialog({
     e.preventDefault();
     setErr('');
     const number = batchNumber.trim();
-    if (!number) return setErr('Enter the batch number.');
-    if (mfgDate && !isIsoDate(mfgDate)) return setErr('Enter a valid manufacture date.');
-    if (expiryDate && !isIsoDate(expiryDate)) return setErr('Enter a valid expiry date.');
-    if (mfgDate && mfgDate > todayIst()) return setErr('The manufacture date cannot be in the future.');
-    if (mfgDate && expiryDate && mfgDate > expiryDate) return setErr('The manufacture date must be on or before the expiry date.');
-    if (!expiryDate && batch.expiryDate && (settings?.requireExpiryForBatches ?? true)) {
-      return setErr('Batches need an expiry date in this store.');
+    const problems: Errors = {};
+    const numberProblem = checkText(batchNumber, { max: BATCH_NUMBER_MAX });
+    if (numberProblem) problems.number = number ? numberProblem : 'Enter the batch number.';
+    // Made on or before today, and before it expires. An existing lot's expiry may be in the past: it really
+    // has expired, and the typo being fixed may be on that very date.
+    const mfgProblem = checkIsoDate(mfgDate, { required: false, max: todayIst() });
+    if (mfgProblem) problems.mfg = mfgProblem;
+    const expiryProblem = checkIsoDate(expiryDate, { required: false });
+    if (expiryProblem) problems.expiry = expiryProblem;
+    else if (!mfgProblem && mfgDate && expiryDate && mfgDate > expiryDate) {
+      problems.mfg = 'The manufacture date must be on or before the expiry date.';
+    } else if (!expiryDate && batch.expiryDate && (settings?.requireExpiryForBatches ?? true)) {
+      problems.expiry = 'Batches need an expiry date in this store.';
     }
+    setErrors(problems);
+    if (Object.keys(problems).length) return;
 
     const input: UpdateBatchInput = {};
     if (number !== batch.batchNumber) input.batchNumber = number;
@@ -79,20 +94,24 @@ export default function BatchEditDialog({
             {err}
           </div>
         )}
-        <div className="field">
+        <div className="field" data-error={errors.number}>
           <label htmlFor={`${id}-num`}>Batch number</label>
           <input
             id={`${id}-num`}
             className="input"
+            {...requiredText}
             value={batchNumber}
             maxLength={BATCH_NUMBER_MAX}
-            onChange={(e) => setBatchNumber(e.target.value)}
+            aria-invalid={errors.number ? true : undefined}
+            onChange={(e) => {
+              setBatchNumber(e.target.value);
+              clearError('number');
+            }}
             autoFocus
-            required
           />
         </div>
         <div className="row">
-          <div className="field">
+          <div className="field" data-error={errors.mfg}>
             <label htmlFor={`${id}-mfg`}>Manufactured</label>
             <input
               id={`${id}-mfg`}
@@ -101,10 +120,14 @@ export default function BatchEditDialog({
               max={todayIst()}
               value={mfgDate}
               disabled={datesLocked}
-              onChange={(e) => setMfgDate(e.target.value)}
+              aria-invalid={errors.mfg ? true : undefined}
+              onChange={(e) => {
+                setMfgDate(e.target.value);
+                clearError('mfg');
+              }}
             />
           </div>
-          <div className="field">
+          <div className="field" data-error={errors.expiry}>
             <label htmlFor={`${id}-exp`}>Expires</label>
             <input
               id={`${id}-exp`}
@@ -113,7 +136,12 @@ export default function BatchEditDialog({
               min={mfgDate || undefined}
               value={expiryDate}
               disabled={datesLocked}
-              onChange={(e) => setExpiryDate(e.target.value)}
+              aria-invalid={errors.expiry ? true : undefined}
+              onChange={(e) => {
+                setExpiryDate(e.target.value);
+                clearError('expiry');
+                clearError('mfg');
+              }}
             />
           </div>
         </div>
@@ -122,8 +150,9 @@ export default function BatchEditDialog({
           <input
             id={`${id}-sup`}
             className="input"
-            value={supplier}
+            {...fieldAttrs.line}
             maxLength={SUPPLIER_MAX}
+            value={supplier}
             onChange={(e) => setSupplier(e.target.value)}
           />
         </div>

@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { checkMachineKey, checkPhoneAny, checkPincode, checkText } from '@store/core';
 import {
   inventoryErrorMessage,
   useCreateLocation,
@@ -9,6 +10,7 @@ import {
   type Location,
   type LocationInput,
 } from '../lib/inventory-api';
+import { fieldAttrs, requiredText, flag, unflag } from '../lib/field-attrs';
 import { TableCardSkeleton } from '../components/Skeleton';
 import { useCanManageStock } from '../components/inventory/badges';
 import Dialog from '../components/inventory/Dialog';
@@ -17,14 +19,33 @@ import './inventory.css';
 
 const COLS = ['Location', 'Status', 'SKUs', 'Units on hand', ''];
 
-const ADDRESS_FIELDS: { key: string; label: string; autoComplete: string; wide?: boolean }[] = [
-  { key: 'line1', label: 'Address line 1', autoComplete: 'address-line1', wide: true },
-  { key: 'line2', label: 'Address line 2', autoComplete: 'address-line2', wide: true },
-  { key: 'city', label: 'City', autoComplete: 'address-level2' },
-  { key: 'state', label: 'State', autoComplete: 'address-level1' },
-  { key: 'pincode', label: 'PIN code', autoComplete: 'postal-code' },
-  { key: 'phone', label: 'Phone', autoComplete: 'tel' },
+type InputAttrs = React.InputHTMLAttributes<HTMLInputElement> & { 'data-message'?: string };
+
+/** The address lines and the shared attributes (@store/core) each is typed with. */
+const ADDRESS_FIELDS: { key: string; label: string; attrs: InputAttrs; wide?: boolean }[] = [
+  { key: 'line1', label: 'Address line 1', attrs: { ...fieldAttrs.line, autoComplete: 'address-line1' }, wide: true },
+  { key: 'line2', label: 'Address line 2', attrs: { ...fieldAttrs.line, autoComplete: 'address-line2' }, wide: true },
+  { key: 'city', label: 'City', attrs: { type: 'text', maxLength: 80, autoComplete: 'address-level2' } },
+  { key: 'state', label: 'State', attrs: { type: 'text', maxLength: 80, autoComplete: 'address-level1' } },
+  { key: 'pincode', label: 'PIN code', attrs: fieldAttrs.pincode },
+  { key: 'phone', label: 'Phone', attrs: fieldAttrs.phone },
 ];
+
+const NAME_MAX = 100;
+/**
+ * A location code is the shared machine-key rule, narrowed to what the API takes for a location
+ * (apps/api/src/routes/admin-inventory.ts): no `.` or `:`, and at most 32 characters.
+ */
+const LOCATION_CODE_MAX = 32;
+const LOCATION_CODE_MESSAGE = `Use letters, digits, hyphens or underscores, up to ${LOCATION_CODE_MAX} characters.`;
+function checkLocationCode(value: string): string | null {
+  const code = value.trim();
+  if (!code) return null;
+  if (checkMachineKey(code) || code.length > LOCATION_CODE_MAX || code.includes('.') || code.includes(':')) {
+    return LOCATION_CODE_MESSAGE;
+  }
+  return null;
+}
 
 function addressLine(a: Record<string, string> | null): string {
   if (!a) return '';
@@ -233,20 +254,25 @@ function LocationDialog({
   const [isDefault, setIsDefault] = useState(location?.isDefault ?? isFirst);
   const [err, setErr] = useState('');
 
-  function submit(e: React.FormEvent) {
+  function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setErr('');
+    const form = e.currentTarget;
     const n = name.trim();
-    if (!n) return setErr('Enter a name for the location.');
     const c = code.trim();
-    // Same rule as the API (otherwise refused as `invalid`).
-    if (c && !/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(c)) {
-      return setErr('The code can use letters, digits, - and _ only, and must start with a letter or digit.');
+    // The form is `noValidate`: the shared rules are flagged on their fields, then checkValidity
+    // reports every broken control and lib/inline-validation shows its message under the field.
+    flag(form, 'name', checkText(name, { required: true, max: NAME_MAX }));
+    flag(form, 'code', checkLocationCode(c));
+    flag(form, 'pincode', checkPincode(address.pincode ?? '', { required: false }));
+    flag(form, 'phone', checkPhoneAny(address.phone ?? '', { required: false }));
+    if (!form.checkValidity()) {
+      form.querySelector<HTMLElement>('input:invalid, select:invalid, textarea:invalid')?.focus();
+      return;
     }
     const cleaned: Record<string, string> = {};
     // Keep keys this form does not edit, so saving never drops address data set elsewhere.
     for (const [k, v] of Object.entries(address)) if (v && v.trim()) cleaned[k] = v.trim();
-    if (cleaned.pincode && !/^\d{6}$/.test(cleaned.pincode)) return setErr('The PIN code must be 6 digits.');
     const addr = Object.keys(cleaned).length ? cleaned : null;
 
     const opts = {
@@ -277,23 +303,33 @@ function LocationDialog({
             <label htmlFor={`${id}-name`}>Name</label>
             <input
               id={`${id}-name`}
+              name="name"
               className="input"
+              {...requiredText}
+              maxLength={NAME_MAX}
               value={name}
-              maxLength={100}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => {
+                unflag(e);
+                setName(e.target.value);
+              }}
               autoFocus
-              required
             />
           </div>
           <div className="field">
             <label htmlFor={`${id}-code`}>Code (optional)</label>
             <input
               id={`${id}-code`}
+              name="code"
               className="input"
+              {...fieldAttrs.machineKey}
+              maxLength={LOCATION_CODE_MAX}
+              data-message={LOCATION_CODE_MESSAGE}
               value={code}
-              maxLength={32}
               placeholder="e.g. WH1"
-              onChange={(e) => setCode(e.target.value.toUpperCase())}
+              onChange={(e) => {
+                unflag(e);
+                setCode(e.target.value.toUpperCase());
+              }}
               aria-describedby={`${id}-code-hint`}
             />
             <span id={`${id}-code-hint`} className="muted inv-hint">
@@ -307,12 +343,14 @@ function LocationDialog({
               <label htmlFor={`${id}-${f.key}`}>{f.label}</label>
               <input
                 id={`${id}-${f.key}`}
+                name={f.key}
                 className="input"
-                autoComplete={f.autoComplete}
-                inputMode={f.key === 'pincode' ? 'numeric' : f.key === 'phone' ? 'tel' : undefined}
-                maxLength={f.key === 'pincode' ? 6 : 200}
+                {...f.attrs}
                 value={address[f.key] ?? ''}
-                onChange={(e) => setAddress((a) => ({ ...a, [f.key]: e.target.value }))}
+                onChange={(e) => {
+                  unflag(e);
+                  setAddress((a) => ({ ...a, [f.key]: e.target.value }));
+                }}
               />
             </div>
           ))}

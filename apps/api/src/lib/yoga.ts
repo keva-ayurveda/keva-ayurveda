@@ -4,6 +4,8 @@
  */
 import { z } from 'zod';
 import { aurevaPhone } from './yoga-aureva-rules';
+import { VALIDATION_MESSAGES as M } from '@store/core';
+import { zEmail, zPersonName } from './validators';
 
 // ---- Enrolments ----
 
@@ -18,15 +20,15 @@ export function learnerVisibleEnrolment<T extends { status: string }>(row: T | n
 // ---- Request bodies ----
 
 /** Patient field rules, shared by the enrol body and the admin resend body. */
-export const patientNameField = z.string().trim().min(2).max(120);
-export const patientEmailField = z.string().trim().toLowerCase().email().max(254);
+export const patientNameField = zPersonName;
+export const patientEmailField = zEmail;
+/** Any shape with or without a country code; Indian numbers must be mobiles (aurevaPhone → normalizePhone). */
 export const patientPhoneField = z
   .string()
   .trim()
-  .min(7)
-  .max(20)
-  .regex(/^[0-9 +-]+$/)
-  .refine((p) => aurevaPhone(p) !== null);
+  .min(1, M.required)
+  .max(32, M.phoneIntl)
+  .refine((p) => aurevaPhone(p) !== null, M.phoneIntl);
 
 /** Enrol body. Never carries an amount: the price comes from the course row. */
 export const enrolInput = z

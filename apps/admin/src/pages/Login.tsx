@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { BRAND_LOGO, BRAND_NAME } from '../lib/brand';
+import { fieldAttrs } from '../lib/field-attrs';
 
 export default function Login() {
   const { signIn, session } = useAuth();
@@ -38,12 +39,16 @@ export default function Login() {
           <span className="brand">{BRAND_NAME.toUpperCase()}</span>
         </div>
         <div className="sub">Admin sign in</div>
-        {err && <div className="err">{err}</div>}
+        {err && (
+          <div className="err" role="alert">
+            {err}
+          </div>
+        )}
         <div className="field">
           <label>Email</label>
           <input
             className="input"
-            type="email"
+            {...fieldAttrs.email}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
@@ -54,6 +59,8 @@ export default function Login() {
           <input
             className="input"
             type="password"
+            autoComplete="current-password"
+            maxLength={72}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required

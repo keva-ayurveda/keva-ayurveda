@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth, openRazorpay } from "@store/storefront-kit/react";
 import { engagement } from "@store/analytics";
+import { INPUT_ATTRS } from "@store/core";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { ctaHref, site } from "@/content/site";
@@ -16,6 +17,7 @@ import { formatYogaPrice } from "@/lib/yoga-format";
 import {
   apiCode,
   apiStatus,
+  ENROL_NAME_MAX,
   enrolErrorText,
   isFinalVerifyFailure,
   validateEnrolForm,
@@ -47,10 +49,13 @@ type Phase = "idle" | "working" | "checking" | "confirming" | "slow" | "slowStop
 const isBusy = (p: Phase) => p !== "idle" && p !== "soon";
 
 type FieldName = keyof EnrolFormValues;
-const FIELDS: { name: FieldName; label: string; type: string; autoComplete: string; inputMode: "text" | "email" | "tel" }[] = [
-  { name: "name", label: yogaLearn.form.name, type: "text", autoComplete: "name", inputMode: "text" },
-  { name: "email", label: yogaLearn.form.email, type: "email", autoComplete: "email", inputMode: "email" },
-  { name: "phone", label: yogaLearn.form.phone, type: "tel", autoComplete: "tel", inputMode: "tel" },
+/** Each field's native attributes: the shared bundles from @store/core (lib/yoga-learn.ts applies the same rules). */
+const FIELDS: { name: FieldName; label: string; attrs: React.ComponentProps<"input"> }[] = [
+  // The API takes a longer name here than the shared bundle's 80, so the name keeps its own cap.
+  { name: "name", label: yogaLearn.form.name, attrs: { type: "text", autoComplete: "name", autoCapitalize: "words", maxLength: ENROL_NAME_MAX } },
+  { name: "email", label: yogaLearn.form.email, attrs: INPUT_ATTRS.email },
+  // Any country's number with its code, in any shape: the phone bundle, not the Indian-mobile one.
+  { name: "phone", label: yogaLearn.form.phone, attrs: INPUT_ATTRS.phone },
 ];
 
 /**
@@ -398,20 +403,22 @@ export function EnrolButton({
                     {f.label}
                   </label>
                   <Input
+                    {...f.attrs}
                     id={id}
                     ref={(el) => {
                       inputs.current[f.name] = el;
                     }}
                     name={f.name}
-                    type={f.type}
-                    inputMode={f.inputMode}
-                    autoComplete={f.autoComplete}
                     required
                     value={values?.[f.name] ?? ""}
                     aria-invalid={err ? true : undefined}
                     aria-describedby={err ? `${id}-error` : undefined}
                     disabled={working}
-                    onChange={(e) => setValues((v) => ({ ...(v ?? { name: "", email: "", phone: "" }), [f.name]: e.target.value }))}
+                    onChange={(e) => {
+                      setValues((v) => ({ ...(v ?? { name: "", email: "", phone: "" }), [f.name]: e.target.value }));
+                      // Typing in a field clears its error; the next submit judges it again.
+                      setFieldErrors((errs) => (errs[f.name] ? { ...errs, [f.name]: undefined } : errs));
+                    }}
                     className={inputClass}
                   />
                   {err && (

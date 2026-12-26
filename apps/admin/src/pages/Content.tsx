@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { FileText, LayoutTemplate } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
+import { checkMachineKey, checkWholeNumber } from '@store/core';
+import { fieldAttrs, requiredText } from '../lib/field-attrs';
 import type { AdminContentBlock, AdminPage } from '../lib/api';
 import {
   useContentBlocks,
@@ -37,7 +39,9 @@ function PagesTab() {
         </Link>
       </div>
       {(loadError || deletePage.error) && (
-        <div className="err">{String(loadError || deletePage.error)}</div>
+        <div className="err" role="alert">
+          {String(loadError || deletePage.error)}
+        </div>
       )}
       {loading ? (
         <TableCardSkeleton headers={['Title', 'URL', 'Type', 'Status', '']} rows={5} />
@@ -122,18 +126,26 @@ function BlocksTab() {
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [key, setKey] = useState('');
+  const [keyErr, setKeyErr] = useState('');
   const [type, setType] = useState('hero');
   const [data, setData] = useState('{\n  \n}');
   const [dataErr, setDataErr] = useState('');
   const [position, setPosition] = useState('0');
+  const [positionErr, setPositionErr] = useState('');
   const [isActive, setIsActive] = useState(true);
+
+  function clearErrors() {
+    setKeyErr('');
+    setDataErr('');
+    setPositionErr('');
+  }
 
   function openNew() {
     setEditingId(null);
     setKey('');
     setType('hero');
     setData('{\n  \n}');
-    setDataErr('');
+    clearErrors();
     setPosition(String(items.length));
     setIsActive(true);
     setShowForm(true);
@@ -144,7 +156,7 @@ function BlocksTab() {
     setKey(b.key);
     setType(b.type);
     setData(JSON.stringify(b.data, null, 2));
-    setDataErr('');
+    clearErrors();
     setPosition(String(b.position));
     setIsActive(b.isActive);
     setShowForm(true);
@@ -153,16 +165,28 @@ function BlocksTab() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setErr('');
+    const keyProblem = checkMachineKey(key);
+    // Blank means 0 (the first slot); anything typed must be a whole number.
+    const positionProblem = checkWholeNumber(position, { required: false, min: 0, max: 9999 });
     let parsed: unknown;
+    let jsonProblem = '';
     try {
       parsed = JSON.parse(data);
     } catch {
-      setDataErr('Not valid JSON — check for a missing comma or bracket.');
-      return;
+      jsonProblem = 'Not valid JSON — check for a missing comma or bracket.';
     }
-    setDataErr('');
+    setKeyErr(keyProblem ?? '');
+    setPositionErr(positionProblem ?? '');
+    setDataErr(jsonProblem);
+    if (keyProblem || positionProblem || jsonProblem) return;
     try {
-      const payload = { key, type, data: parsed, position: Number(position) || 0, isActive };
+      const payload = {
+        key: key.trim(),
+        type,
+        data: parsed,
+        position: position.trim() === '' ? 0 : Number(position.trim()),
+        isActive,
+      };
       await saveBlock.mutateAsync({ id: editingId, payload });
       setShowForm(false);
     } catch (e2) {
@@ -205,7 +229,11 @@ function BlocksTab() {
           {showForm ? 'Close' : '+ New block'}
         </button>
       </div>
-      {(err || loadError) && <div className="err">{err || String(loadError)}</div>}
+      {(err || loadError) && (
+        <div className="err" role="alert">
+          {err || String(loadError)}
+        </div>
+      )}
 
       {showForm && (
         <form className="card" style={{ padding: 20, marginBottom: 16 }} onSubmit={submit}>
@@ -213,18 +241,25 @@ function BlocksTab() {
             {editingId ? 'Edit block' : 'New block'}
           </h3>
           <div className="row">
-            <div className="field">
-              <label>Key (unique identifier, e.g. "home_hero")</label>
+            <div className="field" data-error={keyErr || undefined}>
+              <label htmlFor="block-key">Key (unique identifier, e.g. "home_hero")</label>
+              {/* `required` from requiredText; the machine-key bundle's pattern (no spaces) then stands for its own. */}
               <input
+                id="block-key"
                 className="input"
+                {...requiredText}
+                {...fieldAttrs.machineKey}
                 value={key}
-                onChange={(e) => setKey(e.target.value)}
-                required
+                aria-invalid={keyErr ? true : undefined}
+                onChange={(e) => {
+                  setKey(e.target.value);
+                  if (keyErr) setKeyErr('');
+                }}
               />
             </div>
             <div className="field">
-              <label>Type</label>
-              <select value={type} onChange={(e) => setType(e.target.value)}>
+              <label htmlFor="block-type">Type</label>
+              <select id="block-type" value={type} onChange={(e) => setType(e.target.value)}>
                 {BLOCK_TYPES.map((t) => (
                   <option key={t} value={t}>
                     {t}
@@ -232,30 +267,36 @@ function BlocksTab() {
                 ))}
               </select>
             </div>
-            <div className="field">
-              <label>Position</label>
+            <div className="field" data-error={positionErr || undefined}>
+              <label htmlFor="block-position">Position</label>
               <input
+                id="block-position"
                 className="input"
-                type="number"
+                {...fieldAttrs.wholeNumber}
+                maxLength={4}
                 value={position}
-                onChange={(e) => setPosition(e.target.value)}
+                aria-invalid={positionErr ? true : undefined}
+                onChange={(e) => {
+                  setPosition(e.target.value);
+                  if (positionErr) setPositionErr('');
+                }}
               />
             </div>
           </div>
-          <div className="field">
-            <label>Data (JSON)</label>
+          <div className="field" data-error={dataErr || undefined}>
+            <label htmlFor="block-data">Data (JSON)</label>
             <textarea
+              id="block-data"
               rows={8}
               style={{ fontFamily: 'ui-monospace, monospace', fontSize: 13 }}
               value={data}
-              onChange={(e) => setData(e.target.value)}
+              aria-invalid={dataErr ? true : undefined}
+              onChange={(e) => {
+                setData(e.target.value);
+                if (dataErr) setDataErr('');
+              }}
               spellCheck={false}
             />
-            {dataErr && (
-              <div className="err" style={{ marginTop: 6 }}>
-                {dataErr}
-              </div>
-            )}
           </div>
           <label className="dt-check">
             <input

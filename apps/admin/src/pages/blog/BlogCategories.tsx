@@ -1,5 +1,7 @@
 import { useId, useState } from 'react';
 import { ArrowDown, ArrowUp, FolderTree, Pencil, Plus, Trash } from 'lucide-react';
+import { checkSlug } from '@store/core';
+import { fieldAttrs, requiredText } from '../../lib/field-attrs';
 import {
   errorStatus,
   errorText,
@@ -215,13 +217,18 @@ function CategoryDialog({
   const [slugTouched, setSlugTouched] = useState(!!category);
   const [description, setDescription] = useState(category?.description ?? '');
   const [err, setErr] = useState('');
+  const [slugErr, setSlugErr] = useState('');
   const busy = create.isPending || update.isPending;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setErr('');
+    setSlugErr('');
     const n = name.trim();
     const s = slugify(slug);
+    // A new category may leave the slug blank (it is made from the name); an edit may not.
+    const slugProblem = checkSlug(s, { required: !!category });
+    if (slugProblem) return setSlugErr(slugProblem);
     try {
       if (category) {
         await update.mutateAsync({
@@ -254,7 +261,7 @@ function CategoryDialog({
             id={`${id}-name`}
             className="input"
             autoFocus
-            required
+            {...requiredText}
             maxLength={120}
             value={name}
             onChange={(e) => {
@@ -263,19 +270,20 @@ function CategoryDialog({
             }}
           />
         </div>
-        <div className="field">
+        <div className="field" data-error={slugErr || undefined}>
           <label htmlFor={`${id}-slug`}>Slug</label>
           <input
             id={`${id}-slug`}
             className="input"
-            required={!!category}
-            spellCheck={false}
-            autoCapitalize="none"
+            {...fieldAttrs.slug}
             autoComplete="off"
+            required={!!category}
             value={slug}
             aria-describedby={`${id}-slug-hint`}
+            aria-invalid={slugErr ? true : undefined}
             onChange={(e) => {
               setSlugTouched(true);
+              setSlugErr('');
               setSlug(slugify(e.target.value, true));
             }}
             onBlur={() => setSlug(slugify(slug))}

@@ -252,6 +252,7 @@ export const retreatForm = {
   sending: "Sending…",
   errors: {
     name: "Please enter your name.",
+    nameLetters: "Please enter your name using letters only.",
     email: "Please enter a valid email address.",
     phone: "Please enter a valid 10-digit mobile number starting with 6, 7, 8 or 9.",
     consent: "Please tick this box so we can contact you.",

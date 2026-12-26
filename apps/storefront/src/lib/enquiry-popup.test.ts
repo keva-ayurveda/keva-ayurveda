@@ -1,8 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { inMobileOf, nationalDigitsOf } from "@store/core";
+import { typedMobile } from "../components/store/checkout/india";
+import { enquiryCopy } from "../content/enquiry";
 import {
   COUNTRY_CODES,
   EMPTY_ENQUIRY,
+  ENQUIRY_MESSAGE_MAX,
   typedPhone,
   validPhone,
   ENQUIRY_DELAY_MS,
@@ -39,7 +43,16 @@ test("validateEnquiry: name, a 10-digit Indian mobile and the consent tick are r
   assert.deepEqual(validateEnquiry(ok), {});
   assert.ok(validateEnquiry({ ...ok, phone: "1234567890" }).phone);
   assert.ok(validateEnquiry({ ...ok, phone: "98765" }).phone);
-  assert.ok(validateEnquiry({ ...ok, name: "   " }).name);
+  assert.equal(validateEnquiry({ ...ok, name: "   " }).name, enquiryCopy.errors.name);
+});
+
+test("validateEnquiry: a name is letters only, and the question fits what the API keeps", () => {
+  const ok = { ...EMPTY_ENQUIRY, name: "Asha", phone: "9876543210", consent: true };
+  assert.equal(validateEnquiry({ ...ok, name: "Asha 2" }).name, enquiryCopy.errors.nameLetters);
+  assert.equal(validateEnquiry({ ...ok, name: "A" }).name, enquiryCopy.errors.nameLetters);
+  assert.deepEqual(validateEnquiry({ ...ok, name: "Mary-Anne D'Souza" }), {});
+  assert.deepEqual(validateEnquiry({ ...ok, message: "x".repeat(ENQUIRY_MESSAGE_MAX) }), {});
+  assert.equal(validateEnquiry({ ...ok, message: "x".repeat(ENQUIRY_MESSAGE_MAX + 1) }).message, enquiryCopy.errors.message);
 });
 
 test("toEnquiryInput: saved as an enquiry, +91 phone, empty optional fields left out, honeypot passed on", () => {
@@ -84,4 +97,42 @@ test("phone: India keeps 10 digits starting 6-9; other countries 6 to 12 digits,
   assert.equal(toEnquiryInput(v).phone, "+971501234567");
   assert.equal(COUNTRY_CODES[0]?.code, "91");
   assert.equal(EMPTY_ENQUIRY.country, "91");
+});
+
+// ---- The shared normalisers behave as the storefront's own helpers did ----
+
+/** The helpers as they were before @store/core took them over, kept here to show nothing changed for a visitor. */
+const legacyTypedMobile = (raw: string) => {
+  let d = raw.replace(/\D/g, "");
+  if (d.startsWith("0091")) d = d.slice(4);
+  else if (d.length > 10 && d.startsWith("91")) d = d.slice(2);
+  else if (d.startsWith("0")) d = d.slice(1);
+  return d.slice(0, 10);
+};
+const legacyTypedPhone = (raw: string, country: string) => {
+  const digits = raw.replace(/\D/g, "");
+  return country === "91" ? digits.replace(/^(?:91|0)(?=\d{10}$)/, "").slice(0, 10) : digits.replace(/^0+/, "").slice(0, 12);
+};
+
+test("typedMobile is the shared inMobileOf, and gives what the old helper gave", () => {
+  const inputs = ["", "9", "98765", "9876543210", "+91 98765 43210", "+91-98765-43210", "098765 43210", "919876543210", "0091 98765 43210", "91 98765 43210", "98765432101"];
+  for (const raw of inputs) {
+    assert.equal(typedMobile(raw), inMobileOf(raw), raw);
+    assert.equal(typedMobile(raw), legacyTypedMobile(raw), raw);
+  }
+});
+
+test("typedPhone is the shared nationalDigitsOf, and gives what the old helper gave", () => {
+  const india = ["", "9876543210", "+91 98765 43210", "+91-98765-43210", "098765 43210", "919876543210", "98765", "91 98765 43210"];
+  for (const raw of india) {
+    assert.equal(typedPhone(raw, "91"), nationalDigitsOf(raw, "91"), raw);
+    assert.equal(typedPhone(raw, "91"), legacyTypedPhone(raw, "91"), raw);
+  }
+  const abroad = ["050 123 4567", "501234567", "+971 50 123 4567", "0044 7700 900123", "7700900123"];
+  for (const raw of abroad) {
+    assert.equal(typedPhone(raw, "971"), nationalDigitsOf(raw, "971"), raw);
+    assert.equal(typedPhone(raw, "971"), legacyTypedPhone(raw, "971"), raw);
+  }
+  // Where the two differ, the shared helper is the better one: "0091" is a country code, not two trunk zeros.
+  assert.equal(typedPhone("0091 98765 43210", "91"), "9876543210");
 });

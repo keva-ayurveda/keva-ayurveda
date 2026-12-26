@@ -17,6 +17,8 @@ export default function CollectionPicker({
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const [creating, setCreating] = useState(false);
+  // Why the last inline create failed, shown under the picker until the next keystroke.
+  const [createErr, setCreateErr] = useState('');
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -51,63 +53,77 @@ export default function CollectionPicker({
     const title = q.trim();
     if (!title) return;
     setCreating(true);
+    setCreateErr('');
     try {
       const c = await onCreate(title);
       add(c.id);
+    } catch (e) {
+      setCreateErr(`Could not create “${title}”. ${e instanceof Error ? e.message : String(e)}`);
     } finally {
       setCreating(false);
     }
   };
 
   return (
-    <div className="pill-field coll-field" ref={ref}>
-      {selected.map((c) => (
-        <span className="pill" key={c.id}>
-          {c.title}
-          <button type="button" className="pill-x" onClick={() => remove(c.id)} aria-label={`Remove ${c.title}`}>
-            <X size={13} aria-hidden="true" />
-          </button>
-        </span>
-      ))}
-      <input
-        className="pill-input"
-        value={q}
-        placeholder={selected.length ? 'Add another' : 'Search or create a collection'}
-        onFocus={() => setOpen(true)}
-        onChange={(e) => {
-          setQ(e.target.value);
-          setOpen(true);
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') {
-            e.preventDefault();
-            if (available.length && (query === available[0]!.title.toLowerCase() || !exact)) {
-              if (exact) {
-                const m = available.find((c) => c.title.toLowerCase() === query);
-                if (m) return add(m.id);
+    <>
+      <div className="pill-field coll-field" ref={ref}>
+        {selected.map((c) => (
+          <span className="pill" key={c.id}>
+            {c.title}
+            <button type="button" className="pill-x" onClick={() => remove(c.id)} aria-label={`Remove ${c.title}`}>
+              <X size={13} aria-hidden="true" />
+            </button>
+          </span>
+        ))}
+        <input
+          className="pill-input"
+          value={q}
+          maxLength={200}
+          autoComplete="off"
+          placeholder={selected.length ? 'Add another' : 'Search or create a collection'}
+          onFocus={() => setOpen(true)}
+          onChange={(e) => {
+            setQ(e.target.value);
+            setCreateErr('');
+            setOpen(true);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              if (available.length && (query === available[0]!.title.toLowerCase() || !exact)) {
+                if (exact) {
+                  const m = available.find((c) => c.title.toLowerCase() === query);
+                  if (m) return add(m.id);
+                }
+                // no exact existing → create
               }
-              // no exact existing → create
+              if (query && !exact) void create();
+              else if (available[0]) add(available[0].id);
             }
-            if (query && !exact) void create();
-            else if (available[0]) add(available[0].id);
-          }
-        }}
-      />
-      {open && (
-        <div className="pill-menu">
-          {available.map((c) => (
-            <button type="button" key={c.id} className="pill-opt" onClick={() => add(c.id)}>
-              {c.title}
-            </button>
-          ))}
-          {available.length === 0 && !q && <div className="sw-empty">All collections added</div>}
-          {query && !exact && (
-            <button type="button" className="pill-opt create" onClick={() => void create()} disabled={creating}>
-              {creating ? 'Creating…' : `+ Create “${q.trim()}”`}
-            </button>
-          )}
-        </div>
+          }}
+        />
+        {open && (
+          <div className="pill-menu">
+            {available.map((c) => (
+              <button type="button" key={c.id} className="pill-opt" onClick={() => add(c.id)}>
+                {c.title}
+              </button>
+            ))}
+            {available.length === 0 && !q && <div className="sw-empty">All collections added</div>}
+            {query && !exact && (
+              <button type="button" className="pill-opt create" onClick={() => void create()} disabled={creating}>
+                {creating ? 'Creating…' : `+ Create “${q.trim()}”`}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+      {/* The parent `.field` lays this out under the picker, like a field message. */}
+      {createErr && (
+        <span className="err-inline" role="alert">
+          {createErr}
+        </span>
       )}
-    </div>
+    </>
   );
 }

@@ -15,6 +15,9 @@ Rules for working in this repo and in any client repo created from it.
   (`packages/core/src/catalog-profile.ts`, chosen by `CATALOG_PROFILE`), never in code paths. Add a preset there instead of
   hard-coding wording in the admin or API.
 - New behaviour a client wants goes into that client's repo, or behind config if every client could use it.
+- Input validation (email, phone, PIN, GSTIN, HSN, SKU, slug, money, dates) has one source: `packages/core/src/validation.ts`,
+  read by the API (`apps/api/src/lib/validators.ts`), the storefront and the admin (`apps/admin/src/lib/field-attrs.ts`).
+  Never add an inline regex to a form or a route; extend the core module and its tests (`docs/validation.md`).
 - A whole feature a store can switch on or off (for example cash on delivery) is a feature flag: declare it in
   `packages/core/src/feature-flags.ts` (opt-in, `defaultEnabled: false`), check it in the API with
   `isFeatureEnabled()`/`loadFeatureFlags()` (`apps/api/src/lib/feature-flags.ts`), and seed its row (off) in a migration.

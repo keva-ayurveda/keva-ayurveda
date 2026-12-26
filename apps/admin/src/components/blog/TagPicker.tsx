@@ -4,6 +4,8 @@ import { errorText, type BlogTag } from '../../lib/blog-api';
 import './blog.css';
 
 const MAX_OPTIONS = 30;
+/** The longest tag name the API takes. */
+const TAG_NAME_MAX = 120;
 
 /**
  * A post's tags as removable chips. Type to search the existing tags; arrow keys move through
@@ -141,6 +143,7 @@ export default function TagPicker({
           aria-activedescendant={showMenu && current >= 0 ? optionId(current) : undefined}
           aria-describedby={`${id}-hint`}
           autoComplete="off"
+          maxLength={TAG_NAME_MAX}
           value={draft}
           aria-busy={busy}
           placeholder={value.length ? 'Add another' : 'Search or create a tag'}

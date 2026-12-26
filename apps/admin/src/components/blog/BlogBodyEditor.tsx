@@ -229,8 +229,11 @@ export default function BlogBodyEditor({
   /** The last HTML this component sent up, to tell our own edits from a post being loaded. */
   const sent = useRef<string | null>(null);
 
+  /** Why a typed link or image address was not inserted (from the toolbar); cleared by the next edit. */
+  const [notice, setNotice] = useState<string | null>(null);
   const emit = (html: string) => {
     sent.current = html;
+    setNotice(null);
     onChange(html);
   };
 
@@ -279,7 +282,7 @@ export default function BlogBodyEditor({
   return (
     <div className="rte blog-body">
       <div className="rte-bar">
-        {mode === 'visual' && editor && <Toolbar editor={editor} />}
+        {mode === 'visual' && editor && <Toolbar editor={editor} onNotice={setNotice} />}
         {mode === 'html' && (
           <div className="rte-toolbar">
             <span className="rte-source-label">HTML</span>
@@ -303,6 +306,12 @@ export default function BlogBodyEditor({
       </div>
 
       {mode === 'visual' && editor && <ExtraTools editor={editor} />}
+
+      {notice && (
+        <div className="err" role="alert" style={{ margin: '8px 0 0' }}>
+          {notice}
+        </div>
+      )}
 
       {mode === 'html' && keptInHtml.length > 0 && (
         <p className="blog-body-note" role="status">

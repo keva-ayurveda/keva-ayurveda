@@ -7,12 +7,14 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "typecheck": "next typegen && tsc --noEmit"
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "tsx --test 'src/**/*.test.ts'"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
     "@sentry/nextjs": "^11.29.0",
     "@store/analytics": "workspace:*",
+    "@store/core": "workspace:*",
     "@store/storefront-kit": "workspace:*",
     "@supabase/supabase-js": "^2.45.0",
     "class-variance-authority": "^0.7.1",
@@ -35,6 +37,7 @@
     "eslint-config-next": "16.4.6",
     "shadcn": "^4.23.0",
     "tailwindcss": "4.3.3",
+    "tsx": "^4.19.2",
     "typescript": "^5"
   },
   "dependenciesMeta": {

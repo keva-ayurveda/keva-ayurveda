@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SLUG_RE } from '@store/core';
 import { plainText, sanitizeHtml } from '@store/db/html';
 
 /**
@@ -34,7 +35,7 @@ export function slugify(input: string, max = SLUG_MAX): string {
 
 /** A slug an editor may type: lower-case letters and digits in hyphen-separated words. */
 export function isValidSlug(slug: string): boolean {
-  return slug.length <= SLUG_MAX && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug);
+  return slug.length <= SLUG_MAX && SLUG_RE.test(slug);
 }
 
 // ---------------- Body ----------------

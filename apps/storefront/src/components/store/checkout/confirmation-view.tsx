@@ -18,6 +18,7 @@ import {
   Search,
 } from "lucide-react";
 import { ecommerce } from "@store/analytics";
+import { checkEmailOrPhone, VALIDATION_MESSAGES } from "@store/core";
 import type { ApiError, TrackingResult } from "@store/storefront-kit";
 import { storeApi } from "@/lib/store";
 import { site, tel } from "@/content/site";
@@ -79,6 +80,8 @@ export function ConfirmationView() {
   // Order emails go to the checkout email. A lookup by mobile number doesn't tell us that address.
   const emailTarget = contact.includes("@") ? contact : "the email address you gave at checkout";
   const [typed, setTyped] = useState("");
+  /** What is wrong with the typed contact (the shared rule in @store/core, which /v1/track applies too). */
+  const [typedError, setTypedError] = useState("");
   const [lookup, setLookup] = useState<Lookup>({ state: query.contact ? "loading" : "idle" });
 
   // The purchase conversion, exactly once per order, however often this page re-renders or reloads.
@@ -147,6 +150,9 @@ export function ConfirmationView() {
 
   // No hand-off in this tab (another device, or storage blocked): ask who they are first.
   if (!contact || lookup.state === "not_found") {
+    const contactMessage =
+      typedError ||
+      (lookup.state === "not_found" ? "We couldn’t find this order with that email or number. Please check it and try again." : "");
     return (
       <Container className="max-w-2xl py-16 sm:py-24">
         <p className="text-xs font-medium uppercase tracking-[0.22em] text-gold-700">Order {orderNumber}</p>
@@ -159,7 +165,13 @@ export function ConfirmationView() {
           onSubmit={(e) => {
             e.preventDefault();
             const value = typed.trim();
-            if (!value) return;
+            const problem = checkEmailOrPhone(value);
+            if (problem) {
+              setTypedError(problem === VALIDATION_MESSAGES.required ? "Enter the email or mobile number you used at checkout." : problem);
+              document.getElementById("confirm-contact")?.focus();
+              return;
+            }
+            setTypedError("");
             setLookup({ state: "loading" });
             setQuery((q) => ({ contact: value, n: q.n + 1 }));
           }}
@@ -170,12 +182,20 @@ export function ConfirmationView() {
             </label>
             <input
               id="confirm-contact"
-              value={typed}
-              onChange={(e) => setTyped(e.target.value)}
+              type="text"
+              inputMode="email"
               autoComplete="email"
+              autoCapitalize="none"
+              spellCheck={false}
+              maxLength={254}
+              value={typed}
+              onChange={(e) => {
+                setTyped(e.target.value);
+                if (typedError) setTypedError("");
+              }}
               required
-              aria-invalid={lookup.state === "not_found" || undefined}
-              aria-describedby={lookup.state === "not_found" ? "confirm-contact-error" : undefined}
+              aria-invalid={!!contactMessage || undefined}
+              aria-describedby={contactMessage ? "confirm-contact-error" : undefined}
               className="h-12 w-full rounded-xl border border-forest-900/20 bg-white/80 px-4 text-base text-forest-950 focus:border-gold-500 focus:outline-none focus-visible:ring-3 focus-visible:ring-gold-500/30 aria-invalid:border-destructive"
             />
           </div>
@@ -187,8 +207,8 @@ export function ConfirmationView() {
             Show order
           </button>
         </form>
-        <p id="confirm-contact-error" role="alert" className={cn("mt-3 text-sm text-destructive", lookup.state !== "not_found" && "sr-only")}>
-          {lookup.state === "not_found" ? "We couldn’t find this order with that email or number. Please check it and try again." : ""}
+        <p id="confirm-contact-error" role="alert" className={cn("mt-3 text-sm text-destructive", !contactMessage && "sr-only")}>
+          {contactMessage}
         </p>
       </Container>
     );

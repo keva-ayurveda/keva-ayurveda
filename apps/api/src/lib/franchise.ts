@@ -6,7 +6,8 @@
  * the admin's list query and its patch.
  */
 import { z } from 'zod';
-import { normalizePhone } from './phone';
+import { IN_PIN_RE, PERSON_NAME_RE, PLACE_RE, POSTCODE_RE } from '@store/core';
+import { zEmail, zPhoneDigits } from './validators';
 
 export const FRANCHISE_STATUSES = ['new', 'contacted', 'closed'] as const;
 export type FranchiseStatus = (typeof FRANCHISE_STATUSES)[number];
@@ -16,10 +17,9 @@ export const FRANCHISE_MIN_AGE = 18;
 /** Longest search term the admin list takes. */
 export const FRANCHISE_SEARCH_MAX = 80;
 
-const NAME_RE = /^[\p{L}][\p{L}\p{M} .'-]{1,79}$/u;
-const PLACE_RE = /^[\p{L}][\p{L}\p{M} .&'()-]{1,59}$/u;
-const INDIA_PIN_RE = /^[1-9]\d{5}$/;
-const POSTCODE_RE = /^[A-Za-z0-9][A-Za-z0-9 -]{2,9}$/;
+// The form's rules, shared with the storefront through @store/core (packages/core/src/validation.ts).
+const NAME_RE = PERSON_NAME_RE;
+const INDIA_PIN_RE = IN_PIN_RE;
 
 const isIndia = (country: string) => country.trim().toLowerCase() === 'india';
 
@@ -63,19 +63,8 @@ export function franchiseApplicationSchema(now: Date = new Date()) {
       }, `applicant must be ${FRANCHISE_MIN_AGE} or older`),
       education: text(2, 100),
       occupation: text(2, 100),
-      phone: z
-        .string()
-        .trim()
-        .max(32)
-        .transform((v, ctx) => {
-          const normalized = normalizePhone(v);
-          if (!normalized) {
-            ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'not a valid phone number' });
-            return z.NEVER;
-          }
-          return normalized;
-        }),
-      email: z.string().trim().toLowerCase().email().max(254),
+      phone: zPhoneDigits,
+      email: zEmail,
       addressLine1: text(3, 120),
       addressLine2: z
         .string()

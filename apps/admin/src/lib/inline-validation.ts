@@ -8,6 +8,9 @@
  * `data-error` on that wrapper (admin.css renders it after the control) and the control gets
  * `aria-invalid`, so screen readers announce the state with the field.
  *
+ * Script-side rules join in through `setCustomValidity` (`flag` in lib/field-attrs.ts) so they are shown and
+ * cleared the same way. A `data-error` a page wrote itself is left alone.
+ *
  * Nothing here changes what a form submits or when.
  */
 
@@ -27,13 +30,36 @@ function show(el: Control) {
     clear(el, field);
     return;
   }
-  field.dataset.error = el.validationMessage;
+  const message = messageFor(el);
+  field.dataset.error = message;
+  own.set(field, message);
   el.setAttribute('aria-invalid', 'true');
+}
+
+/**
+ * The message this module wrote on each `.field`. A page may also set `data-error` itself (from React state, after a
+ * check of its own); that message is not ours to clear, or it would vanish when the field is left and React, whose
+ * prop has not changed, would never put it back.
+ */
+const own = new WeakMap<HTMLElement, string>();
+
+/**
+ * The browser's own words for a missing value or a number out of range are fine; for a format rule
+ * ("Please match the requested format") they are not, so a control may carry the message to show
+ * in `data-message` (lib/field-attrs.ts sets it from the shared rules).
+ */
+function messageFor(el: Control): string {
+  const v = el.validity;
+  const custom = el.dataset.message;
+  if (custom && (v.patternMismatch || v.typeMismatch || v.tooShort || v.tooLong || v.badInput)) return custom;
+  return el.validationMessage;
 }
 
 function clear(el: Control, field: HTMLElement) {
   if (!('error' in field.dataset)) return;
+  if (own.get(field) !== field.dataset.error) return; // set by the page, not by us
   delete field.dataset.error;
+  own.delete(field);
   el.removeAttribute('aria-invalid');
 }
 

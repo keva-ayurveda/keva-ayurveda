@@ -4,6 +4,7 @@ import { use, useEffect, useState } from "react";
 import { browser } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import { CircleAlert, ExternalLink, Loader2, Search, Truck } from "lucide-react";
+import { checkEmailOrPhone, checkOrderNumber, INPUT_ATTRS, VALIDATION_MESSAGES } from "@store/core";
 import type { ApiError, TrackingResult } from "@store/storefront-kit";
 import { track } from "@/lib/journey";
 import { storeApi } from "@/lib/store";
@@ -20,6 +21,8 @@ type State =
   | { state: "loading" }
   | { state: "found"; order: TrackingResult }
   | { state: "error"; message: string };
+
+type FieldErrors = { number?: string; contact?: string };
 
 const input =
   "h-12 w-full rounded-xl border border-forest-900/20 bg-white/80 px-4 text-base text-forest-950 placeholder:text-ink-soft/60 focus:border-gold-500 focus:outline-none focus-visible:ring-3 focus-visible:ring-gold-500/30 aria-invalid:border-destructive";
@@ -54,6 +57,8 @@ export function TrackView() {
   const [contact, setContact] = useState(() => (initialNumber ? (readStashedOrder(initialNumber)?.email ?? "") : ""));
   const [result, setResult] = useState<State>(() => (initialNumber && contact ? { state: "loading" } : { state: "idle" }));
   const [query, setQuery] = useState(() => (initialNumber && contact ? { number: initialNumber, contact, n: 0 } : null));
+  /** What is wrong with a typed field (the shared rules in @store/core, which /v1/track applies too). */
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
   useEffect(() => {
     if (!query) return;
@@ -85,8 +90,18 @@ export function TrackView() {
           e.preventDefault();
           const n = number.trim().toUpperCase();
           const c = contact.trim();
-          if (!n || !c) {
-            setResult({ state: "error", message: "Enter both your order number and the email or mobile number you used." });
+          const found: FieldErrors = {};
+          const numberProblem = checkOrderNumber(n);
+          if (numberProblem) found.number = numberProblem === VALIDATION_MESSAGES.required ? "Enter your order number." : numberProblem;
+          const contactProblem = checkEmailOrPhone(c);
+          if (contactProblem)
+            found.contact =
+              contactProblem === VALIDATION_MESSAGES.required ? "Enter the email or mobile number you used at checkout." : contactProblem;
+          setFieldErrors(found);
+          if (found.number || found.contact) {
+            // Nothing is sent: the message sits under the field, and the first one that needs fixing takes focus.
+            setResult({ state: "idle" });
+            document.getElementById(found.number ? "track-number" : "track-contact")?.focus();
             return;
           }
           track("order_track_submitted", { prefilled: initialNumber !== "" && n === initialNumber.toUpperCase() });
@@ -99,16 +114,23 @@ export function TrackView() {
             Order number
           </label>
           <input
+            {...INPUT_ATTRS.orderNumber}
             id="track-number"
             value={number}
-            onChange={(e) => setNumber(e.target.value)}
-            autoCapitalize="characters"
-            autoComplete="off"
-            spellCheck={false}
+            onChange={(e) => {
+              setNumber(e.target.value);
+              setFieldErrors((f) => (f.number ? { ...f, number: undefined } : f));
+            }}
             required
-            aria-describedby="track-number-hint"
+            aria-invalid={!!fieldErrors.number || undefined}
+            aria-describedby={fieldErrors.number ? "track-number-error track-number-hint" : "track-number-hint"}
             className={cn(input, "uppercase placeholder:normal-case")}
           />
+          {fieldErrors.number && (
+            <p id="track-number-error" className="mt-1.5 text-sm text-destructive">
+              {fieldErrors.number}
+            </p>
+          )}
           <p id="track-number-hint" className="mt-1.5 text-xs text-ink-soft">
             In your order confirmation email.
           </p>
@@ -119,14 +141,27 @@ export function TrackView() {
           </label>
           <input
             id="track-contact"
-            value={contact}
-            onChange={(e) => setContact(e.target.value)}
+            type="text"
+            inputMode="email"
             autoComplete="email"
+            autoCapitalize="none"
             spellCheck={false}
+            maxLength={254}
+            value={contact}
+            onChange={(e) => {
+              setContact(e.target.value);
+              setFieldErrors((f) => (f.contact ? { ...f, contact: undefined } : f));
+            }}
             required
-            aria-describedby="track-contact-hint"
+            aria-invalid={!!fieldErrors.contact || undefined}
+            aria-describedby={fieldErrors.contact ? "track-contact-error track-contact-hint" : "track-contact-hint"}
             className={input}
           />
+          {fieldErrors.contact && (
+            <p id="track-contact-error" className="mt-1.5 text-sm text-destructive">
+              {fieldErrors.contact}
+            </p>
+          )}
           <p id="track-contact-hint" className="mt-1.5 text-xs text-ink-soft">
             The one you used at checkout.
           </p>

@@ -1,10 +1,11 @@
-import { EMAIL_RE, MOBILE_RE, PIN_RE } from "@/components/store/checkout/india";
+import { IN_MOBILE_RE, IN_PIN_RE, ISO_DATE_RE, isEmail, PERSON_NAME_RE, PLACE_RE, POSTCODE_RE } from "@store/core";
 import { franchiseApplication as copy } from "@/content/franchise-application";
 
 /*
  * The franchise application form's rules, pure so they can be tested; the form is
- * components/franchise/franchise-application-form.tsx. The API checks the same things again
- * (apps/api/src/lib/franchise.ts, client module, see FRANCHISE.md): keep the two in step.
+ * components/franchise/franchise-application-form.tsx. The field rules are the shared ones in @store/core
+ * (packages/core/src/validation.ts), which the API checks again (apps/api/src/lib/franchise.ts, client module,
+ * see FRANCHISE.md): one source, so the two cannot drift.
  */
 
 export interface FranchiseValues {
@@ -60,13 +61,9 @@ export const LONG_ANSWERS = ["heardFrom", "businessBackground", "turnover", "inv
 export const LONG_ANSWER_MAX = 1000;
 export const MIN_AGE = 18;
 
-/** A name: letters (any script), spaces, dots, apostrophes and hyphens; 2 to 80 characters. */
-export const NAME_RE = /^[\p{L}][\p{L}\p{M} .'-]{1,79}$/u;
-/** A city, state or country: letters with the few marks place names use; 2 to 60 characters. */
-export const PLACE_RE = /^[\p{L}][\p{L}\p{M} .&'()-]{1,59}$/u;
-/** A postcode outside India: 3 to 10 letters, digits, spaces or hyphens. */
-export const POSTCODE_RE = /^[A-Za-z0-9][A-Za-z0-9 -]{2,9}$/;
-const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+/** The shared rules, under the names this form has always used (a name, a place, a postcode outside India). */
+export const NAME_RE = PERSON_NAME_RE;
+export { PLACE_RE, POSTCODE_RE };
 
 export const isIndia = (country: string) => country.trim().toLowerCase() === "india";
 
@@ -103,15 +100,15 @@ export function franchiseFieldError(field: FranchiseField, v: FranchiseValues, n
     case "occupation":
       return len(v.occupation) >= 2 && len(v.occupation) <= 100 ? "" : e.occupation;
     case "phone":
-      return MOBILE_RE.test(v.phone) ? "" : e.phone;
+      return IN_MOBILE_RE.test(v.phone) ? "" : e.phone;
     case "email":
-      return EMAIL_RE.test(v.email.trim()) && len(v.email) <= 254 ? "" : e.email;
+      return isEmail(v.email) ? "" : e.email;
     case "addressLine1":
       return len(v.addressLine1) >= 3 && len(v.addressLine1) <= 120 ? "" : e.addressLine1;
     case "addressLine2":
-      return len(v.addressLine2) <= 120 ? "" : e.addressLine1;
+      return len(v.addressLine2) <= 120 ? "" : e.addressLine2;
     case "pinCode":
-      if (isIndia(v.country)) return PIN_RE.test(v.pinCode.trim()) ? "" : e.pinCodeIndia;
+      if (isIndia(v.country)) return IN_PIN_RE.test(v.pinCode.trim()) ? "" : e.pinCodeIndia;
       return POSTCODE_RE.test(v.pinCode.trim()) ? "" : e.pinCode;
     case "city":
       return PLACE_RE.test(v.city.trim()) ? "" : e.city;

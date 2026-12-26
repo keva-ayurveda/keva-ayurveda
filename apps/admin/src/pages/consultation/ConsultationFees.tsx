@@ -1,20 +1,18 @@
 import { useEffect, useState } from 'react';
 import { Stethoscope } from 'lucide-react';
+import { checkRupees, paiseFromRupees } from '@store/core';
 import { BlockSkeleton } from '../../components/Skeleton';
 import { useConsultationFees, useSaveConsultationFees } from '../../lib/consultation-api';
-
-/** Rupees as typed ("400", "400.50") → whole paise, or null when not a positive amount with at most two decimals. */
-function toPaise(text: string): number | null {
-  if (!/^\d+(\.\d{1,2})?$/.test(text.trim())) return null;
-  const paise = Math.round(Number(text) * 100);
-  return paise > 0 ? paise : null;
-}
+import { fieldAttrs, flag } from '../../lib/field-attrs';
 
 /** The API's limits (apps/api/src/lib/consultation.ts): Razorpay's ₹1 minimum, and ₹1,00,000 at most. */
+const MIN_CLINIC_FEE_PAISE = 1;
 const MIN_ONLINE_FEE_PAISE = 100;
 const MAX_FEE_PAISE = 10_000_000;
 
-const toRupees =(paise: number | null | undefined) => (paise == null ? '' : String(paise / 100));
+/** Paise as the rupees the field shows: exact, a whole-rupee amount without ".00". */
+const toRupees = (paise: number | null | undefined) =>
+  paise == null ? '' : (paise / 100).toFixed(2).replace(/\.00$/, '');
 
 /**
  * Settings → Consultation fees. Typed in rupees, stored in paise. Everyone who can open Settings sees
@@ -35,26 +33,26 @@ export function ConsultationFees({ canEdit }: { canEdit: boolean }) {
     }
   }, [data]);
 
-  async function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setErr('');
     setOk('');
-    const clinicFee = toPaise(clinic);
-    const onlineFee = toPaise(online);
-    if (clinicFee === null || onlineFee === null) {
-      setErr('Enter both fees in rupees, more than zero, with at most two decimals.');
-      return;
+    const form = e.currentTarget;
+    // The form is `noValidate`: the shared money rule and the limits are flagged on each field, then
+    // checkValidity reports every broken control and lib/inline-validation shows its message.
+    const clinicFee = paiseFromRupees(clinic);
+    const onlineFee = paiseFromRupees(online);
+    flag(form, 'clinic', checkRupees(clinic, { required: true, minPaise: MIN_CLINIC_FEE_PAISE, maxPaise: MAX_FEE_PAISE }));
+    let onlineProblem = checkRupees(online, { required: true, maxPaise: MAX_FEE_PAISE });
+    if (!onlineProblem && onlineFee !== null && onlineFee < MIN_ONLINE_FEE_PAISE) {
+      onlineProblem = 'The online fee must be at least ₹1: Razorpay does not take smaller payments.';
     }
-    if (onlineFee < MIN_ONLINE_FEE_PAISE) {
-      setErr('The online fee must be at least ₹1: Razorpay does not take smaller payments.');
-      return;
+    if (!onlineProblem && onlineFee !== null && clinicFee !== null && onlineFee > clinicFee) {
+      onlineProblem = 'The online fee cannot be more than the clinic fee.';
     }
-    if (clinicFee > MAX_FEE_PAISE) {
-      setErr('A fee cannot be more than ₹1,00,000.');
-      return;
-    }
-    if (onlineFee > clinicFee) {
-      setErr('The online fee cannot be more than the clinic fee.');
+    flag(form, 'online', onlineProblem);
+    if (!form.checkValidity() || clinicFee === null || onlineFee === null) {
+      form.querySelector<HTMLElement>('input:invalid, select:invalid, textarea:invalid')?.focus();
       return;
     }
     try {
@@ -77,7 +75,11 @@ export function ConsultationFees({ canEdit }: { canEdit: boolean }) {
       {data && !data.paymentsEnabled && (
         <p className="muted">Online payment is switched off, so the website does not show these fees yet.</p>
       )}
-      {error && <div className="err">{String(error)}</div>}
+      {error && (
+        <div className="err" role="alert">
+          {String(error)}
+        </div>
+      )}
       {err && (
         <div className="err" role="alert">
           {err}
@@ -87,30 +89,40 @@ export function ConsultationFees({ canEdit }: { canEdit: boolean }) {
       {isLoading ? (
         <BlockSkeleton />
       ) : (
-        <form onSubmit={submit}>
+        <form onSubmit={submit} noValidate>
           <div className="row">
             <div className="field">
               <label htmlFor="consult-clinic-fee">Clinic fee ₹</label>
               <input
                 id="consult-clinic-fee"
+                name="clinic"
                 className="input"
-                inputMode="decimal"
+                {...fieldAttrs.rupees}
+                required
                 value={clinic}
                 disabled={!canEdit}
-                onChange={(e) => setClinic(e.target.value)}
-                required
+                onChange={(e) => {
+                  // The online fee is checked against this one, so its flag lapses as well.
+                  e.currentTarget.setCustomValidity('');
+                  if (e.currentTarget.form) flag(e.currentTarget.form, 'online', null);
+                  setClinic(e.target.value);
+                }}
               />
             </div>
             <div className="field">
               <label htmlFor="consult-online-fee">Online fee ₹</label>
               <input
                 id="consult-online-fee"
+                name="online"
                 className="input"
-                inputMode="decimal"
+                {...fieldAttrs.rupees}
+                required
                 value={online}
                 disabled={!canEdit}
-                onChange={(e) => setOnline(e.target.value)}
-                required
+                onChange={(e) => {
+                  e.currentTarget.setCustomValidity('');
+                  setOnline(e.target.value);
+                }}
               />
             </div>
           </div>

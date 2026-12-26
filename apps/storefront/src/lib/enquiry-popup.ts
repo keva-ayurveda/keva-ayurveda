@@ -1,3 +1,4 @@
+import { checkPersonName, VALIDATION_MESSAGES } from "@store/core";
 import type { AppointmentRequest } from "@store/storefront-kit";
 import { validPhone } from "./country-phone";
 import { enquiryCopy } from "@/content/enquiry";
@@ -49,11 +50,21 @@ export interface EnquiryValues {
 
 export const EMPTY_ENQUIRY: EnquiryValues = { name: "", country: "91", phone: "", clinic: "", message: "", consent: true, updates: true };
 
-/** Field → message for what the visitor must fix; empty when the enquiry can be sent. */
-export function validateEnquiry(v: EnquiryValues): Partial<Record<"name" | "phone" | "consent", string>> {
-  const errors: Partial<Record<"name" | "phone" | "consent", string>> = {};
-  if (!v.name.trim()) errors.name = enquiryCopy.errors.name;
+/** The API keeps an enquiry's question (its `topic`) to this many characters. */
+export const ENQUIRY_MESSAGE_MAX = 500;
+
+export type EnquiryErrorField = "name" | "phone" | "message" | "consent";
+
+/**
+ * Field → message for what the visitor must fix; empty when the enquiry can be sent. The rules are the shared
+ * ones in @store/core (the API checks the same), with this popup's own wording.
+ */
+export function validateEnquiry(v: EnquiryValues): Partial<Record<EnquiryErrorField, string>> {
+  const errors: Partial<Record<EnquiryErrorField, string>> = {};
+  const name = checkPersonName(v.name);
+  if (name) errors.name = name === VALIDATION_MESSAGES.required ? enquiryCopy.errors.name : enquiryCopy.errors.nameLetters;
   if (!validPhone(v.phone, v.country)) errors.phone = v.country === "91" ? enquiryCopy.errors.phone : enquiryCopy.errors.phoneIntl;
+  if (v.message.trim().length > ENQUIRY_MESSAGE_MAX) errors.message = enquiryCopy.errors.message;
   if (!v.consent) errors.consent = enquiryCopy.errors.consent;
   return errors;
 }

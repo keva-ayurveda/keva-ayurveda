@@ -88,6 +88,7 @@ export default function Orders() {
               type="search"
               aria-label="Search orders"
               placeholder="Order number, phone or email"
+              maxLength={100}
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />

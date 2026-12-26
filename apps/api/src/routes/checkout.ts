@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { zEmail } from '../lib/validators';
 import { and, asc, eq, gt, lt } from 'drizzle-orm';
 import { db, schema } from '@store/db';
 import { loadAuthorizedCart, serializeCart } from '../lib/carts';
@@ -148,7 +149,7 @@ export async function checkoutRoutes(app: FastifyInstance) {
     cartId: z.string().uuid(),
     // Required: it's the delivery channel for the order confirmation and the shipping/tracking
     // mail. An order we can't tell the customer about is a support ticket waiting to happen.
-    email: z.string().email().max(254),
+    email: zEmail,
     phone: phoneSchema,
     shippingAddress: addressSchema,
     billingAddress: addressSchema.nullable().optional(),

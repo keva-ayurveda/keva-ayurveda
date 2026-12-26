@@ -8,6 +8,7 @@ import { computeLineTaxes, type LineTax } from './tax';
 export * from './tax';
 export * from './feature-flags';
 export * from './admin-tabs';
+export * from './validation';
 
 export type Paise = number; // integer INR minor units — never floats
 export type UUID = string;

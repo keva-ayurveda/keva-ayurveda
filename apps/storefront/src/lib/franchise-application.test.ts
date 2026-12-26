@@ -1,7 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { PERSON_NAME_RE, PLACE_RE as CORE_PLACE_RE, POSTCODE_RE as CORE_POSTCODE_RE } from "@store/core";
+import { franchiseApplication as copy } from "../content/franchise-application";
 import {
   EMPTY_FRANCHISE,
+  NAME_RE,
+  PLACE_RE,
+  POSTCODE_RE,
   ageOn,
   franchiseFieldError,
   franchiseWhatsappHref,
@@ -61,6 +66,23 @@ test("names and places in other scripts and with ordinary marks pass", () => {
   assert.deepEqual(bad({ name: "आशा राव" }), []);
   assert.deepEqual(bad({ name: "Mary-Anne D'Souza Jr." }), []);
   assert.deepEqual(bad({ state: "Jammu & Kashmir" }), []);
+});
+
+test("the form's rules are the shared ones in @store/core, under the names it has always used", () => {
+  assert.equal(NAME_RE, PERSON_NAME_RE);
+  assert.equal(PLACE_RE, CORE_PLACE_RE);
+  assert.equal(POSTCODE_RE, CORE_POSTCODE_RE);
+});
+
+test("a second address line too long gets its own message, not the first line's", () => {
+  assert.equal(franchiseFieldError("addressLine2", { ...valid, addressLine2: "x".repeat(121) }, NOW), copy.errors.addressLine2);
+  assert.notEqual(copy.errors.addressLine2, copy.errors.addressLine1);
+  assert.equal(franchiseFieldError("addressLine2", { ...valid, addressLine2: "x".repeat(120) }, NOW), "");
+  assert.equal(franchiseFieldError("addressLine2", { ...valid, addressLine2: "" }, NOW), "");
+});
+
+test("an email over 254 characters is refused, as the API refuses it", () => {
+  assert.deepEqual(bad({ email: `${"a".repeat(250)}@b.co` }), ["email"]);
 });
 
 test("the applicant must be 18 or older, and the date real", () => {

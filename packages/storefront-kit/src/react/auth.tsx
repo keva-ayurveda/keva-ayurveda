@@ -12,6 +12,7 @@ import {
 } from 'react';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { engagement } from '@store/analytics';
+import { checkPhone, isEmail } from '@store/core';
 
 /**
  * Supabase is supplied lazily by the client repo (usually `() => import('./supabase').then(m => m.createClient())`),
@@ -140,7 +141,8 @@ export function useEmailOtp({ getSupabase, resendSeconds = 60, codeLength = 6, o
     return () => clearTimeout(t);
   }, [resendIn]);
 
-  const emailValid = /\S+@\S+\.\S+/.test(email);
+  // The shared email rule (@store/core), the same one the API applies.
+  const emailValid = isEmail(email);
 
   const sendCode = useCallback(
     async (opts: { resend?: boolean } = {}) => {
@@ -215,7 +217,7 @@ export interface PhoneOtpOptions {
   getSupabase: GetSupabase;
   /** Asks the API to send this phone's next code by SMS (`api.auth.otpChannel`). Omit when SMS isn't set up. */
   requestSms?: (phoneE164: string) => Promise<unknown>;
-  /** Country calling code without "+". India only today, so the number is validated as an Indian mobile. */
+  /** Country calling code without "+". India: a 10-digit mobile; elsewhere the shared international rule (`checkPhone`). */
   countryCode?: string;
   resendSeconds?: number;
   codeLength?: number;
@@ -254,7 +256,7 @@ export function usePhoneOtp({
     return () => clearTimeout(t);
   }, [resendIn]);
 
-  const phoneValid = countryCode === '91' ? /^[6-9]\d{9}$/.test(phone) : /^\d{6,14}$/.test(phone);
+  const phoneValid = checkPhone(phone, countryCode) === null;
   const e164 = `+${countryCode}${phone}`;
 
   const sendCode = useCallback(

@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
+import { digitsOf } from '@store/core';
 import { supabase } from '../lib/supabase';
 import { BRAND_LOGO, BRAND_NAME } from '../lib/brand';
+import { fieldAttrs } from '../lib/field-attrs';
 
 type Step =
   | { kind: 'loading' }
@@ -128,7 +130,11 @@ export default function Mfa() {
           <p className="mfa-copy">Enter the 6-digit code from your authenticator app.</p>
         )}
 
-        {err && <div className="err">{err}</div>}
+        {err && (
+          <div className="err" role="alert">
+            {err}
+          </div>
+        )}
 
         {(step.kind === 'challenge' || step.kind === 'enroll') && (
           <>
@@ -136,13 +142,10 @@ export default function Mfa() {
               <label>Code</label>
               <input
                 className="input mfa-code"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                pattern="[0-9]{6}"
-                maxLength={6}
+                {...fieldAttrs.otp}
                 autoFocus
                 value={code}
-                onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                onChange={(e) => setCode(digitsOf(e.target.value).slice(0, 6))}
                 required
               />
             </div>

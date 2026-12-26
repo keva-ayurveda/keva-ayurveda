@@ -16,6 +16,7 @@ import { notifyOrderEventDetached } from './notifications';
 import { sendPurchaseEventDetached } from './meta-capi';
 import { captureOrderConfirmedDetached } from './posthog';
 import { normalizePhone } from './phone';
+import { zPersonName, zPhoneE164, zPincode, zText } from './validators';
 import { redeemDiscount } from './discount-redemptions';
 
 /**
@@ -23,28 +24,17 @@ import { redeemDiscount } from './discount-redemptions';
  * in means every consumer — WhatsApp, SMS, Meta matching, order lookup — sees one shape, and a
  * value that can't be a real number is rejected at the form instead of failing at the courier.
  */
-export const phoneSchema = z
-  .string()
-  .min(6)
-  .max(20)
-  .transform((raw, ctx) => {
-    const digits = normalizePhone(raw);
-    if (!digits) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Enter a valid phone number' });
-      return z.NEVER;
-    }
-    return `+${digits}`;
-  });
+export const phoneSchema = zPhoneE164;
 
+/** The checkout's address, with the same rules the storefront checks before sending (lib/validators.ts). */
 export const addressSchema = z.object({
-  name: z.string().min(1).max(120),
+  name: zPersonName,
   phone: phoneSchema,
-  line1: z.string().min(1).max(200),
-  line2: z.string().max(200).nullable().optional(),
-  city: z.string().min(1).max(80),
-  state: z.string().min(1).max(80),
-  // Indian PIN codes never start with 0.
-  pincode: z.string().regex(/^[1-9]\d{5}$/, 'Enter a valid 6-digit PIN code'),
+  line1: zText(200, { min: 3 }),
+  line2: z.string().trim().max(200).nullable().optional(),
+  city: zText(80, { min: 2 }),
+  state: zText(80),
+  pincode: zPincode,
   country: z.string().default('IN'),
 });
 export type AddressInput = z.infer<typeof addressSchema>;

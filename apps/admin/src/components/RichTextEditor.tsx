@@ -8,6 +8,7 @@ import TextStyle from '@tiptap/extension-text-style';
 import Color from '@tiptap/extension-color';
 import Image from '@tiptap/extension-image';
 import Placeholder from '@tiptap/extension-placeholder';
+import { checkUrl } from '@store/core';
 
 /* ---- toolbar icons (16px, stroke = currentColor) --------------------------------- */
 const ic = (d: string, extra?: React.ReactNode) => (
@@ -114,7 +115,11 @@ export function Btn({
   );
 }
 
-export function Toolbar({ editor }: { editor: Editor }) {
+/**
+ * The editor toolbar. `onNotice` receives the message when a typed link or image address fails the
+ * shared URL rule (and null once one is accepted); without it a bad address is simply not inserted.
+ */
+export function Toolbar({ editor, onNotice }: { editor: Editor; onNotice?: (message: string | null) => void }) {
   const [colorOpen, setColorOpen] = useState(false);
   const [alignOpen, setAlignOpen] = useState(false);
 
@@ -139,12 +144,25 @@ export function Toolbar({ editor }: { editor: Editor }) {
       editor.chain().focus().extendMarkRange('link').unsetLink().run();
       return;
     }
-    editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run();
+    const problem = checkUrl(url, { required: true });
+    if (problem) {
+      onNotice?.(`Link not added. ${problem}`);
+      return;
+    }
+    onNotice?.(null);
+    editor.chain().focus().extendMarkRange('link').setLink({ href: url.trim() }).run();
   };
 
   const addImage = () => {
     const url = window.prompt('Image URL', 'https://');
-    if (url) editor.chain().focus().setImage({ src: url }).run();
+    if (url === null) return;
+    const problem = checkUrl(url, { required: true });
+    if (problem) {
+      onNotice?.(`Image not added. ${problem}`);
+      return;
+    }
+    onNotice?.(null);
+    editor.chain().focus().setImage({ src: url.trim() }).run();
   };
 
   return (
@@ -282,6 +300,8 @@ export default function RichTextEditor({
 }) {
   const [showSource, setShowSource] = useState(false);
   const [source, setSource] = useState(value);
+  // A rejected link or image address from the toolbar's prompt; cleared by the next edit.
+  const [notice, setNotice] = useState<string | null>(null);
 
   const editor = useEditor({
     extensions: [
@@ -295,7 +315,10 @@ export default function RichTextEditor({
       Placeholder.configure({ placeholder }),
     ],
     content: value || '',
-    onUpdate: ({ editor }) => onChange(editor.getHTML()),
+    onUpdate: ({ editor }) => {
+      setNotice(null);
+      onChange(editor.getHTML());
+    },
     editorProps: { attributes: { class: 'rte-content' } },
   });
 
@@ -321,7 +344,7 @@ export default function RichTextEditor({
   return (
     <div className="rte">
       <div className="rte-bar">
-        {editor && !showSource && <Toolbar editor={editor} />}
+        {editor && !showSource && <Toolbar editor={editor} onNotice={setNotice} />}
         {showSource && <span className="rte-source-label">HTML source</span>}
         <button
           type="button"
@@ -345,6 +368,11 @@ export default function RichTextEditor({
         />
       ) : (
         <EditorContent editor={editor} className="rte-editor" />
+      )}
+      {notice && (
+        <div className="err" role="alert" style={{ margin: '8px 0 0' }}>
+          {notice}
+        </div>
       )}
     </div>
   );

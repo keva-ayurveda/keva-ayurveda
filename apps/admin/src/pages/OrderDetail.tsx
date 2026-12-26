@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { checkRupees, checkText, checkUrl, paiseFromRupees } from '@store/core';
 import { useOrder, useOrderAction } from '../lib/queries';
 import { api } from '../lib/api';
+import { fieldAttrs, flagEl, unflag } from '../lib/field-attrs';
 import { payBadge } from './Orders';
 import { DetailSkeleton } from '../components/Skeleton';
 import BackLink from '../components/BackLink';
@@ -14,6 +16,13 @@ import { keepMeridiem } from '../components/inventory/format';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 const inr = (p: number) => '₹' + Math.round(p / 100).toLocaleString('en-IN');
+/** Paise as the rupees a money field shows: exact, a whole-rupee amount without ".00". */
+const rupeesText = (paise: number) => (paise / 100).toFixed(2).replace(/\.00$/, '');
+
+/** Limits the API applies to a manual fulfilment and a refund (apps/api/src/routes/admin.ts). */
+const CARRIER_MAX = 80;
+const TRACKING_NUMBER_MAX = 120;
+const REFUND_REASON_MAX = 200;
 
 const esc = (v: unknown) =>
   String(v ?? '').replace(/[&<>"]/g, (c) => `&${{ '&': 'amp', '<': 'lt', '>': 'gt', '"': 'quot' }[c]};`);
@@ -100,6 +109,36 @@ export default function OrderDetail() {
   const [trackingUrl, setTrackingUrl] = useState('');
   const [refundAmount, setRefundAmount] = useState('');
   const [refundReason, setRefundReason] = useState('');
+  const carrierRef = useRef<HTMLInputElement>(null);
+  const trackingNumberRef = useRef<HTMLInputElement>(null);
+  const trackingUrlRef = useRef<HTMLInputElement>(null);
+  const refundAmountRef = useRef<HTMLInputElement>(null);
+  const refundReasonRef = useRef<HTMLInputElement>(null);
+
+  /** The manual fulfilment fields against the shared rules; false (and the first problem focused) when one fails. */
+  function fulfilmentValid(): boolean {
+    const checks: [HTMLInputElement | null, string | null][] = [
+      [carrierRef.current, checkText(carrier, { required: true, max: CARRIER_MAX })],
+      [trackingNumberRef.current, checkText(trackingNumber, { required: false, max: TRACKING_NUMBER_MAX })],
+      [trackingUrlRef.current, checkUrl(trackingUrl)],
+    ];
+    const results = checks.map(([el, problem]) => flagEl(el, problem));
+    const firstBad = checks.find((_, i) => !results[i])?.[0];
+    firstBad?.focus();
+    return results.every(Boolean);
+  }
+
+  /** The refund fields: 1 paisa up to the order total (the API refuses more), a reason of up to 200 characters. */
+  function refundValid(totalAmount: number): boolean {
+    const checks: [HTMLInputElement | null, string | null][] = [
+      [refundAmountRef.current, checkRupees(refundAmount, { required: true, minPaise: 1, maxPaise: totalAmount })],
+      [refundReasonRef.current, checkText(refundReason, { required: false, max: REFUND_REASON_MAX })],
+    ];
+    const results = checks.map(([el, problem]) => flagEl(el, problem));
+    const firstBad = checks.find((_, i) => !results[i])?.[0];
+    firstBad?.focus();
+    return results.every(Boolean);
+  }
 
   async function act(action: string, body: unknown, done: string) {
     setErr('');
@@ -314,7 +353,11 @@ export default function OrderDetail() {
         </div>
       </div>
 
-      {err && <div className="err">{err}</div>}
+      {err && (
+        <div className="err" role="alert">
+          {err}
+        </div>
+      )}
       {ok && <div className="ok">{ok}</div>}
       {hold && order.status === 'open' && (
         <div className="dup-note" role="status" style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -451,42 +494,61 @@ export default function OrderDetail() {
               <div className="field">
                 <label>Carrier</label>
                 <input
+                  ref={carrierRef}
                   className="input"
+                  maxLength={CARRIER_MAX}
+                  autoComplete="off"
                   value={carrier}
-                  onChange={(e) => setCarrier(e.target.value)}
+                  onChange={(e) => {
+                    unflag(e);
+                    setCarrier(e.target.value);
+                  }}
                 />
               </div>
               <div className="field">
                 <label>Tracking number</label>
                 <input
+                  ref={trackingNumberRef}
                   className="input"
+                  maxLength={TRACKING_NUMBER_MAX}
+                  autoComplete="off"
+                  spellCheck={false}
                   value={trackingNumber}
-                  onChange={(e) => setTrackingNumber(e.target.value)}
+                  onChange={(e) => {
+                    unflag(e);
+                    setTrackingNumber(e.target.value);
+                  }}
                 />
               </div>
               <div className="field">
                 <label>Tracking URL (optional)</label>
                 <input
+                  ref={trackingUrlRef}
                   className="input"
+                  {...fieldAttrs.url}
                   value={trackingUrl}
-                  onChange={(e) => setTrackingUrl(e.target.value)}
+                  onChange={(e) => {
+                    unflag(e);
+                    setTrackingUrl(e.target.value);
+                  }}
                   placeholder="https://…"
                 />
               </div>
               <button
                 className="btn"
-                disabled={busy || !carrier}
-                onClick={() =>
-                  act(
+                disabled={busy || !carrier.trim()}
+                onClick={() => {
+                  if (!fulfilmentValid()) return;
+                  void act(
                     'fulfillment',
                     {
-                      carrier,
-                      trackingNumber: trackingNumber || null,
-                      trackingUrl: trackingUrl || null,
+                      carrier: carrier.trim(),
+                      trackingNumber: trackingNumber.trim() || null,
+                      trackingUrl: trackingUrl.trim() || null,
                     },
                     'Marked as shipped',
-                  )
-                }
+                  );
+                }}
               >
                 Mark shipped
               </button>
@@ -587,32 +649,48 @@ export default function OrderDetail() {
                 <div className="field">
                   <label>Amount ₹</label>
                   <input
+                    ref={refundAmountRef}
                     className="input"
-                    type="number"
+                    {...fieldAttrs.rupees}
                     value={refundAmount}
-                    onChange={(e) => setRefundAmount(e.target.value)}
-                    placeholder={String(Math.round(order.totalAmount / 100))}
+                    onChange={(e) => {
+                      unflag(e);
+                      setRefundAmount(e.target.value);
+                    }}
+                    placeholder={rupeesText(order.totalAmount)}
+                    aria-describedby="refund-amount-hint"
                   />
+                  <span id="refund-amount-hint" className="field-hint">
+                    Up to {inr(order.totalAmount)}, the order total.
+                  </span>
                 </div>
                 <div className="field">
                   <label>Reason</label>
                   <input
+                    ref={refundReasonRef}
                     className="input"
+                    maxLength={REFUND_REASON_MAX}
                     value={refundReason}
-                    onChange={(e) => setRefundReason(e.target.value)}
+                    onChange={(e) => {
+                      unflag(e);
+                      setRefundReason(e.target.value);
+                    }}
                   />
                 </div>
               </div>
               <button
                 className="btn btn-danger"
-                disabled={busy || !refundAmount}
+                disabled={busy || !refundAmount.trim()}
                 onClick={() => {
-                  if (confirm(`Refund ₹${refundAmount}?`)) {
+                  if (!refundValid(order.totalAmount)) return;
+                  const amount = paiseFromRupees(refundAmount);
+                  if (amount === null) return;
+                  if (confirm(`Refund ₹${rupeesText(amount)}?`)) {
                     void act(
                       'refund',
                       {
-                        amount: Math.round(Number(refundAmount) * 100),
-                        reason: refundReason || undefined,
+                        amount,
+                        reason: refundReason.trim() || undefined,
                       },
                       'Refund recorded',
                     );

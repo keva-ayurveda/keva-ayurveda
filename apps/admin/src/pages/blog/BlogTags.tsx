@@ -1,5 +1,7 @@
 import { useId, useState } from 'react';
 import { Merge, Pencil, Search, SearchX, Tags, Trash } from 'lucide-react';
+import { checkSlug } from '@store/core';
+import { fieldAttrs, requiredText } from '../../lib/field-attrs';
 import {
   errorStatus,
   errorText,
@@ -18,6 +20,8 @@ import { useDebounced } from './useDebounced';
 
 const HEADERS = ['Tag', 'Slug', 'Posts', ''];
 const posts = (n: number) => `${n} post${n === 1 ? '' : 's'}`;
+/** The longest search text worth sending. */
+const SEARCH_MAX = 80;
 
 type Action = { kind: 'rename' | 'merge' | 'delete'; tag: BlogTagWithCount };
 
@@ -94,6 +98,7 @@ export default function BlogTags() {
                 type="search"
                 aria-label="Search tags"
                 placeholder="Search tags"
+                maxLength={SEARCH_MAX}
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
               />
@@ -211,13 +216,17 @@ function RenameTagDialog({
   const [name, setName] = useState(tag.name);
   const [slug, setSlug] = useState(tag.slug);
   const [err, setErr] = useState('');
+  const [slugErr, setSlugErr] = useState('');
   const busy = update.isPending;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setErr('');
+    setSlugErr('');
     const n = name.trim();
     const s = slugify(slug);
+    const slugProblem = checkSlug(s);
+    if (slugProblem) return setSlugErr(slugProblem);
     try {
       // The slug is only sent when it was changed: it is part of the tag's address.
       await update.mutateAsync({ id: tag.id, body: { name: n, ...(s && s !== tag.slug ? { slug: s } : {}) } });
@@ -245,24 +254,27 @@ function RenameTagDialog({
             id={`${id}-name`}
             className="input"
             autoFocus
-            required
+            {...requiredText}
             maxLength={120}
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
         </div>
-        <div className="field">
+        <div className="field" data-error={slugErr || undefined}>
           <label htmlFor={`${id}-slug`}>Slug</label>
           <input
             id={`${id}-slug`}
             className="input"
-            required
-            spellCheck={false}
-            autoCapitalize="none"
+            {...fieldAttrs.slug}
             autoComplete="off"
+            required
             value={slug}
             aria-describedby={`${id}-slug-hint`}
-            onChange={(e) => setSlug(slugify(e.target.value, true))}
+            aria-invalid={slugErr ? true : undefined}
+            onChange={(e) => {
+              setSlugErr('');
+              setSlug(slugify(e.target.value, true));
+            }}
             onBlur={() => setSlug(slugify(slug))}
           />
           <span className="field-hint" id={`${id}-slug-hint`}>

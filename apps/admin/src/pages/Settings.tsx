@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Banknote, Info, Percent, Store, Truck, Undo2 } from 'lucide-react';
+import { checkGstin, checkPhoneAny, checkPincode, digitsOf } from '@store/core';
 import { useFeatureFlags, useSaveSettings, useSettings } from '../lib/queries';
+import { fieldAttrs, flag, unflag } from '../lib/field-attrs';
 import { WhatsAppEventsCard } from '../components/WhatsAppEventsCard';
 import { WhatsAppRemindersCard } from '../components/WhatsAppRemindersCard';
 import { useAuth } from '../lib/auth';
@@ -24,8 +26,14 @@ const EMPTY_SELLER: SellerIdentity = {
   returnPincode: '',
 };
 
-/** GSTIN: state code + PAN + entity code + literal 'Z' + checksum. Mirrors the server check. */
-const GSTIN_RE = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+/** The seller fields with a format rule, and the shared check (@store/core) each is held to. */
+type CheckedSellerField = 'gstin' | 'phone' | 'pincode' | 'returnPincode';
+const SELLER_CHECKS: Record<CheckedSellerField, (value: string) => string | null> = {
+  gstin: (v) => checkGstin(v, { required: false }),
+  phone: (v) => checkPhoneAny(v, { required: false }),
+  pincode: (v) => checkPincode(v, { required: false }),
+  returnPincode: (v) => checkPincode(v, { required: false }),
+};
 
 export default function Settings() {
   const { role } = useAuth();
@@ -55,7 +63,9 @@ export default function Settings() {
 
   const setSellerField = (k: keyof SellerIdentity) => (v: string) =>
     setSeller((prev) => ({ ...prev, [k]: v }));
-  const gstinInvalid = !!seller.gstin && !GSTIN_RE.test(seller.gstin.toUpperCase());
+  /** The shared check for a seller field, applied when the field is left so a typo shows before save. */
+  const checkSellerField = (k: CheckedSellerField) => (e: React.FocusEvent<HTMLInputElement>) =>
+    e.currentTarget.setCustomValidity(SELLER_CHECKS[k](e.currentTarget.value) ?? '');
 
   // Seed once when settings first arrive — not on every background refetch, or an in-progress
   // edit (e.g. after the window regains focus) would get silently overwritten mid-editing.
@@ -75,16 +85,30 @@ export default function Settings() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [!!settings]);
 
-  async function save(e: React.FormEvent) {
+  async function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setErr('');
     setOk('');
-    if (gstinInvalid) {
-      setErr('GSTIN looks invalid — carriers reject consignments with a malformed GSTIN.');
-      return;
-    }
-    if (Number(codMin) > Number(codMax)) {
-      setErr('Min order value for COD can’t be greater than the max.');
+    const form = e.currentTarget;
+    // The form is `noValidate`: the script-side rules are flagged on their controls first, then
+    // checkValidity reports every broken control (native rule or flag) and lib/inline-validation
+    // shows each message under its field.
+    const gstinProblem = SELLER_CHECKS.gstin(seller.gstin);
+    for (const k of Object.keys(SELLER_CHECKS) as CheckedSellerField[]) flag(form, k, SELLER_CHECKS[k](seller[k]));
+    const codMinOverMax = Number(codMin) > Number(codMax);
+    flag(form, 'codMax', codMinOverMax ? `Must be at least the minimum, ₹${Number(codMin).toLocaleString('en-IN')}.` : null);
+    flag(
+      form,
+      'codAdvance',
+      Number(codAdvance) > Number(codMin)
+        ? `Cannot be more than the minimum COD order value, ₹${Number(codMin).toLocaleString('en-IN')}.`
+        : null,
+    );
+    if (!form.checkValidity()) {
+      if (gstinProblem) setErr('GSTIN looks invalid — carriers reject consignments with a malformed GSTIN.');
+      else if (codMinOverMax) setErr('Min order value for COD can’t be greater than the max.');
+      else setErr('Check the highlighted fields.');
+      form.querySelector<HTMLElement>('input:invalid, select:invalid, textarea:invalid')?.focus();
       return;
     }
     try {
@@ -140,7 +164,11 @@ export default function Settings() {
           </div>
         )}
       </div>
-      {(err || loadError) && <div className="err">{err || String(loadError)}</div>}
+      {(err || loadError) && (
+        <div className="err" role="alert">
+          {err || String(loadError)}
+        </div>
+      )}
       {ok && <div className="ok">{ok}</div>}
       {!canEdit && (
         <p className="muted">You have read-only access. Ask an owner or manager to make changes.</p>
@@ -158,7 +186,7 @@ export default function Settings() {
       <ConsultationFees canEdit={canEdit} />
 
       <fieldset disabled={!canEdit || saving} style={{ border: 'none', padding: 0, margin: 0 }}>
-        <form id="settings-form" onSubmit={save}>
+        <form id="settings-form" onSubmit={save} noValidate>
           <fieldset disabled={!canEditPayment} style={{ border: 'none', padding: 0, margin: 0 }}>
           <div className="card" style={{ padding: 24, marginBottom: 16 }}>
             <h3 className="sec-title" style={{ marginTop: 0 }}>
@@ -171,7 +199,7 @@ export default function Settings() {
                 <input
                   className="input"
                   type="number"
-                  step="0.1"
+                  step="0.01"
                   min="0"
                   max="100"
                   value={gstRate}
@@ -219,10 +247,20 @@ export default function Settings() {
                 <label>Min order value for COD ₹</label>
                 <input
                   className="input"
+                  name="codMin"
                   type="number"
                   min="0"
+                  step="1"
                   value={codMin}
-                  onChange={(e) => setCodMin(e.target.value)}
+                  onChange={(e) => {
+                    // The max and advance limits are relative to this one, so their flags lapse too.
+                    const form = e.currentTarget.form;
+                    if (form) {
+                      flag(form, 'codMax', null);
+                      flag(form, 'codAdvance', null);
+                    }
+                    setCodMin(e.target.value);
+                  }}
                   required
                 />
               </div>
@@ -230,10 +268,15 @@ export default function Settings() {
                 <label>Max order value for COD ₹</label>
                 <input
                   className="input"
+                  name="codMax"
                   type="number"
                   min="0"
+                  step="1"
                   value={codMax}
-                  onChange={(e) => setCodMax(e.target.value)}
+                  onChange={(e) => {
+                    unflag(e);
+                    setCodMax(e.target.value);
+                  }}
                   required
                 />
               </div>
@@ -243,10 +286,15 @@ export default function Settings() {
                 <label>COD advance paid online ₹</label>
                 <input
                   className="input"
+                  name="codAdvance"
                   type="number"
                   min="0"
+                  step="1"
                   value={codAdvance}
-                  onChange={(e) => setCodAdvance(e.target.value)}
+                  onChange={(e) => {
+                    unflag(e);
+                    setCodAdvance(e.target.value);
+                  }}
                   required
                 />
                 <span className="muted" style={{ fontSize: 13 }}>
@@ -269,6 +317,7 @@ export default function Settings() {
                   className="input"
                   type="number"
                   min="0"
+                  step="1"
                   value={shipRate}
                   onChange={(e) => setShipRate(e.target.value)}
                   required
@@ -301,6 +350,7 @@ export default function Settings() {
                 <label>Legal / trade name</label>
                 <input
                   className="input"
+                  maxLength={120}
                   value={seller.name}
                   onChange={(e) => setSellerField('name')(e.target.value)}
                   placeholder={BRAND_NAME}
@@ -308,22 +358,32 @@ export default function Settings() {
               </div>
               <div className="field">
                 <label>GSTIN</label>
+                {/* Shape from the shared pattern as you type; the check character is verified on blur and save. */}
                 <input
                   className="input"
+                  name="gstin"
+                  {...fieldAttrs.gstin}
                   value={seller.gstin}
-                  onChange={(e) => setSellerField('gstin')(e.target.value.toUpperCase())}
+                  onChange={(e) => {
+                    unflag(e);
+                    setSellerField('gstin')(e.target.value.toUpperCase());
+                  }}
+                  onBlur={checkSellerField('gstin')}
                   placeholder="21ABCDE1234F1Z5"
-                  maxLength={15}
-                  aria-invalid={gstinInvalid}
                 />
-                {gstinInvalid && <span className="err-inline">Not a valid 15-character GSTIN</span>}
               </div>
               <div className="field">
                 <label>Phone</label>
                 <input
                   className="input"
+                  name="phone"
+                  {...fieldAttrs.phone}
                   value={seller.phone}
-                  onChange={(e) => setSellerField('phone')(e.target.value)}
+                  onChange={(e) => {
+                    unflag(e);
+                    setSellerField('phone')(e.target.value);
+                  }}
+                  onBlur={checkSellerField('phone')}
                 />
               </div>
             </div>
@@ -332,6 +392,8 @@ export default function Settings() {
                 <label>Address line 1</label>
                 <input
                   className="input"
+                  maxLength={200}
+                  autoComplete="address-line1"
                   value={seller.addressLine1}
                   onChange={(e) => setSellerField('addressLine1')(e.target.value)}
                 />
@@ -340,6 +402,8 @@ export default function Settings() {
                 <label>Address line 2</label>
                 <input
                   className="input"
+                  maxLength={200}
+                  autoComplete="address-line2"
                   value={seller.addressLine2}
                   onChange={(e) => setSellerField('addressLine2')(e.target.value)}
                 />
@@ -350,6 +414,8 @@ export default function Settings() {
                 <label>City</label>
                 <input
                   className="input"
+                  maxLength={80}
+                  autoComplete="address-level2"
                   value={seller.city}
                   onChange={(e) => setSellerField('city')(e.target.value)}
                 />
@@ -358,6 +424,8 @@ export default function Settings() {
                 <label>State</label>
                 <input
                   className="input"
+                  maxLength={80}
+                  autoComplete="address-level1"
                   value={seller.state}
                   onChange={(e) => setSellerField('state')(e.target.value)}
                 />
@@ -366,8 +434,14 @@ export default function Settings() {
                 <label>PIN code</label>
                 <input
                   className="input"
+                  name="pincode"
+                  {...fieldAttrs.pincode}
                   value={seller.pincode}
-                  onChange={(e) => setSellerField('pincode')(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  onChange={(e) => {
+                    unflag(e);
+                    setSellerField('pincode')(digitsOf(e.target.value).slice(0, 6));
+                  }}
+                  onBlur={checkSellerField('pincode')}
                 />
               </div>
             </div>
@@ -422,6 +496,7 @@ export default function Settings() {
                 <label>Return address line 1</label>
                 <input
                   className="input"
+                  maxLength={200}
                   value={seller.returnAddressLine1}
                   onChange={(e) => setSellerField('returnAddressLine1')(e.target.value)}
                   placeholder="Same as seller address"
@@ -431,6 +506,7 @@ export default function Settings() {
                 <label>City</label>
                 <input
                   className="input"
+                  maxLength={80}
                   value={seller.returnCity}
                   onChange={(e) => setSellerField('returnCity')(e.target.value)}
                 />
@@ -439,6 +515,7 @@ export default function Settings() {
                 <label>State</label>
                 <input
                   className="input"
+                  maxLength={80}
                   value={seller.returnState}
                   onChange={(e) => setSellerField('returnState')(e.target.value)}
                 />
@@ -447,10 +524,14 @@ export default function Settings() {
                 <label>PIN code</label>
                 <input
                   className="input"
+                  name="returnPincode"
+                  {...fieldAttrs.pincode}
                   value={seller.returnPincode}
-                  onChange={(e) =>
-                    setSellerField('returnPincode')(e.target.value.replace(/\D/g, '').slice(0, 6))
-                  }
+                  onChange={(e) => {
+                    unflag(e);
+                    setSellerField('returnPincode')(digitsOf(e.target.value).slice(0, 6));
+                  }}
+                  onBlur={checkSellerField('returnPincode')}
                 />
               </div>
             </div>

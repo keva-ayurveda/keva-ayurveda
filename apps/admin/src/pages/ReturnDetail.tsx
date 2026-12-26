@@ -191,7 +191,11 @@ export default function ReturnDetail() {
         </div>
       </div>
 
-      {err && <div className="err">{err}</div>}
+      {err && (
+        <div className="err" role="alert">
+          {err}
+        </div>
+      )}
       {ok && <div className="ok">{ok}</div>}
 
       <div className="detail-grid">
@@ -288,6 +292,7 @@ export default function ReturnDetail() {
                 <label>Note (optional)</label>
                 <input
                   className="input"
+                  maxLength={2000}
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                   placeholder="Visible to staff only"
@@ -311,7 +316,7 @@ export default function ReturnDetail() {
                   onClick={() =>
                     run(
                       'receive',
-                      { damagedItemIds: [...damaged], note: note || undefined },
+                      { damagedItemIds: [...damaged], note: note.trim() || undefined },
                       `Marked received · ${ret.items.length - damaged.size} restocked`,
                     )
                   }
@@ -339,7 +344,7 @@ export default function ReturnDetail() {
                   disabled={busy}
                   onClick={() => {
                     if (confirm('Reject this return request?')) {
-                      void run('reject', { note: note || undefined }, 'Return rejected');
+                      void run('reject', { note: note.trim() || undefined }, 'Return rejected');
                     }
                   }}
                 >

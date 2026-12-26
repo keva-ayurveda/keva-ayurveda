@@ -3,11 +3,13 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ChevronDown, CircleCheck } from "lucide-react";
 import { engagement } from "@store/analytics";
+import { INPUT_ATTRS } from "@store/core";
 import {
   DialogContent,
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { MOBILE_INPUT_MAX } from "@/components/store/checkout/india";
 import { clinics } from "@/content/branches";
 import { enquiryCopy as copy } from "@/content/enquiry";
 import { site } from "@/content/site";
@@ -15,6 +17,7 @@ import { cn } from "@/lib/cn";
 import {
   COUNTRY_CODES,
   EMPTY_ENQUIRY,
+  ENQUIRY_MESSAGE_MAX,
   enquiryWhatsappHref,
   toEnquiryInput,
   typedPhone,
@@ -30,6 +33,9 @@ const FORM = "enquiry_popup";
 const DONE_CLOSE_MS = 2500;
 
 type Status = "idle" | "sending" | "done" | "invalid" | "failed";
+
+/** Field order on screen, so focus goes to the first one that needs fixing. */
+const FIELD_ORDER = ["name", "phone", "message", "consent"] as const;
 
 /** One look for every box in the popup: placeholder inside, no label above (Keva, 25 Dec 2026). */
 const box =
@@ -81,6 +87,7 @@ export function EnquiryDialog({
   const [status, setStatus] = useState<Status>("idle");
   const [fallbackHref, setFallbackHref] = useState("");
   const honeypot = useRef<HTMLInputElement>(null);
+  const form = useRef<HTMLFormElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const started = useRef(false);
 
@@ -102,7 +109,13 @@ export function EnquiryDialog({
     if (status === "sending") return;
     const found = validateEnquiry(values);
     setErrors(found);
-    if (Object.keys(found).length > 0) return;
+    const first = FIELD_ORDER.find((field) => found[field]);
+    if (first) {
+      // The first field that needs fixing takes focus, as on the booking form.
+      const el = form.current?.elements.namedItem(first);
+      (el instanceof RadioNodeList ? (el[0] as HTMLElement | undefined) : (el as HTMLElement | null))?.focus();
+      return;
+    }
     setStatus("sending");
     try {
       await storeApi.appointments.create(
@@ -171,6 +184,7 @@ export function EnquiryDialog({
           </DialogDescription>
 
           <form
+            ref={form}
             noValidate
             onSubmit={onSubmit}
             onFocus={() => {
@@ -197,11 +211,10 @@ export function EnquiryDialog({
                   {f.name.label}
                 </label>
                 <input
+                  {...INPUT_ATTRS.personName}
                   id="enquiry-name"
                   name="name"
                   required
-                  autoComplete="name"
-                  maxLength={80}
                   placeholder={f.name.placeholder}
                   value={values.name}
                   onChange={(e) => set("name")(e.target.value)}
@@ -257,12 +270,13 @@ export function EnquiryDialog({
                     </select>
                   </div>
                   <input
+                    {...(values.country === "91" ? INPUT_ATTRS.inMobile : INPUT_ATTRS.phone)}
                     id="enquiry-phone"
                     name="phone"
                     required
-                    type="tel"
                     inputMode="numeric"
                     autoComplete="tel-national"
+                    maxLength={MOBILE_INPUT_MAX}
                     placeholder={
                       values.country === "91"
                         ? f.phone.placeholder
@@ -322,12 +336,17 @@ export function EnquiryDialog({
               <input
                 id="enquiry-message"
                 name="message"
-                maxLength={500}
+                type="text"
+                maxLength={ENQUIRY_MESSAGE_MAX}
                 placeholder={f.message.placeholder}
                 value={values.message}
                 onChange={(e) => set("message")(e.target.value)}
-                className={cn(box, focusRing, "px-4")}
+                aria-invalid={!!errors.message || undefined}
+                aria-describedby={errors.message ? "enquiry-message-error" : undefined}
+                className={cn(box, focusRing, "px-4", errors.message && invalidBox)}
               />
+              {/* Only when a pre-filled question is too long: the box caps typing, so this line is rare. */}
+              {errors.message && <ErrorLine id="enquiry-message-error" text={errors.message} />}
             </div>
 
             {/* the two tick boxes, small and close together as on the booking form (Keva, 26 Dec 2026); the first is

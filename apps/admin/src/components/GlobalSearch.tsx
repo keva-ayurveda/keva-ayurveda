@@ -155,6 +155,8 @@ export default function GlobalSearch() {
               <input
                 ref={inputRef}
                 value={q}
+                maxLength={100}
+                autoComplete="off"
                 placeholder="Search products, collections, orders, customers…"
                 onChange={(e) => setQ(e.target.value)}
               />

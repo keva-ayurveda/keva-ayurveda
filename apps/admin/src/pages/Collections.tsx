@@ -106,6 +106,7 @@ export default function Collections() {
                 type="search"
                 aria-label="Search collections"
                 placeholder="Search by title or handle"
+                maxLength={100}
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
               />

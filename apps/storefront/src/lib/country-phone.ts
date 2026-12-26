@@ -1,4 +1,4 @@
-import { MOBILE_RE } from "../components/store/checkout/india";
+import { checkPhone, nationalDigitsOf } from "@store/core";
 
 /**
  * Country codes a phone box offers (Keva, 25 Dec 2026: patients abroad enquire and book too). India first and the
@@ -29,20 +29,16 @@ export const COUNTRY_CODES: readonly { code: string; name: string }[] = [
   { code: "880", name: "Bangladesh" },
 ];
 
-/** What a phone box keeps: India's 10 digits as on the checkout, elsewhere up to 12 digits. */
+/** What a phone box keeps: India's 10 digits as on the checkout, elsewhere up to 12 digits (`nationalDigitsOf`). */
 export function typedPhone(raw: string, country: string): string {
-  const digits = raw.replace(/\D/g, "");
-  return country === "91"
-    ? digits.replace(/^(?:91|0)(?=\d{10}$)/, "").slice(0, 10)
-    : digits.replace(/^0+/, "").slice(0, 12);
+  return nationalDigitsOf(raw, country);
 }
 
 /**
  * India: 10 digits starting 6 to 9. Elsewhere: 6 to 12 digits, and 11 to 15 with the country code, which is what
- * the API accepts (fewer would be read as an Indian number or refused).
+ * the API accepts (fewer would be read as an Indian number or refused). The rule itself is `checkPhone` in
+ * @store/core, shared with the API.
  */
 export function validPhone(phone: string, country: string): boolean {
-  if (country === "91") return MOBILE_RE.test(phone);
-  const whole = country.length + phone.length;
-  return /^\d{6,12}$/.test(phone) && whole >= 11 && whole <= 15;
+  return checkPhone(phone, country) === null;
 }

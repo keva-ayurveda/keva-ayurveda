@@ -9,6 +9,8 @@ import BlogTabs from '../../components/blog/BlogTabs';
 import { useDebounced } from './useDebounced';
 
 const PER_PAGE = 20;
+/** The longest search text worth sending. */
+const SEARCH_MAX = 80;
 const HEADERS = ['Title', 'Category', 'Status', 'Published'];
 
 const formatDate = (iso: string | null) =>
@@ -97,6 +99,7 @@ export default function BlogPosts() {
                 type="search"
                 aria-label="Search posts"
                 placeholder="Search posts"
+                maxLength={SEARCH_MAX}
                 value={q}
                 onChange={(e) => filter(() => setQ(e.target.value))}
               />

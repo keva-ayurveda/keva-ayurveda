@@ -2,6 +2,7 @@
  * Formatting for the inventory screens. Money arrives in paise; calendar dates arrive as
  * YYYY-MM-DD in the store's time zone (shown as-is); timestamps are shown in IST.
  */
+import { isRealIsoDate, paiseFromRupees } from '@store/core';
 import type { MovementKind } from '../../lib/inventory-api';
 
 const TZ = 'Asia/Kolkata';
@@ -38,10 +39,10 @@ export function signed(n: number): string {
  * with at most two decimals → NaN so the caller can show a field error.
  */
 export function rupeesToPaise(text: string): number | null {
-  const t = text.trim().replace(/[₹,\s]/g, '');
+  const t = text.replace(/[₹,\s]/g, '');
   if (!t) return null;
-  if (!/^\d+(\.\d{1,2})?$/.test(t)) return Number.NaN;
-  return Math.round(Number(t) * 100);
+  // The shared rule (@store/core): up to 9 digits and at most two decimals.
+  return paiseFromRupees(t) ?? Number.NaN;
 }
 
 /** paise → the text an input should start with ("12.5" → "12.50", 1200 → "12"). */
@@ -55,11 +56,9 @@ export function todayIst(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date());
 }
 
+/** A real calendar date as YYYY-MM-DD (the shared rule in @store/core). */
 export function isIsoDate(s: string): boolean {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
-  if (!m) return false;
-  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
-  return d.getUTCFullYear() === Number(m[1]) && d.getUTCMonth() === Number(m[2]) - 1 && d.getUTCDate() === Number(m[3]);
+  return isRealIsoDate(s);
 }
 
 const dateFmt = new Intl.DateTimeFormat('en-IN', {

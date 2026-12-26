@@ -11,6 +11,7 @@ import { z } from 'zod';
 import { eq } from 'drizzle-orm';
 import { db, schema } from '@store/db';
 import { normalizePhone } from './phone';
+import { zOptionalEmail, zPersonName, zPhoneDigits } from './validators';
 
 export const APPOINTMENT_KINDS = ['appointment', 'enquiry', 'callback'] as const;
 export type AppointmentKind = (typeof APPOINTMENT_KINDS)[number];
@@ -96,23 +97,9 @@ export function websiteAppointmentSchema(now: Date = new Date()) {
   const last = addDaysIso(today, WEBSITE_BOOKING_MAX_DAYS);
   return z
     .object({
-      name: z.string().trim().min(1).max(80),
-      phone: z
-        .string()
-        .trim()
-        .max(32)
-        .transform((v, ctx) => {
-          const normalized = normalizePhone(v);
-          if (!normalized) {
-            ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'not a valid phone number' });
-            return z.NEVER;
-          }
-          return normalized;
-        }),
-      email: z
-        .union([z.literal(''), z.string().trim().toLowerCase().email().max(254)])
-        .optional()
-        .transform((v) => (v ? v : undefined)),
+      name: zPersonName,
+      phone: zPhoneDigits,
+      email: zOptionalEmail,
       topic: optionalText(500),
       location: optionalText(120),
       preferredDate: z
@@ -190,7 +177,7 @@ export function parseAppointmentSearch(q: string | undefined | null): Appointmen
   const term = (q ?? '').trim();
   if (!term) return null;
   const compact = term.replace(/[\s+\-()[\]{}]/g, '');
-  if (/^\d{3,}$/.test(compact)) {
+  if (/^\d+$/.test(compact)) {
     const digits = compact.length === 11 && compact.startsWith('0') ? compact.slice(1) : compact;
     return { kind: 'phone', pattern: `%${digits}%` };
   }

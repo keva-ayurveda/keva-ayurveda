@@ -4,6 +4,7 @@
  * so a saved course or a resent enrolment is right everywhere without each page knowing.
  */
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { paiseFromRupees } from '@store/core';
 import { api } from './api';
 
 // ---------- types ----------
@@ -113,9 +114,7 @@ export type PaymentFilters = {
 
 /** Paise from a rupee string, never a float; null when it is not a valid amount. */
 export function rupeesToPaise(text: string): number | null {
-  const t = text.trim();
-  if (!/^\d+(\.\d{1,2})?$/.test(t)) return null;
-  return Math.round(Number(t) * 100);
+  return paiseFromRupees(text);
 }
 
 /** Rupees for an input box: whole numbers stay whole, else two decimals. */

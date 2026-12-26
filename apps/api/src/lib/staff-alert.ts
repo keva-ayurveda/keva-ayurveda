@@ -15,6 +15,7 @@
  * those in the admin. Logs carry the request id and an error code only.
  */
 import { eq } from 'drizzle-orm';
+import { EMAIL_RE } from '@store/core';
 import { db, schema } from '@store/db';
 import { sendEmail } from './email';
 import { brand } from './brand';
@@ -54,7 +55,7 @@ const PAYMENT_LABELS: Record<string, string> = {
 
 /** The staff addresses from a comma- or space-separated setting: trimmed, lower-cased, deduplicated, valid only. */
 export function parseRecipients(raw: string | undefined | null): string[] {
-  const valid = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
+  const valid = EMAIL_RE;
   const list = (raw ?? '')
     .split(/[,;\s]+/)
     .map((s) => s.trim().toLowerCase())

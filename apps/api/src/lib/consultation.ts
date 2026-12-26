@@ -5,7 +5,7 @@
  */
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
-import { normalizePhone } from './phone';
+import { zOptionalEmail, zPersonName, zPhoneDigits } from './validators';
 import { istDate } from './appointments';
 
 // ---- Booking form (POST /v1/consultation/book and /pay) ----
@@ -33,23 +33,9 @@ export function consultationSchema(now: Date = new Date()) {
   const last = addDaysIso(today, CONSULTATION_MAX_DAYS);
   return z
     .object({
-      name: z.string().trim().min(1).max(80),
-      phone: z
-        .string()
-        .trim()
-        .max(32)
-        .transform((v, ctx) => {
-          const normalized = normalizePhone(v);
-          if (!normalized) {
-            ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'not a valid phone number' });
-            return z.NEVER;
-          }
-          return normalized;
-        }),
-      email: z
-        .union([z.literal(''), z.string().trim().toLowerCase().email().max(254)])
-        .optional()
-        .transform((v) => (v ? v : undefined)),
+      name: zPersonName,
+      phone: zPhoneDigits,
+      email: zOptionalEmail,
       visitType: z.enum(['new', 'followup']),
       concern: z.string().trim().min(1).max(120),
       note: optionalText(500),

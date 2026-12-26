@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@store/analytics": "workspace:*",
+    "@store/core": "workspace:*",
     "@supabase/supabase-js": "^2.45.0",
     "posthog-js": "^1.414.0",
     "sanitize-html": "^2.13.0"

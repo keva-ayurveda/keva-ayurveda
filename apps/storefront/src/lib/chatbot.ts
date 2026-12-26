@@ -6,6 +6,7 @@
  * Tested in chatbot.test.ts.
  */
 
+import { checkEmail, digitsOf, EMAIL_MAX as SHARED_EMAIL_MAX, IN_MOBILE_RE, inMobileOf, PERSON_NAME_MAX, PERSON_NAME_RE, VALIDATION_MESSAGES } from "@store/core";
 import type { ChatOffer, PayAtCentreResult } from "@store/storefront-kit";
 import { formatInr } from "../components/store/cart/money";
 import { chatbot } from "../content/chatbot";
@@ -307,30 +308,31 @@ export function shortDate(isoDate: string): string {
 }
 
 /* ------------------------------------------------------------- validation */
+/* The rules are the shared ones in @store/core (the API checks the same); this file maps them to the chat's codes. */
 
 export const NAME_MIN = 2;
-export const NAME_MAX = 60;
-export const EMAIL_MAX = 254;
+export const NAME_MAX = PERSON_NAME_MAX;
+export const EMAIL_MAX = SHARED_EMAIL_MAX;
 
 export type NameError = "required" | "too_short" | "too_long" | "invalid_chars";
 
+/** Letters in any script, spaces, dots, apostrophes and hyphens, 2 to 80 characters (`PERSON_NAME_RE`). */
 export function validateName(raw: string): NameError | null {
   const name = raw.trim();
   if (!name) return "required";
-  if (/[<>]/.test(name)) return "invalid_chars";
   if (name.length < NAME_MIN) return "too_short";
   if (name.length > NAME_MAX) return "too_long";
-  return null;
+  return PERSON_NAME_RE.test(name) ? null : "invalid_chars";
 }
 
 /**
  * The 10-digit mobile number in what was typed, or null. Accepts `9876543210`, `09876543210` and
- * `+919876543210`, with spaces or dashes anywhere; the number must start with 6, 7, 8 or 9.
+ * `+919876543210`, with spaces or dashes anywhere; the number must start with 6, 7, 8 or 9. An extra
+ * digit is a typo, not a number: nothing typed may be dropped.
  */
 export function normalisePhone(raw: string): string | null {
-  const compact = raw.trim().replace(/[\s-]/g, "");
-  const match = /^(?:\+91|0)?([6-9]\d{9})$/.exec(compact);
-  return match ? match[1]! : null;
+  const mobile = inMobileOf(raw);
+  return IN_MOBILE_RE.test(mobile) && digitsOf(raw).endsWith(mobile) ? mobile : null;
 }
 
 export type PhoneError = "required" | "invalid";
@@ -344,10 +346,9 @@ export type EmailError = "invalid" | "too_long";
 
 /** The email is optional: empty is fine. */
 export function validateEmail(raw: string): EmailError | null {
-  const email = raw.trim();
-  if (!email) return null;
-  if (email.length > EMAIL_MAX) return "too_long";
-  return /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>.]{2,}$/.test(email) && !email.includes("..") ? null : "invalid";
+  const problem = checkEmail(raw, { required: false });
+  if (problem === null) return null;
+  return problem === VALIDATION_MESSAGES.tooLong(EMAIL_MAX) ? "too_long" : "invalid";
 }
 
 /* ------------------------------------------------------------- typing feel */

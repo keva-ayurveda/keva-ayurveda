@@ -15,7 +15,7 @@
  */
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
-import { normalizePhone } from '../phone';
+import { zOptionalEmail, zPersonName, zPhoneDigits } from '../validators';
 import type { WhatsAppMessageBody } from '../whatsapp-messages';
 import { MAX_TYPED_ANSWER, type WhatsappBotFlow } from './flow';
 import { draftFromSave, type AppointmentDraft } from './inbound';
@@ -153,27 +153,9 @@ export const webChatBodySchema = z
 export type WebChatBody = z.infer<typeof webChatBodySchema>;
 
 const contactSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(1)
-    .max(80)
-    .refine((v) => !/[<>]/.test(v)),
-  phone: z
-    .string()
-    .trim()
-    .transform((v, ctx) => {
-      const normalized = normalizePhone(v);
-      if (!normalized) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'not a valid phone number' });
-        return z.NEVER;
-      }
-      return normalized;
-    }),
-  email: z
-    .union([z.literal(''), z.string().trim().toLowerCase().email().max(254)])
-    .optional()
-    .transform((v) => (v ? v : undefined)),
+  name: zPersonName,
+  phone: zPhoneDigits,
+  email: zOptionalEmail,
 });
 
 /** The visitor's details, or the names of the fields that were refused. */

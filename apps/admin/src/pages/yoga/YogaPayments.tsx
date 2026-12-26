@@ -1,5 +1,7 @@
 import { useId, useState } from 'react';
 import { Copy, Receipt, Search, SearchX } from 'lucide-react';
+import { checkEmail, checkPersonName, checkPhoneAny, htmlPattern, personNameRe } from '@store/core';
+import { fieldAttrs } from '../../lib/field-attrs';
 import {
   rupees,
   useCancelYogaEnrolment,
@@ -21,6 +23,16 @@ import { keepMeridiem } from '../../components/inventory/format';
 
 const SEARCH_MAX = 100;
 const HEADERS = ['Paid on', 'Patient', 'Course', 'Amount', 'Payment', 'Aureva'];
+
+/**
+ * A patient's name as Aureva takes it: the shared name rule (letters, spaces, dots, apostrophes, hyphens), but
+ * up to 120 characters, the API's limit, where the shared rule stops at 80. Derived from the one rule, not retyped.
+ */
+const PATIENT_NAME_MAX = 120;
+const PATIENT_NAME_PATTERN = htmlPattern(personNameRe(PATIENT_NAME_MAX));
+const checkPatientName = (value: string): string | null => checkPersonName(value, { max: PATIENT_NAME_MAX });
+/** The longest cancellation reason the API keeps. */
+const REASON_MAX = 500;
 const SR_ONLY = { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' } as const;
 
 const PAYMENT_LABEL: Record<PaymentStatus, string> = { created: 'Not paid', captured: 'Paid', failed: 'Failed' };
@@ -311,10 +323,17 @@ function ResendDialog({
   const [email, setEmail] = useState(row.patientEmail ?? '');
   const [phone, setPhone] = useState(row.patientPhone ?? '');
   const [err, setErr] = useState('');
-  const valid = name.trim().length >= 2 && email.trim().length > 0 && phone.trim().length >= 7;
+  const [errors, setErrors] = useState<{ name?: string; email?: string; phone?: string }>({});
 
   async function confirm() {
     setErr('');
+    const problems = {
+      name: checkPatientName(name) ?? undefined,
+      email: checkEmail(email) ?? undefined,
+      phone: checkPhoneAny(phone) ?? undefined,
+    };
+    setErrors(problems);
+    if (problems.name || problems.email || problems.phone) return;
     try {
       const fresh = await resend.mutateAsync({
         id: row.enrolmentId,
@@ -338,7 +357,6 @@ function ResendDialog({
       danger={false}
       busy={resend.isPending}
       error={err}
-      confirmDisabled={!valid}
       onConfirm={() => void confirm()}
       onClose={onClose}
     >
@@ -348,17 +366,56 @@ function ResendDialog({
         Current Aureva status: {AUREVA_LABEL[row.aurevaStatus]}
       </p>
       <p className="yoga-note">Correct the details if they were wrong. They are saved, then sent to Aureva now.</p>
-      <div className="field">
+      <div className="field" data-error={errors.name}>
         <label htmlFor={`${uid}-n`}>Name</label>
-        <input id={`${uid}-n`} className="input" autoFocus autoComplete="off" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
+        <input
+          id={`${uid}-n`}
+          className="input"
+          {...fieldAttrs.personName}
+          maxLength={PATIENT_NAME_MAX}
+          pattern={PATIENT_NAME_PATTERN}
+          autoComplete="off"
+          required
+          autoFocus
+          value={name}
+          aria-invalid={errors.name ? true : undefined}
+          onChange={(e) => {
+            setName(e.target.value);
+            setErrors((er) => ({ ...er, name: undefined }));
+          }}
+        />
       </div>
-      <div className="field">
+      <div className="field" data-error={errors.email}>
         <label htmlFor={`${uid}-e`}>Email</label>
-        <input id={`${uid}-e`} className="input" type="email" autoComplete="off" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} />
+        <input
+          id={`${uid}-e`}
+          className="input"
+          {...fieldAttrs.email}
+          autoComplete="off"
+          required
+          value={email}
+          aria-invalid={errors.email ? true : undefined}
+          onChange={(e) => {
+            setEmail(e.target.value);
+            setErrors((er) => ({ ...er, email: undefined }));
+          }}
+        />
       </div>
-      <div className="field">
+      <div className="field" data-error={errors.phone}>
         <label htmlFor={`${uid}-p`}>Phone</label>
-        <input id={`${uid}-p`} className="input" type="tel" autoComplete="off" maxLength={20} value={phone} onChange={(e) => setPhone(e.target.value)} />
+        <input
+          id={`${uid}-p`}
+          className="input"
+          {...fieldAttrs.phone}
+          autoComplete="off"
+          required
+          value={phone}
+          aria-invalid={errors.phone ? true : undefined}
+          onChange={(e) => {
+            setPhone(e.target.value);
+            setErrors((er) => ({ ...er, phone: undefined }));
+          }}
+        />
       </div>
     </ConfirmDialog>
   );
@@ -396,7 +453,7 @@ function CancelDialog({ row, onClose, onDone }: { row: YogaPaymentRow; onClose: 
       <p className="yoga-note">This does not refund the payment or remove access at Aureva. Refund in Razorpay and email Aureva separately.</p>
       <div className="field">
         <label htmlFor={`${uid}-r`}>Reason (required, kept in the audit log)</label>
-        <textarea id={`${uid}-r`} rows={3} maxLength={500} autoFocus value={reason} onChange={(e) => setReason(e.target.value)} />
+        <textarea id={`${uid}-r`} rows={3} required maxLength={REASON_MAX} autoFocus value={reason} onChange={(e) => setReason(e.target.value)} />
       </div>
     </ConfirmDialog>
   );

@@ -1,5 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { checkIsoDate, checkRupees, checkText, checkWholeNumber } from '@store/core';
+import { fieldAttrs, requiredText } from '../lib/field-attrs';
 import {
   BATCH_NUMBER_MAX,
   inventoryErrorMessage,
@@ -47,6 +49,23 @@ type Line = {
   unitCost: string;
 };
 
+/** The cells of a line that can be wrong. */
+type LineField = Exclude<keyof Line, 'key' | 'variant'>;
+/** One problem with a line: which cell (null when the API refused the line as a whole) and why. */
+type LineProblem = { field: LineField | null; message: string };
+
+/** The cell an API refusal code points at, so that cell is marked rather than the whole line. */
+function fieldOfCode(code: string | null): LineField | null {
+  if (!code) return null;
+  if (code.startsWith('batch')) return code.includes('expired') ? 'expiryDate' : 'batchNumber';
+  if (code.startsWith('expiry')) return 'expiryDate';
+  if (code.startsWith('quantity')) return 'quantity';
+  return null;
+}
+
+/** The longest supplier invoice number the API keeps. */
+const REFERENCE_MAX = 100;
+
 let nextKey = 0;
 const newLine = (variant: LineVariant): Line => ({
   key: `l${++nextKey}`,
@@ -81,7 +100,7 @@ export default function ReceiveStock() {
   const [note, setNote] = useState('');
   const [lines, setLines] = useState<Line[]>([]);
   const [err, setErr] = useState('');
-  const [lineErrors, setLineErrors] = useState<Record<string, string[]>>({});
+  const [lineErrors, setLineErrors] = useState<Record<string, LineProblem[]>>({});
   const [hint, setHint] = useState('');
   const qtyRefs = useRef(new Map<string, HTMLInputElement>());
   const focusKey = useRef<string | null>(null);
@@ -151,32 +170,43 @@ export default function ReceiveStock() {
     });
   }
 
-  /** Mirrors the API's refusals (batch_required, expiry_required, batch_expired) before sending. */
-  function validate(): { payload: ReceiveLine[]; errors: Record<string, string[]> } {
-    const errors: Record<string, string[]> = {};
+  /**
+   * Mirrors the API's refusals (batch_required, expiry_required, batch_expired) before sending, with the shared
+   * rules from @store/core, each problem tied to the cell it is about.
+   */
+  function validate(): { payload: ReceiveLine[]; errors: Record<string, LineProblem[]> } {
+    const errors: Record<string, LineProblem[]> = {};
     const payload: ReceiveLine[] = [];
     for (const l of lines) {
-      const problems: string[] = [];
+      const problems: LineProblem[] = [];
+      const add = (field: LineField, message: string | null) => {
+        if (message) problems.push({ field, message });
+      };
       const n = parseWhole(l.quantity, 1);
-      if (n === null) problems.push('Enter the units received: a whole number, 1 or more.');
+      add('quantity', checkWholeNumber(l.quantity, { min: 1 }));
       const out: ReceiveLine = { variantId: l.variant.variantId, quantity: n ?? 0 };
       if (l.variant.trackBatches) {
         const batch = l.batchNumber.trim();
-        if (!batch) problems.push('Enter the batch number. This variant is batch-tracked.');
-        else out.batchNumber = batch;
-        if (l.mfgDate && !isIsoDate(l.mfgDate)) problems.push('The manufacture date is not a valid date.');
-        if (l.expiryDate && !isIsoDate(l.expiryDate)) problems.push('The expiry date is not a valid date.');
-        if (!l.expiryDate && requireExpiry) problems.push('Enter the expiry date.');
-        if (l.expiryDate && l.expiryDate < today) problems.push('This batch has already expired, so it cannot be received.');
-        if (l.mfgDate && l.mfgDate > today) problems.push('The manufacture date cannot be in the future.');
-        if (l.mfgDate && l.expiryDate && l.mfgDate > l.expiryDate)
-          problems.push('The manufacture date must be on or before the expiry date.');
-        if (l.mfgDate) out.mfgDate = l.mfgDate;
-        if (l.expiryDate) out.expiryDate = l.expiryDate;
+        const batchProblem = checkText(l.batchNumber, { max: BATCH_NUMBER_MAX });
+        add('batchNumber', batchProblem && !batch ? 'Enter the batch number. This variant is batch-tracked.' : batchProblem);
+        if (!batchProblem) out.batchNumber = batch;
+        // Made on or before today; expires today or later (the API refuses an expired lot); made before it expires.
+        const mfgProblem = checkIsoDate(l.mfgDate, { required: false, max: today });
+        add('mfgDate', mfgProblem);
+        const expiryProblem = checkIsoDate(l.expiryDate, { required: requireExpiry, min: today });
+        add('expiryDate', expiryProblem && l.expiryDate && isIsoDate(l.expiryDate) && l.expiryDate < today
+          ? 'This batch has already expired, so it cannot be received.'
+          : expiryProblem);
+        if (!mfgProblem && !expiryProblem && l.mfgDate && l.expiryDate && l.mfgDate > l.expiryDate) {
+          add('mfgDate', 'The manufacture date must be on or before the expiry date.');
+        }
+        if (l.mfgDate && !mfgProblem) out.mfgDate = l.mfgDate;
+        if (l.expiryDate && !expiryProblem) out.expiryDate = l.expiryDate;
       }
+      const costProblem = checkRupees(l.unitCost, { required: false });
+      add('unitCost', costProblem);
       const cost = rupeesToPaise(l.unitCost);
-      if (cost !== null && Number.isNaN(cost)) problems.push('Enter the unit cost in rupees, like 120 or 120.50.');
-      else if (cost !== null) out.unitCostAmount = cost;
+      if (!costProblem && cost !== null && !Number.isNaN(cost)) out.unitCostAmount = cost;
       if (problems.length) errors[l.key] = problems;
       payload.push(out);
     }
@@ -216,10 +246,10 @@ export default function ReceiveStock() {
           // Point at the line the API refused: `line` is its 0-based index in the lines sent, which
           // are these lines in order. (A variant can be on several lines, one per lot, so the
           // variant id alone cannot say which.) Location refusals carry no line.
-          const { body } = parseApiError(e2);
+          const { body, code } = parseApiError(e2);
           const idx = typeof body?.line === 'number' ? body.line : null;
           const target = idx !== null ? lines[idx] : undefined;
-          if (target) setLineErrors({ [target.key]: [message] });
+          if (target) setLineErrors({ [target.key]: [{ field: fieldOfCode(code), message }] });
           setErr(target ? `${message} See the line marked below.` : message);
         },
       },
@@ -281,8 +311,9 @@ export default function ReceiveStock() {
               <input
                 id={`${id}-sup`}
                 className="input"
-                value={supplier}
+                {...fieldAttrs.line}
                 maxLength={SUPPLIER_MAX}
+                value={supplier}
                 onChange={(e) => setSupplier(e.target.value)}
               />
             </div>
@@ -291,8 +322,9 @@ export default function ReceiveStock() {
               <input
                 id={`${id}-ref`}
                 className="input"
+                {...fieldAttrs.line}
+                maxLength={REFERENCE_MAX}
                 value={reference}
-                maxLength={100}
                 onChange={(e) => setReference(e.target.value)}
               />
             </div>
@@ -358,6 +390,8 @@ export default function ReceiveStock() {
                     const shelfDays = l.expiryDate && isIsoDate(l.expiryDate) ? daysUntil(l.expiryDate) : null;
                     const insideShelf = shelfDays !== null && shelfDays >= 0 && minShelf > 0 && shelfDays < minShelf;
                     const described = problems ? errId : undefined;
+                    // Only the cell a problem is about is marked invalid.
+                    const bad = (field: LineField) => (problems?.some((p) => p.field === field) ? true : undefined);
                     return (
                       <tr key={l.key} className={problems ? 'inv-line-bad' : undefined}>
                         <td>
@@ -369,7 +403,7 @@ export default function ReceiveStock() {
                           {problems && (
                             <ul className="inv-line-errs" id={errId}>
                               {problems.map((p) => (
-                                <li key={p}>{p}</li>
+                                <li key={`${p.field ?? 'line'}:${p.message}`}>{p.message}</li>
                               ))}
                             </ul>
                           )}
@@ -387,13 +421,12 @@ export default function ReceiveStock() {
                               else qtyRefs.current.delete(l.key);
                             }}
                             className="input inv-in-qty"
-                            type="number"
-                            inputMode="numeric"
-                            min={1}
-                            step={1}
+                            {...fieldAttrs.wholeNumber}
+                            required
+                            maxLength={7}
                             aria-label={`Units of ${name}, line ${i + 1}`}
                             aria-describedby={described}
-                            aria-invalid={!!problems}
+                            aria-invalid={bad('quantity')}
                             value={l.quantity}
                             onChange={(e) => patch(l.key, { quantity: e.target.value })}
                           />
@@ -404,8 +437,10 @@ export default function ReceiveStock() {
                               <td>
                                 <input
                                   className="input inv-in-batch"
+                                  {...requiredText}
                                   aria-label={`Batch number for ${name}, line ${i + 1}`}
                                   aria-describedby={described}
+                                  aria-invalid={bad('batchNumber')}
                                   maxLength={BATCH_NUMBER_MAX}
                                   value={l.batchNumber}
                                   onChange={(e) => patch(l.key, { batchNumber: e.target.value })}
@@ -418,6 +453,7 @@ export default function ReceiveStock() {
                                   max={today}
                                   aria-label={`Manufacture date for ${name}, line ${i + 1}`}
                                   aria-describedby={described}
+                                  aria-invalid={bad('mfgDate')}
                                   value={l.mfgDate}
                                   onChange={(e) => patch(l.key, { mfgDate: e.target.value })}
                                 />
@@ -427,8 +463,10 @@ export default function ReceiveStock() {
                                   className="input inv-in-date"
                                   type="date"
                                   min={today}
+                                  required={requireExpiry}
                                   aria-label={`Expiry date for ${name}, line ${i + 1}`}
                                   aria-describedby={described}
+                                  aria-invalid={bad('expiryDate')}
                                   value={l.expiryDate}
                                   onChange={(e) => patch(l.key, { expiryDate: e.target.value })}
                                 />
@@ -442,10 +480,11 @@ export default function ReceiveStock() {
                         <td>
                           <input
                             className="input inv-in-cost"
-                            inputMode="decimal"
+                            {...fieldAttrs.rupees}
                             placeholder="Optional"
                             aria-label={`Unit cost in rupees for ${name}, line ${i + 1}`}
                             aria-describedby={described}
+                            aria-invalid={bad('unitCost')}
                             value={l.unitCost}
                             onChange={(e) => patch(l.key, { unitCost: e.target.value })}
                           />

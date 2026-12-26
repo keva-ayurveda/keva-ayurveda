@@ -15,8 +15,10 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
+import { INPUT_ATTRS } from "@store/core";
 import type { ChatOffer } from "@store/storefront-kit";
 import { formatInr } from "@/components/store/cart/money";
+import { MOBILE_INPUT_MAX } from "@/components/store/checkout/india";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { chatbot, type ChatDoneAction } from "@/content/chatbot";
 import { ctaHref, site, tel } from "@/content/site";
@@ -354,9 +356,11 @@ function ContactForm({
         onSend({ name, phone: digits, ...(email ? { email } : {}) }, `${name} · ${digits.slice(0, 5)} ${digits.slice(5)}`);
       }}
     >
-      {field("name", { autoComplete: "name", autoCapitalize: "words", "data-chat-focus": "" } as React.ComponentProps<"input">)}
-      {field("phone", { type: "tel", inputMode: "numeric", autoComplete: "tel" })}
-      {field("email", { type: "email", inputMode: "email", autoComplete: "email" })}
+      {/* The shared bundles (@store/core): keyboard, autofill and length caps match the rules lib/chatbot.ts applies. */}
+      {field("name", { ...INPUT_ATTRS.personName, required: true, "data-chat-focus": "" } as React.ComponentProps<"input">)}
+      {/* Long enough for a pasted "+91 98765 43210": the box takes the number in any shape and normalisePhone reads it. */}
+      {field("phone", { ...INPUT_ATTRS.inMobile, maxLength: MOBILE_INPUT_MAX, required: true })}
+      {field("email", INPUT_ATTRS.email)}
       <p id={`${id}-consent`} className="text-xs leading-relaxed text-ink-soft">
         {chatbot.consent}
       </p>

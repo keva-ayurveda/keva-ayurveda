@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { slugify } from '@store/core';
 import type { AdminCollection, AdminProduct } from '../lib/api';
+import { requiredText } from '../lib/field-attrs';
 import {
   useCollection,
   useCollections,
@@ -51,14 +53,6 @@ function CharCount({ value, max }: { value: string; max: number }) {
   );
 }
 
-/** Mirrors the server's slugify — a collection's handle is derived from its title on create. */
-const slug = (s: string) =>
-  s
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-
 export default function CollectionForm() {
   const { id } = useParams();
   const [params] = useSearchParams();
@@ -106,7 +100,7 @@ export default function CollectionForm() {
   );
   const copyTitle = (base: string) => {
     let next = `${base} (Copy)`;
-    for (let n = 2; takenHandles.has(slug(next)); n++) next = `${base} (Copy ${n})`;
+    for (let n = 2; takenHandles.has(slugify(next)); n++) next = `${base} (Copy ${n})`;
     return next;
   };
 
@@ -173,7 +167,8 @@ export default function CollectionForm() {
   };
   const remove = (pid: string) => setProductIds((xs) => xs.filter((x) => x !== pid));
 
-  const newHandle = slug(title);
+  // The shared slugify (@store/core), which the server also derives the handle with on create.
+  const newHandle = slugify(title);
   // Members that will actually show: the store lists active products only.
   const activeCount = selected.filter((p) => p.status === 'active').length;
 
@@ -188,7 +183,7 @@ export default function CollectionForm() {
     }
     try {
       await saveCollection.mutateAsync({
-        title,
+        title: title.trim(),
         description,
         seoTitle,
         seoDescription,
@@ -257,7 +252,11 @@ export default function CollectionForm() {
           </button>
         </div>
       </div>
-      {(err || loadError) && <div className="err">{err || String(loadError)}</div>}
+      {(err || loadError) && (
+        <div className="err" role="alert">
+          {err || String(loadError)}
+        </div>
+      )}
       {duplicating && collection && (
         <p className="dup-note">
           Copied from <strong>{collection.title}</strong>. Renamed so its URL stays unique —
@@ -301,9 +300,10 @@ export default function CollectionForm() {
             <label>Title</label>
             <input
               className="input"
+              {...requiredText}
+              maxLength={200}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              required
             />
           </div>
           {/* Always derived from the title on the server, so it's shown read-only either way. */}
@@ -315,6 +315,7 @@ export default function CollectionForm() {
             <label>Description</label>
             <textarea
               rows={3}
+              maxLength={2000}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
             />
@@ -410,6 +411,7 @@ export default function CollectionForm() {
             <input
               className="pill-input"
               value={q}
+              maxLength={100}
               placeholder="Search products to add…"
               onFocus={() => setOpen(true)}
               onChange={(e) => {

@@ -59,6 +59,7 @@ export const franchiseApplication = {
     phone: "Enter a valid 10-digit mobile number starting with 6, 7, 8 or 9.",
     email: "Enter a valid email address.",
     addressLine1: "Enter your address.",
+    addressLine2: "Please keep this under 120 characters.",
     pinCodeIndia: "Enter a valid 6-digit PIN code.",
     pinCode: "Enter a valid postcode.",
     city: "Enter your city or district, using letters only.",

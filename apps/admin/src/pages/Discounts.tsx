@@ -1,8 +1,29 @@
 import { useState } from 'react';
 import { BadgePercent, Plus, X } from 'lucide-react';
+import { VALIDATION_MESSAGES, checkDiscountCode, checkRupees, paiseFromRupees } from '@store/core';
 import { TableCardSkeleton } from '../components/Skeleton';
 import EmptyState from '../components/EmptyState';
 import { useDiscounts, useSaveDiscount, useToggleDiscount, type Discount } from '../lib/queries';
+import { fieldAttrs, requiredText, flag, unflag } from '../lib/field-attrs';
+
+/** A fixed discount is at least ₹1 (Razorpay's smallest payment is also ₹1). */
+const MIN_FIXED_PAISE = 100;
+/** A percentage, 0.01 to 100, as basis points. */
+const MIN_PERCENT_BPS = 1;
+const MAX_PERCENT_BPS = 10_000;
+const PERCENT_MESSAGE = 'Enter a percentage from 0.01 to 100, with up to 2 decimals.';
+
+/**
+ * A percentage as typed ("10", "12.5") → basis points, or a message. It has the same shape as a
+ * rupee amount (up to two decimals), so the shared money parser reads it; only the range differs.
+ */
+function checkPercent(text: string): { bps: number | null; problem: string | null } {
+  if (!text.trim()) return { bps: null, problem: VALIDATION_MESSAGES.required };
+  const bps = paiseFromRupees(text);
+  if (bps === null || bps < MIN_PERCENT_BPS || bps > MAX_PERCENT_BPS) return { bps: null, problem: PERCENT_MESSAGE };
+  return { bps, problem: null };
+}
+
 import { keepMeridiem } from '../components/inventory/format';
 
 function valueLabel(d: Discount): string {
@@ -120,21 +141,38 @@ export default function Discounts() {
     setShowForm(true);
   }
 
-  async function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setErr('');
+    const form = e.currentTarget;
+    // The form is `noValidate`: the script-side rules are flagged on their controls first, then
+    // checkValidity reports every broken control (native rule or flag) and lib/inline-validation
+    // shows each message under its field.
+    // A code is optional (blank means an automatic discount); when given it follows the shared rule.
+    flag(form, 'code', editingId ? null : checkDiscountCode(code, { required: false }));
+    // %→bps or ₹→paise; the API stores both as a whole number.
+    let amount: number | null = null;
+    if (type === 'percentage') {
+      const pct = checkPercent(value);
+      flag(form, 'value', pct.problem);
+      amount = pct.bps;
+    } else if (type === 'fixed_amount') {
+      flag(form, 'value', checkRupees(value, { required: true, minPaise: MIN_FIXED_PAISE }));
+      amount = paiseFromRupees(value);
+    }
     const startsAt = istToIso(startDate, startTime);
     const endsAt = hasEnd ? istToIso(endDate, endTime) : null;
-    if (endsAt && startsAt && new Date(endsAt).getTime() <= new Date(startsAt).getTime()) {
-      setErr('End date/time must be after the start.');
+    const endsBeforeStart = !!endsAt && !!startsAt && new Date(endsAt).getTime() <= new Date(startsAt).getTime();
+    flag(form, 'endDate', endsBeforeStart ? 'The end must be after the start.' : null);
+    if (!form.checkValidity()) {
+      form.querySelector<HTMLElement>('input:invalid, select:invalid, textarea:invalid')?.focus();
       return;
     }
-    const amount = type === 'free_shipping' ? null : Math.round(Number(value) * 100); // %→bps or ₹→paise
     try {
       const payload = editingId
-        ? { title, value: amount, prepaidOnly, startsAt, endsAt }
+        ? { title: title.trim(), value: amount, prepaidOnly, startsAt, endsAt }
         : {
-            title,
+            title: title.trim(),
             code: code.trim() || null,
             method: code.trim() ? 'code' : 'automatic',
             type,
@@ -175,7 +213,7 @@ export default function Discounts() {
       )}
 
       {showForm && (
-        <form className="card" style={{ padding: 20, marginBottom: 16 }} onSubmit={submit}>
+        <form className="card" style={{ padding: 20, marginBottom: 16 }} onSubmit={submit} noValidate>
           <h3 style={{ marginTop: 0, marginBottom: 16 }}>
             {editingId ? 'Edit discount' : 'New discount'}
           </h3>
@@ -184,17 +222,23 @@ export default function Discounts() {
               <label>Title</label>
               <input
                 className="input"
+                {...requiredText}
+                maxLength={120}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                required
               />
             </div>
             <div className="field">
               <label>Code (blank = automatic)</label>
               <input
                 className="input"
+                name="code"
+                {...fieldAttrs.discountCode}
                 value={code}
-                onChange={(e) => setCode(e.target.value.toUpperCase())}
+                onChange={(e) => {
+                  unflag(e);
+                  setCode(e.target.value.toUpperCase());
+                }}
                 placeholder="e.g. WELCOME10"
                 disabled={!!editingId}
               />
@@ -205,7 +249,11 @@ export default function Discounts() {
               <label>Type</label>
               <select
                 value={type}
-                onChange={(e) => setType(e.target.value as Discount['type'])}
+                onChange={(e) => {
+                  // The value's range depends on the type, so a flag on it lapses with the change.
+                  if (e.currentTarget.form) flag(e.currentTarget.form, 'value', null);
+                  setType(e.target.value as Discount['type']);
+                }}
                 disabled={!!editingId}
               >
                 <option value="percentage">Percentage</option>
@@ -216,12 +264,20 @@ export default function Discounts() {
             {type !== 'free_shipping' && (
               <div className="field">
                 <label>{type === 'percentage' ? 'Percent %' : 'Amount ₹'}</label>
+                {/* Both are "digits with up to two decimals", so both use the shared money attributes
+                    (text + decimal keyboard); the percentage keeps its own message and range. */}
                 <input
                   className="input"
-                  type="number"
-                  value={value}
-                  onChange={(e) => setValue(e.target.value)}
+                  name="value"
+                  {...fieldAttrs.rupees}
+                  {...(type === 'percentage' ? { 'data-message': PERCENT_MESSAGE } : {})}
                   required
+                  value={value}
+                  onChange={(e) => {
+                    unflag(e);
+                    setValue(e.target.value);
+                  }}
+                  placeholder={type === 'percentage' ? '10' : '100'}
                 />
               </div>
             )}
@@ -249,7 +305,11 @@ export default function Discounts() {
                   className="input"
                   type="date"
                   value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
+                  onChange={(e) => {
+                    // The end is checked against the start, so its flag lapses when the start moves.
+                    if (e.currentTarget.form) flag(e.currentTarget.form, 'endDate', null);
+                    setStartDate(e.target.value);
+                  }}
                   required
                 />
               </div>
@@ -259,7 +319,10 @@ export default function Discounts() {
                   className="input"
                   type="time"
                   value={startTime}
-                  onChange={(e) => setStartTime(e.target.value)}
+                  onChange={(e) => {
+                    if (e.currentTarget.form) flag(e.currentTarget.form, 'endDate', null);
+                    setStartTime(e.target.value);
+                  }}
                   required
                 />
               </div>
@@ -278,9 +341,14 @@ export default function Discounts() {
                   <label>End date</label>
                   <input
                     className="input"
+                    name="endDate"
                     type="date"
+                    min={startDate || undefined}
                     value={endDate}
-                    onChange={(e) => setEndDate(e.target.value)}
+                    onChange={(e) => {
+                      unflag(e);
+                      setEndDate(e.target.value);
+                    }}
                     required
                   />
                 </div>
@@ -290,7 +358,10 @@ export default function Discounts() {
                     className="input"
                     type="time"
                     value={endTime}
-                    onChange={(e) => setEndTime(e.target.value)}
+                    onChange={(e) => {
+                      if (e.currentTarget.form) flag(e.currentTarget.form, 'endDate', null);
+                      setEndTime(e.target.value);
+                    }}
                     required
                   />
                 </div>

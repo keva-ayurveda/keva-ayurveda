@@ -1,11 +1,13 @@
+import { checkEmail, PERSON_NAME_MAX, PERSON_NAME_RE } from "@store/core";
 import type { ConsultationConfig, ConsultationInput, ConsultationLink, LinkDetails } from "@store/storefront-kit";
 import { validPhone } from "./country-phone";
 import { formatInr } from "../components/store/cart/money";
 import { CONCERNS, consultationCopy } from "../content/consultation";
 
 /*
- * Book your consultation page: pure rules (client module, see CONSULTATION.md). Mirrors the API's parser
- * (apps/api/src/lib/consultation.ts) so the visitor sees a mistake before sending; the API still decides.
+ * Book your consultation page: pure rules (client module, see CONSULTATION.md). The field rules are the shared
+ * ones in @store/core, which the API's parser (apps/api/src/lib/consultation.ts) uses too, so the visitor sees a
+ * mistake before sending; the API still decides.
  * Unit-tested in consultation.test.ts. No health data leaves through anything built here: the WhatsApp text
  * carries name, phone, clinic and date only, and the analytics placement is a page-area name.
  */
@@ -38,7 +40,6 @@ export const FIELD_ORDER: readonly ConsultationField[] = [
 const IST_OFFSET_MS = 330 * 60 * 1000;
 /** Keva takes bookings for today and the next five days only (the chat and WhatsApp menus list the same days). */
 const MAX_DAYS = 5;
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 function addDaysIso(date: string, days: number): string {
@@ -73,10 +74,10 @@ export function validateConsultation(
   const errors: Record<string, string> = {};
   const name = values.name.trim();
   if (!name) errors.name = e.name;
-  else if (name.length > 80) errors.name = e.nameLong;
+  else if (name.length > PERSON_NAME_MAX) errors.name = e.nameLong;
+  else if (!PERSON_NAME_RE.test(name)) errors.name = e.nameLetters;
   if (!validPhone(values.phone, country)) errors.phone = country === "91" ? e.phone : e.phoneIntl;
-  const email = values.email.trim();
-  if (email && (!EMAIL_RE.test(email) || email.length > 254)) errors.email = e.email;
+  if (checkEmail(values.email, { required: false }) !== null) errors.email = e.email;
   if (values.visitType !== "new" && values.visitType !== "followup") errors.visitType = e.visitType;
   const concern = values.concern.trim();
   if (!concern || concern.length > 120) errors.concern = e.concern;

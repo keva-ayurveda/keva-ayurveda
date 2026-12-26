@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router-dom';
 import { PhoneIcon, WhatsAppIcon } from '../../components/ContactIcons';
 import { APPOINTMENT_FLAGS, useAppointments, useFeatureFlags, useUpdateAppointment } from '../../lib/queries';
 import { useAuth } from '../../lib/auth';
+import { fieldAttrs } from '../../lib/field-attrs';
 import { TableCardSkeleton } from '../../components/Skeleton';
 import EmptyState from '../../components/EmptyState';
 import { useDebounced } from '../blog/useDebounced';
@@ -208,7 +209,7 @@ function Detail({ item, canManage, onClose }: { item: AdminAppointment; canManag
               <textarea
                 id="enquiry-note"
                 rows={3}
-                maxLength={2000}
+                {...fieldAttrs.note}
                 value={note}
                 placeholder="Visible to staff only"
                 onChange={(e) => setNote(e.target.value)}
@@ -357,7 +358,7 @@ export default function Enquiries() {
     return (
       <>
         {head}
-        {flagsError ? <div className="err">{String(flagsError)}</div> : <TableCardSkeleton headers={HEADERS} rows={6} />}
+        {flagsError ? <div className="err" role="alert">{String(flagsError)}</div> : <TableCardSkeleton headers={HEADERS} rows={6} />}
       </>
     );
   }
@@ -425,7 +426,7 @@ export default function Enquiries() {
   return (
     <>
       {head}
-      {error && <div className="err">{String(error)}</div>}
+      {error && <div className="err" role="alert">{String(error)}</div>}
       {loading ? (
         <TableCardSkeleton headers={HEADERS} rows={6} />
       ) : items.length === 0 && urlQ ? (

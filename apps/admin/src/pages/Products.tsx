@@ -131,6 +131,7 @@ export default function Products() {
                 type="search"
                 aria-label="Search products"
                 placeholder="Search by title, handle, type or vendor"
+                maxLength={100}
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
               />

@@ -1,5 +1,5 @@
+import { checkEmail, checkPersonName, IN_MOBILE_RE, VALIDATION_MESSAGES } from "@store/core";
 import type { AppointmentRequest } from "@store/storefront-kit";
-import { EMAIL_RE, MOBILE_RE } from "@/components/store/checkout/india";
 import { retreatForm } from "@/content/retreat";
 
 /*
@@ -23,12 +23,16 @@ export const EMPTY_RETREAT: RetreatValues = { name: "", email: "", phone: "", mo
 
 type Required = "name" | "email" | "phone" | "consent";
 
-/** Field → message for what the visitor must fix; empty when the enquiry can be sent. */
+/**
+ * Field → message for what the visitor must fix; empty when the enquiry can be sent. The rules are the shared
+ * ones in @store/core (the API checks the same), with this form's own wording.
+ */
 export function validateRetreat(v: RetreatValues): Partial<Record<Required, string>> {
   const errors: Partial<Record<Required, string>> = {};
-  if (!v.name.trim()) errors.name = retreatForm.errors.name;
-  if (!EMAIL_RE.test(v.email.trim())) errors.email = retreatForm.errors.email;
-  if (!MOBILE_RE.test(v.phone)) errors.phone = retreatForm.errors.phone;
+  const name = checkPersonName(v.name);
+  if (name) errors.name = name === VALIDATION_MESSAGES.required ? retreatForm.errors.name : retreatForm.errors.nameLetters;
+  if (checkEmail(v.email) !== null) errors.email = retreatForm.errors.email;
+  if (!IN_MOBILE_RE.test(v.phone)) errors.phone = retreatForm.errors.phone;
   if (!v.consent) errors.consent = retreatForm.errors.consent;
   return errors;
 }

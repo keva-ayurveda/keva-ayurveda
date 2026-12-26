@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { zEmail } from '../lib/validators';
 import { eq, ne } from 'drizzle-orm';
 import { db, schema } from '@store/db';
 import { mailDetached } from '../lib/emails/context';
@@ -16,7 +17,7 @@ import { verifyUnsubscribeToken } from '../lib/newsletter';
 const SOURCES = ['footer_band', 'popup', 'checkout', 'account'] as const;
 
 const subscribeSchema = z.object({
-  email: z.string().trim().toLowerCase().email().max(254),
+  email: zEmail,
   source: z.enum(SOURCES).default('footer_band'),
 });
 

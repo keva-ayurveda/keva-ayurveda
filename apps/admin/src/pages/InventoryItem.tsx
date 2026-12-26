@@ -1,6 +1,8 @@
 import { useEffect, useId, useState } from 'react';
 import { ArrowLeft, X } from 'lucide-react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { checkIsoDate, checkRupees, checkText, checkWholeNumber } from '@store/core';
+import { fieldAttrs, requiredText } from '../lib/field-attrs';
 import {
   BATCH_NUMBER_MAX,
   inventoryErrorMessage,
@@ -375,6 +377,9 @@ export default function InventoryItem() {
   );
 }
 
+/** What is wrong with each setting, shown under its field. */
+type SettingsErrors = Partial<Record<'threshold' | 'cost' | 'openingBatch' | 'openingExpiry', string>>;
+
 /**
  * Low-stock threshold, unit cost and batch tracking (PATCH /v1/admin/inventory/:variantId).
  * Owner and manager edit; staff see the values. Remounted (keyed) when the saved values change.
@@ -399,6 +404,8 @@ function SettingsPanel({
   const [openingBatch, setOpeningBatch] = useState('');
   const [openingExpiry, setOpeningExpiry] = useState('');
   const [err, setErr] = useState('');
+  const [errors, setErrors] = useState<SettingsErrors>({});
+  const clearError = (field: keyof SettingsErrors) => setErrors((e) => (e[field] ? { ...e, [field]: undefined } : e));
 
   const lotsHoldStock = detail.batches.some((b) => b.quantity > 0);
   const turningOn = track && !v.trackBatches;
@@ -430,28 +437,36 @@ function SettingsPanel({
     e.preventDefault();
     setErr('');
     const input: UpdateInventoryItemInput = {};
+    const problems: SettingsErrors = {};
+    const put = (field: keyof SettingsErrors, problem: string | null) => {
+      if (problem) problems[field] = problem;
+    };
 
     const t = threshold.trim();
+    put('threshold', checkWholeNumber(t, { required: false, min: 0 }));
     const nextThreshold = t === '' ? null : parseWhole(t, 0);
-    if (t !== '' && nextThreshold === null) return setErr('The low-stock threshold must be a whole number, 0 or more.');
-    if (nextThreshold !== v.lowStockThreshold) input.lowStockThreshold = nextThreshold;
+    if (!problems.threshold && nextThreshold !== v.lowStockThreshold) input.lowStockThreshold = nextThreshold;
 
+    put('cost', checkRupees(cost, { required: false }));
     const nextCost = rupeesToPaise(cost);
-    if (nextCost !== null && Number.isNaN(nextCost)) return setErr('Enter the unit cost in rupees, like 120 or 120.50.');
-    if (nextCost !== v.costAmount) input.costAmount = nextCost;
+    if (!problems.cost && nextCost !== null && !Number.isNaN(nextCost) && nextCost !== v.costAmount) input.costAmount = nextCost;
+    if (!problems.cost && nextCost === null && v.costAmount !== null) input.costAmount = null;
 
     if (track !== v.trackBatches) {
       input.trackBatches = track;
       if (needsOpening) {
         const number = openingBatch.trim();
-        if (!number) return setErr('Enter an opening batch number. The units already on hand become that batch.');
-        if (openingExpiry && !isIsoDate(openingExpiry)) return setErr('Enter a valid expiry date.');
-        if (openingExpiry && openingExpiry < todayIst()) return setErr('The opening batch cannot already be expired.');
+        const numberProblem = checkText(openingBatch, { max: BATCH_NUMBER_MAX });
+        put('openingBatch', numberProblem && !number ? 'Enter an opening batch number. The units already on hand become that batch.' : numberProblem);
+        const expiryProblem = checkIsoDate(openingExpiry, { required: false, min: todayIst() });
+        put('openingExpiry', expiryProblem && isIsoDate(openingExpiry) ? 'The opening batch cannot already be expired.' : expiryProblem);
         input.openingBatchNumber = number;
         if (openingExpiry) input.openingExpiryDate = openingExpiry;
       }
     }
 
+    setErrors(problems);
+    if (Object.keys(problems).length) return;
     if (Object.keys(input).length === 0) return setErr('Nothing has changed.');
     update.mutate(input, {
       onSuccess: () => onDone('Stock settings saved.'),
@@ -472,33 +487,39 @@ function SettingsPanel({
             {err}
           </div>
         )}
-        <div className="field">
+        <div className="field" data-error={errors.threshold || undefined}>
           <label htmlFor={`${id}-thr`}>Low-stock threshold</label>
           <input
             id={`${id}-thr`}
             className="input"
-            type="number"
-            inputMode="numeric"
-            min={0}
-            step={1}
+            {...fieldAttrs.wholeNumber}
+            maxLength={7}
             placeholder={storeDefault !== undefined ? `Store default (${storeDefault})` : 'Store default'}
             value={threshold}
-            onChange={(e) => setThreshold(e.target.value)}
+            aria-invalid={errors.threshold ? true : undefined}
+            onChange={(e) => {
+              setThreshold(e.target.value);
+              clearError('threshold');
+            }}
             aria-describedby={`${id}-thr-hint`}
           />
           <span id={`${id}-thr-hint`} className="muted inv-hint">
             Low when available is above 0 and at or below this. Leave blank for the store default.
           </span>
         </div>
-        <div className="field">
+        <div className="field" data-error={errors.cost || undefined}>
           <label htmlFor={`${id}-cost`}>Unit cost (₹)</label>
           <input
             id={`${id}-cost`}
             className="input"
-            inputMode="decimal"
+            {...fieldAttrs.rupees}
             placeholder="Not set"
             value={cost}
-            onChange={(e) => setCost(e.target.value)}
+            aria-invalid={errors.cost ? true : undefined}
+            onChange={(e) => {
+              setCost(e.target.value);
+              clearError('cost');
+            }}
             aria-describedby={`${id}-cost-hint`}
           />
           <span id={`${id}-cost-hint`} className="muted inv-hint">
@@ -529,18 +550,22 @@ function SettingsPanel({
               become one opening batch.
             </p>
             <div className="row">
-              <div className="field">
+              <div className="field" data-error={errors.openingBatch || undefined}>
                 <label htmlFor={`${id}-ob`}>Opening batch number</label>
                 <input
                   id={`${id}-ob`}
                   className="input"
+                  {...requiredText}
                   value={openingBatch}
                   maxLength={BATCH_NUMBER_MAX}
-                  onChange={(e) => setOpeningBatch(e.target.value)}
-                  required
+                  aria-invalid={errors.openingBatch ? true : undefined}
+                  onChange={(e) => {
+                    setOpeningBatch(e.target.value);
+                    clearError('openingBatch');
+                  }}
                 />
               </div>
-              <div className="field">
+              <div className="field" data-error={errors.openingExpiry || undefined}>
                 <label htmlFor={`${id}-oe`}>Expiry (optional)</label>
                 <input
                   id={`${id}-oe`}
@@ -548,7 +573,11 @@ function SettingsPanel({
                   type="date"
                   min={todayIst()}
                   value={openingExpiry}
-                  onChange={(e) => setOpeningExpiry(e.target.value)}
+                  aria-invalid={errors.openingExpiry ? true : undefined}
+                  onChange={(e) => {
+                    setOpeningExpiry(e.target.value);
+                    clearError('openingExpiry');
+                  }}
                 />
               </div>
             </div>

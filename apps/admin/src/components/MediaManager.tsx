@@ -1,10 +1,13 @@
 import { useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, GripVertical, ImagePlus, Info, Link as LinkIcon, X } from 'lucide-react';
+import { checkUrl, isHttpUrl } from '@store/core';
 import type { MediaItem } from '../lib/api';
 import { swatchHex } from './SwatchSelect';
 import { ACCEPT_ATTR, UPLOAD_RULES, importProductImageFromUrl, uploadProductImage } from '../lib/upload';
+import { fieldAttrs } from '../lib/field-attrs';
 
-const isUrl = (u: string) => /^https:\/\/\S+/i.test(u.trim());
+/** An image link must be https (the shared URL rule): the browser would refuse to fetch anything else. */
+const isLink = (u: string) => isHttpUrl(u, { https: true });
 
 /**
  * Per-colour product image manager. One group per colour (derived from the variants); within each
@@ -42,7 +45,12 @@ export default function MediaManager({
 
   const addUrl = async (colour: string) => {
     const link = (drafts[colour] ?? '').trim();
-    if (!isUrl(link)) return;
+    // Reached by Enter as well as the button, so a bad link gets the message, not silence.
+    const problem = checkUrl(link, { required: true, https: true });
+    if (problem) {
+      setError(colour, problem);
+      return;
+    }
     setError(colour, '');
     setBusy((b) => ({ ...b, [colour]: (b[colour] ?? 0) + 1 }));
     try {
@@ -254,13 +262,21 @@ export default function MediaManager({
             <div className="media-add">
               <label className="search-field media-link">
                 <LinkIcon size={15} aria-hidden="true" />
+                {/* The shared https-URL attributes, minus `type` and `pattern`: this input sits inside
+                    the product form, and a half-typed link must not stop the product from saving.
+                    `checkUrl` in addUrl applies the same rule when the link is used. */}
                 <input
                   className="input"
-                  inputMode="url"
+                  {...fieldAttrs.httpsUrl}
+                  type="text"
+                  pattern={undefined}
                   aria-label={`Import an image from a link${colour ? ` for ${colour}` : ''}`}
                   placeholder="Or paste an image link (https://…) to import it"
                   value={draft}
-                  onChange={(e) => setDraft(colour, e.target.value)}
+                  onChange={(e) => {
+                    setDraft(colour, e.target.value);
+                    if (errors[colour]) setError(colour, '');
+                  }}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
                       e.preventDefault();
@@ -273,7 +289,7 @@ export default function MediaManager({
                 type="button"
                 className="btn"
                 onClick={() => void addUrl(colour)}
-                disabled={!isUrl(draft) || uploading > 0}
+                disabled={!isLink(draft) || uploading > 0}
               >
                 Import
               </button>

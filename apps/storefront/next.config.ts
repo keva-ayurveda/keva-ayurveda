@@ -144,9 +144,9 @@ const nextConfig: NextConfig = {
     ];
   },
   // Engine packages ship raw TypeScript.
-  transpilePackages: ["@store/storefront-kit", "@store/analytics"],
-  // dev only: lets a phone load the dev server over the Wi-Fi IP or an ngrok tunnel (Next 16 blocks other hosts by default)
-  allowedDevOrigins: ["192.168.1.2", "192.168.1.25", "*.ngrok-free.app", "*.ngrok-free.dev", "*.ngrok.app"],
+  transpilePackages: ["@store/storefront-kit", "@store/analytics", "@store/core"],
+  // dev only: lets a phone or another Mac load the dev server over the Wi-Fi IP, a Bonjour *.local name or an ngrok tunnel (Next 16 blocks other hosts by default)
+  allowedDevOrigins: ["192.168.1.2", "192.168.1.25", "*.local", "*.ngrok-free.app", "*.ngrok-free.dev", "*.ngrok.app"],
   // hide the Next.js dev tools badge (the round N in the corner) during local runs
   devIndicators: false,
   cacheComponents: true,

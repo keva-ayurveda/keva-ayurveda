@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { checkIsoDate } from '@store/core';
 import { TableCardSkeleton } from '../components/Skeleton';
 import {
   DIFFERENCE_KINDS,
@@ -108,6 +109,9 @@ export default function Reconciliation() {
   const maxDate = yesterdayIst(now);
   const minDate = yesterdayIst(new Date(now.getTime() - 365 * 86_400_000));
   const [date, setDate] = useState(maxDate);
+  // What the date box holds while it is typed; `date` (the day fetched) moves only to a valid day.
+  const [draft, setDraft] = useState(maxDate);
+  const [dateErr, setDateErr] = useState('');
   const { data, isLoading, error } = useReconciliation(date);
   const run = useRunReconciliation();
   const report = data?.report ?? null;
@@ -125,15 +129,29 @@ export default function Reconciliation() {
             id="reconciliation-date"
             className="input"
             type="date"
-            value={date}
+            value={draft}
             min={minDate}
             max={maxDate}
+            aria-invalid={dateErr ? true : undefined}
+            aria-describedby={dateErr ? 'reconciliation-date-err' : undefined}
             onChange={(e) => {
-              run.reset();
-              if (e.target.value) setDate(e.target.value);
+              const v = e.target.value;
+              setDraft(v);
+              // Yesterday at the latest, a year back at the earliest: the days a report can exist for.
+              const problem = v ? checkIsoDate(v, { min: minDate, max: maxDate }) : null;
+              setDateErr(problem ?? '');
+              if (v && !problem) {
+                run.reset();
+                setDate(v);
+              }
             }}
             style={{ width: 'auto' }}
           />
+          {dateErr && (
+            <span id="reconciliation-date-err" className="err-inline" role="alert" style={{ marginTop: 0 }}>
+              {dateErr}
+            </span>
+          )}
           <button
             className="btn btn-primary"
             disabled={run.isPending || isLoading || data?.configured === false}

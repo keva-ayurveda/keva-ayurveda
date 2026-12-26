@@ -12,6 +12,7 @@ import type {
   AppointmentUpdate,
 } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { fieldAttrs } from '../lib/field-attrs';
 import { TableCardSkeleton } from '../components/Skeleton';
 import EmptyState from '../components/EmptyState';
 import { useDebounced } from './blog/useDebounced';
@@ -164,6 +165,8 @@ function Detail({ appt, canManage, onClose }: { appt: AdminAppointment; canManag
   const [location, setLocation] = useState(appt.location ?? '');
   const [note, setNote] = useState(appt.note ?? '');
   const [err, setErr] = useState('');
+  /** What is wrong with the date and time picked, shown under that field. */
+  const [whenErr, setWhenErr] = useState('');
   const [ok, setOk] = useState('');
 
   async function run(patch: AppointmentUpdate, done: string) {
@@ -180,22 +183,26 @@ function Detail({ appt, canManage, onClose }: { appt: AdminAppointment; canManag
       }
     } catch (e) {
       const msg = String(e);
-      setErr(msg.includes('confirmed_for_required') ? 'Pick a date and time first.' : msg.includes('confirmed_for_past') ? PAST_MSG : msg);
+      // The API's own refusals of the time go under the field; anything else is a banner.
+      if (msg.includes('confirmed_for_required')) setWhenErr('Pick a date and time first.');
+      else if (msg.includes('confirmed_for_past')) setWhenErr(PAST_MSG);
+      else setErr(msg);
     }
   }
 
   function confirm() {
+    setWhenErr('');
     if (!when) {
-      setErr('Pick a date and time first.');
+      setWhenErr('Pick a date and time first.');
       return;
     }
     const at = istInputToIso(when);
     if (!at) {
-      setErr('That date and time is not valid.');
+      setWhenErr('That date and time is not valid.');
       return;
     }
     if (when.slice(0, 16) < nowIstInput()) {
-      setErr(PAST_MSG);
+      setWhenErr(PAST_MSG);
       return;
     }
     void run(
@@ -325,15 +332,20 @@ function Detail({ appt, canManage, onClose }: { appt: AdminAppointment; canManag
           {open && (
             <div className="panel-section">
               <h3 className="panel-label">{appt.status === 'confirmed' ? 'Reschedule' : 'Confirm'}</h3>
-              <div className="field">
+              <div className="field" data-error={whenErr || undefined}>
                 <label htmlFor="appt-when">{appt.status === 'confirmed' ? 'Move to' : 'Confirm for'}</label>
                 <input
                   id="appt-when"
                   className="input"
                   type="datetime-local"
                   min={nowIstInput()}
+                  required
                   value={when}
-                  onChange={(e) => setWhen(e.target.value)}
+                  aria-invalid={whenErr ? true : undefined}
+                  onChange={(e) => {
+                    setWhen(e.target.value);
+                    if (whenErr) setWhenErr('');
+                  }}
                 />
                 <span className="field-hint">India time (IST), from now on. The customer is told on WhatsApp.</span>
               </div>
@@ -342,8 +354,9 @@ function Detail({ appt, canManage, onClose }: { appt: AdminAppointment; canManag
                 <input
                   id="appt-location"
                   className="input"
-                  value={location}
+                  {...fieldAttrs.line}
                   maxLength={120}
+                  value={location}
                   onChange={(e) => setLocation(e.target.value)}
                 />
               </div>
@@ -383,7 +396,7 @@ function Detail({ appt, canManage, onClose }: { appt: AdminAppointment; canManag
               <textarea
                 id="appt-note"
                 rows={2}
-                maxLength={2000}
+                {...fieldAttrs.note}
                 value={note}
                 placeholder="Visible to staff only"
                 onChange={(e) => setNote(e.target.value)}
@@ -582,7 +595,7 @@ export default function Appointments() {
           <h1>Appointments</h1>
         </div>
         {flagsError ? (
-          <div className="err">{String(flagsError)}</div>
+          <div className="err" role="alert">{String(flagsError)}</div>
         ) : (
           <TableCardSkeleton headers={['When', 'Customer', 'Location', 'Source', 'Status']} rows={6} />
         )}
@@ -655,11 +668,11 @@ export default function Appointments() {
             ))}
           </select>
           {/* appointments (Keva-owned module, see APPOINTMENTS.md) */}
-          <label htmlFor="appt-location" className="sr-only">
+          <label htmlFor="appt-location-filter" className="sr-only">
             Location
           </label>
           <select
-            id="appt-location"
+            id="appt-location-filter"
             className="appt-source"
             value={locId}
             onChange={(e) => writeParam('location', e.target.value || null)}
@@ -748,7 +761,7 @@ export default function Appointments() {
           )}
         </div>
       </div>
-      {error && <div className="err">{String(error)}</div>}
+      {error && <div className="err" role="alert">{String(error)}</div>}
       {loading ? (
         <TableCardSkeleton headers={['When', 'Customer', 'Location', 'Source', 'Status']} rows={6} />
       ) : items.length === 0 && urlQ ? (

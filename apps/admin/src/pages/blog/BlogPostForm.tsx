@@ -2,6 +2,8 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ExternalLink } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
+import { checkSlug } from '@store/core';
+import { fieldAttrs, requiredText } from '../../lib/field-attrs';
 import {
   blogKeys,
   blogPostUrl,
@@ -40,6 +42,14 @@ function toLocalInput(iso: string | null | undefined): string {
 
 const isBlankHtml = (html: string) =>
   !/<(img|iframe|video)\b/i.test(html) && html.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim() === '';
+
+/** A publish date can be scheduled, but not more than a year ahead. */
+const oneYearAhead = () => {
+  const d = new Date();
+  d.setFullYear(d.getFullYear() + 1);
+  return d;
+};
+const PUBLISH_AT_MESSAGE = 'Choose a date within the next year.';
 
 export default function BlogPostForm() {
   const { id } = useParams();
@@ -87,6 +97,7 @@ export default function BlogPostForm() {
   });
   const [slugErr, setSlugErr] = useState('');
   const [bodyErr, setBodyErr] = useState('');
+  const [publishedAtErr, setPublishedAtErr] = useState('');
   const [seoOpen, setSeoOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteErr, setDeleteErr] = useState('');
@@ -130,14 +141,24 @@ export default function BlogPostForm() {
     setOk('');
     setSlugErr('');
     setBodyErr('');
+    setPublishedAtErr('');
     if (status === 'published' && isBlankHtml(body)) {
       setBodyErr('Write the post before publishing it, or save it as a draft.');
       return;
     }
     const cleanSlug = slugify(slug);
-    if (editing && !slugLocked && !cleanSlug) {
-      setSlugErr('Enter a slug: lowercase letters, numbers and hyphens.');
+    // A new post may leave the slug blank (the API makes one from the title); an edit may not.
+    const slugProblem = slugLocked ? null : checkSlug(cleanSlug, { required: editing });
+    if (slugProblem) {
+      setSlugErr(slugProblem);
       return;
+    }
+    if (publishedAt) {
+      const at = new Date(publishedAt);
+      if (Number.isNaN(at.getTime()) || at > oneYearAhead()) {
+        setPublishedAtErr(PUBLISH_AT_MESSAGE);
+        return;
+      }
     }
 
     const input: AdminPostInput = {
@@ -276,26 +297,26 @@ export default function BlogPostForm() {
               <input
                 id={`${uid}-title`}
                 className="input"
+                {...requiredText}
                 value={title}
                 maxLength={200}
-                required
                 onChange={(e) => {
                   setTitle(e.target.value);
                   if (!slugTouched && !slugLocked) setSlug(slugify(e.target.value));
                 }}
               />
             </div>
-            <div className="field">
+            <div className="field" data-error={slugErr || undefined}>
               <label htmlFor={`${uid}-slug`}>Slug</label>
               <input
                 id={`${uid}-slug`}
                 className="input"
+                {...fieldAttrs.slug}
+                autoComplete="off"
                 value={slug}
                 readOnly={slugLocked}
-                spellCheck={false}
-                autoCapitalize="none"
-                autoComplete="off"
-                aria-describedby={`${uid}-slug-hint${slugErr ? ` ${uid}-slug-err` : ''}`}
+                required={editing && !slugLocked}
+                aria-describedby={`${uid}-slug-hint`}
                 aria-invalid={slugErr ? true : undefined}
                 onChange={(e) => {
                   setSlugTouched(true);
@@ -310,11 +331,6 @@ export default function BlogPostForm() {
                   } else if (!slugLocked) setSlug(slugify(slug));
                 }}
               />
-              {slugErr && (
-                <span className="err-inline" id={`${uid}-slug-err`}>
-                  {slugErr}
-                </span>
-              )}
               <span className="field-hint" id={`${uid}-slug-hint`}>
                 {slugLocked
                   ? 'The slug is the post’s URL. It is locked because this post has been published.'
@@ -419,14 +435,19 @@ export default function BlogPostForm() {
                 <option value="published">Published</option>
               </select>
             </div>
-            <div className="field">
+            <div className="field" data-error={publishedAtErr || undefined}>
               <label htmlFor={`${uid}-date`}>Publish date</label>
               <input
                 id={`${uid}-date`}
                 className="input"
                 type="datetime-local"
+                max={toLocalInput(oneYearAhead().toISOString())}
                 value={publishedAt}
-                onChange={(e) => setPublishedAt(e.target.value)}
+                aria-invalid={publishedAtErr ? true : undefined}
+                onChange={(e) => {
+                  setPublishedAt(e.target.value);
+                  if (publishedAtErr) setPublishedAtErr('');
+                }}
               />
               <span className="field-hint">
                 Leave blank and it is set the first time the post is published. Posts are listed newest first.

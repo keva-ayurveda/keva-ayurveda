@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Copy, Plus, X } from 'lucide-react';
+import { WHOLE_NUMBER_RE, checkHsn, checkRupees, checkSku, checkWholeNumber, paiseFromRupees, slugify } from '@store/core';
 import type { AdminCollection, AdminVariant, MediaItem, ProductOptions } from '../lib/api';
+import { fieldAttrs, requiredText, flag, unflag } from '../lib/field-attrs';
 import {
   useCollections,
   useCreateCollection,
@@ -26,6 +28,18 @@ import { BRAND_NAME } from '../lib/brand';
 
 /** Distinct, non-empty variant option values in first-seen order (for the derived attribute chips). */
 const distinct = (xs: string[]) => Array.from(new Set(xs.map((x) => x.trim()).filter(Boolean)));
+
+/** Paise as the rupees a money field shows: exact, with a whole-rupee amount shown without ".00". */
+const rupeesText = (paise: number) => (paise / 100).toFixed(2).replace(/\.00$/, '');
+
+/** Limits the API applies to a variant (apps/api/src/routes/admin.ts, variantInput). */
+const WEIGHT_MAX_G = 50_000;
+const DIMENSION_MAX_CM = 200;
+const COST_MAX_PAISE = 1_000_000_000;
+const LOW_STOCK_MAX = 1_000_000;
+
+/** Per-cell messages for one variant row, keyed by the cell's field. */
+type RowErrors = Partial<Record<'price' | 'compareAt' | 'cost' | 'sku' | 'available', string>>;
 
 /**
  * One variant, minus the axis 2/3 values it shares with its group. A product's variants are the
@@ -143,13 +157,14 @@ function toGroups(vs: AdminVariant[], copy: boolean): VGroup[] {
       // Dropping the ids makes the save create fresh variants instead of moving the originals.
       id: copy ? undefined : v.id,
       size: v.option1 || '',
-      price: String(Math.round(v.priceAmount / 100)),
-      compareAt: v.compareAtAmount ? String(Math.round(v.compareAtAmount / 100)) : '',
+      // Shown exactly as stored: ₹999.50 stays 999.50, never rounded to a whole rupee.
+      price: rupeesText(v.priceAmount),
+      compareAt: v.compareAtAmount ? rupeesText(v.compareAtAmount) : '',
       sku: v.sku || '',
       // A copy is a new variant: a batch-tracked one starts empty and is stocked by receiving.
       available: copy && v.trackBatches ? '0' : String(v.available ?? 0),
       isActive: v.isActive,
-      cost: v.costAmount != null ? String(v.costAmount / 100) : '',
+      cost: v.costAmount != null ? rupeesText(v.costAmount) : '',
       lowStockThreshold: v.lowStockThreshold ?? null,
       trackBatches: !!v.trackBatches,
       loadedAvailable: copy ? null : (v.available ?? 0),
@@ -175,12 +190,6 @@ function findDuplicate(gs: VGroup[]): string | null {
   }
   return null;
 }
-
-const slug = (s: string) =>
-  s
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
 
 /** Defaults for a blank product, from the store's catalogue profile (neutral until it loads). */
 const blankFrom = (d?: ProductOptions['defaults']) => ({
@@ -273,6 +282,10 @@ export default function ProductForm() {
   const [rxRequired, setRxRequired] = useState(false);
   const [opts, setOpts] = useState<ProductOptions | null>(null);
   const [err, setErr] = useState('');
+  // Messages from the checks that run on save for the variant cells, keyed by group + axis-1 value
+  // (which identifies a row). Cells are not `.field`s, so the form renders these itself; product-level
+  // fields get theirs through `flag` and lib/inline-validation. A message clears when its cell is edited.
+  const [rowErrors, setRowErrors] = useState<Record<string, RowErrors>>({});
   // The store's option axes (names, suggestions). Until the profile loads, a single neutral axis.
   const axes = opts?.axes ?? [{ name: 'Option', swatch: false, defaultValue: '', values: [] as string[] }];
   const A1 = axes[0]!.name;
@@ -318,6 +331,7 @@ export default function ProductForm() {
     setHeightCm(blank.heightCm);
     setHsnCode('');
     setErr('');
+    setRowErrors({});
   }
 
   // Seed the form once per (mode, source product) — NOT on every background refetch, or an
@@ -366,6 +380,7 @@ export default function ProductForm() {
     setTags(product.tags ?? []);
     setCollectionIds(product.collectionIds ?? []);
     setErr('');
+    setRowErrors({});
     setSeedTick((t) => t + 1);
   }
   useEffect(() => {
@@ -380,7 +395,7 @@ export default function ProductForm() {
     [allProducts, id],
   );
   const derivedHandle = useMemo(() => {
-    const base = slug(title);
+    const base = slugify(title);
     if (!base || !takenHandles.has(base)) return base;
     let n = 2;
     while (takenHandles.has(`${base}-${n}`)) n++;
@@ -413,6 +428,15 @@ export default function ProductForm() {
         j === gi ? { ...g, rows: g.rows.map((r, k) => (k === ri ? { ...r, ...patch } : r)) } : g,
       ),
     );
+
+  // A row is known by its group and axis-1 value, which stay put while the cells are edited.
+  const rowKey = (g: VGroup, r: VRow) => `${g.key}\0${r.size}`;
+  const clearRowError = (key: string, field: keyof RowErrors) =>
+    setRowErrors((all) => {
+      if (!all[key]?.[field]) return all;
+      const { [field]: _gone, ...rest } = all[key]!;
+      return { ...all, [key]: rest };
+    });
 
   // Reconcile a group's rows to the ticked size set: kept sizes hold on to their stock, SKU and id,
   // newly ticked ones are seeded from a sibling, and unticked ones fall away.
@@ -452,8 +476,12 @@ export default function ProductForm() {
   const trackShared = shared(allRows.map((r) => r.trackBatches));
   const setAllRows = (patch: (r: VRow) => Partial<VRow>) =>
     setGroups((gs) => gs.map((g) => ({ ...g, rows: g.rows.map((r) => ({ ...r, ...patch(r) })) })));
-  const setLowStockAll = (v: string) =>
-    setAllRows(() => ({ lowStockThreshold: v.trim() === '' ? null : Math.max(0, Math.floor(Number(v)) || 0) }));
+  // Digits only: a keystroke that isn't one is dropped rather than coerced to 0.
+  const setLowStockAll = (v: string) => {
+    const text = v.trim();
+    if (text && !WHOLE_NUMBER_RE.test(text)) return;
+    setAllRows(() => ({ lowStockThreshold: text === '' ? null : Number(text) }));
+  };
   // A new variant switched to batch tracking starts at 0: its stock arrives by receiving a batch.
   const setTrackAll = (on: boolean) =>
     setAllRows((r) => ({ trackBatches: on, ...(on && r.loadedAvailable == null ? { available: '0' } : {}) }));
@@ -529,15 +557,16 @@ export default function ProductForm() {
   function toPayloadVariants() {
     const num = (s: string) => (s.trim() ? Number(s) : null);
     // Groups are an editing convenience only — the wire format stays one flat variant per size.
+    // Every amount was checked by `validate` before this runs, so the parses below cannot be null.
     return groups.flatMap((g) =>
       g.rows.map((r) => ({
         id: r.id,
         option1: r.size || null,
         option2: g.colour || null,
         option3: g.fabric || null,
-        priceAmount: Math.round(Number(r.price) * 100),
-        compareAtAmount: r.compareAt ? Math.round(Number(r.compareAt) * 100) : null,
-        sku: r.sku || null,
+        priceAmount: paiseFromRupees(r.price) ?? 0,
+        compareAtAmount: r.compareAt.trim() ? paiseFromRupees(r.compareAt) : null,
+        sku: r.sku.trim() || null,
         // Stock is sent as a change: an existing variant's figure only when the field was typed in,
         // with the figure it loaded, so orders taken while the form was open stay taken. A new
         // variant sends its opening stock. A batch-tracked variant's stock moves only by batch.
@@ -549,7 +578,7 @@ export default function ProductForm() {
               : {}
             : { available: Number(r.available) || 0 }),
         isActive: r.isActive,
-        costAmount: r.cost.trim() ? Math.round(Number(r.cost) * 100) : null,
+        costAmount: r.cost.trim() ? paiseFromRupees(r.cost) : null,
         lowStockThreshold: r.lowStockThreshold,
         trackBatches: r.trackBatches,
         // Variants of one product barely vary in packed size, so these are set per product and
@@ -563,9 +592,82 @@ export default function ProductForm() {
     );
   }
 
-  async function submit(e: React.FormEvent) {
+  /**
+   * The shared rules (@store/core) applied to every typed value, plus the checks that need more than
+   * one field: MRP against price, and a SKU used on two rows. Product-level fields are flagged on
+   * their controls (shown by lib/inline-validation); the variant cells' messages are returned for
+   * `rowErrors`, empty when every cell is fine.
+   */
+  function validate(form: HTMLFormElement): Record<string, RowErrors> {
+    flag(form, 'weightGrams', checkWholeNumber(weightGrams, { required: false, min: 1, max: WEIGHT_MAX_G }));
+    flag(form, 'lengthCm', checkWholeNumber(lengthCm, { required: false, min: 1, max: DIMENSION_MAX_CM }));
+    flag(form, 'breadthCm', checkWholeNumber(breadthCm, { required: false, min: 1, max: DIMENSION_MAX_CM }));
+    flag(form, 'heightCm', checkWholeNumber(heightCm, { required: false, min: 1, max: DIMENSION_MAX_CM }));
+    flag(form, 'hsnCode', checkHsn(hsnCode));
+    flag(
+      form,
+      'lowStock',
+      typeof lowStockShared === 'number'
+        ? checkWholeNumber(String(lowStockShared), { min: 0, max: LOW_STOCK_MAX })
+        : null,
+    );
+
+    const rows: Record<string, RowErrors> = {};
+    const skuRows = new Map<string, number>();
+    for (const g of groups) {
+      for (const r of g.rows) {
+        const sku = r.sku.trim().toLowerCase();
+        if (sku) skuRows.set(sku, (skuRows.get(sku) ?? 0) + 1);
+      }
+    }
+    for (const g of groups) {
+      for (const r of g.rows) {
+        const cell: RowErrors = {};
+        // Price is required: a blank must never be saved as ₹0.
+        const price = checkRupees(r.price, { required: true });
+        if (price) cell.price = price;
+        const pricePaise = paiseFromRupees(r.price);
+        const mrp = checkRupees(r.compareAt, { required: false });
+        if (mrp) cell.compareAt = mrp;
+        else if (r.compareAt.trim() && pricePaise !== null) {
+          const mrpPaise = paiseFromRupees(r.compareAt) ?? 0;
+          if (mrpPaise < pricePaise) cell.compareAt = 'MRP must be at least the price.';
+        }
+        const cost = checkRupees(r.cost, { required: false, maxPaise: COST_MAX_PAISE });
+        if (cost) cell.cost = cost;
+        const sku = checkSku(r.sku);
+        if (sku) cell.sku = sku;
+        else if (r.sku.trim() && (skuRows.get(r.sku.trim().toLowerCase()) ?? 0) > 1) {
+          cell.sku = 'This SKU is already used by another variant.';
+        }
+        if (!r.trackBatches) {
+          const stock = checkWholeNumber(r.available, { required: false, min: 0 });
+          if (stock) cell.available = stock;
+        }
+        if (Object.keys(cell).length) rows[rowKey(g, r)] = cell;
+      }
+    }
+    return rows;
+  }
+
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setErr('');
+    const form = e.currentTarget;
+    // The form is `noValidate`, so the rules are checked here: `validate` flags the script-side
+    // problems, then checkValidity fires `invalid` on every broken control (native rule or flag),
+    // which lib/inline-validation turns into the message under its `.field`. The variant cells are
+    // not `.field`s and get theirs from `rowErrors`.
+    const rows = validate(form);
+    setRowErrors(rows);
+    const nativeOk = form.checkValidity();
+    if (!nativeOk || Object.keys(rows).length) {
+      // After the messages render, move to the first control that has one.
+      setTimeout(() => {
+        form.querySelector<HTMLElement>('[aria-invalid="true"], input:invalid, select:invalid, textarea:invalid')?.focus();
+      }, 0);
+      return;
+    }
     if (groups.every((g) => g.rows.length === 0)) {
       setErr(`Pick at least one ${lc(A1)}.`);
       return;
@@ -577,8 +679,8 @@ export default function ProductForm() {
     }
     try {
       await saveProduct.mutateAsync({
-        title,
-        handle: effectiveHandle,
+        title: title.trim(),
+        handle: slugify(effectiveHandle),
         description,
         productType: type,
         vendor,
@@ -604,7 +706,9 @@ export default function ProductForm() {
 
   // Side summary: what the variants add up to, as typed.
   const rupees = (n: number) => `₹${n.toLocaleString('en-IN')}`;
-  const prices = allRows.map((r) => Number(r.price)).filter((n) => Number.isFinite(n) && n > 0);
+  const prices = allRows
+    .map((r) => (paiseFromRupees(r.price) ?? 0) / 100)
+    .filter((n) => Number.isFinite(n) && n > 0);
   const priceRange = prices.length
     ? Math.min(...prices) === Math.max(...prices)
       ? rupees(Math.min(...prices))
@@ -717,7 +821,9 @@ export default function ProductForm() {
         ))}
       </datalist>
 
-      <form id="product-form" className="pf-layout" onSubmit={submit}>
+      {/* noValidate: `submit` runs the native checks itself so it can also show the variant-cell
+          messages and focus the first problem, instead of the browser stopping at its first bubble. */}
+      <form id="product-form" className="pf-layout" onSubmit={submit} noValidate>
         <div className="pf-main">
           <section className="card card-body" aria-labelledby="pf-details">
             <h3 id="pf-details" className="sr-only">
@@ -728,9 +834,10 @@ export default function ProductForm() {
               <input
                 id="pf-title"
                 className="input"
+                {...requiredText}
+                maxLength={200}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                required
               />
             </div>
             <div className="field">
@@ -738,10 +845,19 @@ export default function ProductForm() {
               <input
                 id="pf-handle"
                 className="input"
+                {...fieldAttrs.slug}
+                required
                 value={effectiveHandle}
                 onChange={(e) => {
                   setHandleTouched(true);
                   setHandle(e.target.value);
+                }}
+                onBlur={() => {
+                  if (!handleTouched) return;
+                  // Tidy what was typed into a real slug; an emptied field goes back to following the title.
+                  const tidy = slugify(handle);
+                  if (tidy) setHandle(tidy);
+                  else setHandleTouched(false);
                 }}
                 disabled={editing}
                 aria-describedby="pf-handle-hint"
@@ -865,102 +981,142 @@ export default function ProductForm() {
                       <div>Active</div>
                       <div />
                     </div>
-                    {g.rows.map((r, ri) => (
-                      <div className="vtable-row" key={r.id ?? `${g.key}-${r.size}`}>
-                        <div className="vsize">{r.size || '—'}</div>
-                        <label className="vcell">
-                          <span className="vcell-label">Price ₹</span>
-                          <input
-                            className="input"
-                            type="number"
-                            min="0"
-                            aria-label="Price"
-                            value={r.price}
-                            onChange={(e) => setRow(gi, ri, { price: e.target.value })}
-                            placeholder="949"
-                          />
-                        </label>
-                        <label className="vcell">
-                          <span className="vcell-label">MRP ₹</span>
-                          <input
-                            className="input"
-                            type="number"
-                            min="0"
-                            aria-label="MRP"
-                            value={r.compareAt}
-                            onChange={(e) => setRow(gi, ri, { compareAt: e.target.value })}
-                            placeholder="—"
-                          />
-                        </label>
-                        <label className="vcell">
-                          <span className="vcell-label">Cost ₹</span>
-                          <input
-                            className="input"
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            aria-label="Cost price"
-                            title="What one unit costs you. Used for stock value and margin; never shown to customers."
-                            value={r.cost}
-                            onChange={(e) => setRow(gi, ri, { cost: e.target.value })}
-                            placeholder="—"
-                          />
-                        </label>
-                        <label className="vcell">
-                          <span className="vcell-label">SKU</span>
-                          <input
-                            className="input"
-                            aria-label="SKU"
-                            value={r.sku}
-                            onChange={(e) => setRow(gi, ri, { sku: e.target.value })}
-                            placeholder="SKU"
-                          />
-                        </label>
-                        {r.trackBatches ? (
-                          // Batch-tracked: stock is received and adjusted by batch, never typed here.
-                          <div className="vstock-batch" title="Tracked by batch: receive or adjust stock from Manage stock">
-                            <span className="vcell-label">Stock</span>
-                            <span className="tabular vstock-n">{r.loadedAvailable ?? 0}</span>
-                            {r.id && r.loadedAvailable != null ? (
-                              <Link to={`/inventory/${r.id}`}>Manage stock</Link>
-                            ) : (
-                              <span className="muted">Receive after saving</span>
-                            )}
-                          </div>
-                        ) : (
-                          <label className="vcell">
-                            <span className="vcell-label">Stock</span>
+                    {g.rows.map((r, ri) => {
+                      // Cells are not `.field`s, so their messages render here as `.err-inline` and the
+                      // control points at its message; the cell itself carries `data-error` as well.
+                      const key = rowKey(g, r);
+                      const cellErrors = rowErrors[key] ?? {};
+                      const cellId = `pf-v-${g.key}-${ri}`;
+                      const invalid = (field: keyof RowErrors) =>
+                        cellErrors[field]
+                          ? { 'aria-invalid': true as const, 'aria-describedby': `${cellId}-${field}-err` }
+                          : {};
+                      const message = (field: keyof RowErrors) =>
+                        cellErrors[field] ? (
+                          <span id={`${cellId}-${field}-err`} className="err-inline">
+                            {cellErrors[field]}
+                          </span>
+                        ) : null;
+                      return (
+                        <div className="vtable-row" key={r.id ?? `${g.key}-${r.size}`}>
+                          <div className="vsize">{r.size || '—'}</div>
+                          <label className="vcell" data-error={cellErrors.price}>
+                            <span className="vcell-label">Price ₹</span>
                             <input
                               className="input"
-                              type="number"
-                              min="0"
-                              aria-label="Stock"
-                              value={r.available}
-                              onChange={(e) => setRow(gi, ri, { available: e.target.value, stockEdited: true })}
-                              placeholder="10"
+                              {...fieldAttrs.rupees}
+                              required
+                              aria-label="Price"
+                              value={r.price}
+                              onChange={(e) => {
+                                clearRowError(key, 'price');
+                                setRow(gi, ri, { price: e.target.value });
+                              }}
+                              placeholder="949"
+                              {...invalid('price')}
                             />
+                            {message('price')}
                           </label>
-                        )}
-                        <label className="vcheck">
-                          <input
-                            type="checkbox"
-                            aria-label="Active"
-                            checked={r.isActive}
-                            onChange={(e) => setRow(gi, ri, { isActive: e.target.checked })}
-                          />
-                          <span className="vcell-label">Active</span>
-                        </label>
-                        <button
-                          type="button"
-                          className="icon-btn danger vrow-x"
-                          onClick={() => dropSize(gi, r.size)}
-                          aria-label={`Remove ${lc(A1)} ${r.size}`}
-                          title={`Remove ${lc(A1)} ${r.size}`}
-                        >
-                          <X size={15} aria-hidden="true" />
-                        </button>
-                      </div>
-                    ))}
+                          <label className="vcell" data-error={cellErrors.compareAt}>
+                            <span className="vcell-label">MRP ₹</span>
+                            <input
+                              className="input"
+                              {...fieldAttrs.rupees}
+                              aria-label="MRP"
+                              value={r.compareAt}
+                              onChange={(e) => {
+                                clearRowError(key, 'compareAt');
+                                setRow(gi, ri, { compareAt: e.target.value });
+                              }}
+                              placeholder="—"
+                              {...invalid('compareAt')}
+                            />
+                            {message('compareAt')}
+                          </label>
+                          <label className="vcell" data-error={cellErrors.cost}>
+                            <span className="vcell-label">Cost ₹</span>
+                            <input
+                              className="input"
+                              {...fieldAttrs.rupees}
+                              aria-label="Cost price"
+                              title="What one unit costs you. Used for stock value and margin; never shown to customers."
+                              value={r.cost}
+                              onChange={(e) => {
+                                clearRowError(key, 'cost');
+                                setRow(gi, ri, { cost: e.target.value });
+                              }}
+                              placeholder="—"
+                              {...invalid('cost')}
+                            />
+                            {message('cost')}
+                          </label>
+                          <label className="vcell" data-error={cellErrors.sku}>
+                            <span className="vcell-label">SKU</span>
+                            <input
+                              className="input"
+                              {...fieldAttrs.sku}
+                              aria-label="SKU"
+                              value={r.sku}
+                              onChange={(e) => {
+                                clearRowError(key, 'sku');
+                                setRow(gi, ri, { sku: e.target.value });
+                              }}
+                              placeholder="SKU"
+                              {...invalid('sku')}
+                            />
+                            {message('sku')}
+                          </label>
+                          {r.trackBatches ? (
+                            // Batch-tracked: stock is received and adjusted by batch, never typed here.
+                            <div className="vstock-batch" title="Tracked by batch: receive or adjust stock from Manage stock">
+                              <span className="vcell-label">Stock</span>
+                              <span className="tabular vstock-n">{r.loadedAvailable ?? 0}</span>
+                              {r.id && r.loadedAvailable != null ? (
+                                <Link to={`/inventory/${r.id}`}>Manage stock</Link>
+                              ) : (
+                                <span className="muted">Receive after saving</span>
+                              )}
+                            </div>
+                          ) : (
+                            <label className="vcell" data-error={cellErrors.available}>
+                              <span className="vcell-label">Stock</span>
+                              <input
+                                className="input"
+                                {...fieldAttrs.wholeNumber}
+                                maxLength={9}
+                                aria-label="Stock"
+                                value={r.available}
+                                onChange={(e) => {
+                                  clearRowError(key, 'available');
+                                  setRow(gi, ri, { available: e.target.value, stockEdited: true });
+                                }}
+                                placeholder="10"
+                                {...invalid('available')}
+                              />
+                              {message('available')}
+                            </label>
+                          )}
+                          <label className="vcheck">
+                            <input
+                              type="checkbox"
+                              aria-label="Active"
+                              checked={r.isActive}
+                              onChange={(e) => setRow(gi, ri, { isActive: e.target.checked })}
+                            />
+                            <span className="vcell-label">Active</span>
+                          </label>
+                          <button
+                            type="button"
+                            className="icon-btn danger vrow-x"
+                            onClick={() => dropSize(gi, r.size)}
+                            aria-label={`Remove ${lc(A1)} ${r.size}`}
+                            title={`Remove ${lc(A1)} ${r.size}`}
+                          >
+                            <X size={15} aria-hidden="true" />
+                          </button>
+                        </div>
+                      );
+                    })}
                   </>
                 )}
               </div>
@@ -984,59 +1140,83 @@ export default function ProductForm() {
               </div>
             </div>
             <div className="pf-grid-5">
+              {/* Whole numbers as text (the shared wholeNumber rule), so the range is checked on save
+                  and shown under the field rather than by a spinner that lets 0 or 9999 through. */}
               <div className="field">
                 <label htmlFor="pf-weight">Weight per unit (g)</label>
                 <input
                   id="pf-weight"
+                  name="weightGrams"
                   className="input"
-                  type="number"
-                  min="1"
+                  {...fieldAttrs.wholeNumber}
+                  maxLength={5}
                   value={weightGrams}
-                  onChange={(e) => setWeightGrams(e.target.value)}
+                  onChange={(e) => {
+                    unflag(e);
+                    setWeightGrams(e.target.value);
+                  }}
+                  aria-describedby="pf-weight-hint"
                 />
+                <span id="pf-weight-hint" className="field-hint">1 to {WEIGHT_MAX_G.toLocaleString('en-IN')} g</span>
               </div>
               <div className="field">
                 <label htmlFor="pf-length">Length (cm)</label>
                 <input
                   id="pf-length"
+                  name="lengthCm"
                   className="input"
-                  type="number"
-                  min="1"
+                  {...fieldAttrs.wholeNumber}
+                  maxLength={3}
                   value={lengthCm}
-                  onChange={(e) => setLengthCm(e.target.value)}
+                  onChange={(e) => {
+                    unflag(e);
+                    setLengthCm(e.target.value);
+                  }}
                 />
               </div>
               <div className="field">
                 <label htmlFor="pf-breadth">Breadth (cm)</label>
                 <input
                   id="pf-breadth"
+                  name="breadthCm"
                   className="input"
-                  type="number"
-                  min="1"
+                  {...fieldAttrs.wholeNumber}
+                  maxLength={3}
                   value={breadthCm}
-                  onChange={(e) => setBreadthCm(e.target.value)}
+                  onChange={(e) => {
+                    unflag(e);
+                    setBreadthCm(e.target.value);
+                  }}
                 />
               </div>
               <div className="field">
                 <label htmlFor="pf-height">Height per unit (cm)</label>
                 <input
                   id="pf-height"
+                  name="heightCm"
                   className="input"
-                  type="number"
-                  min="1"
+                  {...fieldAttrs.wholeNumber}
+                  maxLength={3}
                   value={heightCm}
-                  onChange={(e) => setHeightCm(e.target.value)}
+                  onChange={(e) => {
+                    unflag(e);
+                    setHeightCm(e.target.value);
+                  }}
                 />
               </div>
               <div className="field">
                 <label htmlFor="pf-hsn">HSN code</label>
                 <input
                   id="pf-hsn"
+                  name="hsnCode"
                   className="input"
+                  {...fieldAttrs.hsn}
                   value={hsnCode}
-                  onChange={(e) => setHsnCode(e.target.value)}
+                  onChange={(e) => {
+                    unflag(e);
+                    setHsnCode(e.target.value);
+                  }}
                   placeholder="6109"
-                  maxLength={12}
                 />
               </div>
             </div>
@@ -1127,6 +1307,7 @@ export default function ProductForm() {
                 id="pf-type"
                 className="input"
                 list="dl-types"
+                maxLength={120}
                 value={type}
                 onChange={(e) => setType(e.target.value)}
                 placeholder="Select or type…"
@@ -1138,6 +1319,7 @@ export default function ProductForm() {
                 id="pf-vendor"
                 className="input"
                 list="dl-vendors"
+                maxLength={120}
                 value={vendor}
                 onChange={(e) => setVendor(e.target.value)}
               />
@@ -1148,6 +1330,7 @@ export default function ProductForm() {
                 id="pf-category"
                 className="input"
                 list="dl-categories"
+                maxLength={120}
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
                 placeholder="Select or type…"
@@ -1200,11 +1383,15 @@ export default function ProductForm() {
               <label htmlFor="pf-low-stock">Low-stock alert at</label>
               <input
                 id="pf-low-stock"
+                name="lowStock"
                 className="input"
-                type="number"
-                min="0"
+                {...fieldAttrs.wholeNumber}
+                maxLength={7}
                 value={typeof lowStockShared === 'number' ? String(lowStockShared) : ''}
-                onChange={(e) => setLowStockAll(e.target.value)}
+                onChange={(e) => {
+                  unflag(e);
+                  setLowStockAll(e.target.value);
+                }}
                 placeholder={lowStockShared === 'mixed' ? 'Varies by variant' : 'Store default'}
               />
               <span className="field-hint">

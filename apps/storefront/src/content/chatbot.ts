@@ -90,8 +90,8 @@ export const chatbot = {
     name: {
       required: "Please type your name.",
       too_short: "Your name needs at least 2 characters.",
-      too_long: "Please keep your name to 60 characters or fewer.",
-      invalid_chars: "Your name cannot contain < or >.",
+      too_long: "Please keep your name to 80 characters or fewer.",
+      invalid_chars: "Your name can only contain letters, spaces, dots, apostrophes and hyphens.",
     },
     phone: {
       required: "Please type your mobile number.",

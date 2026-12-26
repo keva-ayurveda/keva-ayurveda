@@ -1,3 +1,4 @@
+import { checkPersonName, isEmail, normalizePhoneDigits } from "@store/core";
 import { yogaLearn } from "@/content/yoga";
 
 /* Helpers for the signed-in yoga views. Pure, no server-only imports. */
@@ -43,17 +44,19 @@ export interface EnrolFormValues {
 }
 export type EnrolFormErrors = Partial<Record<keyof EnrolFormValues, string>>;
 
+/** The API takes a name of 2 to 120 characters here (apps/api/src/lib/yoga.ts), longer than the shared 80. */
+export const ENROL_NAME_MAX = 120;
+
 /**
- * Cheap checks so an obvious typo is caught before the request; the API stays the judge (it normalises the email and
- * the phone). A phone uses only digits, spaces, + and - (the API's rule, apps/api/src/lib/yoga.ts) and has 10 to 15
- * digits.
+ * The shared rules (@store/core), so an obvious typo is caught before the request; the API stays the judge and
+ * normalises the email and the phone. The phone may be any country's number with its code, in any shape; a bare
+ * 10 digits is an Indian mobile (`normalizePhoneDigits`, the API's rule too).
  */
 export function validateEnrolForm(v: EnrolFormValues): EnrolFormErrors {
   const f = yogaLearn.form.errors;
   const errors: EnrolFormErrors = {};
-  if (v.name.trim().length < 2) errors.name = f.name;
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email.trim())) errors.email = f.email;
-  const digits = v.phone.replace(/\D/g, "");
-  if (!/^[0-9 +-]+$/.test(v.phone.trim()) || digits.length < 10 || digits.length > 15) errors.phone = f.phone;
+  if (checkPersonName(v.name, { max: ENROL_NAME_MAX }) !== null) errors.name = f.name;
+  if (!isEmail(v.email)) errors.email = f.email;
+  if (normalizePhoneDigits(v.phone) === null) errors.phone = f.phone;
   return errors;
 }

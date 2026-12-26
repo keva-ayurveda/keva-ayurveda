@@ -20,8 +20,10 @@ export const enquiryCopy = {
   errors: {
     // Short enough for one line under the field: the line is always there, so an error never moves the form.
     name: "Please enter your name.",
+    nameLetters: "Please enter your name using letters only.",
     phone: "Enter a valid 10-digit mobile number.",
     phoneIntl: "Enter a valid mobile number.",
+    message: "Please keep your question under 500 characters.",
     consent: "Please tick this so we can contact you.",
     invalid: "Please check your details, then try again.",
     failed: "We couldn't send that just now.",

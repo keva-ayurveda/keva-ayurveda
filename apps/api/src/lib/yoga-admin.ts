@@ -3,6 +3,7 @@
  * so tests import this directly. Routes live in routes/admin-yoga.ts.
  */
 import { z } from 'zod';
+import { SLUG_RE } from '@store/core';
 import { aurevaPhone } from './yoga-aureva-rules';
 import { patientEmailField, patientNameField, patientPhoneField } from './yoga';
 
@@ -25,7 +26,7 @@ const slug = z
   .trim()
   .min(2)
   .max(80)
-  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'lowercase letters, digits and hyphens');
+  .regex(SLUG_RE, 'lowercase letters, digits and hyphens');
 
 const courseFields = {
   slug,
