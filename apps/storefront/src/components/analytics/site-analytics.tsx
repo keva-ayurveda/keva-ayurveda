@@ -78,7 +78,7 @@ function ConsentBanner() {
   return (
     <section
       aria-label="Cookie choices"
-      className="fixed inset-x-3 bottom-3 z-[45] max-lg:bottom-[calc(4.25rem+env(safe-area-inset-bottom))] rounded-3xl border border-forest-900/10 bg-ivory/95 p-5 text-forest-950 shadow-lift backdrop-blur-xl sm:inset-x-auto sm:left-6 sm:bottom-6 sm:max-w-sm"
+      className="fixed inset-x-3 bottom-3 z-[45] max-lg:bottom-[calc(4.25rem+env(safe-area-inset-bottom))] rounded-3xl border border-forest-900/10 bg-ivory/95 p-5 text-forest-950 shadow-lift backdrop-blur-xl sm:inset-x-auto sm:left-6 sm:bottom-6 sm:max-w-sm lg:left-24"
     >
       <div className="flex items-start gap-3">
         <span className="grid size-9 shrink-0 place-items-center rounded-full bg-sage text-forest-950">

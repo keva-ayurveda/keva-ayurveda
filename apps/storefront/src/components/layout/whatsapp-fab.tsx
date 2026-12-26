@@ -14,9 +14,10 @@ export function WhatsAppIcon({ className }: { className?: string }) {
 }
 
 /**
- * Floating WhatsApp button, desktop only: opens Keva's WhatsApp chat in a new tab, stacked above the chat button.
- * Phones and tablets have it in the header instead, left of the menu button (components/layout/header.tsx). It steps aside while the chat is open (it
- * rises from that corner), and on cart and checkout through data-floating-action.
+ * Floating WhatsApp button in the bottom-left corner, every width: opens Keva's WhatsApp chat in a new tab. On phones
+ * and tablets it sits above the bottom tab bar (--tabbar-h, set in app/layout.tsx); on desktop it is level with the chat
+ * button in the opposite corner. Phones and tablets also have it in the header, left of the menu button
+ * (components/layout/header.tsx). It steps aside while the chat is open, and on cart and checkout through data-floating-action.
  */
 export function WhatsAppFab() {
   const hidden = useChat().isOpen;
@@ -33,11 +34,11 @@ export function WhatsAppFab() {
       aria-hidden={hidden || undefined}
       tabIndex={hidden ? -1 : undefined}
       className={cn(
-        "fixed bottom-[calc(var(--tabbar-h,0px)+1rem)] right-4 z-30 grid size-14 max-lg:hidden place-items-center rounded-full bg-[#25d366] text-white",
+        "fixed bottom-[calc(var(--tabbar-h,0px)+1rem)] left-4 z-30 grid size-14 place-items-center rounded-full bg-[#25d366] text-white",
         "shadow-[0_12px_28px_-10px_rgb(13_31_23/0.55)] ring-2 ring-white transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
         "hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest-950 active:scale-95",
-        // desktop: centred over the 4rem chat button (bottom-6 right-6), with a 0.75rem gap
-        "lg:bottom-[6.25rem] lg:right-7",
+        // desktop: level with the 4rem chat button in the bottom-right corner (bottom-4 right-4, chat-launcher.tsx)
+        "lg:bottom-5 lg:left-4",
         hidden && "pointer-events-none scale-75 opacity-0",
       )}
     >
