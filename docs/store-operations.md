@@ -367,6 +367,7 @@ As implemented (beyond the shapes above):
 
 ## 4. Prescriptions (COM-09)
 
+The admin page and customer uploads also need the `prescriptions` feature flag (`feature-flags.md`).
 Off unless the store turns it on. `settings` key `prescriptions`:
 `{ "mode": "off" | "upload" | "approved", "validityDays": 180 }`.
 

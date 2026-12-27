@@ -102,7 +102,7 @@ const NAV: NavEntry[][] = [
         { to: '/appointments/franchise', label: 'Franchise enquiries', icon: Store, tab: 'appointments' }, // franchise (client module, see FRANCHISE.md)
       ],
     },
-    { to: '/prescriptions', label: 'Prescriptions', icon: FileHeart, tab: 'prescriptions' },
+    { to: '/prescriptions', label: 'Prescriptions', icon: FileHeart, tab: 'prescriptions', flags: ['prescriptions'] },
   ],
   [
     { to: '/customers', label: 'Customers', icon: Users, tab: 'customers' },

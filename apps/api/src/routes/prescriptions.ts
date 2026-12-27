@@ -4,6 +4,7 @@ import { desc, eq } from 'drizzle-orm';
 import { db, schema } from '@store/db';
 import { getAuthUser, requireAuth } from '../lib/auth';
 import { ensureProfile } from '../lib/profiles';
+import { isFeatureEnabled } from '../lib/feature-flags';
 import { supabaseAdmin } from '../lib/supabase';
 import { PRESCRIPTION_UPLOAD_LIMIT } from '../lib/rate-limit';
 import {
@@ -58,7 +59,7 @@ export async function prescriptionRoutes(app: FastifyInstance) {
         return reply.code(400).send({ error: 'file_too_large', maxBytes: PRESCRIPTION_MAX_BYTES });
       }
       const settings = await loadPrescriptionSettings();
-      if (settings.mode === 'off') return reply.code(409).send({ error: 'prescriptions_disabled' });
+      if (settings.mode === 'off' || !(await isFeatureEnabled('prescriptions'))) return reply.code(409).send({ error: 'prescriptions_disabled' });
       if (!supabaseAdmin) return reply.code(503).send({ error: 'storage_unavailable' });
 
       const path = newPrescriptionPath(userIdOf(req), body.data.contentType);
@@ -87,7 +88,7 @@ export async function prescriptionRoutes(app: FastifyInstance) {
       if (!expectedType) return reply.code(400).send({ error: 'invalid_path' });
 
       const settings = await loadPrescriptionSettings();
-      if (settings.mode === 'off') return reply.code(409).send({ error: 'prescriptions_disabled' });
+      if (settings.mode === 'off' || !(await isFeatureEnabled('prescriptions'))) return reply.code(409).send({ error: 'prescriptions_disabled' });
       if (!supabaseAdmin) return reply.code(503).send({ error: 'storage_unavailable' });
 
       const [already] = await db
