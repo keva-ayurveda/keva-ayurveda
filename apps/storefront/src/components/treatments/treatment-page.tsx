@@ -53,7 +53,7 @@ function Items({ items }: { items: TreatmentItem[] }) {
   );
 }
 
-/** Two buttons, as in the banner panel: a white "call" beside the green "book". */
+/** Two buttons, as in the banner panel: a white "call" beside the green "book". Phones show only "book". */
 function HeroActions({ className }: { className?: string }) {
   return (
     <div className={cn("flex flex-col gap-3 sm:flex-row", className)}>
@@ -61,7 +61,7 @@ function HeroActions({ className }: { className?: string }) {
         href={tel(site.phone.treatment)}
         variant="outline"
         arrow={false}
-        className="border-white bg-white text-forest-950 hover:border-sage hover:bg-sage"
+        className="border-white bg-white text-forest-950 hover:border-sage hover:bg-sage max-sm:hidden"
       >
         <Phone aria-hidden className="size-4" /> Call {site.phone.treatment}
       </CtaLink>
