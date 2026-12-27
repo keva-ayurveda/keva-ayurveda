@@ -24,6 +24,11 @@ const ENGINE_EXPECTS = {
   cod_confirm: { params: 3, urlButton: false, quickReplies: ['Confirm order', 'Cancel order'] },
   appointment_confirmed: { params: 2, urlButton: false },
   appointment_reminder: { params: 2, urlButton: false },
+  // yoga (client module, see YOGA.md): lib/yoga-notify.ts. [name, course, end date]; the reminders' first button
+  // ends in {{1}} (the course slug); the payment one has a fixed link.
+  yoga_payment_received: { params: 3, urlButton: false },
+  yoga_renew_soon: { params: 3, urlButton: true },
+  yoga_access_ending: { params: 3, urlButton: true },
 };
 
 /** Words that make Meta re-categorise a utility template as marketing. Warned about, not refused. */

@@ -86,9 +86,19 @@ export interface YogaPaymentRow {
   aurevaError: string | null;
   aurevaAttempts: number;
   aurevaLastAttemptAt: string | null;
+  /** Months of access this payment bought. */
+  months: number;
+  /** When Aureva accepted this payment; null until then. */
+  aurevaSentAt: string | null;
+  /** When the patient's access ends (the enrolment's, after its newest payment). */
+  endsAt: string | null;
+  /** False when Aureva could not email the login link. */
+  aurevaEmailSent: boolean | null;
+  /** Result of asking Aureva to end access after a cancel; see `removalText`. */
+  aurevaRemoval: string | null;
 }
 
-/** What resend and cancel return (the enrolment as staff see it afterwards). */
+/** What resend, cancel and remove return (the enrolment as staff see it afterwards). */
 export interface YogaEnrolmentView {
   id: string;
   status: EnrolmentStatus;
@@ -101,6 +111,9 @@ export interface YogaEnrolmentView {
   aurevaError: string | null;
   aurevaAttempts: number;
   aurevaLastAttemptAt: string | null;
+  endsAt: string | null;
+  aurevaEmailSent: boolean | null;
+  aurevaRemoval: string | null;
 }
 
 export type PaymentFilters = {
@@ -135,6 +148,7 @@ export interface YogaError {
 
 const CODE_TEXT: Record<string, string> = {
   not_sellable: 'A live course needs a price and an Aureva course ID. Set both, or choose Coming soon or Hidden.',
+  not_cancelled: 'Access can only be removed for a cancelled enrolment. Mark it cancelled first.',
   not_active: 'This payment is no longer active (it may already be cancelled), so this cannot be done.',
   busy: 'Another attempt to send this to Aureva ran a moment ago. Try again in a minute.',
   yoga_delivery_unavailable: 'Sending to Aureva is not set up on the server (Aureva address and key). Nothing was changed.',
@@ -256,6 +270,9 @@ export const useResendToAureva = () =>
   useInvalidating(({ id, body }: { id: string; body: { name?: string; email?: string; phone?: string } }) =>
     api.post<YogaEnrolmentView>(`/v1/admin/yoga/enrolments/${id}/aureva/resend`, body),
   );
+
+export const useRemoveAurevaAccess = () =>
+  useInvalidating((id: string) => api.post<YogaEnrolmentView>(`/v1/admin/yoga/enrolments/${id}/aureva/remove`, {}));
 
 export const useCancelYogaEnrolment = () =>
   useInvalidating(({ id, reason }: { id: string; reason: string }) =>

@@ -25,7 +25,13 @@ export const site = {
   apps: { playStore: "", appStore: "" },
   yoga: YOGA_URL,
   /** Who delivers the yoga courses Keva sells: the partner's own site, opened in a new tab. */
-  yogaProvider: { name: "Aureva Yoga", url: YOGA_URL },
+  yogaProvider: {
+    name: "Aureva Yoga",
+    url: YOGA_URL,
+    /** Where an enrolled customer signs in, and where one sets a password first if the partner's email never came. */
+    loginUrl: "https://aurevayoga.com/login",
+    passwordUrl: "https://aurevayoga.com/forgot-password",
+  },
   /** Where yoga lives on this site once the `yoga_courses` flag is on; until then the nav uses `yoga` above. */
   yogaPath: "/yoga",
   /** Keva online store. PLACEHOLDER address: replace with the real store URL. */

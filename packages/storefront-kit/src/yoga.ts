@@ -20,7 +20,7 @@ export interface YogaCourseSummary {
   keywords: string | null;
   lengthDays: number | null;
   status: YogaCourseStatus;
-  /** Paise, or null while the course has no price. */
+  /** Paise for one month of access, or null while the course has no price. */
   price: number | null;
   /** A live course with a price and a delivery ID. Only then show a way to pay. */
   enrollable: boolean;
@@ -50,9 +50,16 @@ export interface YogaSlug {
 export interface YogaEnrolmentSummary {
   courseSlug: string;
   title: string;
-  status: 'active' | 'cancelled';
+  /** `ended`: paid for, and the months paid are over; the customer can pay again. */
+  status: 'active' | 'ended' | 'cancelled';
   /** ISO date-time, or null. */
   paidAt: string | null;
+  /** When access ends (or ended), ISO date-time; null when there is no end date. */
+  endsAt: string | null;
+  /** Paying again is offered now: access has ended or ends within a few days. */
+  renewable: boolean;
+  /** The partner could not email the login link: show how to set a password. */
+  loginEmailFailed: boolean;
 }
 
 // ---------------- Enrolment (payment) ----------------
@@ -69,12 +76,19 @@ export interface YogaEnrolOrder {
   courseTitle: string;
 }
 
-/** What the customer types in the enrol form. Sent to the API, which prices the order from the course. */
+/**
+ * What the customer types in the enrol form. Sent to the API, which prices the order from the course: its monthly
+ * price times `months` (1 to 12; 1 when left out). A renewal sends only the course and the months: the details given
+ * the first time are kept.
+ */
 export interface YogaEnrolInput {
   courseSlug: string;
-  name: string;
-  email: string;
-  phone: string;
+  name?: string;
+  email?: string;
+  phone?: string;
+  months?: number;
+  /** The "send me booking and payment confirmations" box (first purchase only). */
+  whatsappUpdates?: boolean;
 }
 
 export interface YogaVerifyInput {

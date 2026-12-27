@@ -11,6 +11,7 @@ export const serverEnvSchema = z.object({
   // yoga (client module, see YOGA.md): Aureva Yoga enrolment API (apps/api/src/lib/aureva.ts)
   AUREVA_ENROLMENT_URL: z.string().optional(), // yoga (client module, see YOGA.md)
   AUREVA_API_KEY: z.string().optional(), // yoga (client module, see YOGA.md)
+  AUREVA_COURSES_URL: z.string().optional(), // yoga (client module, see YOGA.md): Aureva's public course list
   /** delhivery | shiprocket | none. Unset = whichever carrier is configured, Shiprocket first. */
   SHIPPING_PROVIDER: z.string().optional(),
   /** Shiprocket API user (Settings → API → Configure), not the account owner's login. */

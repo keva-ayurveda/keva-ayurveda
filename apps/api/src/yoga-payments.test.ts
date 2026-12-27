@@ -54,14 +54,24 @@ test('a captured gateway payment matches its yoga row: no missing_in_db', () => 
   assert.equal(result.differences.filter((d) => d.kind === 'missing_in_db').length, 0);
 });
 
-test('receipt email: names Aureva Yoga, shows the amount, has no date and no "until"', () => {
+test('receipt email: names Aureva Yoga, shows the amount and the month paid; no end date when none is known', () => {
   const m = renderYogaEnrolment({ courseTitle: 'Meru Dhanda', amount: 199900 });
   assert.match(m.text, /Aureva Yoga/);
   assert.match(m.text, /1,999/);
+  assert.match(m.text, /covers 1 month\./);
+  assert.match(m.text, /set your password/);
   assert.match(m.html, /Aureva Yoga/);
   assert.doesNotMatch(m.text + m.html, /until|\b20\d\d\b|\/day/);
   assert.ok(!m.subject.includes('Meru Dhanda'), 'subject must not carry the course title');
   assert.match(m.subject, /yoga course is ready/);
+});
+
+test('receipt email: months and the access end date are shown; a renewal does not promise a new login email', () => {
+  const m = renderYogaEnrolment({ courseTitle: 'Meru Dhanda', amount: 599700, months: 3, endsAt: new Date('2027-03-31T06:00:00Z'), renewal: true });
+  assert.match(m.text, /covers 3 months\./);
+  assert.match(m.text, /until 31 March 2027/);
+  assert.match(m.text, /same email as before/);
+  assert.doesNotMatch(m.text, /set your password/);
 });
 
 const reuseNow = new Date('2026-12-09T06:00:00Z');
@@ -178,4 +188,7 @@ test('decidePriorOrder: a captured prior payment answers already_enrolled while 
   // The enrolment status only matters for a captured prior row.
   assert.equal(decidePriorOrder({ ...captured, status: 'created' }, 199900, now, [], 'active'), 'reuse');
   assert.equal(decidePriorOrder(null, 199900, now, null, 'active'), 'new_order');
+  // A renewal: access has ended or ends soon, so a captured earlier payment no longer blocks a new order.
+  assert.equal(decidePriorOrder(captured, 199900, now, null, 'active', true), 'new_order');
+  assert.equal(decidePriorOrder(captured, 199900, now, null, 'active', false), 'already_enrolled');
 });

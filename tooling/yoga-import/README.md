@@ -1,24 +1,15 @@
-# Yoga content capture
+# Yoga catalogue seed
 
-Turns the source yoga site's script bundle into JSON files in `data/`. The source site is being
-shut down, so these files are the only copy of its course content once it is gone. Keva now only sells
-the courses (Aureva Yoga delivers them), so `catalog.json` has been trimmed by hand: see below. The bundle is read
-as text and never executed; it is not stored in the repo.
+`data/catalog.json` is a saved copy of the yoga catalogue, used only to fill an empty database (a new environment
+or a test database). The live catalogue follows Aureva Yoga's public course list by itself (the API's course
+sync, see YOGA.md rule 14), so this file is not kept up to date after 16 Dec 2026.
 
-```
-pnpm --filter yoga-import extract <bundle.js> <sitemap.xml>
-```
+- `data/catalog.json`: 9 categories, 55 courses. Per course: title, subtitle, description, `lengthDays` (`null`
+  when a coming-soon course has none), category, `status`, `pregnancy`, `aurevaCourseId` and `price` (integer
+  paise, for one month). `aurevaCourseId` is the slug with hyphens turned to underscores.
 
-- `data/catalog.json`: 9 categories, 55 courses (17 live, 37 coming soon, 1 hidden). Per course:
-  title, subtitle, description, `lengthDays` (`null` when a coming-soon course has none), category,
-  `status`, `pregnancy`, `aurevaCourseId` and `price` (integer paise). `aurevaCourseId` is the slug with
-  hyphens turned to underscores; `yoga-asthma` is `hidden` with a null ID (Aureva has no ID for it yet).
-  Statuses follow Aureva's list of 16 Dec 2026 (docs/plans/2026-12-16-yoga-aureva-integration.md).
-  The lesson arrays and `challenge.json` of the first capture were removed: nothing reads them. Running
-  `extract` again would write them back, so do not re-run it over the trimmed catalogue.
-- `data/redirects.json`: **obsolete, do not use.** Every sitemap path of the old site, plus `/kevaayurveda`, mapped
-  to the first design's `/yoga` pages (some, such as `/yoga/challenge`, no longer exist). Aureva Yoga's site stays up
-  and delivers the courses, so it must not be redirected to Keva. Nothing reads this file; `extract` still writes it.
+The first design's capture tool (which read lessons and a 21-day challenge out of the old site's script bundle)
+and its redirect list were removed in December 2026: Keva only sells the courses, Aureva Yoga delivers them.
 
 ## Tests
 

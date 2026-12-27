@@ -1,6 +1,6 @@
 # Yoga: sell on Keva, deliver on Aureva (version 2)
 
-Status: design approved by Keva, 16 Dec 2026. Replaces the delivery half of `docs/plans/2026-12-08-yoga-courses.md`
+Status: design approved by Keva, 16 Dec 2026. Replaces the delivery half of the first yoga design (removed)
 (version 1), which assumed Aureva Yoga was shutting down. Plan IDs: WEB-09, DEC-19 (Keva Platform Plan).
 
 Lines marked **(our call)** were chosen by the developer, not stated by Keva. Correct any of them.

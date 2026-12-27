@@ -9,6 +9,7 @@ import { branchPages, branchPath, type Branch } from "@/content/branches";
 import { branchCopy as copy, branchPlace, branchTitle, contactCopy, contactSeo, directionsHref, formatAddress, mapEmbedSrc, streetViewEmbedSrc } from "@/content/locations";
 import { bookingHref, site, tel } from "@/content/site";
 import { branchWriteupCommon, branchWriteups } from "@/content/branch-writeups";
+import { branchBanner, branchPhotos, branchPhotoSrc } from "@/content/branch-photos";
 import { doctorProfiles } from "@/content/doctor-profiles";
 import { doctors, specialities } from "@/content/home";
 
@@ -16,15 +17,20 @@ import { doctors, specialities } from "@/content/home";
  * A branch's own page (/locations/<slug>). The banner is a live Google map of the branch with the page's heading and
  * the two things to do next on a card over its right side (desktop; Google's own info box sits top left) or under it
  * (phones and tablets). Then the address, landmark
- * and hours beside the phone numbers, what Keva treats, and the other branches.
+ * and hours beside the phone numbers, the branch's photos (when it has any), what Keva treats, and the other branches.
  * Everything particular to the branch comes from content/branches.ts; nothing here is written per branch.
  */
 export function BranchPage({ branch: b }: { branch: Branch }) {
   const title = branchTitle(b);
   const others = branchPages.filter((o) => o.id !== b.id);
-  // A 360° street view of the door when the branch has one checked; otherwise the map is the banner.
+  // The banner: a 360° street view of the door when the branch has one checked; otherwise one of its photos; otherwise the map.
   const streetView = streetViewEmbedSrc(b);
+  const bannerPhoto = streetView ? undefined : branchBanner(b.id);
+  const mapIsBanner = !streetView && !bannerPhoto;
   const writeup = branchWriteups[b.id];
+  // Keva's own photos of the branch (content/branch-photos.ts): two to four, one row from lg.
+  const photos = branchPhotos[b.id] ?? [];
+  const photoCols = { 2: "lg:grid-cols-2", 3: "lg:grid-cols-3", 4: "lg:grid-cols-4" }[photos.length] ?? "lg:grid-cols-4";
   // The doctors whose profile names this branch (by its name or another spelling), in the site's doctor order.
   const names = [b.name, ...(b.aka ?? [])].map((n) => n.toLowerCase());
   const branchDoctors = doctors.filter((d) =>
@@ -48,16 +54,20 @@ export function BranchPage({ branch: b }: { branch: Branch }) {
         />
       </Container>
 
-      {/* banner: the 360° street view, or the live map. Google's embed asks for two fingers (phones) or Ctrl + scroll (desktop) to move it, so it never traps the page's scroll. */}
+      {/* banner: the 360° street view, a photo of the branch, or the live map. Google's embed asks for two fingers (phones) or Ctrl + scroll (desktop) to move it, so it never traps the page's scroll. */}
       <section aria-labelledby="branch-title" className="relative mt-4">
         <div className="relative h-64 w-full overflow-hidden bg-sage-100 sm:h-80 lg:h-[30rem]">
-          <iframe
-            src={streetView ?? mapEmbedSrc(b)}
-            title={streetView ? copy.streetViewTitle(b.name) : copy.mapTitle(b.name)}
-            referrerPolicy="no-referrer-when-downgrade"
-            allowFullScreen
-            className="absolute inset-0 size-full border-0"
-          />
+          {bannerPhoto ? (
+            <Image src={branchPhotoSrc(b.id, bannerPhoto)} alt={bannerPhoto.alt} fill priority sizes="100vw" className="object-cover" />
+          ) : (
+            <iframe
+              src={streetView ?? mapEmbedSrc(b)}
+              title={streetView ? copy.streetViewTitle(b.name) : copy.mapTitle(b.name)}
+              referrerPolicy="no-referrer-when-downgrade"
+              allowFullScreen
+              className="absolute inset-0 size-full border-0"
+            />
+          )}
         </div>
         <Container className="relative lg:pointer-events-none lg:absolute lg:inset-0 lg:flex lg:items-center lg:justify-end">
           <div className="pointer-events-auto relative -mt-10 rounded-3xl border border-forest-900/10 bg-ivory p-5 shadow-lift sm:p-6 lg:mt-0 lg:w-full lg:max-w-[17.5rem] xl:max-w-[19rem]">
@@ -146,6 +156,35 @@ export function BranchPage({ branch: b }: { branch: Branch }) {
 
         </Container>
       </section>
+
+      {/* Photos of the branch: two a row on phones (the first full width when there are three), one row from lg */}
+      {photos.length > 0 && (
+        <section aria-labelledby="branch-photos-title" className="pb-9 sm:pb-12 lg:pb-16">
+          <Container>
+            <h2 id="branch-photos-title" className="text-2xl text-forest-900 sm:text-3xl lg:text-4xl">
+              {copy.photos}
+            </h2>
+            <ul className={`mt-6 grid grid-cols-2 gap-3 sm:gap-4 ${photoCols}`}>
+              {photos.map((p, i) => (
+                <li
+                  key={p.file}
+                  className={`relative aspect-[4/3] overflow-hidden rounded-2xl border border-forest-900/10 bg-sage-100 shadow-soft sm:rounded-3xl ${
+                    photos.length === 3 && i === 0 ? "col-span-2 lg:col-span-1" : ""
+                  }`}
+                >
+                  <Image
+                    src={branchPhotoSrc(b.id, p)}
+                    alt={p.alt}
+                    fill
+                    sizes={`(min-width: 1024px) ${Math.round(100 / photos.length)}vw, ${photos.length === 3 && i === 0 ? "100vw" : "50vw"}`}
+                    className="object-cover"
+                  />
+                </li>
+              ))}
+            </ul>
+          </Container>
+        </section>
+      )}
 
       {/* About this clinic (content/branch-writeups.ts), beside the doctors who consult here */}
       {writeup && (
@@ -248,8 +287,8 @@ export function BranchPage({ branch: b }: { branch: Branch }) {
       </section>
 
 
-      {/* with the street view as the banner, the map sits last, just above the footer */}
-      {streetView && (
+      {/* with the street view or a photo as the banner, the map sits last, just above the footer */}
+      {!mapIsBanner && (
         <section aria-labelledby="branch-map-title" className="py-9 sm:py-12 lg:py-16">
           <Container>
             <h2 id="branch-map-title" className="text-2xl text-forest-900 sm:text-3xl lg:text-4xl">

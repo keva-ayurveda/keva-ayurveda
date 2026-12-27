@@ -11,20 +11,32 @@ import { esc, eyebrow, heading, paragraph, row, shell, textFooter } from './layo
 import type { Logger } from './context';
 import { brand } from '../brand';
 
-export function renderYogaEnrolment(d: { courseTitle: string; amount: number }): {
+const day = (d: Date) => d.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' });
+
+export function renderYogaEnrolment(d: { courseTitle: string; amount: number; months?: number; endsAt?: Date | null; renewal?: boolean }): {
   subject: string;
   html: string;
   text: string;
 } {
   const money = formatINR(d.amount);
-  const delivery = 'Your course is delivered by Aureva Yoga. Look for an email from Aureva Yoga with your login link.';
+  const months = d.months ?? 1;
+  const period = `${months} ${months === 1 ? 'month' : 'months'}`;
+  const access = d.endsAt
+    ? `This payment covers ${period}. Your access runs until ${day(d.endsAt)}; you can renew on our website before or after that date.`
+    : `This payment covers ${period}.`;
+  const delivery = d.renewal
+    ? 'Your course is delivered by Aureva Yoga. Keep signing in there with the same email as before.'
+    : 'Your course is delivered by Aureva Yoga. Look for an email from Aureva Yoga with a link to set your password.';
   // The brand has no support address of its own: replies reach the store (EMAIL_REPLY_TO).
-  const help = 'If it has not arrived within an hour, contact us by replying to this email.';
+  const help = d.renewal
+    ? 'If you cannot open your course, contact us by replying to this email.'
+    : 'If it has not arrived within an hour, contact us by replying to this email.';
   const body = [
     row(
       `${eyebrow('Payment received')}
      ${heading(`Thank you: ${esc(d.courseTitle)}`)}
      ${paragraph(`We have received your payment of <b>${esc(money)}</b> for <b>${esc(d.courseTitle)}</b>.`)}
+     ${paragraph(esc(access))}
      ${paragraph(esc(delivery))}
      ${paragraph(esc(help))}`,
       '28px 36px 0',
@@ -40,6 +52,8 @@ export function renderYogaEnrolment(d: { courseTitle: string; amount: number }):
     ``,
     `We have received your payment of ${money} for ${d.courseTitle}.`,
     ``,
+    access,
+    ``,
     delivery,
     ``,
     help,
@@ -52,21 +66,28 @@ export function renderYogaEnrolment(d: { courseTitle: string; amount: number }):
 export async function sendYogaEnrolmentEmail(enrolmentId: string, log?: Logger): Promise<SendEmailResult> {
   if (!db) return { sent: false, reason: 'no_database' };
   const [en] = await db
-    .select({ email: schema.yogaEnrolments.patientEmail, title: schema.yogaCourses.title })
+    .select({ email: schema.yogaEnrolments.patientEmail, endsAt: schema.yogaEnrolments.endsAt, title: schema.yogaCourses.title })
     .from(schema.yogaEnrolments)
     .innerJoin(schema.yogaCourses, eq(schema.yogaCourses.id, schema.yogaEnrolments.courseId))
     .where(eq(schema.yogaEnrolments.id, enrolmentId))
     .limit(1);
   if (!en) return { sent: false, reason: 'enrolment_not_found' };
   if (!en.email) return { sent: false, reason: 'no_recipient' };
-  const [pay] = await db
-    .select({ amount: schema.yogaPayments.amount })
+  const [pay, earlier] = await db
+    .select({ amount: schema.yogaPayments.amount, months: schema.yogaPayments.months })
     .from(schema.yogaPayments)
     .where(and(eq(schema.yogaPayments.enrolmentId, enrolmentId), eq(schema.yogaPayments.status, 'captured')))
     .orderBy(desc(schema.yogaPayments.capturedAt))
-    .limit(1);
+    .limit(2);
   if (!pay) return { sent: false, reason: 'no_payment' };
-  const { subject, html, text } = renderYogaEnrolment({ courseTitle: en.title, amount: pay.amount });
+  // A second captured payment on the enrolment makes this one a renewal.
+  const { subject, html, text } = renderYogaEnrolment({
+    courseTitle: en.title,
+    amount: pay.amount,
+    months: pay.months,
+    endsAt: en.endsAt,
+    renewal: !!earlier,
+  });
   return deliverYogaReceipt(enrolmentId, { to: en.email, subject, html, text }, log);
 }
 

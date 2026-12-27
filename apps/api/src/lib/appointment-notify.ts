@@ -1,7 +1,8 @@
 /**
  * Telling a customer about their appointment on WhatsApp: the confirmation staff trigger from the
  * admin, and the reminders the job sends before it (docs/plans/whatsapp-cloud-api.md, Phase 4
- * item 2 and Phase 5 item 6).
+ * item 2 and Phase 5 item 6). The reminders also go by email, to the booking's address
+ * (appointments, Keva-owned module, see APPOINTMENTS.md; added 28 Dec 2026).
  *
  * Never throws: a messaging problem must not fail the admin's PATCH or the job. Every attempt,
  * sent or not, is logged in the appointment's `answers._notifications` (lib/appointments.ts).
@@ -10,6 +11,8 @@
 import { and, asc, desc, eq, gt, isNotNull, lte } from 'drizzle-orm';
 import { db, schema } from '@store/db';
 import { brand } from './brand';
+import { emailConfigured, sendEmail } from './email';
+import { appointmentReminderEmail } from './emails/appointment-reminder'; // appointments (Keva-owned module, see APPOINTMENTS.md)
 import { clean, isPhoneOptedOut } from './notifications';
 import { normalizePhone } from './phone';
 import {
@@ -36,6 +39,7 @@ import {
   reminderWindow,
   withNotification,
   type AppointmentNotificationEntry,
+  type ReminderChannel,
   type ConfirmSkipReason,
 } from './appointments';
 import type { DbTx } from './inventory';
@@ -197,19 +201,34 @@ const REMINDER_ROWS_PER_RUN = 200;
 
 type ClaimOutcome =
   | { send: false; reason?: string }
-  | { send: true; phone: string; location: string | null; confirmedFor: Date };
+  | { send: true; to: string; name: string | null; location: string | null; confirmedFor: Date };
 
 /**
- * Claim one reminder: lock the row, check it is still confirmed for the same time and not yet
- * reminded, then log `sending` (or `skipped` with a reason) and commit before anything is sent.
- * A crash after the claim loses at most one reminder; it never sends one twice.
+ * Claim one reminder on one channel: lock the row, check it is still confirmed for the same time and not yet
+ * reminded under `key`, then log `sending` (or `skipped` with a reason) and commit before anything is sent.
+ * A crash after the claim loses at most one reminder; it never sends one twice. The email channel is
+ * appointments, Keva-owned module, see APPOINTMENTS.md (28 Dec 2026).
  */
-async function claimReminder(id: string, key: string, confirmedFor: Date, log: BotLog): Promise<ClaimOutcome> {
+async function claimReminder(
+  id: string,
+  key: string,
+  confirmedFor: Date,
+  channel: ReminderChannel,
+  log: BotLog,
+): Promise<ClaimOutcome> {
   if (!db) return { send: false };
   const a = schema.appointments;
   return db.transaction(async (tx) => {
     const [row] = await tx
-      .select({ status: a.status, confirmedFor: a.confirmedFor, phone: a.phone, location: a.location, answers: a.answers })
+      .select({
+        status: a.status,
+        confirmedFor: a.confirmedFor,
+        phone: a.phone,
+        email: a.email,
+        name: a.name,
+        location: a.location,
+        answers: a.answers,
+      })
       .from(a)
       .where(eq(a.id, id))
       .for('update');
@@ -217,39 +236,84 @@ async function claimReminder(id: string, key: string, confirmedFor: Date, log: B
     if (!row || row.status !== 'confirmed' || row.confirmedFor?.getTime() !== confirmedFor.getTime()) return { send: false };
     if (notificationsOf(row.answers).some((e) => e.key === key)) return { send: false };
 
-    const phone = normalizePhone(row.phone);
+    let to: string | null = null;
     let reason: string | null = null;
-    if (!phone) reason = 'no_phone';
-    else {
-      try {
-        if (await isPhoneOptedOut(phone)) reason = 'opted_out';
-      } catch (err) {
-        log.warn({ appointment: id, err: safeError(err) }, 'appointment reminder: opt-out check failed');
-        return { send: false }; // not logged, so the next run checks again
+    if (channel === 'email') {
+      to = row.email?.trim() || null;
+      if (!to) reason = 'no_email';
+    } else {
+      to = normalizePhone(row.phone);
+      if (!to) reason = 'no_phone';
+      else {
+        try {
+          if (await isPhoneOptedOut(to)) reason = 'opted_out';
+        } catch (err) {
+          log.warn({ appointment: id, err: safeError(err) }, 'appointment reminder: opt-out check failed');
+          return { send: false }; // not logged, so the next run checks again
+        }
+        if (!reason && !isAllowedRecipient(to)) reason = 'not_allowlisted';
       }
-      if (!reason && !isAllowedRecipient(phone)) reason = 'not_allowlisted';
     }
 
     const entry: AppointmentNotificationEntry = {
       key,
       kind: 'reminder',
-      channel: reason ? 'none' : 'template',
+      channel: reason ? 'none' : channel === 'email' ? 'email' : 'template',
       outcome: reason ? 'skipped' : 'sending',
       ...(reason ? { reason } : {}),
       at: new Date().toISOString(),
     };
     await tx.update(a).set({ answers: withNotification(row.answers, entry) }).where(eq(a.id, id));
-    return reason ? { send: false, reason } : { send: true, phone: phone!, location: row.location, confirmedFor };
+    return reason ? { send: false, reason } : { send: true, to: to!, name: row.name, location: row.location, confirmedFor };
   });
 }
 
+/** Send one claimed reminder on its channel. Returns the outcome to record. Never throws. */
+async function deliverReminder(
+  channel: ReminderChannel,
+  claim: Extract<ClaimOutcome, { send: true }>,
+  appointmentId: string,
+  log: BotLog,
+): Promise<{ outcome: 'sent' | 'failed'; reason?: string; messageId?: string }> {
+  const location = claim.location || brand.name;
+  if (channel === 'email') {
+    // No logger: sendEmail's log lines print the address.
+    const mail = appointmentReminderEmail({ name: claim.name, location, when: formatWhen(claim.confirmedFor) });
+    const result = await sendEmail({ to: claim.to, ...mail }).catch(() => ({ sent: false, reason: 'provider_error' }));
+    if (result.sent) return { outcome: 'sent' };
+    const reason = /^(not_configured|http_\d{3})$/.test(result.reason ?? '') ? result.reason! : 'provider_error';
+    log.warn({ appointment: appointmentId, err: reason }, 'appointment reminder: email not sent');
+    return { outcome: 'failed', reason };
+  }
+  try {
+    const result = await sendTemplate({
+      to: claim.to,
+      template: APPOINTMENT_TEMPLATES.reminder.name,
+      languageCode: APPOINTMENT_TEMPLATES.reminder.language,
+      bodyParams: [clean(location), clean(formatWhen(claim.confirmedFor))],
+      signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
+    });
+    return { outcome: 'sent', messageId: result.messageId };
+  } catch (err) {
+    const code = sendErrorCode(err);
+    log.warn({ appointment: appointmentId, err: code }, 'appointment reminder: template not sent');
+    return { outcome: 'failed', reason: code };
+  }
+}
+
+/** The reminder channels that can send now: WhatsApp when it is set up, email when it is set up. */
+export function reminderChannels(configured: { whatsapp: boolean; email: boolean }): ReminderChannel[] {
+  return [...(configured.whatsapp ? (['whatsapp'] as const) : []), ...(configured.email ? (['email'] as const) : [])];
+}
+
 /**
- * Send the reminders due now. Called by the job inside its advisory-locked transaction (`tx` reads
- * the candidates); each reminder is claimed and logged in its own short transaction. Returns a
- * line for the job log, or null when there was nothing to do.
+ * Send the reminders due now, by WhatsApp and by email, the hours before set in `whatsapp_reminders`. Called by the
+ * job inside its advisory-locked transaction (`tx` reads the candidates); each reminder is claimed and logged in its
+ * own short transaction. Returns a line for the job log, or null when there was nothing to do.
  */
 export async function sendDueAppointmentReminders(tx: DbTx, log: BotLog, now = new Date()): Promise<string | null> {
-  if (!db || !whatsappConfigured) return null;
+  const channels = reminderChannels({ whatsapp: whatsappConfigured, email: emailConfigured });
+  if (!db || !channels.length) return null;
   const settings = await loadWhatsappReminders();
   if (!settings.enabled) return null;
 
@@ -273,37 +337,31 @@ export async function sendDueAppointmentReminders(tx: DbTx, log: BotLog, now = n
       if (attempts >= REMINDERS_PER_RUN) break;
       if (!row.confirmedFor) continue;
       const logged = new Set(notificationsOf(row.answers).map((e) => e.key));
-      for (const due of dueReminders(row.confirmedFor, now, [hours], logged)) {
-        attempts += 1;
-        const claim = await claimReminder(row.id, due.key, row.confirmedFor, log).catch((err) => {
-          log.warn({ appointment: row.id, err: safeError(err) }, 'appointment reminder: claim failed');
-          return { send: false } as ClaimOutcome;
-        });
-        if (!claim.send) {
-          if (claim.reason) skipped += 1;
-          continue;
-        }
-        const record = (entry: Omit<AppointmentNotificationEntry, 'key' | 'kind' | 'at' | 'channel'>) =>
-          recordAppointmentNotification(
+      for (const channel of channels) {
+        for (const due of dueReminders(row.confirmedFor, now, [hours], logged, channel)) {
+          attempts += 1;
+          const claim = await claimReminder(row.id, due.key, row.confirmedFor, channel, log).catch((err) => {
+            log.warn({ appointment: row.id, err: safeError(err) }, 'appointment reminder: claim failed');
+            return { send: false } as ClaimOutcome;
+          });
+          if (!claim.send) {
+            if (claim.reason) skipped += 1;
+            continue;
+          }
+          const result = await deliverReminder(channel, claim, row.id, log);
+          await recordAppointmentNotification(
             row.id,
-            { key: due.key, kind: 'reminder', channel: 'template', at: new Date().toISOString(), ...entry },
+            {
+              key: due.key,
+              kind: 'reminder',
+              channel: channel === 'email' ? 'email' : 'template',
+              at: new Date().toISOString(),
+              ...result,
+            },
             log,
           );
-        try {
-          const result = await sendTemplate({
-            to: claim.phone,
-            template: APPOINTMENT_TEMPLATES.reminder.name,
-            languageCode: APPOINTMENT_TEMPLATES.reminder.language,
-            bodyParams: [clean(claim.location || brand.name), clean(formatWhen(claim.confirmedFor))],
-            signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
-          });
-          await record({ outcome: 'sent', messageId: result.messageId });
-          sent += 1;
-        } catch (err) {
-          const code = sendErrorCode(err);
-          log.warn({ appointment: row.id, err: code }, 'appointment reminder: template not sent');
-          await record({ outcome: 'failed', reason: code });
-          failed += 1;
+          if (result.outcome === 'sent') sent += 1;
+          else failed += 1;
         }
       }
     }

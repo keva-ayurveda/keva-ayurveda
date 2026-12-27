@@ -7,7 +7,8 @@ const HOURS_MESSAGE = 'Enter up to three whole numbers of hours between 1 and 16
 
 /**
  * Settings → Appointment reminders: a WhatsApp reminder (the approved `appointment_reminder`
- * template) before each confirmed appointment. Off by default. Owners and managers can change it
+ * template) and an email before each confirmed appointment (the email: appointments, Keva-owned module, see
+ * APPOINTMENTS.md). Off by default. Owners and managers can change it
  * (settings.manage on the API); everyone else sees it read-only.
  */
 export function WhatsAppRemindersCard({ canEdit }: { canEdit: boolean }) {
@@ -62,9 +63,9 @@ export function WhatsAppRemindersCard({ canEdit }: { canEdit: boolean }) {
         Appointment reminders
       </h3>
       <p className="field-hint" style={{ marginTop: -4, marginBottom: 12 }}>
-        Send a WhatsApp reminder before each confirmed appointment. It needs the approved appointment_reminder
-        template in WhatsApp Manager. A cancelled or moved appointment never gets the old reminder; customers who
-        replied STOP get none.
+        Send a reminder by WhatsApp and by email before each confirmed appointment. The WhatsApp one needs the
+        approved appointment_reminder template in WhatsApp Manager; the email goes to the address on the booking. A
+        cancelled or moved appointment never gets the old reminder; customers who replied STOP get no WhatsApp.
       </p>
       {error && <div className="err">{String(error)}</div>}
       {err && (

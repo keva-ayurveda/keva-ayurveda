@@ -313,7 +313,7 @@ export function SpecialityPageView({ page: p }: { page: SpecialityPage }) {
         </div>
         <span aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-b from-ivory/20 via-ivory/90 to-ivory lg:hidden" />
         <span aria-hidden className="absolute inset-0 -z-10 hidden bg-gradient-to-r from-forest-950/95 via-forest-950/75 via-50% to-forest-950/30 lg:block" />
-        <Container className="grid gap-6 pb-12 sm:pb-20 pt-11 sm:pt-20 lg:min-h-[24rem] lg:items-center lg:pb-24 lg:pt-20">
+        <Container className="grid gap-6 pb-12 sm:pb-20 pt-11 sm:pt-20 lg:min-h-[max(24rem,min(26.67vw,70svh))] lg:items-center lg:pb-24 lg:pt-20">
           <div className="flex max-w-xl flex-col gap-5">
             <nav aria-label="Breadcrumb" className="text-xs font-medium uppercase tracking-[0.16em] text-forest-900/70 lg:text-white/75">
               <Link href="/" className="hover:text-gold-700">Home</Link> <span aria-hidden>/</span> <span className="text-forest-900 lg:text-white">{p.title}</span>

@@ -8,16 +8,18 @@ import { isFeatureEnabled } from '../lib/feature-flags';
 import { fetchPayment, razorpay, razorpayConfigured, razorpayKeyId, verifyPaymentSignature } from '../lib/razorpay';
 import { aurevaConfigured } from '../lib/aureva';
 import { enrolInput, verifyInput } from '../lib/yoga';
+import { renewable } from '../lib/yoga-aureva-rules';
 import { confirmYogaPayment, decidePriorOrder, needsGatewayCheck } from '../lib/yoga-payments';
 import { fetchOrderPayments } from '../lib/yoga-razorpay';
 import { toCourseSummary } from '../lib/yoga-course';
+import { honourFormConsent, recordConsent, requestEvidence } from '../lib/consent'; // consent (Keva-owned, see CONSENT.md)
 
 /**
  * Paying for a yoga course (Keva-owned; see YOGA.md). Registered from inside the customer child of
  * yogaRoutes, so requireAuth and the `yoga_courses` flag already apply. `enrol` also needs the
  * `yoga_payments` flag; `verify` does not, so a payment already taken confirms with the flag off.
  *
- *   POST /v1/yoga/enrol         { courseSlug, name, email, phone } -> { paymentId, razorpayOrderId, amount, currency, keyId, courseTitle }
+ *   POST /v1/yoga/enrol         { courseSlug, name, email, phone, months? } (a renewal needs only courseSlug and months) -> { paymentId, razorpayOrderId, amount, currency, keyId, courseTitle }
  *   POST /v1/yoga/enrol/verify  { paymentId, razorpayOrderId, razorpayPaymentId, razorpaySignature } -> { status }
  *
  * The amount comes from the course row loaded here, never from the request. Patient details are stored on the
@@ -48,7 +50,7 @@ export async function yogaEnrolRoutes(app: FastifyInstance) {
       if (!razorpayConfigured) return reply.code(503).send({ error: 'prepaid_unavailable' });
       if (!aurevaConfigured) return reply.code(503).send({ error: 'yoga_delivery_unavailable' });
       const customerId = userIdOf(req);
-      const { courseSlug, name, email, phone } = body.data;
+      const { courseSlug, name, email, phone, months, whatsappUpdates } = body.data;
 
       const [course] = await db!
         .select({
@@ -70,27 +72,63 @@ export async function yogaEnrolRoutes(app: FastifyInstance) {
       if (!toCourseSummary(course).enrollable || course.price === null) {
         return reply.code(409).send({ error: 'not_enrollable' });
       }
-      const price = course.price;
+      // The course price is per month; the customer pays for the months chosen.
+      const price = course.price * months;
+
+      // An active enrolment is a renewal: allowed only once access has ended or ends within the renew window (the
+      // remaining days are not carried over at Aureva). Its patient details are kept as first given.
+      const now = new Date();
+      const enrolmentKey = and(eq(schema.yogaEnrolments.customerId, customerId), eq(schema.yogaEnrolments.courseId, course.id));
+      const [existing] = await db!
+        .select({ id: schema.yogaEnrolments.id, status: schema.yogaEnrolments.status, endsAt: schema.yogaEnrolments.endsAt })
+        .from(schema.yogaEnrolments)
+        .where(enrolmentKey)
+        .limit(1);
+      const renewing = existing?.status === 'active';
+      if (renewing && !renewable(existing.endsAt, now)) return reply.code(409).send({ error: 'already_enrolled' });
+      if (!renewing && (!name || !email || !phone)) return reply.code(400).send({ error: 'invalid' });
 
       // Create or refresh the pending enrolment with the patient details. An active one is left alone (the update is
       // skipped, no row comes back), so a purchase that confirms between two calls is never knocked back to pending.
-      const now = new Date();
-      const [enrolment] = await db!
-        .insert(schema.yogaEnrolments)
-        .values({
-          customerId,
-          courseId: course.id,
-          status: 'pending',
-          patientName: name,
-          patientEmail: email,
-          patientPhone: phone,
-        })
-        .onConflictDoUpdate({
-          target: [schema.yogaEnrolments.customerId, schema.yogaEnrolments.courseId],
-          set: { status: 'pending', patientName: name, patientEmail: email, patientPhone: phone, updatedAt: now },
-          setWhere: ne(schema.yogaEnrolments.status, 'active'),
-        })
-        .returning({ id: schema.yogaEnrolments.id });
+      let enrolment: { id: string } | undefined = renewing ? { id: existing.id } : undefined;
+      if (!enrolment) {
+        // The confirmations box as a consent record, saved first and never stopping the purchase (CONSENT.md). A
+        // ticked box lifts an earlier WhatsApp STOP for this number, as on the other forms.
+        let consentCode: string | null = null;
+        if (whatsappUpdates !== undefined) {
+          try {
+            consentCode = await recordConsent({
+              phone: phone!,
+              source: 'yoga_enrol',
+              updates: whatsappUpdates,
+              userId: customerId,
+              ...requestEvidence(req),
+            });
+            await honourFormConsent(phone!, whatsappUpdates);
+          } catch (err) {
+            req.log.warn({ err }, 'yoga enrol consent not recorded');
+          }
+        }
+        const consent = { whatsappUpdates: whatsappUpdates ?? null, consentCode };
+        [enrolment] = await db!
+          .insert(schema.yogaEnrolments)
+          .values({
+            customerId,
+            courseId: course.id,
+            status: 'pending',
+            patientName: name,
+            patientEmail: email,
+            patientPhone: phone,
+            ...consent,
+          })
+          .onConflictDoUpdate({
+            target: [schema.yogaEnrolments.customerId, schema.yogaEnrolments.courseId],
+            set: { status: 'pending', patientName: name, patientEmail: email, patientPhone: phone, ...consent, updatedAt: now },
+            setWhere: ne(schema.yogaEnrolments.status, 'active'),
+          })
+          .returning({ id: schema.yogaEnrolments.id });
+      }
+      // No row back: it became active between the read and the write (another tab paid).
       if (!enrolment) return reply.code(409).send({ error: 'already_enrolled' });
 
       // Within 15 minutes a second attempt pays the SAME Razorpay order (one captured payment per order). After that
@@ -121,15 +159,17 @@ export async function yogaEnrolRoutes(app: FastifyInstance) {
       }
       // A captured row: the payment may have been confirmed since the upsert above, so read the enrolment again.
       let enrolmentStatus: string | null = null;
+      let canRenew = false;
       if (prior?.status === 'captured') {
         const [current] = await db!
-          .select({ status: schema.yogaEnrolments.status })
+          .select({ status: schema.yogaEnrolments.status, endsAt: schema.yogaEnrolments.endsAt })
           .from(schema.yogaEnrolments)
           .where(eq(schema.yogaEnrolments.id, enrolment.id))
           .limit(1);
         enrolmentStatus = current?.status ?? null;
+        canRenew = !!current && renewable(current.endsAt, now);
       }
-      const decision = decidePriorOrder(prior ?? null, price, now, payments, enrolmentStatus);
+      const decision = decidePriorOrder(prior ?? null, price, now, payments, enrolmentStatus, canRenew);
       if (decision === 'already_enrolled') return reply.code(409).send({ error: 'already_enrolled' });
       if (decision === 'payment_pending') return reply.code(409).send({ error: 'payment_pending' });
       if (prior && decision === 'confirm_prior') {
@@ -172,6 +212,7 @@ export async function yogaEnrolRoutes(app: FastifyInstance) {
           enrolmentId: enrolment.id,
           providerOrderId,
           amount: price,
+          months,
           currency: 'INR',
         });
       } catch (err) {

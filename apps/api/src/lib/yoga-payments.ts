@@ -1,6 +1,7 @@
 /**
  * Paying for a yoga course (Keva-owned; see YOGA.md). The payment is a Razorpay one-time order
- * for the course price; confirming it (client verify or the Razorpay webhook) activates the
+ * for the course's monthly price times the months chosen (1 by default); a renewal is another such
+ * payment on the same enrolment. Confirming it (client verify or the Razorpay webhook) activates the
  * customer's enrolment and sends it to Aureva Yoga, which delivers the course. An enrol call that
  * finds an earlier order paid but never confirmed confirms it the same way (`decidePriorOrder`).
  * Nothing else confirms a payment: reconciliation only reports it.
@@ -13,7 +14,9 @@ import { and, eq, gte, inArray, lt, or, sql, type SQL } from 'drizzle-orm';
 import { db, schema } from '@store/db';
 import { sendYogaEnrolmentEmail } from './emails/yoga-enrolment';
 import { sendEnrolmentToAureva } from './yoga-aureva';
+import { extendedEndsAt } from './yoga-aureva-rules';
 import { captureServerEvent } from './posthog';
+import { notifyYogaPurchase } from './yoga-notify';
 import type { DbPayment } from './reconcile';
 
 /** How long an unpaid order is offered again to the same customer instead of creating a new one. */
@@ -50,7 +53,8 @@ export function needsGatewayCheck(prior: { status: string } | null): boolean {
  *
  * `enrolmentStatus` is the enrolment re-read after the payment row (only needed when that row is `captured`): the webhook
  * or another tab can confirm the payment between the enrol call's upsert and that read. A captured row on an `active`
- * enrolment is then `already_enrolled`; on a `pending` one (cancelled, then bought again) a new order is made.
+ * enrolment is then `already_enrolled`, unless it can be renewed (`canRenew`: access has ended or ends within the
+ * renew window); on a `pending` one (cancelled, then bought again) a new order is made.
  */
 export function decidePriorOrder(
   prior: { status: string; amount: number; createdAt: Date } | null,
@@ -58,8 +62,9 @@ export function decidePriorOrder(
   now: Date,
   gatewayPayments: { status: string }[] | null,
   enrolmentStatus?: string | null,
+  canRenew = false,
 ): PriorOrderDecision {
-  if (prior?.status === 'captured' && enrolmentStatus === 'active') return 'already_enrolled';
+  if (prior?.status === 'captured' && enrolmentStatus === 'active' && !canRenew) return 'already_enrolled';
   if (!prior || !needsGatewayCheck(prior)) return 'new_order';
   if (gatewayPayments?.some((p) => p.status === 'captured')) return 'confirm_prior';
   if (gatewayPayments?.some((p) => p.status === 'authorized')) return 'payment_pending';
@@ -141,6 +146,8 @@ export async function confirmYogaPayment(
   } catch (err) {
     log?.error(err);
   }
+  // The WhatsApp "payment received" message; never throws (lib/yoga-notify.ts).
+  void notifyYogaPurchase(outcome.enrolmentId, { warn: (o, m) => log?.info(JSON.stringify({ ...o, msg: m })) });
   return 'confirmed';
 }
 
@@ -182,9 +189,13 @@ function confirmInTx(
       .update(schema.yogaEnrolments)
       .set({
         status: 'active',
-        // No access window: Aureva delivers the course. `startsAt` marks the first activation only.
+        // `startsAt` marks the first activation only. `endsAt` is Keva's estimate of Aureva's rule (31 days a month
+        // paid, plus 3), counted from now; Aureva's own date replaces it when the send is answered. A renewal on a
+        // cancelled enrolment starts a new window.
         startsAt: enrolment.status === 'active' && enrolment.startsAt ? enrolment.startsAt : now,
+        endsAt: extendedEndsAt(enrolment.status === 'active' ? enrolment.endsAt : null, now, pay.months),
         endedReason: null,
+        aurevaRemoval: null,
         aurevaStatus: 'pending',
         // Database clock, as the claim compares with: the send right after this commit is always due.
         aurevaNextAttemptAt: sql`now()`,

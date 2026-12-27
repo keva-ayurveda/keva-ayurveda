@@ -90,6 +90,13 @@ test('enrolInput: trims and lower-cases the email; refuses a bad email, a 1-lett
     assert.equal(enrolInput.safeParse({ courseSlug: 's', name: 'A B', email: 'a@b.com', phone: '9876543210', ...bad }).success, false);
 });
 
+test('enrolInput: months default to 1, take 1 to 12 whole months, and a renewal may leave the patient details out', () => {
+  assert.equal(enrolInput.parse({ courseSlug: 's', name: 'A B', email: 'a@b.com', phone: '9876543210' }).months, 1);
+  assert.equal(enrolInput.parse({ courseSlug: 's', months: 3 }).months, 3);
+  assert.equal(enrolInput.parse({ courseSlug: 's' }).name, undefined);
+  for (const months of [0, 13, 1.5, -1, '2']) assert.equal(enrolInput.safeParse({ courseSlug: 's', months }).success, false);
+});
+
 test('toCourseSummary: enrollable needs live + aureva id + price > 0, and hides the aureva id', () => {
   const base = { slug: 's', title: 't', subtitle: null, description: null, keywords: null, lengthDays: 30, status: 'live', price: 199900, aurevaCourseId: 'x' };
   assert.equal(toCourseSummary(base).enrollable, true);

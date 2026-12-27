@@ -11,7 +11,7 @@ const GRAIN =
  * A guilloché rosette: the fine engraved line pattern of certificates and seals, drawn as two sets of rotated ellipses
  * inside a double ring and a dotted ring. Lines stay hairline at any size (non-scaling strokes).
  */
-function Rosette({ className }: { className?: string }) {
+export function Rosette({ className }: { className?: string }) {
   return (
     <svg aria-hidden viewBox="-360 -360 720 720" fill="none" stroke="currentColor" className={className}>
       <g className="[&_*]:[vector-effect:non-scaling-stroke]" strokeWidth={0.7}>

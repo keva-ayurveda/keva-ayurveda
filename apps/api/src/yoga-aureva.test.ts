@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import assert from 'node:assert/strict';
 import { CLAIM_GAP_MS, RETRY_GAPS_MIN, applyOutcome, aurevaPhone, canClaim, claimAndSend, claimWhere, nextAttemptAt } from './lib/yoga-aureva';
+import { accessEnded, accessEndsAt, extendedEndsAt, renewable } from './lib/yoga-aureva-rules';
 import type { AurevaResult } from './lib/aureva';
 
 const now = new Date('2026-12-16T00:00:00Z');
@@ -54,7 +55,7 @@ test('applyOutcome: rejected fails with no next attempt; retry stays pending unt
 });
 
 test('applyOutcome: enrolled stores course status and new_user and clears the error', () => {
-  const p = applyOutcome(3, { kind: 'enrolled', courseStatus: 'coming_soon', newUser: true }, now);
+  const p = applyOutcome(3, { kind: 'enrolled', extended: false, courseStatus: 'coming_soon', newUser: true, accessEndsAt: null, emailSent: null }, now);
   assert.equal(p.aurevaStatus, 'enrolled');
   assert.equal(p.aurevaCourseStatus, 'coming_soon');
   assert.equal(p.aurevaNewUser, true);
@@ -92,7 +93,7 @@ test('canClaim: manual also allows failed, already_enrolled and enrolled (a mist
 });
 
 function fakeSteps(enrolResult: AurevaResult, course: { aurevaCourseId: string | null; status: string } | null) {
-  const calls = { enrol: [] as unknown[], patches: [] as unknown[], courseStatus: [] as string[] };
+  const calls = { enrol: [] as unknown[], patches: [] as unknown[], courseStatus: [] as string[], sent: [] as string[] };
   let claimed = false;
   const steps = {
     // The database claim hands the row out once; the second caller finds nothing to claim.
@@ -102,6 +103,8 @@ function fakeSteps(enrolResult: AurevaResult, course: { aurevaCourseId: string |
       return { id: 'e1', courseId: 'c1', patientName: 'Asha Rao', patientEmail: 'asha@example.com', patientPhone: '+91 98765 43210', aurevaAttempts: 1 };
     },
     loadCourse: async () => course,
+    loadPayment: async () => ({ id: 'p1', months: 3, amount: 599700, providerPaymentId: 'pay_1' }),
+    markPaymentSent: async (id: string) => { calls.sent.push(id); return false; },
     writePatch: async (_id: string, patch: unknown) => void calls.patches.push(patch),
     updateCourseStatus: async (_id: string, status: string) => void calls.courseStatus.push(status),
     enrol: async (input: unknown) => {
@@ -114,18 +117,19 @@ function fakeSteps(enrolResult: AurevaResult, course: { aurevaCourseId: string |
 }
 
 test('two sends for one enrolment make one Aureva call', async () => {
-  const { steps, calls } = fakeSteps({ kind: 'enrolled', courseStatus: 'live', newUser: true }, { aurevaCourseId: 'A1', status: 'live' });
+  const { steps, calls } = fakeSteps({ kind: 'enrolled', extended: false, courseStatus: 'live', newUser: true, accessEndsAt: null, emailSent: null }, { aurevaCourseId: 'A1', status: 'live' });
   const [a, b] = await Promise.all([claimAndSend(steps), claimAndSend(steps)]);
   assert.deepEqual([a, b].sort(), ['sent', 'skipped']);
   assert.equal(calls.enrol.length, 1);
-  assert.deepEqual(calls.enrol[0], { name: 'Asha Rao', email: 'asha@example.com', phone: '9876543210', courseId: 'A1' });
+  assert.deepEqual(calls.enrol[0], { name: 'Asha Rao', email: 'asha@example.com', phone: '9876543210', courseId: 'A1', months: 3, amountPaid: 5997, paymentId: 'pay_1' });
+  assert.deepEqual(calls.sent, ['p1']);
   assert.equal(calls.patches.length, 1);
   assert.equal((calls.patches[0] as { aurevaStatus: string }).aurevaStatus, 'enrolled');
   assert.deepEqual(calls.courseStatus, []);
 });
 
 test('claimAndSend: a course with no Aureva id is rejected without calling Aureva', async () => {
-  const { steps, calls } = fakeSteps({ kind: 'enrolled', courseStatus: 'live', newUser: false }, { aurevaCourseId: null, status: 'live' });
+  const { steps, calls } = fakeSteps({ kind: 'enrolled', extended: false, courseStatus: 'live', newUser: false, accessEndsAt: null, emailSent: null }, { aurevaCourseId: null, status: 'live' });
   assert.equal(await claimAndSend(steps), 'sent');
   assert.equal(calls.enrol.length, 0);
   const patch = calls.patches[0] as { aurevaStatus: string; aurevaError: string };
@@ -134,10 +138,10 @@ test('claimAndSend: a course with no Aureva id is rejected without calling Aurev
 });
 
 test('claimAndSend: Aureva course status updates ours, except for a hidden course', async () => {
-  const live = fakeSteps({ kind: 'enrolled', courseStatus: 'coming_soon', newUser: false }, { aurevaCourseId: 'A1', status: 'live' });
+  const live = fakeSteps({ kind: 'enrolled', extended: false, courseStatus: 'coming_soon', newUser: false, accessEndsAt: null, emailSent: null }, { aurevaCourseId: 'A1', status: 'live' });
   await claimAndSend(live.steps);
   assert.deepEqual(live.calls.courseStatus, ['coming_soon']);
-  const hidden = fakeSteps({ kind: 'enrolled', courseStatus: 'live', newUser: false }, { aurevaCourseId: 'A1', status: 'hidden' });
+  const hidden = fakeSteps({ kind: 'enrolled', extended: false, courseStatus: 'live', newUser: false, accessEndsAt: null, emailSent: null }, { aurevaCourseId: 'A1', status: 'hidden' });
   await claimAndSend(hidden.steps);
   assert.deepEqual(hidden.calls.courseStatus, []);
 });
@@ -154,7 +158,7 @@ test('claimAndSend: a retry answer writes a pending patch and logs ids and kind 
 
 test('claimAndSend: missing patient name or email is rejected without calling Aureva', async () => {
   for (const missing of [{ patientName: null }, { patientEmail: ' ' }]) {
-    const { steps, calls } = fakeSteps({ kind: 'enrolled', courseStatus: 'live', newUser: false }, { aurevaCourseId: 'A1', status: 'live' });
+    const { steps, calls } = fakeSteps({ kind: 'enrolled', extended: false, courseStatus: 'live', newUser: false, accessEndsAt: null, emailSent: null }, { aurevaCourseId: 'A1', status: 'live' });
     const claim = steps.claim;
     assert.equal(await claimAndSend({ ...steps, claim: async () => ({ ...(await claim())!, ...missing }) }), 'sent');
     assert.equal(calls.enrol.length, 0);
@@ -194,7 +198,7 @@ test('claimWhere: the automatic claim also needs the next attempt due (database 
 });
 
 test('claimAndSend: with Aureva not configured nothing is claimed, so the row stays pending for the job', async () => {
-  const { steps, calls } = fakeSteps({ kind: 'enrolled', courseStatus: 'live', newUser: true }, { aurevaCourseId: 'A1', status: 'live' });
+  const { steps, calls } = fakeSteps({ kind: 'enrolled', extended: false, courseStatus: 'live', newUser: true, accessEndsAt: null, emailSent: null }, { aurevaCourseId: 'A1', status: 'live' });
   let claims = 0;
   const claim = steps.claim;
   const out = await claimAndSend({ ...steps, configured: false, claim: async () => (claims++, claim()) });
@@ -204,4 +208,68 @@ test('claimAndSend: with Aureva not configured nothing is claimed, so the row st
   assert.equal(calls.patches.length, 0);
   // Configured (the default when not given): the send goes ahead.
   assert.equal(await claimAndSend({ ...steps, configured: true }), 'sent');
+});
+
+// ---- renewals (API v2.1) ----
+
+test('claimAndSend: a renewal answer stores Aureva\'s end date and keeps the row enrolled', async () => {
+  const { steps, calls } = fakeSteps(
+    { kind: 'enrolled', extended: true, courseStatus: null, newUser: null, accessEndsAt: '2027-02-28T10:00:00.000Z', emailSent: null },
+    { aurevaCourseId: 'A1', status: 'live' },
+  );
+  await claimAndSend(steps);
+  const patch = calls.patches[0] as { aurevaStatus: string; endsAt: Date; aurevaEmailSent?: boolean };
+  assert.equal(patch.aurevaStatus, 'enrolled');
+  assert.equal(patch.endsAt.toISOString(), '2027-02-28T10:00:00.000Z');
+  assert.equal('aurevaEmailSent' in patch, false); // a renewal sends no email: the first result stays
+  assert.equal('aurevaCourseStatus' in patch, false);
+  assert.deepEqual(calls.courseStatus, []);
+});
+
+test('claimAndSend: when another captured payment still waits, the row goes back to pending for the job', async () => {
+  const { steps, calls } = fakeSteps(
+    { kind: 'enrolled', extended: false, courseStatus: 'live', newUser: true, accessEndsAt: null, emailSent: true },
+    { aurevaCourseId: 'A1', status: 'live' },
+  );
+  let reset = 0;
+  await claimAndSend({ ...steps, markPaymentSent: async () => true, resetAttempts: async () => void (reset += 1) });
+  const patch = calls.patches[0] as { aurevaStatus: string; aurevaNextAttemptAt: Date; aurevaEmailSent: boolean };
+  assert.equal(patch.aurevaStatus, 'pending');
+  assert.equal(patch.aurevaNextAttemptAt.getTime(), now.getTime());
+  assert.equal(patch.aurevaEmailSent, true);
+  assert.equal(reset, 1);
+});
+
+test('claimAndSend: a failed send does not mark the payment sent', async () => {
+  const { steps, calls } = fakeSteps({ kind: 'retry', httpStatus: 503, reason: 'http_503' }, { aurevaCourseId: 'A1', status: 'live' });
+  await claimAndSend(steps);
+  assert.deepEqual(calls.sent, []);
+});
+
+test('claimAndSend: an enrolment with no captured payment is rejected without calling Aureva', async () => {
+  const { steps, calls } = fakeSteps({ kind: 'already_enrolled' }, { aurevaCourseId: 'A1', status: 'live' });
+  await claimAndSend({ ...steps, loadPayment: async () => null });
+  assert.equal(calls.enrol.length, 0);
+  assert.equal((calls.patches[0] as { aurevaError: string }).aurevaError, 'no_payment');
+});
+
+test('access rules: 31 days a month plus 3; a renewal never shortens; renew opens 4 days before the end (day 30 of a month)', () => {
+  const day = 86_400_000;
+  assert.equal(accessEndsAt(now, 1).getTime() - now.getTime(), 34 * day);
+  assert.equal(accessEndsAt(now, 3).getTime() - now.getTime(), 96 * day);
+  const later = new Date(now.getTime() + 200 * day);
+  assert.equal(extendedEndsAt(later, now, 1).getTime(), later.getTime());
+  assert.equal(extendedEndsAt(new Date(now.getTime() + 2 * day), now, 1).getTime(), now.getTime() + 34 * day);
+  assert.equal(extendedEndsAt(null, now, 2).getTime(), now.getTime() + 65 * day);
+  assert.equal(renewable(null, now), false);
+  assert.equal(renewable(new Date(now.getTime() + 5 * day), now), false);
+  assert.equal(renewable(new Date(now.getTime() + 4 * day), now), true);
+  // one month bought now: Renew is not offered on day 29, and is from day 30
+  const oneMonth = accessEndsAt(now, 1);
+  assert.equal(renewable(oneMonth, new Date(now.getTime() + 29 * day)), false);
+  assert.equal(renewable(oneMonth, new Date(now.getTime() + 30 * day)), true);
+  assert.equal(renewable(new Date(now.getTime() - day), now), true);
+  assert.equal(accessEnded(null, now), false);
+  assert.equal(accessEnded(new Date(now.getTime() - 1), now), true);
+  assert.equal(accessEnded(new Date(now.getTime() + 1), now), false);
 });

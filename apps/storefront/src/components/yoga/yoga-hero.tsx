@@ -36,7 +36,7 @@ export function YogaHero({
 }) {
   return (
     <section aria-labelledby="yoga-hero-title" className="relative isolate">
-      <div className="relative h-[17rem] overflow-hidden bg-forest-950 sm:h-[24rem] lg:h-[30rem]">
+      <div className="relative h-[17rem] overflow-hidden bg-forest-950 sm:h-[24rem] lg:h-[max(30rem,min(33.33vw,70svh))]">
         {/* 1600×1067 photo, the figure in the middle and low in the frame: the crop keeps her in view from 360 px up */}
         <Image src={image} alt="" fill priority sizes="100vw" className="object-cover object-[50%_60%]" />
         <span aria-hidden className="absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-forest-950/85 via-forest-950/50 to-transparent" />

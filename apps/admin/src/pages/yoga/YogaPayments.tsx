@@ -5,6 +5,7 @@ import { fieldAttrs } from '../../lib/field-attrs';
 import {
   rupees,
   useCancelYogaEnrolment,
+  useRemoveAurevaAccess,
   useResendToAureva,
   useYogaCourses,
   useYogaPayments,
@@ -53,6 +54,21 @@ const AUREVA_BADGE: Record<AurevaStatus, string> = {
   failed: 'failed',
 };
 
+/** Staff wording for the result of asking Aureva to end access after a cancel. `failed` rows can be tried again. */
+export function removalText(word: string | null): { text: string; failed: boolean } | null {
+  if (!word) return null;
+  if (word === 'removed') return { text: 'Access removed at Aureva', failed: false };
+  if (word === 'not_sent') return { text: 'Never sent to Aureva: nothing to remove', failed: false };
+  if (word === 'not_enrolled') return { text: 'Aureva has no Keva enrolment for this patient and course', failed: false };
+  if (word === 'conflict')
+    return { text: 'Not removed: the patient may also have access directly from Aureva. Email Aureva.', failed: true };
+  const why = word.startsWith('failed:') ? aurevaReasonText(word.slice(7)) : word;
+  return { text: `Access not removed at Aureva${why ? `: ${why}` : ''}`, failed: true };
+}
+
+const dateOnly = (iso: string) =>
+  new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
+
 /** Staff wording for the fixed reason words the API stores; unknown words are shown as they are. */
 export function aurevaReasonText(code: string | null): string | null {
   if (!code) return null;
@@ -60,6 +76,9 @@ export function aurevaReasonText(code: string | null): string | null {
   if (code === 'unauthorized') return 'Aureva rejected our key';
   if (code === 'no_course_id') return 'Course has no Aureva ID';
   if (code === 'no_patient_details') return 'Name or email missing';
+  if (code === 'no_details') return 'Email or Aureva course ID missing';
+  if (code === 'no_payment') return 'No paid payment to send';
+  if (code === 'not_configured') return 'Aureva address and key are not set on the server';
   if (code === 'timeout' || code === 'network' || code === 'bad_body' || /^http_5\d\d$/.test(code)) return 'Aureva did not answer correctly';
   return code;
 }
@@ -90,6 +109,17 @@ export default function YogaPayments() {
   const { data: courses = [] } = useYogaCourses();
   const { data, isLoading, isPlaceholderData, error, refetch } = useYogaPayments({ q: dq, courseId, status, aureva });
   const [dialog, setDialog] = useState<{ kind: 'resend' | 'cancel'; row: YogaPaymentRow } | null>(null);
+  const remove = useRemoveAurevaAccess();
+  async function removeAgain(row: YogaPaymentRow) {
+    setDone(null);
+    try {
+      const fresh = await remove.mutateAsync(row.enrolmentId);
+      const r = removalText(fresh.aurevaRemoval);
+      setDone({ text: `${patientLabel(row)}, ${row.courseTitle}: ${r?.text ?? 'done'}.`, failed: !!r?.failed });
+    } catch (e) {
+      setDone({ text: yogaError(e).message, failed: true });
+    }
+  }
   // The last action's result; `failed` shows it as an error. Cleared when the filters change or another action starts.
   const [done, setDone] = useState<{ text: string; failed: boolean } | null>(null);
   const onFilter = (set: (v: string) => void) => (e: { target: { value: string } }) => {
@@ -206,7 +236,7 @@ export default function YogaPayments() {
             </thead>
             <tbody>
               {items.map((r) => (
-                <PaymentRow key={r.paymentId} r={r} canManage={canManage} onAction={(kind) => {
+                <PaymentRow key={r.paymentId} r={r} canManage={canManage} removing={remove.isPending} onRemove={() => void removeAgain(r)} onAction={(kind) => {
                     setDone(null);
                     setDialog({ kind, row: r });
                   }} />
@@ -230,7 +260,7 @@ export default function YogaPayments() {
           row={dialog.row}
           onClose={() => setDialog(null)}
           onDone={(m) => {
-            setDone({ text: m, failed: false });
+            setDone(m);
             setDialog(null);
           }}
         />
@@ -239,8 +269,23 @@ export default function YogaPayments() {
   );
 }
 
-function PaymentRow({ r, canManage, onAction }: { r: YogaPaymentRow; canManage: boolean; onAction: (k: 'resend' | 'cancel') => void }) {
+function PaymentRow({
+  r,
+  canManage,
+  removing,
+  onRemove,
+  onAction,
+}: {
+  r: YogaPaymentRow;
+  canManage: boolean;
+  removing: boolean;
+  onRemove: () => void;
+  onAction: (k: 'resend' | 'cancel') => void;
+}) {
   const active = r.enrolmentStatus === 'active';
+  const cancelled = r.enrolmentStatus === 'cancelled';
+  const removal = cancelled ? removalText(r.aurevaRemoval) : null;
+  const ended = active && !!r.endsAt && new Date(r.endsAt).getTime() <= Date.now();
   const reason = r.aurevaStatus === 'failed' || r.aurevaStatus === 'pending' ? aurevaReasonText(r.aurevaError) : null;
   return (
     <tr>
@@ -250,7 +295,12 @@ function PaymentRow({ r, canManage, onAction }: { r: YogaPaymentRow; canManage: 
         <div className="muted">{[r.patientEmail, r.patientPhone].filter(Boolean).join(' · ')}</div>
       </td>
       <td>{r.courseTitle}</td>
-      <td>{rupees(r.amount)}</td>
+      <td>
+        {rupees(r.amount)}
+        <div className="muted">
+          {r.months} {r.months === 1 ? 'month' : 'months'}
+        </div>
+      </td>
       <td>
         <span className={`badge ${PAYMENT_BADGE[r.paymentStatus]}`}>{PAYMENT_LABEL[r.paymentStatus]}</span>
         {r.enrolmentStatus === 'cancelled' && <div className="muted">Cancelled</div>}
@@ -262,6 +312,14 @@ function PaymentRow({ r, canManage, onAction }: { r: YogaPaymentRow; canManage: 
           <div className="muted">{r.aurevaCourseStatus === 'live' ? 'Course is live' : 'Course is coming soon'}</div>
         )}
         {reason && <div className="muted">{reason}</div>}
+        {r.paymentStatus === 'captured' && r.aurevaSentAt && <div className="muted">This payment sent {dateTime(r.aurevaSentAt)}</div>}
+        {active && r.endsAt && (
+          <div className="muted">
+            {ended ? 'Access ended' : 'Access until'} {dateOnly(r.endsAt)}
+          </div>
+        )}
+        {active && r.aurevaEmailSent === false && <div className="muted">Aureva's login email failed: the customer is shown the password link</div>}
+        {removal && <div className="muted">{removal.text}</div>}
         {r.aurevaAttempts > 0 && (
           <div className="muted">
             {r.aurevaAttempts} {r.aurevaAttempts === 1 ? 'attempt' : 'attempts'}, last {dateTime(r.aurevaLastAttemptAt)}
@@ -277,6 +335,13 @@ function PaymentRow({ r, canManage, onAction }: { r: YogaPaymentRow; canManage: 
               </button>
               <button type="button" className="btn btn-sm btn-danger" onClick={() => onAction('cancel')}>
                 Mark cancelled
+              </button>
+            </div>
+          )}
+          {cancelled && removal?.failed && (
+            <div className="row-actions">
+              <button type="button" className="btn btn-sm" disabled={removing} onClick={onRemove}>
+                Remove access again
               </button>
             </div>
           )}
@@ -421,7 +486,15 @@ function ResendDialog({
   );
 }
 
-function CancelDialog({ row, onClose, onDone }: { row: YogaPaymentRow; onClose: () => void; onDone: (message: string) => void }) {
+function CancelDialog({
+  row,
+  onClose,
+  onDone,
+}: {
+  row: YogaPaymentRow;
+  onClose: () => void;
+  onDone: (result: { text: string; failed: boolean }) => void;
+}) {
   const uid = useId();
   const cancel = useCancelYogaEnrolment();
   const [reason, setReason] = useState('');
@@ -430,8 +503,9 @@ function CancelDialog({ row, onClose, onDone }: { row: YogaPaymentRow; onClose: 
   async function confirm() {
     setErr('');
     try {
-      await cancel.mutateAsync({ id: row.enrolmentId, reason: reason.trim() });
-      onDone(`Marked cancelled: ${patientLabel(row)}, ${row.courseTitle}.`);
+      const fresh = await cancel.mutateAsync({ id: row.enrolmentId, reason: reason.trim() });
+      const r = removalText(fresh.aurevaRemoval);
+      onDone({ text: `Marked cancelled: ${patientLabel(row)}, ${row.courseTitle}. ${r?.text ?? ''}${r ? '.' : ''}`, failed: !!r?.failed });
     } catch (e) {
       setErr(yogaError(e).message);
     }
@@ -450,7 +524,7 @@ function CancelDialog({ row, onClose, onDone }: { row: YogaPaymentRow; onClose: 
       <p>
         <b>{patientLabel(row)}</b>, {row.courseTitle}
       </p>
-      <p className="yoga-note">This does not refund the payment or remove access at Aureva. Refund in Razorpay and email Aureva separately.</p>
+      <p className="yoga-note">This asks Aureva to end the patient's access now; their progress is kept. It does not refund the payment: refund in Razorpay separately. If a monthly payment simply stopped, do nothing: access ends by itself.</p>
       <div className="field">
         <label htmlFor={`${uid}-r`}>Reason (required, kept in the audit log)</label>
         <textarea id={`${uid}-r`} rows={3} required maxLength={REASON_MAX} autoFocus value={reason} onChange={(e) => setReason(e.target.value)} />

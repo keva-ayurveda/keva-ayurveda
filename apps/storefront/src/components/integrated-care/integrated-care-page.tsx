@@ -47,7 +47,7 @@ export function IntegratedCarePage() {
         </div>
         <span aria-hidden className="absolute inset-x-0 top-0 -z-10 h-64 bg-gradient-to-b from-forest-950/10 via-forest-950/45 to-forest-950 sm:h-80 lg:hidden" />
         <span aria-hidden className="absolute inset-0 -z-10 hidden bg-gradient-to-r from-forest-950/95 via-forest-950/70 via-40% to-forest-950/10 lg:block" />
-        <Container className="grid gap-6 pb-20 pt-44 sm:pt-56 lg:min-h-[30rem] lg:items-center lg:pb-28 lg:pt-20">
+        <Container className="grid gap-6 pb-20 pt-44 sm:pt-56 lg:min-h-[max(30rem,min(33.33vw,70svh))] lg:items-center lg:pb-28 lg:pt-20">
           <div className="flex max-w-xl flex-col gap-5">
             <p className="text-xs font-semibold uppercase tracking-[0.22em] text-sage">{p.eyebrow}</p>
             <h1 className="text-balance font-display text-[2.1rem] font-semibold leading-[1.08] sm:leading-[1.05] text-white sm:text-6xl lg:text-7xl">{p.title}</h1>

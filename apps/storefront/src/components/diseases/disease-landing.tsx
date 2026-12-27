@@ -356,7 +356,7 @@ export function DiseaseLanding({ disease: c }: { disease: DiseasePage }) {
         <span aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-b from-ivory/20 via-ivory/90 to-ivory lg:bg-none lg:bg-forest-950/20" />
         <span aria-hidden className="absolute inset-0 -z-10 hidden lg:block bg-[radial-gradient(70%_80%_at_0%_100%,rgb(13_31_23/0.75),transparent_70%)]" />
 
-        <Container className="grid gap-8 pb-16 pt-24 sm:pt-28 lg:min-h-[34rem] lg:items-end lg:pb-16 lg:pt-32">
+        <Container className="grid gap-8 pb-16 pt-24 sm:pt-28 lg:min-h-[max(34rem,min(37.78vw,70svh))] lg:items-end lg:pb-16 lg:pt-32">
           <div className="flex max-w-xl flex-col gap-6">
             <h1 className="text-balance font-display text-[2.1rem] font-semibold leading-[1.08] sm:leading-[1.05] text-forest-950 sm:text-7xl lg:text-white">{c.headline}</h1>
             <div className="flex flex-wrap gap-3">

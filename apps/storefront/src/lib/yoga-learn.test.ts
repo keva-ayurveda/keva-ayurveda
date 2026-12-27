@@ -5,7 +5,7 @@ import { ENROL_NAME_MAX, enrolErrorText, validateEnrolForm } from "./yoga-learn"
 const err = (error: string) => ({ status: 409, body: { error } });
 
 test("enrol error codes map to the customer wording", () => {
-  assert.equal(enrolErrorText(err("already_enrolled")), "You have already bought this course.");
+  assert.equal(enrolErrorText(err("already_enrolled")), "You already have access to this course. You can renew in the last 4 days before it ends.");
   assert.equal(enrolErrorText({ status: 503, body: { error: "yoga_delivery_unavailable" } }), "Enrolment is not available right now. Please try again later.");
   assert.equal(enrolErrorText(err("payment_pending")), "Your earlier payment is still being processed. Please check again in a few minutes.");
   assert.equal(enrolErrorText(err("payment_review")), "We could not confirm an earlier payment for this course. Please contact us before paying again.");

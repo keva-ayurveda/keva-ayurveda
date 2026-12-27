@@ -9,11 +9,12 @@ import { INPUT_ATTRS } from "@store/core";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { ctaHref, site } from "@/content/site";
+import { consentCopy } from "@/content/consent";
 import { yogaLearn } from "@/content/yoga";
 import { LOGIN_PATH } from "@/lib/auth";
 import { rupees, track } from "@/lib/journey";
 import { storeApi } from "@/lib/store";
-import { formatYogaPrice } from "@/lib/yoga-format";
+import { formatYogaPrice, YOGA_MONTH_CHOICES } from "@/lib/yoga-format";
 import {
   apiCode,
   apiStatus,
@@ -59,8 +60,9 @@ const FIELDS: { name: FieldName; label: string; attrs: React.ComponentProps<"inp
 ];
 
 /**
- * Buy a course. Pressing Enrol opens a form for the customer's name, email and phone (prefilled from the signed-in
- * profile); the browser sends the course slug and those three, never an amount: the amount given to Razorpay is the
+ * Buy a course, or renew it (`renew`). Pressing Enrol opens a form for the customer's name, email and phone
+ * (prefilled from the signed-in profile) and the number of months; a renewal asks only for the months, since the
+ * details first given are kept. The browser sends the course slug, those details and the months, never an amount: the amount given to Razorpay is the
  * one the API returned with the order. "Confirmed" is shown only after the API confirms it (verify, or a poll): the
  * Razorpay success callback alone never marks anyone enrolled. `onEnrolled` re-reads the customer's enrolments and says
  * whether this course is now enrolled. `onBusyChange` lets the parent keep this component mounted mid-flow.
@@ -71,14 +73,20 @@ export function EnrolButton({
   courseTitle,
   price,
   paymentsOn = true,
+  renew = false,
+  paidUntil = null,
   onEnrolled,
   onBusyChange,
 }: {
   courseSlug: string;
   courseTitle: string;
-  /** Paise, shown on the button. The charge itself is decided by the API. */
+  /** Paise for one month, shown on the button. The charge itself is decided by the API. */
   price: number;
   paymentsOn?: boolean;
+  /** Paying again for a course already bought: no details form, and "paid" means the access end date moved on. */
+  renew?: boolean;
+  /** The access end date (ISO) before this payment; a renewal is confirmed once the customer's end date is later. */
+  paidUntil?: string | null;
   onEnrolled: () => Promise<boolean>;
   onBusyChange?: (busy: boolean) => void;
 }) {
@@ -88,6 +96,21 @@ export function EnrolButton({
   const [phase, setPhaseState] = useState<Phase>("idle");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [values, setValues] = useState<EnrolFormValues | null>(null);
+  const [months, setMonths] = useState<number>(1);
+  // The confirmations box, ticked to start with as on the other forms (CONSENT.md); sent on a first purchase only.
+  const [whatsappUpdates, setWhatsappUpdates] = useState(true);
+  // The end date when this component first showed, so a renewal is told apart from the access already held.
+  const baseline = useRef(paidUntil);
+  /** Whether the customer's enrolment list shows this payment: active, and for a renewal a later end date. */
+  const shows = useCallback(
+    (list: { courseSlug: string; status: string; endsAt: string | null }[]): boolean =>
+      list.some((e) => {
+        if (e.courseSlug !== courseSlug || e.status !== "active") return false;
+        if (!renew || !baseline.current) return true;
+        return !!e.endsAt && new Date(e.endsAt).getTime() > new Date(baseline.current).getTime();
+      }),
+    [courseSlug, renew],
+  );
   const [fieldErrors, setFieldErrors] = useState<EnrolFormErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -144,14 +167,14 @@ export function EnrolButton({
         if (!alive.current || !token.current) continue;
         try {
           const list = await storeApi.yoga.myEnrolments(token.current);
-          if (list.some((e) => e.courseSlug === courseSlug && e.status === "active")) return true;
+          if (shows(list)) return true;
         } catch {
           /* keep polling until the time is up */
         }
       }
       return false;
     },
-    [courseSlug],
+    [shows],
   );
 
   /** Payment is confirmed server-side: tell the parent to re-read, and keep the "all set" message on screen. */
@@ -226,7 +249,9 @@ export function EnrolButton({
         let order;
         try {
           order = await storeApi.yoga.enrol(
-            { courseSlug, name: v.name.trim(), email: v.email.trim(), phone: v.phone.trim() },
+            renew
+              ? { courseSlug, months }
+              : { courseSlug, name: v.name.trim(), email: v.email.trim(), phone: v.phone.trim(), months, whatsappUpdates },
             token.current,
           );
         } catch (err) {
@@ -288,7 +313,7 @@ export function EnrolButton({
             try {
               const list = token.current ? await storeApi.yoga.myEnrolments(token.current) : null;
               if (list) reads += 1;
-              if (list?.some((e) => e.courseSlug === courseSlug && e.status === "active")) {
+              if (list && shows(list)) {
                 engagement.servicePaymentSucceeded({ service: SERVICE, form: FORM, value: order.amount, verified: true });
                 await finish();
                 return;
@@ -308,12 +333,14 @@ export function EnrolButton({
         busy.current = false;
       }
     },
-    [afterPayment, setPhase, courseSlug, finish],
+    [afterPayment, setPhase, courseSlug, finish, months, renew, shows, whatsappUpdates],
   );
 
   const onSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!values) return;
+    // A renewal has no details to check: the ones first given are kept by the API.
+    if (renew) return void submit(values);
     const errs = validateEnrolForm(values);
     setFieldErrors(errs);
     const first = FIELDS.find((f) => errs[f.name]);
@@ -353,7 +380,7 @@ export function EnrolButton({
     <div>
       {showButton && (
         <button type="button" className={buttonClass} disabled={phase === "checking"} onClick={openForm}>
-          {`${yogaLearn.enrol}: ${formatYogaPrice(price)}`}
+          {`${renew ? yogaLearn.renew : yogaLearn.enrol}: ${formatYogaPrice(price)} ${yogaLearn.perMonth}`}
         </button>
       )}
 
@@ -363,7 +390,8 @@ export function EnrolButton({
         {phase === "confirming" && <p className="text-ink-soft">{yogaLearn.confirming}</p>}
         {phase === "slow" && <p className="text-forest-900">{yogaLearn.stillConfirming}</p>}
         {phase === "slowStopped" && <p className="text-forest-900">{yogaLearn.stillConfirmingStopped}</p>}
-        {phase === "confirmed" && (
+        {phase === "confirmed" && renew && <p className="text-forest-900">{yogaLearn.renewed}</p>}
+        {phase === "confirmed" && !renew && (
           <p className="text-forest-900">
             {yogaLearn.confirmed.before}
             <a href={ctaHref} target="_blank" rel="noopener" className={linkClass}>
@@ -390,11 +418,15 @@ export function EnrolButton({
       <Dialog open={dialogOpen} onOpenChange={(o) => !working && setDialogOpen(o)}>
         <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto bg-white p-5 sm:max-w-md sm:p-6">
           <DialogHeader>
-            <DialogTitle className="font-display text-2xl font-semibold leading-tight text-forest-900">{yogaLearn.form.title}</DialogTitle>
-            <DialogDescription className="text-[0.9375rem] text-ink-soft">{yogaLearn.form.description(courseTitle)}</DialogDescription>
+            <DialogTitle className="font-display text-2xl font-semibold leading-tight text-forest-900">
+              {renew ? yogaLearn.form.renewTitle : yogaLearn.form.title}
+            </DialogTitle>
+            <DialogDescription className="text-[0.9375rem] text-ink-soft">
+              {renew ? yogaLearn.form.renewDescription(courseTitle) : yogaLearn.form.description(courseTitle)}
+            </DialogDescription>
           </DialogHeader>
           <form onSubmit={onSubmit} noValidate className="grid gap-4">
-            {FIELDS.map((f) => {
+            {!renew && FIELDS.map((f) => {
               const id = `${formId}-${f.name}`;
               const err = fieldErrors[f.name];
               return (
@@ -429,14 +461,50 @@ export function EnrolButton({
                 </div>
               );
             })}
-            <p className="text-sm leading-relaxed text-ink-soft">{yogaLearn.form.share}</p>
+            <div>
+              <label htmlFor={`${formId}-months`} className="mb-1.5 block text-sm font-medium text-forest-900">
+                {yogaLearn.form.months}
+              </label>
+              <select
+                id={`${formId}-months`}
+                name="months"
+                value={months}
+                disabled={working}
+                aria-describedby={`${formId}-months-hint`}
+                onChange={(e) => setMonths(Number(e.target.value))}
+                className="h-12 w-full cursor-pointer rounded-xl border border-forest-900/25 bg-white px-4 text-base text-forest-900 focus-visible:border-gold-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-500 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {YOGA_MONTH_CHOICES.map((n) => (
+                  <option key={n} value={n}>
+                    {`${yogaLearn.form.monthOption(n)}: ${formatYogaPrice(price * n)}`}
+                  </option>
+                ))}
+              </select>
+              <p id={`${formId}-months-hint`} className="mt-1.5 text-sm leading-relaxed text-ink-soft">
+                {yogaLearn.form.monthsHint}
+              </p>
+            </div>
+            {!renew && (
+              <label className="flex min-h-11 cursor-pointer items-start gap-2.5 text-sm leading-snug text-forest-950">
+                <input
+                  type="checkbox"
+                  name="whatsappUpdates"
+                  checked={whatsappUpdates}
+                  onChange={(e) => setWhatsappUpdates(e.target.checked)}
+                  disabled={working}
+                  className="mt-0.5 size-4 shrink-0 cursor-pointer accent-gold-700"
+                />
+                <span>{consentCopy.updates}</span>
+              </label>
+            )}
+            {!renew && <p className="text-sm leading-relaxed text-ink-soft">{yogaLearn.form.share}</p>}
             {formError && (
               <p role="alert" className="text-[0.9375rem] text-red-800">
                 {formError}
               </p>
             )}
             <button type="submit" className={buttonClass} disabled={working}>
-              {working ? yogaLearn.form.paying : yogaLearn.form.pay(formatYogaPrice(price))}
+              {working ? yogaLearn.form.paying : yogaLearn.form.pay(formatYogaPrice(price * months))}
             </button>
           </form>
         </DialogContent>
