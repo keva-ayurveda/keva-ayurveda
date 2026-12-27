@@ -29,3 +29,8 @@ test('appointments is declared and off by default (the website booking form is o
   assert.equal(resolveFeatureFlags([]).appointments, false);
   assert.equal(resolveFeatureFlags([{ key: 'appointments', enabled: true }]).appointments, true);
 });
+
+test('checkout_sign_in is declared and off by default (guests can order until a store turns it on)', () => {
+  assert.equal(FEATURE_FLAG_KEYS.includes('checkout_sign_in'), true);
+  assert.equal(resolveFeatureFlags([]).checkout_sign_in, false);
+});

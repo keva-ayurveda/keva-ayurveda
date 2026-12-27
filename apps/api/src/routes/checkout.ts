@@ -18,6 +18,7 @@ import {
   redeemDiscount,
 } from '../lib/discount-redemptions';
 import { resolveServiceability } from '../lib/serviceability';
+import { isFeatureEnabled } from '../lib/feature-flags';
 import { sendOrderConfirmation } from '../lib/emails/order-confirmation';
 import { notifyOrderEventDetached } from '../lib/notifications';
 import { sendPurchaseEventDetached } from '../lib/meta-capi';
@@ -234,6 +235,12 @@ export async function checkoutRoutes(app: FastifyInstance) {
             : [];
         return reply.send(existing ? await buildCheckoutResponse(existing) : hit.response);
       }
+    }
+
+    // Stores that take orders from signed-in customers only (`checkout_sign_in`). After the replay above, so
+    // a retry of an order already placed still gets that order back.
+    if ((await isFeatureEnabled('checkout_sign_in')) && !(await authPromise)) {
+      return reply.code(401).send({ error: 'sign_in_required' });
     }
 
     if (cart.status === 'converted') return reply.code(409).send({ error: 'cart already checked out' });
