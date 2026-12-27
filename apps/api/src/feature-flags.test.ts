@@ -34,3 +34,8 @@ test('checkout_sign_in is declared and off by default (guests can order until a 
   assert.equal(FEATURE_FLAG_KEYS.includes('checkout_sign_in'), true);
   assert.equal(resolveFeatureFlags([]).checkout_sign_in, false);
 });
+
+test('prescriptions is declared and off by default (admin page and uploads)', () => {
+  assert.equal(FEATURE_FLAG_KEYS.includes('prescriptions'), true);
+  assert.equal(resolveFeatureFlags([]).prescriptions, false);
+});

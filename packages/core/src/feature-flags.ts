@@ -23,6 +23,12 @@ export const FEATURE_FLAGS = {
       'Take store orders from signed-in customers only. On: checkout without a valid sign-in is refused. Off: guests can order. Bookings are not affected.',
     defaultEnabled: false,
   },
+  prescriptions: {
+    label: 'Prescriptions',
+    description:
+      'Show the Prescriptions page in the admin and let customers upload prescriptions. Off: the page is hidden and uploads are refused. The checkout rule for prescription-only products is separate and is never relaxed by this flag.',
+    defaultEnabled: false,
+  },
   whatsapp_login: {
     label: 'WhatsApp sign-in codes',
     description:
