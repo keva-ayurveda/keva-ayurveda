@@ -101,7 +101,7 @@ export function TreatmentPageView({
     <>
       <section className="relative isolate">
         {/* the photo; a soft wash at the top keeps the trail readable on any picture */}
-        <div className="relative h-[19rem] overflow-hidden bg-forest-950 sm:h-[26rem] lg:h-[34rem]">
+        <div className="relative h-[19rem] overflow-hidden bg-forest-950 sm:h-[26rem] lg:h-[max(34rem,min(37.78vw,70svh))]">
           {hero && (
             <Image
               src={hero.src}
