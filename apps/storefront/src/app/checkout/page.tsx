@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 };
 
 /**
- * Guest checkout. The server prerenders only the skeleton: `CheckoutForm` is browser-only
+ * Checkout (sign-in required). The server prerenders only the skeleton: `CheckoutForm` is browser-only
  * (`use(browser())`), since everything on it is the shopper's own cart and details, read from
  * browser storage. No user data is ever rendered or cached on the server.
  */

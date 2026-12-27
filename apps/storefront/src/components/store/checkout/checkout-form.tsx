@@ -18,13 +18,14 @@ import { ecommerce } from "@store/analytics";
 import type { CheckoutInput, PaymentMethod } from "@store/storefront-kit";
 import { newIdempotencyKey, placeOrder, trackedItem, useAuth, useCart } from "@store/storefront-kit/react";
 import { storeApi } from "@/lib/store";
-import { SignInLink } from "@/components/store/account/sign-in-link";
+import { SignIn } from "@/components/store/account/sign-in";
 import { site, tel } from "@/content/site";
 import { cn } from "@/lib/cn";
 import { Container } from "@/components/ui/container";
 import { setDiscountCode, useDiscountCode } from "@/components/store/cart/discount-code";
 import { EmptyCart } from "@/components/store/cart/empty-cart";
 import { formatInr } from "@/components/store/cart/money";
+import { placeFromPin } from "@/lib/pin-autofill";
 import { useCartSettling } from "@/components/store/cart/use-cart-ready";
 import { useQuote } from "@/components/store/cart/use-quote";
 import { CheckoutSummary } from "./checkout-summary";
@@ -46,11 +47,13 @@ interface Draft {
   line1: string;
   line2: string;
   pincode: string;
+  /** The PIN code the city and state belong to (lib/pin-autofill.ts). */
+  placePin: string;
   city: string;
   state: string;
   whatsappOptIn: boolean;
 }
-type FieldName = Exclude<keyof Draft, "whatsappOptIn">;
+type FieldName = Exclude<keyof Draft, "whatsappOptIn" | "placePin">;
 type Errors = Partial<Record<FieldName, string>>;
 
 const EMPTY: Draft = {
@@ -60,6 +63,7 @@ const EMPTY: Draft = {
   line1: "",
   line2: "",
   pincode: "",
+  placePin: "",
   city: "",
   state: "",
   whatsappOptIn: true,
@@ -182,7 +186,8 @@ function PinStatus({ pin, city, codOffered }: { pin: PinCheck; city: string; cod
 /* ───────────────────────────── the form ───────────────────────────── */
 
 /**
- * Guest checkout. Renders in the browser only (`use(browser())`): it reads the cart token and the
+ * Checkout, for signed-in shoppers: anyone else gets the sign-in step in place of the form, with their cart
+ * and anything already typed kept. Renders in the browser only (`use(browser())`): it reads the cart token and the
  * saved draft from storage on its first render, and nothing on it belongs in server HTML.
  */
 export function CheckoutForm() {
@@ -204,8 +209,6 @@ export function CheckoutForm() {
   const placingRef = useRef(false);
   /** The idempotency key for the current attempt, and the inputs it was minted for. */
   const attempt = useRef<{ key: string; fingerprint: string } | null>(null);
-  /** City/state values that came from the PIN lookup, so a later lookup may replace them. */
-  const autofilled = useRef<{ city?: string; state?: string }>({});
 
   // Signed in: fill whatever is still empty from the account (name, email and verified phone),
   // then the default saved address. Never overwrites what the shopper typed. Orders placed with
@@ -242,6 +245,7 @@ export function CheckoutForm() {
                 city: a.city,
                 state: isState(a.state) ? a.state : d.state,
                 pincode: a.pincode,
+                placePin: a.pincode,
               },
         );
       })
@@ -253,20 +257,10 @@ export function CheckoutForm() {
   const cod = useQuote("cod", code, lines.length > 0);
 
   const pin = useServiceability(draft.pincode, (result) => {
-    // Autofill city and state from the PIN, without overwriting anything the shopper typed.
-    setDraft((d) => {
-      const next = { ...d };
-      if (result.city && (!d.city || d.city === autofilled.current.city)) {
-        next.city = result.city;
-        autofilled.current.city = result.city;
-      }
-      if (isState(result.state) && (!d.state || d.state === autofilled.current.state)) {
-        next.state = result.state;
-        autofilled.current.state = result.state;
-      }
-      return next;
-    });
-    if (result.city || result.state) setErrors((e) => ({ ...e, city: result.city ? "" : e.city, state: result.state ? "" : e.state }));
+    // Autofill city and state from the PIN. A changed PIN replaces them; the same one never undoes a correction.
+    const state = isState(result.state) ? result.state : null;
+    setDraft((d) => placeFromPin(d, { pincode: result.pincode, city: result.city, state }));
+    if (result.city || state) setErrors((e) => ({ ...e, city: result.city ? "" : e.city, state: state ? "" : e.state }));
   });
 
   const availability = methodAvailability(prepaid.quote, cod.quote, pin);
@@ -352,7 +346,7 @@ export function CheckoutForm() {
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (placingRef.current || !stored || !totals) return;
+    if (placingRef.current || !stored || !totals || !accessToken) return;
 
     const found: Errors = {};
     for (const f of FIELDS) {
@@ -416,7 +410,7 @@ export function CheckoutForm() {
       checkout,
       cartToken: stored.token,
       idempotencyKey: attempt.current.key,
-      bearer: accessToken ?? undefined,
+      bearer: accessToken,
       brandName: site.name,
       themeColor: "#3c6b22",
       prefill: { name: checkout.shippingAddress.name, email: checkout.email, contact: phone },
@@ -500,7 +494,8 @@ export function CheckoutForm() {
     );
   }
 
-  if (settling && !lines.length) return <CheckoutSkeleton />;
+  // A payment under way is never swapped for the sign-in step, even if the session lapses meanwhile.
+  if ((settling && !lines.length) || (!authReady && !placing)) return <CheckoutSkeleton />;
 
   if (!lines.length) {
     return (
@@ -522,6 +517,7 @@ export function CheckoutForm() {
     blockers.push("We can’t take payment for this order right now. Please try again in a little while, or call us.");
   else if (methodBlocked) blockers.push(availability[method].reason ?? "This payment method isn’t available.");
   const blocked = blockers.length > 0;
+  const needsSignIn = !signedIn && !placing;
 
   const cta = placing
     ? method === "cod" && advance > 0
@@ -588,17 +584,25 @@ export function CheckoutForm() {
             </div>
           </div>
 
+          {needsSignIn ? (
+            <section
+              aria-labelledby="checkout-sign-in"
+              className="rounded-3xl border border-forest-900/10 bg-card/70 p-4 shadow-soft sm:p-7"
+            >
+              <div className="mx-auto max-w-md">
+                <h2 id="checkout-sign-in" className="font-display text-xl text-forest-950">
+                  Sign in to place your order
+                </h2>
+                <p className="mb-5 mt-1.5 text-sm leading-relaxed text-ink-soft">
+                  Your cart is saved. After signing in you’ll add your address and pay, and you can follow the order from
+                  your account.
+                </p>
+                <SignIn plain next="/checkout" />
+              </div>
+            </section>
+          ) : (
           <form id="checkout-form" noValidate onSubmit={(e) => void submit(e)} className="grid gap-4 sm:gap-6">
             <Section step={1} title="Contact details">
-              {authReady && !signedIn && (
-                <p className="-mt-2 mb-4 text-sm leading-relaxed text-ink-soft">
-                  Have an account?{" "}
-                  <SignInLink next="/checkout" className="font-medium text-gold-700 underline-offset-4 hover:underline">
-                    Sign in
-                  </SignInLink>{" "}
-                  to fill in your details and keep this order in your account.
-                </p>
-              )}
               <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
                 <TextField
                   {...INPUT_ATTRS.personName}
@@ -798,6 +802,7 @@ export function CheckoutForm() {
               .
             </p>
           </form>
+          )}
         </div>
 
         <aside
