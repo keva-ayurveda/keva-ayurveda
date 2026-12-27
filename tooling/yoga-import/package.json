@@ -3,9 +3,8 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Captures the source yoga site's course catalogue and 21-day challenge as JSON data",
+  "description": "Seeds the yoga categories and courses from the saved catalogue (data/catalog.json)",
   "scripts": {
-    "extract": "tsx src/cli.ts",
     "seed": "tsx src/seed.ts",
     "typecheck": "tsc --noEmit -p .",
     "test": "tsx --test 'src/**/*.test.ts'"

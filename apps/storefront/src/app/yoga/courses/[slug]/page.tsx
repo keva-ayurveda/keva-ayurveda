@@ -60,7 +60,7 @@ export default async function YogaCoursePage({ params }: PageProps<"/yoga/course
 
   const facts = [
     course.lengthDays ? { label: "Length", value: `${course.lengthDays} days` } : null,
-    price ? { label: "Price", value: price } : soon ? { label: "Price", value: "Coming soon" } : null,
+    price ? { label: "Price", value: `${price} per month` } : soon ? { label: "Price", value: "Coming soon" } : null,
     { label: "Delivered by", value: site.yogaProvider.name },
   ].filter((f): f is { label: string; value: string } => f !== null);
 
@@ -170,9 +170,13 @@ export default async function YogaCoursePage({ params }: PageProps<"/yoga/course
                 <h2 id="enrol-title" className="text-xs font-medium uppercase tracking-[0.22em] text-gold-700">
                   Price
                 </h2>
-                <p className="mt-2 font-display text-4xl font-semibold text-forest-900">{price}</p>
+                <p className="mt-2 font-display text-4xl font-semibold text-forest-900">
+                  {price}
+                  <span className="font-sans text-base font-normal text-ink-soft"> per month</span>
+                </p>
                 <p className="mt-2 text-[0.9375rem] leading-relaxed text-ink-soft">
-                  The whole course is one payment, with nothing more to pay. It is delivered by {site.yogaProvider.name}.
+                  Each payment gives a month of access; you can pay for more months at once, and renew when you want
+                  to continue. It is delivered by {site.yogaProvider.name}.
                 </p>
               </>
             ) : (

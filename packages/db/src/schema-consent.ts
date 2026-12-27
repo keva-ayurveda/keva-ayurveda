@@ -32,6 +32,8 @@ export const CONSENT_SOURCES = [
   'checkout',
   'whatsapp_stop',
   'whatsapp_start',
+  // yoga (client module, see YOGA.md): the yoga enrol form's confirmations box (28 Dec 2026)
+  'yoga_enrol',
 ] as const;
 
 export const consents = pgTable(
@@ -62,7 +64,7 @@ export const consents = pgTable(
     byPhoneCreated: index('consents_phone_created_idx').on(t.phone, t.createdAt),
     sourceKnown: check(
       'consents_source_check',
-      sql`${t.source} IN ('enquiry_form', 'consultation_form', 'checkout', 'whatsapp_stop', 'whatsapp_start')`,
+      sql`${t.source} IN ('enquiry_form', 'consultation_form', 'checkout', 'whatsapp_stop', 'whatsapp_start', 'yoga_enrol')`,
     ),
   }),
 );

@@ -141,6 +141,13 @@
       "when": 1798367156524,
       "tag": "0019_prescriptions_flag",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798400037097,
+      "tag": "0020_yoga_renewals",
+      "breakpoints": true
     }
   ]
 }

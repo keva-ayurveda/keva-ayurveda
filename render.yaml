@@ -105,9 +105,12 @@ services:
         sync: false
       - key: RAZORPAY_WEBHOOK_SECRET
         sync: false
-      # yoga (client module, see YOGA.md): Aureva Yoga enrolment API; set both in the Render dashboard
+      # yoga (client module, see YOGA.md): Aureva Yoga enrolment API v2.1. The two addresses are public; the key
+      # is a secret, set only in the Render dashboard.
       - key: AUREVA_ENROLMENT_URL # yoga (client module, see YOGA.md)
-        sync: false
+        value: https://aurevayoga.com/api/keva-enrollment
+      - key: AUREVA_COURSES_URL # yoga (client module, see YOGA.md): public course list the catalogue follows
+        value: https://aurevayoga.com/api/keva-courses
       - key: AUREVA_API_KEY # yoga (client module, see YOGA.md)
         sync: false
       # Shipping carrier (apps/api/src/lib/carrier.ts): Keva ships through Shiprocket (decision 2026-12-06).

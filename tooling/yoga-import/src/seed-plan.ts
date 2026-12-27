@@ -5,7 +5,12 @@
  *
  * Keva only sells the courses (Aureva Yoga delivers them), so the plan is categories and courses.
  */
-import type { Category } from './extract.js';
+/** A course category as saved in data/catalog.json. */
+export interface Category {
+  slug: string;
+  name: string;
+  position: number;
+}
 
 /** What data/catalog.json holds for each course. Prices are integer paise. */
 export interface SeedCatalogCourse {

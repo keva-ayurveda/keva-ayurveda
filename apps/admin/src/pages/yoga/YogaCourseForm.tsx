@@ -347,7 +347,7 @@ function DetailsCard({ course, canManage }: { course: YogaCourseDetail | null; c
             )}
           </div>
           <div className="field" data-error={errors.price || undefined}>
-            <label htmlFor={`${uid}-price`}>Price (₹)</label>
+            <label htmlFor={`${uid}-price`}>Price per month (₹)</label>
             <input
               id={`${uid}-price`}
               className="input"
@@ -357,7 +357,7 @@ function DetailsCard({ course, canManage }: { course: YogaCourseDetail | null; c
               aria-invalid={errors.price ? true : undefined}
               onChange={(e) => set('price', e.target.value)}
             />
-            <span className="field-hint">One-time payment, in rupees. Empty means not priced.</span>
+            <span className="field-hint">For one month of access, in rupees. A customer who picks more months pays this times the months. Empty means not priced.</span>
           </div>
           <div className="field" data-error={errors.aurevaCourseId || undefined}>
             <label htmlFor={`${uid}-aid`}>Aureva course ID</label>

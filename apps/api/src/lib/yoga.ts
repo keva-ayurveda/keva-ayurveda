@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { aurevaPhone } from './yoga-aureva-rules';
 import { VALIDATION_MESSAGES as M } from '@store/core';
 import { zEmail, zPersonName } from './validators';
+import { MONTHS_MAX, MONTHS_MIN } from './aureva';
 
 // ---- Enrolments ----
 
@@ -30,13 +31,20 @@ export const patientPhoneField = z
   .max(32, M.phoneIntl)
   .refine((p) => aurevaPhone(p) !== null, M.phoneIntl);
 
-/** Enrol body. Never carries an amount: the price comes from the course row. */
+/**
+ * Enrol body, for a first purchase and for a renewal. Never carries an amount: the price comes from the course row,
+ * times `months` (1 when left out). A renewal may leave out the patient details: the ones given the first time are
+ * kept, so Aureva gets the same email every time.
+ */
 export const enrolInput = z
   .object({
     courseSlug: z.string().min(1).max(120),
-    name: patientNameField,
-    email: patientEmailField,
-    phone: patientPhoneField,
+    name: patientNameField.optional(),
+    email: patientEmailField.optional(),
+    phone: patientPhoneField.optional(),
+    months: z.number().int().min(MONTHS_MIN).max(MONTHS_MAX).default(1),
+    /** The "send me booking and payment confirmations" box; read on a first purchase only. */
+    whatsappUpdates: z.boolean().optional(),
   })
   .strict();
 

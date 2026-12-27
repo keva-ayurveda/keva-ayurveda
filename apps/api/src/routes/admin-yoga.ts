@@ -16,7 +16,7 @@ import {
   wouldBreakSelling,
 } from '../lib/yoga-admin';
 import { sendEnrolmentToAureva } from '../lib/yoga-aureva';
-import { aurevaConfigured } from '../lib/aureva';
+import { aurevaConfigured, removeAtAureva, type AurevaRemoveResult } from '../lib/aureva';
 
 /**
  * Admin -> Yoga (Keva-owned; see YOGA.md). Registered inside adminRoutes, so it inherits staff
@@ -31,7 +31,8 @@ import { aurevaConfigured } from '../lib/aureva';
  *   DELETE /v1/admin/yoga/courses/:id                         yoga.manage  audited; refused once anyone has enrolled (409 has_enrolments)
  *   GET   /v1/admin/yoga/payments?q=&courseId=&status=&aureva=  yoga.read   newest first, with the Aureva outcome
  *   POST  /v1/admin/yoga/enrolments/:id/aureva/resend         yoga.manage  audited (field names only); sends to Aureva again
- *   POST  /v1/admin/yoga/enrolments/:id/cancel                yoga.manage  audited; no refund is made
+ *   POST  /v1/admin/yoga/enrolments/:id/cancel                yoga.manage  audited; no refund is made; asks Aureva to end access
+ *   POST  /v1/admin/yoga/enrolments/:id/aureva/remove         yoga.manage  audited; asks Aureva again to end a cancelled enrolment's access
  *
  * Patient details are read here for staff and never written to a log or an audit row.
  */
@@ -271,6 +272,11 @@ export async function yogaAdminRoutes(app: FastifyInstance) {
         paymentId: pay.id,
         enrolmentId: en.id,
         paidAt: pay.capturedAt,
+        months: pay.months,
+        aurevaSentAt: pay.aurevaSentAt,
+        endsAt: en.endsAt,
+        aurevaEmailSent: en.aurevaEmailSent,
+        aurevaRemoval: en.aurevaRemoval,
         createdAt: pay.createdAt,
         amount: pay.amount,
         currency: pay.currency,
@@ -311,7 +317,32 @@ export async function yogaAdminRoutes(app: FastifyInstance) {
     aurevaError: e.aurevaError,
     aurevaAttempts: e.aurevaAttempts,
     aurevaLastAttemptAt: e.aurevaLastAttemptAt,
+    endsAt: e.endsAt,
+    aurevaEmailSent: e.aurevaEmailSent,
+    aurevaRemoval: e.aurevaRemoval,
   });
+
+  /** The word stored for a removal outcome; a failure keeps its short reason, never the key. */
+  const removalWord = (r: AurevaRemoveResult): string => (r.kind === 'failed' ? `failed:${r.reason}` : r.kind);
+
+  /**
+   * Asks Aureva to end a cancelled enrolment's access and stores the outcome. An enrolment Aureva never accepted has
+   * nothing to remove (`not_sent`). Never throws: the cancel itself is already saved.
+   */
+  async function removeAccess(id: string) {
+    const [row] = await db!
+      .select({ email: en.patientEmail, aurevaStatus: en.aurevaStatus, aurevaCourseId: c.aurevaCourseId })
+      .from(en)
+      .innerJoin(c, eq(c.id, en.courseId))
+      .where(eq(en.id, id))
+      .limit(1);
+    let word: string;
+    if (!row || !['enrolled', 'already_enrolled'].includes(row.aurevaStatus)) word = 'not_sent';
+    else if (!row.email || !row.aurevaCourseId) word = 'failed:no_details';
+    else word = removalWord(await removeAtAureva({ email: row.email, courseId: row.aurevaCourseId }));
+    const [after] = await db!.update(en).set({ aurevaRemoval: word, updatedAt: new Date() }).where(eq(en.id, id)).returning();
+    return after!;
+  }
 
   /**
    * Corrects the patient's details if given, then sends to Aureva again and waits for the answer. The
@@ -353,13 +384,16 @@ export async function yogaAdminRoutes(app: FastifyInstance) {
     return enrolmentView(fresh!);
   });
 
-  /** Marks a paid enrolment cancelled (for example after a refund made in Razorpay). Moves no money. */
+  /**
+   * Marks a paid enrolment cancelled (for example after a refund made in Razorpay) and asks Aureva to end the
+   * patient's access at once. Moves no money. The answer carries `aurevaRemoval`, so staff see whether Aureva did it.
+   */
   app.post<{ Params: { id: string } }>('/v1/admin/yoga/enrolments/:id/cancel', perm('yoga.manage'), async (req, reply) => {
     if (!db) return reply.code(503).send(NO_DB);
     const body = cancelInput.safeParse(req.body);
     if (!body.success) return reply.code(400).send({ error: 'invalid', details: body.error.flatten() });
     try {
-      return await db.transaction(async (tx) => {
+      await db.transaction(async (tx) => {
         const [before] = await tx.select().from(en).where(eq(en.id, req.params.id)).limit(1).for('update');
         if (!before) throw new Refusal(404, { error: 'not found' });
         if (before.status !== 'active') throw new Refusal(409, { error: 'not_active' });
@@ -376,10 +410,27 @@ export async function yogaAdminRoutes(app: FastifyInstance) {
           reason: body.data.reason,
           changes: { before: { status: before.status }, after: { status: after!.status } },
         });
-        return enrolmentView(after!);
       });
     } catch (err) {
       return refused(err, reply);
     }
+    return enrolmentView(await removeAccess(req.params.id));
+  });
+
+  /** Asks Aureva again to end a cancelled enrolment's access (after a failed attempt). */
+  app.post<{ Params: { id: string } }>('/v1/admin/yoga/enrolments/:id/aureva/remove', perm('yoga.manage'), async (req, reply) => {
+    if (!db) return reply.code(503).send(NO_DB);
+    if (!aurevaConfigured) return reply.code(503).send({ error: 'yoga_delivery_unavailable' });
+    try {
+      await db.transaction(async (tx) => {
+        const [before] = await tx.select().from(en).where(eq(en.id, req.params.id)).limit(1).for('update');
+        if (!before) throw new Refusal(404, { error: 'not found' });
+        if (before.status !== 'cancelled') throw new Refusal(409, { error: 'not_cancelled' });
+        await auditInTx(tx, req, { action: 'yoga.enrolment.aureva_remove', entityType: 'yoga_enrolment', entityId: before.id });
+      });
+    } catch (err) {
+      return refused(err, reply);
+    }
+    return enrolmentView(await removeAccess(req.params.id));
   });
 }

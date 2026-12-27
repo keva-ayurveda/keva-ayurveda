@@ -8,7 +8,7 @@ export const yogaHub = {
   eyebrow: "Yoga therapy",
   title: "Yoga therapy courses you can follow at home",
   intro:
-    "Yoga therapy for pregnancy, pain, hormones and everyday health, designed by a hospital-trained therapist. Pay once here; the course is delivered by Aureva Yoga and you practise at home, day by day.",
+    "Yoga therapy for pregnancy, pain, hormones and everyday health, designed by a hospital-trained therapist. Pay by the month here; the course is delivered by Aureva Yoga and you practise at home, day by day.",
   metaTitle: "Yoga therapy courses",
   metaDescription:
     "Guided yoga therapy courses you can follow at home, day by day, designed by a hospital-trained yoga therapist and delivered by Aureva Yoga.",
@@ -76,7 +76,7 @@ export const howItWorks = [
 
 /** The "How access works" lines on a course page, each with its picture in `accessIcons`. */
 export const courseAccessSteps = [
-  "Pay once, here on Keva Ayurveda. There is nothing more to pay for the course.",
+  "Pay by the month, here on Keva Ayurveda. Each payment gives a month of access; renew when you want to continue.",
   "Aureva Yoga email you a link to log in, at the email address you give when you enrol.",
   "You practise on Aureva Yoga's site, day by day, at home.",
 ];
@@ -129,7 +129,7 @@ export const yogaFaqs: { q: string; a: string }[] = [
   },
   {
     q: "Where do I follow the course?",
-    a: "On Aureva Yoga, who deliver the courses. After you pay once on Keva Ayurveda, Aureva Yoga email you a link to log in.",
+    a: "On Aureva Yoga, who deliver the courses. After you pay on Keva Ayurveda, Aureva Yoga email you a link to set your password and log in.",
   },
 ];
 
@@ -150,17 +150,36 @@ export const yogaLearn = {
   paymentRef: (id: string) => `Payment reference: ${id}`,
   retry: "Try again",
   contactUs: "contact us",
+  renew: "Renew",
+  perMonth: "per month",
   confirmed: {
-    before: "You're all set. Check your email for a login link from Aureva Yoga. If it has not arrived within an hour, ",
+    before: "You're all set. Check your email for a link from Aureva Yoga to set your password. If it has not arrived within an hour, ",
     after: ".",
   },
+  renewed: "Your access is renewed. Keep signing in to Aureva Yoga with the same email.",
   enrolled: {
     text: "You're enrolled. Your course is on Aureva Yoga.",
-    link: "Open Aureva Yoga",
+    link: "Log in to Aureva Yoga",
+    until: (date: string) => `Your access runs until ${date}.`,
+    renewSoon: (date: string) => `Your access ends on ${date}. Renew now to keep going; your progress is kept.`,
+    ended: (date: string) => `Your access ended on ${date}. Renew to open the course again; your progress is kept.`,
+    endedTitle: "Your access has ended",
+    /** Shown when the partner's email with the password link could not be sent, and as a standing hint. */
+    firstTime: {
+      before: "First time? ",
+      link: "Set your password",
+      after: " with the same email you gave us, then log in.",
+    },
+    emailFailed: "Aureva Yoga could not email your login link. Set your password with the link below, using the same email you gave us.",
   },
   form: {
     title: "Your details",
+    renewTitle: "Renew your course",
     description: (course: string) => `Enrol in ${course}.`,
+    renewDescription: (course: string) => `Renew ${course}. Your details stay as you first gave them.`,
+    months: "How many months?",
+    monthsHint: "Each month gives 31 days of access. Access for the months you pay for starts today.",
+    monthOption: (n: number) => (n === 1 ? "1 month" : `${n} months`),
     name: "Full name",
     email: "Email",
     phone: "Phone",
@@ -178,7 +197,7 @@ export const yogaLearn = {
     not_enrollable: "This course cannot be bought right now.",
     prepaid_unavailable: "Online payment is not available right now. You have not been charged. Please try again later.",
     yoga_delivery_unavailable: "Enrolment is not available right now. Please try again later.",
-    already_enrolled: "You have already bought this course.",
+    already_enrolled: "You already have access to this course. You can renew in the last 4 days before it ends.",
     payment_pending: "Your earlier payment is still being processed. Please check again in a few minutes.",
     payment_review: "We could not confirm an earlier payment for this course. Please contact us before paying again.",
     windowFailed: "We could not open the payment window. You have not been charged. Please try again.",

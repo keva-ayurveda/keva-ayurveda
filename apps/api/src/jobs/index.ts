@@ -5,6 +5,8 @@ import { startPaymentReconciliation } from './reconcile-payments';
 import { startWhatsappBotJob } from './whatsapp-bot';
 import { startAppointmentReminders } from './appointment-reminders';
 import { startYogaAurevaRetry } from './yoga-aureva'; // yoga (client module, see YOGA.md)
+import { startYogaCourseSync } from './yoga-course-sync'; // yoga (client module, see YOGA.md)
+import { startYogaReminders } from './yoga-reminders'; // yoga (client module, see YOGA.md)
 import { startConsultationPayReminders } from './consultation-pay-reminders'; // consultation (client module, see CONSULTATION.md)
 
 /**
@@ -20,6 +22,8 @@ export function startJobs(app: FastifyInstance): void {
   startWhatsappBotJob(log, app.log); // outbox ordering fallback + stuck inbound retries (flag whatsapp_bot)
   startAppointmentReminders(log, app.log); // WhatsApp reminders before confirmed appointments (setting whatsapp_reminders)
   startYogaAurevaRetry(log); // yoga (client module, see YOGA.md)
+  startYogaCourseSync(log); // yoga (client module, see YOGA.md): follow Aureva's course list
+  startYogaReminders(log, app.log); // yoga (client module, see YOGA.md): access-ending reminders, last 5 days
   startConsultationPayReminders(log); // consultation (client module, see CONSULTATION.md)
 }
 

@@ -102,6 +102,59 @@
       "messageSendTtlSeconds": 300,
       "addSecurityRecommendation": true,
       "buttonText": "Copy code"
+    },
+    {
+      "name": "yoga_payment_received",
+      "category": "utility",
+      "body": "Namaste {{1}}, we have received your payment for {{2}} with Keva Ayurveda. Your access runs until {{3}}. Aureva Yoga delivers the classes: sign in there with the email you gave us. Thank you for choosing us.",
+      "bodyExamples": [
+        "Asha",
+        "Yoga for Back Pain",
+        "4 February 2027"
+      ],
+      "buttons": [
+        {
+          "type": "url",
+          "text": "Sign in to classes",
+          "url": "https://aurevayoga.com/login"
+        }
+      ]
+    },
+    {
+      "name": "yoga_renew_soon",
+      "category": "utility",
+      "body": "Namaste {{1}}, your access to {{2}} ends on {{3}}. You can renew it on our website from tomorrow to keep your classes going. Thank you for choosing Keva Ayurveda.",
+      "bodyExamples": [
+        "Asha",
+        "Yoga for Back Pain",
+        "4 February 2027"
+      ],
+      "buttons": [
+        {
+          "type": "url",
+          "text": "View course",
+          "url": "<APP_BASE_URL>/yoga/courses/{{1}}",
+          "example": "yoga-for-back-pain"
+        }
+      ]
+    },
+    {
+      "name": "yoga_access_ending",
+      "category": "utility",
+      "body": "Namaste {{1}}, your access to {{2}} ends on {{3}}. Renew now on our website to keep your classes going. If you have already renewed, please ignore this message.",
+      "bodyExamples": [
+        "Asha",
+        "Yoga for Back Pain",
+        "4 February 2027"
+      ],
+      "buttons": [
+        {
+          "type": "url",
+          "text": "Renew now",
+          "url": "<APP_BASE_URL>/yoga/courses/{{1}}",
+          "example": "yoga-for-back-pain"
+        }
+      ]
     }
-  ]
+]
 }

@@ -6,6 +6,7 @@ import { isFeatureEnabled } from '../lib/feature-flags';
 import { yogaEnrolRoutes } from './yoga-enrol';
 import { toCourseSummary } from '../lib/yoga-course';
 import { learnerVisibleEnrolment } from '../lib/yoga';
+import { accessEnded, renewable } from '../lib/yoga-aureva-rules';
 
 /**
  * Yoga courses (Keva-owned; see YOGA.md). Keva sells the course; Aureva Yoga delivers it, so there are no lessons here.
@@ -15,7 +16,8 @@ import { learnerVisibleEnrolment } from '../lib/yoga';
  *   GET /v1/yoga/courses/:slug           CourseSummary
  *   GET /v1/yoga/slugs                   { slug, updatedAt }[] for the sitemap
  * Customer (Bearer token):
- *   GET  /v1/yoga/me/enrolments          { courseSlug, title, status: 'active' | 'cancelled', paidAt }[]
+ *   GET  /v1/yoga/me/enrolments          { courseSlug, title, status: 'active' | 'ended' | 'cancelled', paidAt, endsAt,
+ *                                          renewable, loginEmailFailed }[]
  *   POST /v1/yoga/enrol, /v1/yoga/enrol/verify          see routes/yoga-enrol.ts (also needs `yoga_payments`)
  *
  * Every route answers 404 { error: 'not_found' } while the `yoga_courses` flag is off. Hidden courses are invisible.
@@ -98,6 +100,8 @@ export async function yogaRoutes(app: FastifyInstance) {
           .select({
             status: schema.yogaEnrolments.status,
             startsAt: schema.yogaEnrolments.startsAt,
+            endsAt: schema.yogaEnrolments.endsAt,
+            aurevaEmailSent: schema.yogaEnrolments.aurevaEmailSent,
             courseSlug: schema.yogaCourses.slug,
             title: schema.yogaCourses.title,
           })
@@ -106,14 +110,24 @@ export async function yogaRoutes(app: FastifyInstance) {
           .where(eq(schema.yogaEnrolments.customerId, userIdOf(req)))
           .orderBy(asc(schema.yogaCourses.position));
         // A pending (unpaid) enrolment is no enrolment for the learner routes.
+        // `ended`: paid for, and the months paid are over. Access ends by itself at the partner; the customer renews.
+        const now = new Date();
         return rows
           .filter((r) => learnerVisibleEnrolment(r))
-          .map((r) => ({
-            courseSlug: r.courseSlug,
-            title: r.title,
-            status: r.status === 'cancelled' ? ('cancelled' as const) : ('active' as const),
-            paidAt: r.startsAt ? r.startsAt.toISOString() : null,
-          }));
+          .map((r) => {
+            const cancelled = r.status === 'cancelled';
+            return {
+              courseSlug: r.courseSlug,
+              title: r.title,
+              status: cancelled ? ('cancelled' as const) : accessEnded(r.endsAt, now) ? ('ended' as const) : ('active' as const),
+              paidAt: r.startsAt ? r.startsAt.toISOString() : null,
+              endsAt: !cancelled && r.endsAt ? r.endsAt.toISOString() : null,
+              /** Whether paying again is offered now: access has ended or ends within the renew window. */
+              renewable: !cancelled && renewable(r.endsAt, now),
+              /** The partner could not email the login link: show the customer how to set a password. */
+              loginEmailFailed: !cancelled && r.aurevaEmailSent === false,
+            };
+          });
       });
     });
   });

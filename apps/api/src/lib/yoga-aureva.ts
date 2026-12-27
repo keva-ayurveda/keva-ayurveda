@@ -5,7 +5,7 @@
  * src/yoga-aureva.test.ts), and `sendEnrolmentToAureva`, which runs the SQL claim and the writes and calls Aureva.
  * Patient details are never logged here.
  */
-import { and, eq, inArray, isNull, lte, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, lte, or, sql, type SQL } from 'drizzle-orm';
 import { db, schema } from '@store/db';
 import { aurevaConfigured, enrolAtAureva, type AurevaResult } from './aureva';
 import { purgeYogaTag } from './storefront-cache';
@@ -51,12 +51,23 @@ export type ClaimedEnrolment = {
   aurevaAttempts: number;
 };
 
+export type SendPayment = { id: string; months: number; amount: number; providerPaymentId: string | null };
+
 export type SendSteps = {
   /** Atomically claims the row (and counts the attempt); null when it cannot be claimed. */
   claim: () => Promise<ClaimedEnrolment | null>;
   loadCourse: (courseId: string) => Promise<{ aurevaCourseId: string | null; status: string } | null>;
   writePatch: (enrolmentId: string, patch: AurevaPatch) => Promise<void>;
+  /** Starts the attempt count again for the next waiting payment. */
+  resetAttempts?: (enrolmentId: string) => Promise<void>;
   updateCourseStatus: (courseId: string, status: string) => Promise<void>;
+  /**
+   * The payment this send is for: the oldest captured one Aureva has not accepted yet, else (a manual resend) the
+   * newest captured one, which Aureva recognises by its payment id. Null when the enrolment has no captured payment.
+   */
+  loadPayment: (enrolmentId: string) => Promise<SendPayment | null>;
+  /** Marks the payment accepted by Aureva; answers whether another captured payment still waits. */
+  markPaymentSent: (paymentId: string) => Promise<boolean>;
   enrol: typeof enrolAtAureva;
   /** Whether Aureva's address and key are set (default true). When false nothing is claimed. */
   configured?: boolean;
@@ -75,8 +86,12 @@ export async function claimAndSend(steps: SendSteps): Promise<'sent' | 'skipped'
   const now = steps.now ?? (() => new Date());
   const course = await steps.loadCourse(row.courseId);
 
+  const payment = await steps.loadPayment(row.id);
+
   let result: AurevaResult;
-  if (!course?.aurevaCourseId) {
+  if (!payment) {
+    result = { kind: 'rejected', httpStatus: 0, reason: 'no_payment' };
+  } else if (!course?.aurevaCourseId) {
     result = { kind: 'rejected', httpStatus: 0, reason: 'no_course_id' };
   } else if (!row.patientName?.trim() || !row.patientEmail?.trim()) {
     result = { kind: 'rejected', httpStatus: 0, reason: 'no_patient_details' };
@@ -86,11 +101,19 @@ export async function claimAndSend(steps: SendSteps): Promise<'sent' | 'skipped'
       email: row.patientEmail,
       phone: row.patientPhone ? aurevaPhone(row.patientPhone) : null,
       courseId: course.aurevaCourseId,
+      months: payment.months,
+      amountPaid: Math.round(payment.amount / 100), // paise to rupees, as Aureva asks
+      paymentId: payment.providerPaymentId,
     });
   }
 
-  await steps.writePatch(row.id, applyOutcome(row.aurevaAttempts, result, now(), { manual: steps.manual }));
-  if (course && result.kind === 'enrolled' && course.status !== 'hidden' && result.courseStatus !== course.status) {
+  const patch = applyOutcome(row.aurevaAttempts, result, now(), { manual: steps.manual });
+  const accepted = result.kind === 'enrolled' || result.kind === 'already_enrolled';
+  // A second payment (a renewal taken while the first was still going out) is sent by the retry job next.
+  const more = accepted && payment ? await steps.markPaymentSent(payment.id) : false;
+  await steps.writePatch(row.id, more ? { ...patch, aurevaStatus: 'pending', aurevaNextAttemptAt: now() } : patch);
+  if (more) await steps.resetAttempts?.(row.id);
+  if (course && result.kind === 'enrolled' && result.courseStatus && course.status !== 'hidden' && result.courseStatus !== course.status) {
     await steps.updateCourseStatus(row.courseId, result.courseStatus);
   }
   // Ids and outcome only: never the patient's details or the course they bought.
@@ -138,6 +161,33 @@ export async function sendEnrolmentToAureva(
         .where(eq(schema.yogaCourses.id, courseId))
         .limit(1);
       return c ?? null;
+    },
+    loadPayment: async (enrolmentId) => {
+      const pay = schema.yogaPayments;
+      const cols = { id: pay.id, months: pay.months, amount: pay.amount, providerPaymentId: pay.providerPaymentId };
+      const captured = and(eq(pay.enrolmentId, enrolmentId), eq(pay.status, 'captured'));
+      const [unsent] = await conn.select(cols).from(pay).where(and(captured, isNull(pay.aurevaSentAt))).orderBy(asc(pay.capturedAt)).limit(1);
+      if (unsent) return unsent;
+      const [latest] = await conn.select(cols).from(pay).where(captured).orderBy(desc(pay.capturedAt)).limit(1);
+      return latest ?? null;
+    },
+    markPaymentSent: async (paymentId) => {
+      const pay = schema.yogaPayments;
+      const [done] = await conn
+        .update(pay)
+        .set({ aurevaSentAt: sql`coalesce(${pay.aurevaSentAt}, now())`, updatedAt: new Date() })
+        .where(eq(pay.id, paymentId))
+        .returning({ enrolmentId: pay.enrolmentId });
+      if (!done) return false;
+      const [waiting] = await conn
+        .select({ id: pay.id })
+        .from(pay)
+        .where(and(eq(pay.enrolmentId, done.enrolmentId), eq(pay.status, 'captured'), isNull(pay.aurevaSentAt)))
+        .limit(1);
+      return !!waiting;
+    },
+    resetAttempts: async (id) => {
+      await conn.update(en).set({ aurevaAttempts: 0, aurevaLastAttemptAt: null }).where(eq(en.id, id));
     },
     writePatch: async (id, patch) => {
       await conn.update(en).set({ ...patch, updatedAt: new Date() }).where(eq(en.id, id));
