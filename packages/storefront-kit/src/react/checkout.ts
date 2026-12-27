@@ -42,6 +42,7 @@ export function checkoutErrorInfo(err: unknown): CheckoutErrorInfo {
   if (api === 'below_minimum_order')
     return m(`Online payment needs an order of at least ${inr(e?.body?.minAmount ?? 100)}. Add another item to your cart, or choose Cash on Delivery.`);
   // "Try again" cannot help here: the gateway rejected the request itself and a retry sends the identical one.
+  if (api === 'sign_in_required') return m('Please sign in to place your order.');
   if (api === 'payment_gateway_error')
     return m('We couldn’t start your payment. You have not been charged. Please choose Cash on Delivery for now, or contact us if this keeps happening.');
   if (e?.status === 404 || api === 'cart is empty') return m('Your cart is empty or has expired. Please add your items to the cart again.');
