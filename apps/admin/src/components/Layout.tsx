@@ -87,7 +87,7 @@ const NAV: NavEntry[][] = [
     { to: '/orders', label: 'Orders', icon: Receipt, tab: 'orders' },
     { to: '/returns', label: 'Returns', icon: Undo2, tab: 'returns' },
     { to: '/appointments', label: 'Appointments', icon: CalendarCheck, tab: 'appointments', flags: APPOINTMENT_FLAGS },
-    { to: '/prescriptions', label: 'Prescriptions', icon: FileHeart, tab: 'prescriptions' },
+    { to: '/prescriptions', label: 'Prescriptions', icon: FileHeart, tab: 'prescriptions', flags: ['prescriptions'] },
   ],
   [
     { to: '/customers', label: 'Customers', icon: Users, tab: 'customers' },

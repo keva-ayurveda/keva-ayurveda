@@ -15,6 +15,7 @@ import {
   type RangePreset,
   type ReportSummary,
 } from '../lib/reports-api';
+import { useFeatureFlags } from '../lib/queries';
 import './dashboard.css';
 
 /**
@@ -695,6 +696,8 @@ function Tile({
 
 function Operations({ data }: { data: ReportSummary }) {
   const o = data.operations;
+  const { data: flags } = useFeatureFlags();
+  const prescriptionsOn = !!flags?.some((f) => f.key === 'prescriptions' && f.enabled);
   return (
     <section aria-labelledby="dash-ops-title">
       <div className="dash-section-head">
@@ -722,7 +725,7 @@ function Operations({ data }: { data: ReportSummary }) {
           tone={o.returnsOpen > 0 ? 'warn' : undefined}
         />
         {/* Only stores with prescription checks turned on ever have any; at zero the tile stays out of the way. */}
-        {o.prescriptionsPending > 0 && (
+        {o.prescriptionsPending > 0 && prescriptionsOn && (
           <Tile
             to="/prescriptions"
             label="Prescriptions to review"

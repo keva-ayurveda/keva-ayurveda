@@ -5,6 +5,7 @@ import { alias } from 'drizzle-orm/pg-core';
 import { db, schema } from '@store/db';
 import { perm, staffOf } from '../lib/admin-route';
 import { auditInTx } from '../lib/audit';
+import { isFeatureEnabled } from '../lib/feature-flags';
 import { supabaseAdmin } from '../lib/supabase';
 import {
   PRESCRIPTION_BUCKET,
@@ -49,6 +50,12 @@ function decodeCursor(cursor: string | undefined): string | null {
  * here logs a path or a status.
  */
 export async function prescriptionAdminRoutes(app: FastifyInstance) {
+  // After the admin plugin's own hooks (sign-in, permission), so the flag state is not shown to callers who
+  // are not staff. Scoped to this plugin only.
+  app.addHook('preHandler', async (_req, reply) => {
+    if (!(await isFeatureEnabled('prescriptions'))) return reply.code(404).send({ error: 'not_found' });
+  });
+
   const p = schema.prescriptions;
   const customer = alias(schema.profiles, 'rx_customer');
   const reviewer = alias(schema.profiles, 'rx_reviewer');
