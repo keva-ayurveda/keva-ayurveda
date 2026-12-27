@@ -37,3 +37,8 @@ test('yoga flags are declared and off by default', () => {
   assert.equal(isFeatureFlagKey('yoga_courses'), true);
   assert.equal(isFeatureFlagKey('yoga_payments'), true);
 });
+
+test('checkout_sign_in is declared and off by default (guests can order until a store turns it on)', () => {
+  assert.equal(FEATURE_FLAG_KEYS.includes('checkout_sign_in'), true);
+  assert.equal(resolveFeatureFlags([]).checkout_sign_in, false);
+});

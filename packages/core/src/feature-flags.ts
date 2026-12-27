@@ -17,6 +17,12 @@ export const FEATURE_FLAGS = {
       'Offer cash on delivery at checkout. When it is on, the COD limits and advance in Settings → COD apply.',
     defaultEnabled: false,
   },
+  checkout_sign_in: {
+    label: 'Sign-in before ordering',
+    description:
+      'Take store orders from signed-in customers only. On: checkout without a valid sign-in is refused. Off: guests can order. Bookings are not affected.',
+    defaultEnabled: false,
+  },
   whatsapp_login: {
     label: 'WhatsApp sign-in codes',
     description:

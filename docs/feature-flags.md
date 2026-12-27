@@ -15,6 +15,7 @@ The list lives in `packages/core/src/feature-flags.ts` (`FEATURE_FLAGS`). Each f
 | Key | Turns on |
 |---|---|
 | `cod` | Cash on delivery at checkout (the limits in Settings → COD then apply) |
+| `checkout_sign_in` | Orders from signed-in customers only: the API refuses a guest checkout (401 `sign_in_required`). The storefront should show its sign-in step first; make sure a sign-in method works before turning it on |
 | `whatsapp_login` | Phone sign-in codes on WhatsApp (needs the approved `login_code` template) |
 | `email_login` | "Sign in with email" on the storefront (needs custom SMTP in Supabase, see `auth-otp.md`) |
 | `whatsapp_bot` | Replies to incoming WhatsApp messages with the store menu, and bookings from it |
