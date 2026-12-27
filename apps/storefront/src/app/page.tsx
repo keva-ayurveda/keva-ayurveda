@@ -8,6 +8,7 @@ import { StoreTeaser, StoreTeaserFallback } from "@/components/sections/home/sto
 import { Testimonials } from "@/components/sections/home/testimonials";
 import { Faq } from "@/components/sections/home/faq";
 import { Doctors } from "@/components/sections/home/doctors";
+import { InsuranceBanner } from "@/components/sections/home/insurance-banner";
 import type { Metadata } from "next";
 import { JsonLd } from "@/components/store/catalog/product-notes";
 import { essentials } from "@/content/home";
@@ -29,6 +30,7 @@ export default function HomePage() {
       <WhyChoose />
       <Accreditations />
       <Doctors />
+      <InsuranceBanner from="home" />
       <Essentials items={essentials} />
       {/*
        * The teaser reads the shop's categories. They are cached, so they are normally part of the prerendered

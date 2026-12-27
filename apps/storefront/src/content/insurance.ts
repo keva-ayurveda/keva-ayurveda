@@ -35,6 +35,25 @@ export const insurance = {
     },
   },
 
+  /**
+   * The small insurance card shown under the doctors on the home page and on /best-ayurveda-doctor-in-bangalore
+   * (components/sections/home/insurance-banner.tsx). Every fact is this page's own: the GIC empanelment and its ID,
+   * cashless / reimbursement, IRDA / ROHINI, and the BTM Layout note.
+   */
+  banner: {
+    eyebrow: "GIC empanelled",
+    /** The GIC trophy, cut out of this page's banner photo (/hero/slide-gic.webp) so it sits on the card's green. */
+    trophy: { src: "/insurance/gic-trophy.webp", width: 360, height: 392, alt: "Trophy from the General Insurance Council: Keva Ayurveda Healthcare Pvt. Ltd is a General Insurance Council empanelled hospital" },
+    /** The label under the picture, with the empanelment ID. */
+    seal: { title: "GIC Empanelled Hospital", idLabel: "Empanelment ID", id: "1005793" },
+    title: "Your Ayurveda treatment can be covered by insurance",
+    text: "Keva Ayurveda is empanelled with the General Insurance Council, so patients can avail cashless or reimbursement-based cover for Ayurveda treatments.",
+    facts: ["Cashless", "Reimbursement", "IRDA approved", "ROHINI registered"],
+    check: "Check your cover",
+    more: { label: "How insurance works", href: "/medical-insurance" },
+    note: "At the BTM Layout branch, subject to your health insurance policy’s terms and conditions.",
+  },
+
   gic: {
     heading: "GIC Empanelled Insurance Support at Keva Ayurveda!",
     lead: "Keva Ayurveda is Proud to be Empanelled with the General Insurance Council",

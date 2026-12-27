@@ -5,6 +5,7 @@ import { ChatButton } from "@/components/chat/chat-button";
 import { DoctorsRow } from "@/components/doctors/doctors-row";
 import { WhyPoints } from "@/components/integrated-care/why-points";
 import { onPhotoOutline } from "@/components/pages/photo-hero";
+import { InsuranceBanner } from "@/components/sections/home/insurance-banner";
 import { Accreditations } from "@/components/sections/home/accreditations";
 import { TrustStats } from "@/components/sections/home/hero";
 import { Medal, Reviews } from "@/components/sections/home/reviews";
@@ -130,6 +131,9 @@ export function BestDoctorPage() {
           </div>
         </Container>
       </section>
+
+      {/* insurance: the card the home page shows under its doctors */}
+      <InsuranceBanner from={FROM} className="pb-10 sm:pb-14 lg:pb-16" />
 
       {/* the live page's "Consult Us for" list, sorted into six groups: one card each, with the conditions under its name */}
       <section aria-labelledby="conditions-title" className="bg-sage/25 py-12 sm:py-16 lg:py-20">
