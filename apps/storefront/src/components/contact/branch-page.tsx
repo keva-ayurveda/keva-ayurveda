@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowUpRight, Clock, MapPin, Navigation, Phone, Sprout } from "lucide-react";
+import { ArrowUpRight, Clock, MapPin, Navigation, Phone, Quote, Sprout, Star, UserRound } from "lucide-react";
 import { Breadcrumbs } from "@/components/store/catalog/breadcrumbs";
 import { Container } from "@/components/ui/container";
 import { CtaLink } from "@/components/ui/cta-link";
@@ -12,12 +12,18 @@ import { branchWriteupCommon, branchWriteups } from "@/content/branch-writeups";
 import { branchBanner, branchPhotos, branchPhotoSrc } from "@/content/branch-photos";
 import { doctorProfiles } from "@/content/doctor-profiles";
 import { doctors, specialities } from "@/content/home";
+import { branchReviews } from "@/content/branch-reviews";
+import { branchDoctors as branchDoctorList } from "@/content/branch-doctors";
+import { BranchEnquiry } from "./branch-enquiry";
+import { ReviewText } from "./review-text";
 
 /*
  * A branch's own page (/locations/<slug>). The banner is a live Google map of the branch with the page's heading and
  * the two things to do next on a card over its right side (desktop; Google's own info box sits top left) or under it
  * (phones and tablets). Then the address, landmark
- * and hours beside the phone numbers, the branch's photos (when it has any), what Keva treats, and the other branches.
+ * and hours beside the phone numbers, the branch's photos (when it has any), a write-up beside the doctors who consult
+ * there, Google reviews of the branch, patients' words about those doctors, what Keva treats, the other branches, the
+ * map (when it is not the banner) and, last, the enquiry form.
  * Everything particular to the branch comes from content/branches.ts; nothing here is written per branch.
  */
 export function BranchPage({ branch: b }: { branch: Branch }) {
@@ -31,11 +37,17 @@ export function BranchPage({ branch: b }: { branch: Branch }) {
   // Keva's own photos of the branch (content/branch-photos.ts): two to four, one row from lg.
   const photos = branchPhotos[b.id] ?? [];
   const photoCols = { 2: "lg:grid-cols-2", 3: "lg:grid-cols-3", 4: "lg:grid-cols-4" }[photos.length] ?? "lg:grid-cols-4";
-  // The doctors whose profile names this branch (by its name or another spelling), in the site's doctor order.
-  const names = [b.name, ...(b.aka ?? [])].map((n) => n.toLowerCase());
-  const branchDoctors = doctors.filter((d) =>
-    (doctorProfiles[d.slug]?.visit.locations ?? []).some((loc) => names.some((n) => loc.toLowerCase().includes(n))),
-  );
+  // The doctors who consult here (content/branch-doctors.ts): those with a profile in full, the others by name only.
+  const listed = branchDoctorList[b.id] ?? [];
+  const branchDoctors = listed.flatMap((d) => (typeof d === "string" ? doctors.filter((doc) => doc.slug === d) : []));
+  const visitingDoctors = listed.flatMap((d) => (typeof d === "string" ? [] : [d]));
+  const hasDoctors = branchDoctors.length + visitingDoctors.length > 0;
+  const google = branchReviews[b.id];
+  // What patients wrote about the doctors here (their profiles' reviews): up to three, taking turns between doctors.
+  const perDoctor = branchDoctors.map((d) => (doctorProfiles[d.slug]?.reviews ?? []).map((r) => ({ ...r, doctor: d })));
+  const doctorReviews = Array.from({ length: 3 }, (_, round) => perDoctor.flatMap((list) => (list[round] ? [list[round]] : [])))
+    .flat()
+    .slice(0, 3);
   const facts = [
     { icon: MapPin, label: copy.facts.address, value: formatAddress(b) },
     ...(b.landmark ? [{ icon: Navigation, label: copy.facts.landmark, value: b.landmark }] : []),
@@ -190,7 +202,7 @@ export function BranchPage({ branch: b }: { branch: Branch }) {
       {writeup && (
         <section aria-labelledby="branch-about-title" className="pb-9 sm:pb-12 lg:pb-16">
           <Container>
-            <div className={`grid gap-8 ${branchDoctors.length ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:gap-12" : ""}`}>
+            <div className={`grid gap-8 ${hasDoctors ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:gap-12" : ""}`}>
               <div className="max-w-3xl">
                 <h2 id="branch-about-title" className="text-2xl text-forest-900 sm:text-3xl lg:text-4xl">
                   {writeup.title}
@@ -214,7 +226,7 @@ export function BranchPage({ branch: b }: { branch: Branch }) {
                 )}
               </div>
 
-              {branchDoctors.length > 0 && (
+              {hasDoctors && (
                 <div className="self-start rounded-3xl border border-forest-900/10 bg-white/80 p-5 shadow-soft sm:p-6">
                   <h3 className="text-xs font-medium uppercase tracking-[0.14em] text-ink-soft">{copy.doctors}</h3>
                   <ul className="mt-4 space-y-3">
@@ -235,10 +247,91 @@ export function BranchPage({ branch: b }: { branch: Branch }) {
                         </Link>
                       </li>
                     ))}
+                    {visitingDoctors.map((d) => (
+                      <li key={d.name} className="flex min-h-16 items-center gap-4 p-2">
+                        <span aria-hidden className="grid size-14 shrink-0 place-items-center rounded-full bg-sage-100 text-forest-900">
+                          <UserRound className="size-6" strokeWidth={1.5} />
+                        </span>
+                        <span className="font-semibold text-forest-900">{d.name}</span>
+                      </li>
+                    ))}
                   </ul>
                 </div>
               )}
             </div>
+          </Container>
+        </section>
+      )}
+
+      {/* Google reviews of this branch (content/branch-reviews.ts), in the reviewers' own words */}
+      {google && (
+        <section aria-labelledby="branch-reviews-title" className="pb-9 sm:pb-12 lg:pb-16">
+          <Container>
+            <h2 id="branch-reviews-title" className="text-2xl text-forest-900 sm:text-3xl lg:text-4xl">
+              {copy.reviews.title(branchPlace(b))}
+            </h2>
+            <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-base text-ink-soft sm:text-lg">
+              <Image src="/logos/google-g.svg" alt="" width={20} height={20} />
+              {copy.reviews.rating(google.rating, google.count)}
+            </p>
+            <ul className={`mt-6 grid gap-4 sm:gap-5 ${google.reviews.length > 2 ? "lg:grid-cols-3" : "md:grid-cols-2"}`}>
+              {google.reviews.map((r) => (
+                <li key={r.name} className="grid">
+                  <figure className="flex flex-col rounded-3xl border border-forest-900/10 bg-white/80 p-5 shadow-soft sm:p-6">
+                    <span role="img" aria-label={copy.reviews.stars(r.stars)} className="flex gap-0.5">
+                      {Array.from({ length: 5 }, (_, i) => (
+                        <Star key={i} aria-hidden className={`size-4 ${i < r.stars ? "fill-amber-400 text-amber-400" : "text-forest-900/20"}`} />
+                      ))}
+                    </span>
+                    <ReviewText text={r.text} more={copy.reviews.more} less={copy.reviews.less} />
+                    <figcaption className="mt-auto pt-4">
+                      <span className="block font-semibold text-forest-900">{r.name}</span>
+                      <span className="block text-sm text-ink-soft">{copy.reviews.source}</span>
+                    </figcaption>
+                  </figure>
+                </li>
+              ))}
+            </ul>
+            <a
+              href={directionsHref(b)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-4 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-gold-700 underline underline-offset-4"
+            >
+              {copy.reviews.all}
+              <ArrowUpRight aria-hidden className="size-4" />
+              <span className="sr-only"> (opens Google Maps in a new tab)</span>
+            </a>
+          </Container>
+        </section>
+      )}
+
+      {/* What patients wrote about the doctors who consult here (their profiles' reviews) */}
+      {doctorReviews.length > 0 && (
+        <section aria-labelledby="branch-doctor-reviews-title" className="pb-9 sm:pb-12 lg:pb-16">
+          <Container>
+            <h2 id="branch-doctor-reviews-title" className="text-2xl text-forest-900 sm:text-3xl lg:text-4xl">
+              {copy.doctorReviews.title}
+            </h2>
+            <ul className={`mt-6 grid gap-4 sm:gap-5 ${doctorReviews.length > 2 ? "lg:grid-cols-3" : "md:grid-cols-2"}`}>
+              {doctorReviews.map((r) => (
+                <li key={r.text.slice(0, 40)} className="grid">
+                  <figure className="flex flex-col rounded-3xl border border-forest-900/10 bg-white/80 p-5 shadow-soft sm:p-6">
+                    <Quote aria-hidden className="size-7 text-gold-500" strokeWidth={1.4} />
+                    <ReviewText text={r.text} more={copy.reviews.more} less={copy.reviews.less} />
+                    <figcaption className="mt-auto pt-4">
+                      <span className="block font-semibold text-forest-900">{r.by}</span>
+                      <Link
+                        href={`/doctors/${r.doctor.slug}`}
+                        className="inline-flex min-h-11 items-center text-sm font-semibold text-gold-700 underline underline-offset-4"
+                      >
+                        {copy.doctorReviews.about(r.doctor.name)}
+                      </Link>
+                    </figcaption>
+                  </figure>
+                </li>
+              ))}
+            </ul>
           </Container>
         </section>
       )}
@@ -307,6 +400,13 @@ export function BranchPage({ branch: b }: { branch: Branch }) {
           </Container>
         </section>
       )}
+
+      {/* the enquiry form, last on the page, starting on this branch */}
+      <BranchEnquiry
+        clinic={b.booking ? b.label : ""}
+        title={copy.enquiry.title(branchPlace(b))}
+        whatsappMessage={copy.enquiry.whatsapp(`${site.name} ${branchPlace(b)}`)}
+      />
     </>
   );
 }

@@ -103,10 +103,15 @@ export function enquiryWhatsappHref(v: EnquiryValues, phoneDigits: string): stri
   return `https://api.whatsapp.com/send?phone=${phoneDigits}&text=${encodeURIComponent(lines.join("\n"))}`;
 }
 
-/** The window event a page button fires to open the enquiry popup; `detail` is what the enquiry is about, and its tag. */
+/** The window event a page button fires to open the enquiry popup; `detail` is what the enquiry is about, its tag and its clinic. */
 export const ENQUIRY_OPEN_EVENT = "keva:open-enquiry";
 
-/** Open the enquiry popup from a button, with its "what would you like to ask about" box filled in. */
-export function openEnquiry(message = "", tag?: EnquiryTag): void {
-  window.dispatchEvent(new CustomEvent<{ message: string; tag?: EnquiryTag }>(ENQUIRY_OPEN_EVENT, { detail: { message, tag } }));
+/**
+ * Open the enquiry popup from a button, with its "what would you like to ask about" box filled in and, from a
+ * branch page, its clinic chosen.
+ */
+export function openEnquiry(message = "", tag?: EnquiryTag, clinic = ""): void {
+  window.dispatchEvent(
+    new CustomEvent<{ message: string; tag?: EnquiryTag; clinic: string }>(ENQUIRY_OPEN_EVENT, { detail: { message, tag, clinic } }),
+  );
 }

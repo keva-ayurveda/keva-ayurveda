@@ -1,9 +1,11 @@
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight, Clock, Mail, MapPin, Navigation, Phone } from "lucide-react";
 import { Container } from "@/components/ui/container";
 import { CtaLink } from "@/components/ui/cta-link";
 import {
   contactCopy as copy,
+  contactSeo,
   directionsHref,
   formatAddress,
   locationGroups,
@@ -15,52 +17,70 @@ import { bookingHref, site, tel } from "@/content/site";
 /*
  * Contact us: one card per clinic, grouped as on the live page (own clinics, other states, network clinics).
  * Each card follows a facilities-list layout: the place on the left (name, address, landmark, directions) and a
- * tinted panel on the right with the clinic's numbers and the booking button. The four shared ways to reach Keva
- * sit above the list, so each card carries only what is particular to that clinic.
+ * tinted panel on the right with the clinic's numbers and the booking button. The shared phone number and email
+ * sit in the banner above the list, so each card carries only what is particular to that clinic.
  */
 export function LocationsPage() {
-  const quick = [
-    { icon: Phone, label: copy.quick.consult, value: site.phone.consult, href: tel(site.phone.consult) },
-    { icon: Phone, label: copy.quick.treatment, value: site.phone.treatment, href: tel(site.phone.treatment) },
-    { icon: Mail, label: copy.quick.email, value: site.email, href: `mailto:${site.email}` },
-    { icon: Clock, label: copy.quick.hours, value: site.hours, href: null },
-  ];
-
   return (
-    <section aria-labelledby="contact-title" className="py-8 sm:py-10 lg:py-14">
-      <Container>
-        {/* full width, so the intro sits on one line on a desktop */}
-        <header>
-          <h1 id="contact-title" className="text-balance text-3xl text-forest-900 sm:text-4xl lg:text-5xl">
-            {copy.title}
-          </h1>
-          <p className="mt-3 text-pretty text-base leading-relaxed text-ink-soft sm:mt-4">{copy.intro}</p>
-        </header>
-
-        <dl className="mt-8 grid gap-3 sm:grid-cols-2 lg:mt-10 lg:grid-cols-4">
-          {quick.map(({ icon: Icon, label, value, href }) => (
-            <div key={label} className="flex items-center gap-3.5 rounded-2xl border border-forest-900/10 bg-white/75 p-3.5 shadow-soft sm:p-4">
-              <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-sage-100 text-forest-800 sm:size-11">
-                <Icon className="size-5" />
-              </span>
-              <div className="min-w-0">
-                <dt className="text-xs font-medium uppercase tracking-[0.14em] text-ink-soft">{label}</dt>
-                <dd className="mt-0.5 text-pretty break-words text-[0.95rem] font-semibold text-forest-900">
-                  {href ? (
-                    <a href={href} className="transition-colors hover:text-gold-700">
-                      {value}
-                    </a>
-                  ) : (
-                    value
-                  )}
-                </dd>
-              </div>
+    <>
+      {/* banner, as on the insurance page: the head office under a dark green wash, with the title, facts and buttons on the left */}
+      <section aria-labelledby="contact-title" className="relative isolate overflow-hidden bg-forest-950">
+        <Image src={copy.heroImage} alt="" fill priority sizes="100vw" className="-z-20 object-cover object-[50%_45%] lg:left-auto lg:w-3/5" />
+        <span aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-r from-forest-950 via-forest-950/85 to-forest-950/45 lg:from-40% lg:via-forest-950/80 lg:via-55% lg:to-forest-950/15" />
+        <Container className="pb-9 pt-4 sm:pb-14 sm:pt-6">
+          <nav aria-label="Breadcrumb" className="text-xs font-medium uppercase tracking-[0.16em] text-white/80">
+            <ol className="flex flex-wrap items-center gap-x-2">
+              <li>
+                <Link href="/" className="inline-flex min-h-11 items-center underline-offset-4 transition-colors duration-200 hover:text-white hover:underline">
+                  Home
+                </Link>
+              </li>
+              <li aria-hidden>/</li>
+              <li aria-current="page" className="text-white">
+                {contactSeo.title}
+              </li>
+            </ol>
+          </nav>
+          <div className="mt-5 lg:mt-8 lg:max-w-[58%]">
+            <h1 id="contact-title" className="text-balance font-display text-4xl font-semibold leading-[1.05] text-white sm:text-5xl lg:text-6xl">
+              {copy.title}
+            </h1>
+            <p className="mt-4 text-pretty text-lg leading-relaxed text-white/90 sm:mt-5">{copy.intro}</p>
+            <ul className="mt-5 flex flex-col gap-x-6 gap-y-2 text-sm font-medium text-white sm:flex-row sm:flex-wrap">
+              <li className="inline-flex items-center gap-2">
+                <MapPin aria-hidden className="size-4 shrink-0 text-sage" />
+                {copy.facts.clinics}
+              </li>
+              <li className="inline-flex items-center gap-2">
+                <Clock aria-hidden className="size-4 shrink-0 text-sage" />
+                {copy.facts.hours}
+              </li>
+            </ul>
+            <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+              <CtaLink href={`${bookingHref}?from=contact-page`}>{copy.book}</CtaLink>
+              <CtaLink
+                href={tel(site.phone.consult)}
+                variant="outline"
+                arrow={false}
+                className="border-white/40 text-white hover:border-white hover:bg-white hover:text-forest-950"
+              >
+                <Phone aria-hidden className="size-4" /> {copy.callLabel(site.phone.consult)}
+              </CtaLink>
+              <a
+                href={`mailto:${site.email}`}
+                className="inline-flex min-h-11 items-center justify-center gap-2 px-2 text-sm font-medium text-white underline-offset-4 transition-colors duration-200 hover:text-sage hover:underline focus-visible:underline"
+              >
+                <Mail aria-hidden className="size-4 shrink-0" />
+                {site.email}
+              </a>
             </div>
-          ))}
-        </dl>
+          </div>
+        </Container>
+      </section>
 
+      <Container className="pb-8 sm:pb-10 lg:pb-14">
         {locationGroups.map((group) => (
-          <section key={group.id} aria-labelledby={`${group.id}-title`} className="mt-9 sm:mt-14 lg:mt-20">
+          <section key={group.id} aria-labelledby={`${group.id}-title`} className="mt-8 first:mt-7 sm:mt-12 sm:first:mt-10 lg:mt-14 lg:first:mt-12">
             <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b border-forest-900/10 pb-4">
               <div>
                 <h2 id={`${group.id}-title`} className="text-2xl text-forest-900 sm:text-3xl lg:text-4xl">
@@ -82,7 +102,7 @@ export function LocationsPage() {
           </section>
         ))}
       </Container>
-    </section>
+    </>
   );
 }
 

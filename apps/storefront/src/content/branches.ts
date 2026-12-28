@@ -60,9 +60,17 @@ export interface Branch {
   /**
    * Where Google's Street View stands in front of the branch (the coordinates of its Google listing). Set only after
    * looking at the result: Google shows the panorama nearest this point, which for some branches is another shop's
-   * photo. A branch with this gets a 360° street view as its page banner; without it, the banner is the map.
+   * photo. A branch with this gets a 360° street view as its page banner; without it, the banner is a photo or the map.
+   * Marathahalli's (28 Dec 2026) is the view Keva picked on Google Maps, facing the clinic.
    */
-  streetView?: { lat: number; lng: number };
+  streetView?: {
+    lat: number;
+    lng: number;
+    /** Which way the view faces to begin with, in degrees from north (0–360). Left out, it faces north. */
+    heading?: number;
+    /** How far the view looks up to begin with, in degrees (down is negative). Left out, it is level. */
+    pitch?: number;
+  };
 }
 
 export const branches: Branch[] = data.branches as Branch[];

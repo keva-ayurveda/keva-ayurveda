@@ -42,14 +42,17 @@ export function EnquiryPopup() {
   const [about, setAbout] = useState("");
   /** The hidden tag a button's enquiry carries (swarnabindu dates enquiry; see SWARNABINDU.md); none for the timed popup. */
   const [tag, setTag] = useState<EnquiryTag | undefined>();
+  /** The clinic a button's enquiry starts on (a branch page's own branch); none for the timed popup. */
+  const [clinic, setClinic] = useState("");
 
   // A button asked for the popup: open it now, and count it as this session's popup so the timer stays quiet.
   useEffect(() => {
     if (!BOOKINGS_ENABLED) return;
     const onAsk = (e: Event) => {
-      const detail = (e as CustomEvent<{ message?: string; tag?: EnquiryTag }>).detail;
+      const detail = (e as CustomEvent<{ message?: string; tag?: EnquiryTag; clinic?: string }>).detail;
       setAbout(detail?.message ?? "");
       setTag(detail?.tag);
+      setClinic(detail?.clinic ?? "");
       setOpen(true);
       try {
         window.sessionStorage.setItem(ENQUIRY_SEEN_KEY, "1");
@@ -99,6 +102,7 @@ export function EnquiryPopup() {
       store.setItem(ENQUIRY_SEEN_KEY, "1");
       setAbout("");
       setTag(undefined);
+      setClinic("");
       setOpen(true);
       engagement.appointmentFormOpened({ placement: "auto_popup", form: FORM });
     };
@@ -109,7 +113,7 @@ export function EnquiryPopup() {
   if (!BOOKINGS_ENABLED) return null;
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      {open && <EnquiryDialog message={about} tag={tag} onDone={() => setOpen(false)} />}
+      {open && <EnquiryDialog message={about} tag={tag} clinic={clinic} onDone={() => setOpen(false)} />}
     </Dialog>
   );
 }

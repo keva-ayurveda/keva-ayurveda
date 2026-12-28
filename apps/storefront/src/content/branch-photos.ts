@@ -1,7 +1,7 @@
 /*
  * Photos of each branch, shown on its own page (/locations/<slug>) under the clinic details. Keyed by the branch id in
- * brand/branches.json; a branch without an entry shows no photos (BTM Layout and HSR Layout have a 360° street view
- * as their banner instead).
+ * brand/branches.json; a branch without an entry shows no photos (Marathahalli: its listing has no usable photo of
+ * Keva's own yet).
  *
  * Where they come from (Dec 2026): each branch's Google Maps listing, and only photos that Keva uploaded itself, i.e.
  * by the branch's own Google account ("Keva Ayurveda <branch>") or by Dr Krishna Kumar's account. Photos uploaded by
@@ -17,6 +17,17 @@ export interface BranchPhoto {
 }
 
 export const branchPhotos: Record<string, BranchPhoto[]> = {
+  "btm-layout": [
+    { file: "building", alt: "The Keva Ayurveda BTM Layout building, with the Keva Ayurveda signboards at the gate" },
+    { file: "reception", alt: "The reception and waiting area of Keva Ayurveda BTM Layout" },
+    { file: "entrance", alt: "The entrance passage of Keva Ayurveda BTM Layout, with the doctors' directory on the wall" },
+    { file: "therapy-room", alt: "A therapy room with a treatment table and Shirodhara stand at Keva Ayurveda BTM Layout" },
+  ],
+  "hsr-layout": [
+    { file: "pharmacy", alt: "The Ayurvedic pharmacy at Keva Ayurveda HSR Layout" },
+    { file: "medicine-shelves", alt: "Shelves of Ayurvedic medicines at Keva Ayurveda HSR Layout" },
+    { file: "product-display", alt: "Skin care products on display at Keva Ayurveda HSR Layout" },
+  ],
   indiranagar: [
     { file: "building", alt: "The Keva Ayurveda Indiranagar clinic building, with the Keva Ayurveda signboards by the entrance" },
     { file: "entrance", alt: "The plant-lined entrance passage of Keva Ayurveda Indiranagar" },
@@ -48,8 +59,9 @@ export const branchPhotos: Record<string, BranchPhoto[]> = {
 };
 
 /**
- * The photo used as the page's banner for a branch without a 360° street view: the file name of one of its photos
- * above, picked because it still reads well as a wide strip. A branch with neither keeps the map as its banner.
+ * The photo used as the page's banner for a branch without a 360° street view (BTM Layout, HSR Layout and Marathahalli have one,
+ * so they need none here): the file name of one of its photos above, picked because it still reads well as a wide
+ * strip. A branch with neither keeps the map as its banner.
  */
 export const branchBannerFile: Record<string, string> = {
   indiranagar: "entrance",
