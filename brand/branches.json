@@ -88,7 +88,8 @@
       ],
       "opened": 2017,
       "booking": true,
-      "mapsQuery": "Keva Ayurveda Marathahalli Bengaluru"
+      "mapsQuery": "Keva Ayurveda Marathahalli Bengaluru",
+      "streetView": { "lat": 12.9588717, "lng": 77.7191454, "heading": 139.6, "pitch": 5.2 }
     },
     {
       "id": "whitefield-itpl",

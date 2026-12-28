@@ -43,7 +43,8 @@ export function mapEmbedSrc(l: ClinicLocation): string {
 /** Google's own Street View embed at the branch's door (a 360° view the visitor can turn), for branches that have `streetView` set. */
 export function streetViewEmbedSrc(l: ClinicLocation): string | undefined {
   const at = l.streetView;
-  return at ? `https://www.google.com/maps?layer=c&cbll=${at.lat},${at.lng}&cbp=12,0,0,0,0&output=svembed` : undefined;
+  // cbp is "12,<heading>,,<zoom>,<pitch>", and Google counts looking up as a negative pitch.
+  return at ? `https://www.google.com/maps?layer=c&cbll=${at.lat},${at.lng}&cbp=12,${at.heading ?? 0},0,0,${-(at.pitch ?? 0)}&output=svembed` : undefined;
 }
 
 /** The place's own Google Maps link when Keva gave one; otherwise a search that opens its listing when Maps knows it, or the address. */
@@ -55,13 +56,18 @@ export function directionsHref(l: ClinicLocation): string {
 
 export const contactCopy = {
   title: "Visit a Keva Ayurveda clinic",
-  intro: `${allLocations.length} clinics across Karnataka and Maharashtra, open ${site.hours.replace(" · ", ", ").toLowerCase()}. Call the clinic nearest you or book a consultation online.`,
-  quick: {
-    consult: "Consultations",
-    treatment: "Treatments",
-    email: "Email",
-    hours: "Open",
+  intro: "Call the clinic nearest you, walk in, or book a consultation online.",
+  /** The two facts under the intro: how many clinics and where, and when they are open. */
+  facts: {
+    clinics: `${allLocations.length} clinics across Karnataka and Maharashtra`,
+    hours: `Open ${site.hours
+      .split(" · ")
+      .map((part, i) => (i ? part.toLowerCase() : part))
+      .join(", ")}`,
   },
+  /** The photo under the banner's green wash: the head office's reception (one of content/branch-photos.ts). */
+  heroImage: "/branches/btm-layout/reception.webp",
+  callLabel: (phone: string) => `Call ${phone}`,
   directions: "Get directions",
   call: "Call the clinic",
   book: "Book a consultation",
@@ -132,6 +138,24 @@ export const branchCopy = {
   streetViewTitle: (place: string) => `360° street view of ${site.name} ${place}`,
   findUs: "Find us on the map",
   photos: "A look at the clinic",
+  reviews: {
+    title: (place: string) => `What patients say about ${site.name} ${place}`,
+    rating: (rating: number, count: number) => `Rated ${rating.toFixed(1)} out of 5 on Google, from ${count.toLocaleString("en-IN")} ratings`,
+    stars: (stars: number) => `${stars} out of 5 stars`,
+    source: "Google review",
+    all: "Read all reviews on Google",
+    more: "Read more",
+    less: "Show less",
+  },
+  doctorReviews: { title: "What patients say about our doctors here", about: (doctor: string) => `About ${doctor}` },
+  enquiry: {
+    title: (place: string) => `Contact ${site.name} ${place}`,
+    intro: "Not sure which treatment or doctor is right for you? Leave your name and number and the clinic will call you back.",
+    points: ["Ask about a treatment, a doctor or the clinic's timings", "The clinic calls you back on your number", "Asking is free, with no booking needed"],
+    cta: "Request a call back",
+    /** The WhatsApp message the button falls back to when website enquiries are off. */
+    whatsapp: (branch: string) => `Hello, I have a question for ${branch}`,
+  },
   nearby: "Easy to reach from",
   doctors: "Doctors at this clinic",
   details: "Clinic details",

@@ -513,9 +513,10 @@ export const doctorProfiles: Record<string, DoctorProfile> = {
       },
     ],
     visit: {
-      title: "Visit Dr. Shiny Menon at Whitefield",
+      title: "Visit Dr. Shiny Menon at Whitefield or Indiranagar",
       text: "Consult with Dr. Shiny for personalized care in East Bangalore.",
-      locations: ["Keva Ayurveda, Whitefield"],
+      // Indiranagar added on Keva's list of doctors by branch (28 Dec 2026).
+      locations: ["Keva Ayurveda, Whitefield", "Keva Ayurveda, Indiranagar"],
       facts: ["Expertise: IVDP, Weight Loss, PCOD, and Migraine.", "Approach: Traditional Kerala Ayurveda with a focus on modern lifestyle counseling."],
     },
     faqs: [
