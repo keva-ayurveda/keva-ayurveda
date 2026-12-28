@@ -11,14 +11,21 @@ and re-applied after a merge conflict.
 ## Files
 
 API: `apps/api/src/routes/appointments.ts` (website form), `routes/admin-appointments.ts` (admin list and update),
-`lib/appointments.ts`, `lib/appointment-notify.ts`, `lib/swarnabindu-notify.ts`, `lib/staff-alert.ts`, `jobs/appointment-reminders.ts`,
-`appointments.test.ts`, `staff-alert.test.ts`, `swarnabindu-notify.test.ts`.
+`lib/appointments.ts`, `lib/appointment-notify.ts`, `lib/swarnabindu-notify.ts`, `lib/staff-alert.ts`,
+`jobs/appointment-reminders.ts`, `appointments.test.ts`, `staff-alert.test.ts`, `swarnabindu-notify.test.ts`,
+`lib/emails/appointment-reminder.ts`, `appointment-reminder-email.test.ts`.
 Admin: `apps/admin/src/pages/Appointments.tsx`, `pages/appointments/filters.ts`, `pages/appointments/EnquiryTagBadge.tsx`.
 Database: the `appointments` table in `packages/db/src/schema.ts`, migration `0008_appointments_flag.sql`.
 Related Keva modules: enquiries and franchise (see FRANCHISE.md), consultation (see CONSULTATION.md).
 
 ## Keva changes so far
 
+- **Reminder by email too** (28 Dec 2026). The reminder job (`jobs/appointment-reminders.ts`) now sends an email to
+  the booking's address with each WhatsApp reminder, the same hours before a confirmed appointment (Admin → Settings
+  → Appointment reminders, setting `whatsapp_reminders`; Keva uses 24 hours). Each channel is claimed and recorded
+  on its own (`reminder:<h>:<time>` and `reminder-email:<h>:<time>` in `answers._notifications`), so each goes once
+  and a failed one does not stop the other. The email has the place and the time only. A booking without an email
+  gets only the WhatsApp; WhatsApp not set up means email only. The admin card's wording says both.
 - **Bookings only on the Appointments page.** Its tabs are New, Upcoming and All, and every list asks for
   `kind=appointment`. Enquiries and call-back requests are on Appointments → Enquiries. The bell links an
   enquiry or call-back to that page (`lib/activity.ts`).

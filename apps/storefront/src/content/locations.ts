@@ -131,6 +131,7 @@ export const branchCopy = {
   mapTitle: (place: string) => `Google map showing ${site.name} ${place}`,
   streetViewTitle: (place: string) => `360° street view of ${site.name} ${place}`,
   findUs: "Find us on the map",
+  photos: "A look at the clinic",
   nearby: "Easy to reach from",
   doctors: "Doctors at this clinic",
   details: "Clinic details",

@@ -274,10 +274,13 @@ export function fillConfirmationText(text: string, values: { location: string | 
 // ---- answers._notifications: a short log of what the customer was sent ----
 
 export interface AppointmentNotificationEntry {
-  /** `confirm:<confirmedFor ISO>` or `reminder:<hours>:<confirmedFor ISO>`. */
+  /**
+   * `confirm:<confirmedFor ISO>`, `reminder:<hours>:<confirmedFor ISO>` (WhatsApp) or
+   * `reminder-email:<hours>:<confirmedFor ISO>` (email; appointments, Keva-owned module, see APPOINTMENTS.md).
+   */
   key: string;
   kind: 'confirmation' | 'reminder';
-  channel: 'session' | 'template' | 'none';
+  channel: 'session' | 'template' | 'email' | 'none';
   /**
    * `sending` is written before a reminder goes out, so a crash can never send it twice. A session
    * message is stored as `queued`; `delivered` (and a later `sent`/`failed`) is read from its outbox
@@ -386,9 +389,12 @@ export async function loadWhatsappReminders(): Promise<WhatsappReminders> {
  */
 export const REMINDER_WINDOW_MS = HOUR_MS;
 
-/** A reminder's key: a rescheduled appointment (new confirmedFor) gets a fresh one. */
-export function reminderKey(hours: number, confirmedFor: Date): string {
-  return `reminder:${hours}:${confirmedFor.toISOString()}`;
+/** Which message a reminder key is for: the WhatsApp template, or the email (Keva-owned, see APPOINTMENTS.md). */
+export type ReminderChannel = 'whatsapp' | 'email';
+
+/** A reminder's key: a rescheduled appointment (new confirmedFor) gets a fresh one. Each channel has its own. */
+export function reminderKey(hours: number, confirmedFor: Date, channel: ReminderChannel = 'whatsapp'): string {
+  return `${channel === 'email' ? 'reminder-email' : 'reminder'}:${hours}:${confirmedFor.toISOString()}`;
 }
 
 /**
@@ -410,13 +416,14 @@ export function dueReminders(
   now: Date,
   hoursBefore: readonly number[],
   loggedKeys: ReadonlySet<string>,
+  channel: ReminderChannel = 'whatsapp',
 ): { hours: number; key: string }[] {
   const t = confirmedFor.getTime();
   const due: { hours: number; key: string }[] = [];
   for (const h of hoursBefore) {
     const { from, to } = reminderWindow(now, h);
     if (t <= from.getTime() || t > to.getTime()) continue;
-    const key = reminderKey(h, confirmedFor);
+    const key = reminderKey(h, confirmedFor, channel);
     if (!loggedKeys.has(key)) due.push({ hours: h, key });
   }
   return due;
