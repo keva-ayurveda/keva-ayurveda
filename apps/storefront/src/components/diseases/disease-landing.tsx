@@ -198,7 +198,7 @@ function Items({ layout, items: raw }: { layout: Layout; items: string[] }) {
         <li key={itemKey(x)} className="flex gap-5">
           <TreatmentIcon icon={icons[i]} />
           <div>
-            <h3 className="text-lg font-semibold leading-snug text-forest-900">{x.title}</h3>
+            <h3 className="text-lg font-bold leading-snug text-forest-900">{x.title}</h3>
             {x.text && <p className="mt-1.5 text-[0.9375rem] leading-relaxed text-ink-soft">{x.text}</p>}
           </div>
         </li>

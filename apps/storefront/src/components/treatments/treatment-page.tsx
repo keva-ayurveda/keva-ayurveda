@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { MapPin, Phone, type LucideIcon } from "lucide-react";
+import { Phone, type LucideIcon } from "lucide-react";
 import { pickIcons, rich, TreatmentCta, TreatmentIcon } from "@/components/treatments/treatment-parts";
 import { Container } from "@/components/ui/container";
 import { CtaLink } from "@/components/ui/cta-link";
@@ -14,14 +14,17 @@ const body = "text-[0.9375rem] font-light leading-relaxed text-forest-900/85 sm:
 /** A heading for a list that has none: such a list continues the text above it. */
 const fallbackHeading = (packaged: boolean) => (packaged ? "What's included" : "Best for");
 
-/** An icon card: picture, short title, and the line under it. */
+/** The copy's `**bold**` marks dropped: in a card only the title is bold. */
+const plain = (text: string) => text.replaceAll("**", "");
+
+/** An icon card: picture, bold title, and the line under it in plain weight. */
 function Card({ icon, title, text }: { icon: LucideIcon; title: string; text?: string }) {
   return (
     <li className="flex gap-5">
       <TreatmentIcon icon={icon} plain />
       <div>
-        <h3 className="text-base font-semibold leading-snug text-forest-900 sm:text-lg">{rich(title)}</h3>
-        {text && <p className={cn("mt-1.5", body)}>{rich(text)}</p>}
+        <h3 className="text-base font-bold leading-snug text-forest-900 sm:text-lg">{plain(title)}</h3>
+        {text && <p className={cn("mt-1.5", body)}>{plain(text)}</p>}
       </div>
     </li>
   );
@@ -53,33 +56,30 @@ function Items({ items }: { items: TreatmentItem[] }) {
   );
 }
 
-/** Two buttons, as in the banner panel: a white "call" beside the green "book". Phones show only "book". */
+/**
+ * The banner panel's actions: the green "book" button, with the phone number as a quiet link (under it on desktop,
+ * beside it on tablets), so there is one clear button. Phones show only "book"; their bottom bar has "call".
+ */
 function HeroActions({ className }: { className?: string }) {
   return (
-    <div className={cn("flex flex-col gap-3 sm:flex-row", className)}>
-      <CtaLink
-        href={tel(site.phone.treatment)}
-        variant="outline"
-        arrow={false}
-        className="border-white bg-white text-forest-950 hover:border-sage hover:bg-sage max-sm:hidden"
-      >
-        <Phone aria-hidden className="size-4" /> Call {site.phone.treatment}
-      </CtaLink>
+    <div className={cn("flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-5 lg:flex-col lg:items-stretch lg:gap-1", className)}>
       <CtaLink href={`${bookingHref}?from=treatment`}>
         Book appointment
       </CtaLink>
+      <a
+        href={tel(site.phone.treatment)}
+        aria-label={`Call ${site.phone.treatment}`}
+        className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-2 text-sm font-medium text-white/85 underline-offset-4 transition-colors duration-200 hover:text-white hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white max-sm:hidden"
+      >
+        <Phone aria-hidden className="size-4" /> {site.phone.treatment}
+      </a>
     </div>
   );
 }
 
-/** The highlighted fact in the banner panel: where the treatment is offered. Time and price are not shown on the site. */
-function heroFacts(t: Treatment): { label: string; value: string }[] {
-  return t.availableAt ? [{ label: "Available at", value: t.availableAt }] : [];
-}
-
 /**
- * A treatment's own page (/treatment/<id>): a banner photo with a dark panel over its lower edge (name,
- * key facts and the two buttons), then the description and each list as icon cards or a bulleted list, with every other treatment in a side list on the right, and the closing call to action.
+ * A treatment's own page (/treatment/<id>): a banner photo with a dark panel over its lower edge (name
+ * and tagline on the left, the two buttons on the right), then the description and each list as icon cards or a bulleted list, with every other treatment in a side list on the right, and the closing call to action.
  * Server-rendered, no client JavaScript. All copy comes from the treatment's content.
  */
 export function TreatmentPageView({
@@ -95,7 +95,6 @@ export function TreatmentPageView({
   const { treatment: t } = entry;
   const packaged = Boolean(t.duration || t.price);
   const sections = t.groups.map((group, i) => ({ group, id: `section-${i + 1}` }));
-  const facts = heroFacts(t);
 
   return (
     <>
@@ -136,26 +135,18 @@ export function TreatmentPageView({
 
         {/* the panel sits over the lower edge of the photo and hangs below it */}
         <Container className="relative -mt-8 sm:-mt-10 lg:-mt-12">
-          <div className="rounded-3xl bg-forest-950/65 p-5 text-white shadow-[0_24px_60px_-28px_rgb(13_31_23/0.7)] backdrop-blur-md sm:p-8 lg:p-10">
-            <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-10">
+          <div className="rounded-3xl bg-forest-950/65 p-5 text-white shadow-[0_24px_60px_-28px_rgb(13_31_23/0.7)] backdrop-blur-md sm:p-8 lg:px-10 lg:py-7">
+            {/* name and tagline on the left, the buttons on the right; stacked on phones and tablets */}
+            <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-12">
               <div className="min-w-0">
-                <h1 className="text-balance font-display text-3xl font-semibold leading-tight sm:text-4xl">{t.title}</h1>
-                {t.tagline && <p className="mt-3 text-base leading-snug text-white/85 first-letter:uppercase sm:text-lg">{t.tagline}</p>}
-              </div>
-              {/* facts above the buttons, so a long title keeps the width it needs */}
-              <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between lg:flex-col lg:items-start">
-                {facts.length > 0 && (
-                  <dl className="flex gap-8">
-                    {facts.map((f) => (
-                      <div key={f.label}>
-                        <dt className="text-sm text-white/75">{f.label}</dt>
-                        <dd className="mt-1 text-xl font-semibold text-gold-300">{f.value}</dd>
-                      </div>
-                    ))}
-                  </dl>
+                {t.tagline && (
+                  <p className="text-xs font-medium uppercase tracking-[0.2em] text-gold-300">{t.tagline}</p>
                 )}
-                <HeroActions />
+                <h1 className={cn("text-balance font-display text-3xl lg:text-wrap font-semibold leading-tight sm:text-4xl", t.tagline && "mt-3")}>
+                  {t.title}
+                </h1>
               </div>
+              <HeroActions />
             </div>
 
           </div>
@@ -176,15 +167,6 @@ export function TreatmentPageView({
                     {rich(p)}
                   </p>
                 ))}
-                {/* the banner already shows this when it is the only fact */}
-                {packaged && t.availableAt && (
-                  <p className="flex items-start gap-2 pt-3 text-sm leading-relaxed text-ink-soft">
-                    <MapPin aria-hidden className="mt-0.5 size-4 shrink-0 text-gold-700" strokeWidth={1.75} />
-                    <span>
-                      <span className="font-semibold text-forest-900">Available at:</span> {t.availableAt}
-                    </span>
-                  </p>
-                )}
               </div>
               {t.image && (
                 <Image
