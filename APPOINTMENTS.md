@@ -11,9 +11,10 @@ and re-applied after a merge conflict.
 ## Files
 
 API: `apps/api/src/routes/appointments.ts` (website form), `routes/admin-appointments.ts` (admin list and update),
-`lib/appointments.ts`, `lib/appointment-notify.ts`, `lib/staff-alert.ts`, `jobs/appointment-reminders.ts`,
-`appointments.test.ts`, `staff-alert.test.ts`, `lib/emails/appointment-reminder.ts`, `appointment-reminder-email.test.ts`.
-Admin: `apps/admin/src/pages/Appointments.tsx`, `pages/appointments/filters.ts`.
+`lib/appointments.ts`, `lib/appointment-notify.ts`, `lib/swarnabindu-notify.ts`, `lib/staff-alert.ts`,
+`jobs/appointment-reminders.ts`, `appointments.test.ts`, `staff-alert.test.ts`, `swarnabindu-notify.test.ts`,
+`lib/emails/appointment-reminder.ts`, `appointment-reminder-email.test.ts`.
+Admin: `apps/admin/src/pages/Appointments.tsx`, `pages/appointments/filters.ts`, `pages/appointments/EnquiryTagBadge.tsx`.
 Database: the `appointments` table in `packages/db/src/schema.ts`, migration `0008_appointments_flag.sql`.
 Related Keva modules: enquiries and franchise (see FRANCHISE.md), consultation (see CONSULTATION.md).
 
@@ -48,6 +49,14 @@ Related Keva modules: enquiries and franchise (see FRANCHISE.md), consultation (
   logged (appointment id and error code) and never fails the enquiry. **Before it can work:** the template in
   `brand/whatsapp/templates.json` must be submitted to Meta and approved (`scripts/whatsapp-templates.mjs --only
   enquiry_received`, see `docs/whatsapp-templates.md`), and `WHATSAPP_ACCESS_TOKEN` must be valid.
+- **Enquiry tag and the Swarnabindu poster** (27 Dec 2026; see SWARNABINDU.md). The enquiry form may send a hidden
+  `tag`; only `swarnabindu_dates` is accepted (else 400 `fields:['tag']`) and it is saved as `answers._tag`. A tagged
+  enquiry sends the `swarnabindu_dates` template (poster image header) from `lib/swarnabindu-notify.ts` instead of
+  `enquiry_received`, under the same skip rules (no message, no fallback). If that send fails (for example the template
+  is not approved yet, or the poster link cannot be fetched: the API checks it first), `enquiry_received` is sent
+  instead. A local test cannot prove the poster send (the check passes locally but Meta cannot reach localhost); the real
+  check is the first send after deploy. Staff see a "Swarnabindu dates" badge in Appointments >
+  Enquiries; the staff alert email is unchanged.
 - Location, date and source are kept in the page address (`?location=&date=&from=&to=&source=`).
 - **Earliest confirmation time.** Staff cannot confirm or move an appointment to a past time, or to a day before the
   one the customer booked (`preferred_date`, India time). The admin picker blocks it and the API refuses it

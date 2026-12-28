@@ -1,0 +1,12 @@
+{
+  "defaultLanguage": "en_US",
+  "templates": [
+    {
+      "name": "image_header_example",
+      "category": "utility",
+      "header": { "format": "IMAGE", "exampleFile": "sample.jpg" },
+      "body": "Hello {{1}}, the details are in the image above. Reply here if you have questions.",
+      "bodyExamples": ["Asha"]
+    }
+  ]
+}

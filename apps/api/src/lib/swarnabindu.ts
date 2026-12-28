@@ -23,6 +23,9 @@ export const swarnabinduPoster = z.object({
   alt: z.string().trim().min(1).max(300),
   width: z.number().int().min(100).max(10000),
   height: z.number().int().min(100).max(10000),
+  // swarnabindu (Keva-owned; see SWARNABINDU.md): a JPEG copy for WhatsApp, which rejects WebP. Posters saved before
+  // this have none.
+  jpegUrl: z.string().trim().url().max(1000).optional(),
 });
 
 export const swarnabinduInput = z
@@ -49,4 +52,10 @@ export const swarnabinduYear = (data: Pick<SwarnabinduData, 'dates'>): number =>
 export function readSwarnabindu(data: unknown): SwarnabinduData | null {
   const parsed = swarnabinduInput.safeParse(data);
   return parsed.success ? parsed.data : null;
+}
+
+/** Every URL on a poster that goes out or is shown (the page image and the JPEG copy sent on WhatsApp). Pure. */
+export function posterMediaUrls(poster: { url: string; jpegUrl?: string | undefined } | null | undefined): string[] {
+  if (!poster) return [];
+  return poster.jpegUrl ? [poster.url, poster.jpegUrl] : [poster.url];
 }

@@ -4,7 +4,7 @@ import type { SeoPage } from "@/lib/page-seo";
  * The Swarnabindu Prashana page (/swarnabindu), moved from the WordPress site: the immunising drops for children,
  * what they do, and the days of the year they are given on. The wording is the live page's
  * (kevaayurveda.com/swarnabindu/, Dec 2026), tidied for capitals and spacing only. The live page's enquiry form
- * is not rebuilt: "Enquire now" opens the site's enquiry popup instead (a WhatsApp chat when bookings are off).
+ * is not rebuilt: "Enquire about dates" opens the site's enquiry popup instead (a WhatsApp chat when bookings are off).
  * Its sixth feature card ("Let's do it mama") is left out; the "Download Now" link it carried is kept beside the dates.
  */
 
@@ -30,11 +30,11 @@ export const swarnabindu = {
   ],
   image: { src: "/swarnabindu/swarna-bindu.png", alt: "A child being given Swarnabindu Prashana drops", width: 430, height: 387 },
   checkDates: "Check dates",
-  enquire: "Enquire now",
-  /** What the enquiry popup's message box starts with. */
-  enquiryAbout: "Swarnabindu Prashana",
-  /** The WhatsApp message used when the popup is not available. */
-  enquiryMessage: "Hello, I would like to enquire about Swarnabindu Prashana at Keva Ayurveda.",
+  enquire: "Enquire about dates",
+  /** What the enquiry popup's message box starts with, and the WhatsApp message used when the popup is not available. */
+  enquiryMessage: "Hello, please share the upcoming Swarnabindu Prashana dates.",
+  /** The hidden tag the enquiry carries, so the API sends the dates poster (swarnabindu dates enquiry; see SWARNABINDU.md). */
+  enquiryTag: "swarnabindu_dates",
 
   features: {
     heading: "Features of treatment",

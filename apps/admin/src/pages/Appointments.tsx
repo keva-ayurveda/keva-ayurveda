@@ -3,6 +3,7 @@ import { BellDot, CalendarClock, Inbox, Mail, Search, SearchX, X, type LucideIco
 import { useSearchParams } from 'react-router-dom';
 import { PhoneIcon, WhatsAppIcon } from '../components/ContactIcons';
 import { ConsultationBadge } from './consultation/ConsultationBadge'; // consultation (client module, see CONSULTATION.md)
+import { EnquiryTagBadge } from './appointments/EnquiryTagBadge'; // appointments (Keva-owned module, see APPOINTMENTS.md)
 import { APPOINTMENT_FLAGS, useAppointments, useFeatureFlags, useUpdateAppointment } from '../lib/queries';
 import type {
   AdminAppointment,
@@ -263,6 +264,8 @@ function Detail({ appt, canManage, onClose }: { appt: AdminAppointment; canManag
             <span className={`badge ${statusBadge(appt.status)}`}>{appt.status.replace(/_/g, ' ')}</span>
             {/* consultation (client module, see CONSULTATION.md) */}
             <ConsultationBadge answers={appt.answers} />
+            {/* appointments (Keva-owned module, see APPOINTMENTS.md) */}
+            <EnquiryTagBadge answers={appt.answers} />
           </h2>
           <p className="panel-meta">
             {KIND_LABELS[appt.kind] ?? appt.kind} · {sourceLabel(appt.source)} · received {dateTime(appt.createdAt)}
@@ -646,6 +649,8 @@ export default function Appointments() {
                 <span className={`badge ${statusBadge(a.status)}`}>{a.status.replace(/_/g, ' ')}</span>
                 {/* consultation (client module, see CONSULTATION.md) */}
                 <ConsultationBadge answers={a.answers} />
+                {/* appointments (Keva-owned module, see APPOINTMENTS.md) */}
+                <EnquiryTagBadge answers={a.answers} />
               </td>
             </tr>
           ))}

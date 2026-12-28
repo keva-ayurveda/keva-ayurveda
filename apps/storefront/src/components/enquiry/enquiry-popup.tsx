@@ -10,6 +10,7 @@ import {
   ENQUIRY_RETRY_MS,
   ENQUIRY_SEEN_KEY,
   ENQUIRY_START_KEY,
+  type EnquiryTag,
   quietPath,
   remainingDelay,
 } from "@/lib/enquiry-popup";
@@ -39,12 +40,16 @@ export function EnquiryPopup() {
   const [open, setOpen] = useState(false);
   /** What a button's enquiry is about; empty for the timed popup. */
   const [about, setAbout] = useState("");
+  /** The hidden tag a button's enquiry carries (swarnabindu dates enquiry; see SWARNABINDU.md); none for the timed popup. */
+  const [tag, setTag] = useState<EnquiryTag | undefined>();
 
   // A button asked for the popup: open it now, and count it as this session's popup so the timer stays quiet.
   useEffect(() => {
     if (!BOOKINGS_ENABLED) return;
     const onAsk = (e: Event) => {
-      setAbout((e as CustomEvent<string>).detail ?? "");
+      const detail = (e as CustomEvent<{ message?: string; tag?: EnquiryTag }>).detail;
+      setAbout(detail?.message ?? "");
+      setTag(detail?.tag);
       setOpen(true);
       try {
         window.sessionStorage.setItem(ENQUIRY_SEEN_KEY, "1");
@@ -93,6 +98,7 @@ export function EnquiryPopup() {
       }
       store.setItem(ENQUIRY_SEEN_KEY, "1");
       setAbout("");
+      setTag(undefined);
       setOpen(true);
       engagement.appointmentFormOpened({ placement: "auto_popup", form: FORM });
     };
@@ -103,7 +109,7 @@ export function EnquiryPopup() {
   if (!BOOKINGS_ENABLED) return null;
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      {open && <EnquiryDialog message={about} onDone={() => setOpen(false)} />}
+      {open && <EnquiryDialog message={about} tag={tag} onDone={() => setOpen(false)} />}
     </Dialog>
   );
 }

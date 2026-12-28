@@ -41,7 +41,7 @@ export interface TemplateComponent {
   type: 'header' | 'body' | 'button';
   sub_type?: string;
   index?: string;
-  parameters: { type: 'text'; text: string }[];
+  parameters: ({ type: 'text'; text: string } | { type: 'image'; image: { link: string } })[];
 }
 
 export interface SendTemplateInput {
@@ -55,6 +55,8 @@ export interface SendTemplateInput {
   bodyParams?: string[];
   /** Only for templates whose header itself has a variable. */
   headerParams?: string[];
+  /** A public https JPEG/PNG for templates whose approved header is IMAGE. Not with headerParams. */
+  headerImage?: { link: string };
   /**
    * Dynamic URL-button suffix. Only send this when the approved template's button URL actually
    * ends in a variable — passing it to a static-URL button is rejected with code 132000.
@@ -124,17 +126,18 @@ export function explainErrorCode(code: string): string {
   }
 }
 
-/**
- * Send an approved template. Throws WhatsAppError on any provider failure — callers in the order
- * path must catch, because a messaging outage must never fail an order transition.
- */
-export async function sendTemplate(input: SendTemplateInput): Promise<SendTemplateResult> {
-  if (!whatsappConfigured) throw new Error('whatsapp_not_configured');
-
-  const to = normalizePhone(input.to);
-  if (!to) throw new WhatsAppError('invalid_recipient', { code: 'local_invalid_recipient', httpStatus: 0 });
-
+/** Build the Cloud API `components` array for a template send (pure, so it can be tested). */
+export function buildTemplateComponents(input: SendTemplateInput): TemplateComponent[] {
+  if (input.headerImage && input.headerParams?.length) {
+    throw new Error('a template has one header: use headerImage or headerParams, not both');
+  }
   const components: TemplateComponent[] = [];
+  if (input.headerImage) {
+    components.push({
+      type: 'header',
+      parameters: [{ type: 'image', image: { link: input.headerImage.link } }],
+    });
+  }
   if (input.headerParams?.length) {
     components.push({
       type: 'header',
@@ -155,6 +158,20 @@ export async function sendTemplate(input: SendTemplateInput): Promise<SendTempla
       parameters: [{ type: 'text', text: input.buttonUrlParam }],
     });
   }
+  return components;
+}
+
+/**
+ * Send an approved template. Throws WhatsAppError on any provider failure — callers in the order
+ * path must catch, because a messaging outage must never fail an order transition.
+ */
+export async function sendTemplate(input: SendTemplateInput): Promise<SendTemplateResult> {
+  if (!whatsappConfigured) throw new Error('whatsapp_not_configured');
+
+  const to = normalizePhone(input.to);
+  if (!to) throw new WhatsAppError('invalid_recipient', { code: 'local_invalid_recipient', httpStatus: 0 });
+
+  const components = buildTemplateComponents(input);
 
   const sent = await postMessage(
     {

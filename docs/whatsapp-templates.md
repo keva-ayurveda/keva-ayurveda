@@ -163,13 +163,31 @@ templates).
 
 (The real file is plain JSON: no comments.)
 
+### Image header
+
+A utility template can show an image above the body. Add `header` to the entry:
+
+```json
+"header": { "format": "IMAGE", "exampleFile": "sample.jpg" }
+```
+
+- `format` must be `IMAGE`. `exampleFile` is a sample image (`.jpg`, `.jpeg` or `.png`, at most 5 MB), resolved
+  against the folder of the JSON file. Meta reviews it, so use something that looks like the real image.
+- On submit the script uploads the sample with Meta's Resumable Upload API and puts the returned handle in the
+  template. This needs `WHATSAPP_APP_ID` (the Meta app id) as well as `WHATSAPP_WABA_ID` and
+  `WHATSAPP_ACCESS_TOKEN`. A template that already exists is skipped before any upload. A dry run shows a
+  placeholder handle and uploads nothing.
+- Authentication templates cannot have a header. A working example is `scripts/fixtures/image-header.json`.
+- At send time pass the real image URL to `sendTemplate` as `headerImage` (JPEG or PNG, public https, at most 5 MB).
+
 ## Creating the templates
 
 ```bash
 # Check the file and print the exact payloads Meta will receive.
 APP_BASE_URL=https://shop.example.com node scripts/whatsapp-templates.mjs brand/whatsapp-templates.json --dry-run
 
-# Submit them. Needs WHATSAPP_WABA_ID and WHATSAPP_ACCESS_TOKEN (and WHATSAPP_API_VERSION, default v23.0).
+# Submit them. Needs WHATSAPP_WABA_ID and WHATSAPP_ACCESS_TOKEN (and WHATSAPP_API_VERSION, default v23.0;
+# WHATSAPP_APP_ID too when a template has an image header).
 node --env-file=.env scripts/whatsapp-templates.mjs brand/whatsapp-templates.json
 
 # Just one or two.

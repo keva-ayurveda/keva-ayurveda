@@ -1,7 +1,8 @@
 /** Swarnabindu dates (Keva-owned; see SWARNABINDU.md): what the admin may save. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readSwarnabindu, swarnabinduInput, swarnabinduYear } from './lib/swarnabindu';
+import { foreignMediaUrls } from './lib/media-url';
+import { posterMediaUrls, readSwarnabindu, swarnabinduInput, swarnabinduYear } from './lib/swarnabindu';
 
 const poster = { url: 'https://example.supabase.co/storage/v1/object/public/product-media/swarnabindu/a.webp', alt: 'Poster', width: 1130, height: 1600 };
 
@@ -33,4 +34,15 @@ test('a stored block that no longer passes reads as nothing', () => {
   assert.equal(readSwarnabindu({ hello: 1 }), null);
   assert.equal(readSwarnabindu(null), null);
   assert.deepEqual(readSwarnabindu({ dates: ['2027-01-23'], poster: null })?.dates, ['2027-01-23']);
+});
+
+test('posterMediaUrls lists the page image and the JPEG copy, so a foreign jpegUrl is caught', () => {
+  const bases = ['https://example.supabase.co/storage/v1/object/public/product-media/'];
+  assert.deepEqual(posterMediaUrls(null), []);
+  assert.deepEqual(posterMediaUrls(poster), [poster.url]);
+  const evil = { ...poster, jpegUrl: 'https://evil.example/x.jpg' };
+  assert.deepEqual(posterMediaUrls(evil), [poster.url, 'https://evil.example/x.jpg']);
+  assert.deepEqual(foreignMediaUrls(posterMediaUrls(evil), posterMediaUrls(poster), bases), ['https://evil.example/x.jpg']);
+  // already saved: stays editable
+  assert.deepEqual(foreignMediaUrls(posterMediaUrls(evil), posterMediaUrls(evil), bases), []);
 });

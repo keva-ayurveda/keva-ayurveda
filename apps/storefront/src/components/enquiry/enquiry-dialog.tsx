@@ -20,6 +20,7 @@ import {
   ENQUIRY_MESSAGE_MAX,
   enquiryWhatsappHref,
   toEnquiryInput,
+  type EnquiryTag,
   typedPhone,
   validateEnquiry,
   type EnquiryValues,
@@ -74,9 +75,12 @@ function ErrorLine({
  */
 export function EnquiryDialog({
   message,
+  tag,
   onDone,
 }: {
   message: string;
+  /** Hidden label sent with the enquiry (swarnabindu dates enquiry; see SWARNABINDU.md). */
+  tag?: EnquiryTag;
   onDone: () => void;
 }) {
   const [values, setValues] = useState<EnquiryValues>({
@@ -119,7 +123,7 @@ export function EnquiryDialog({
     setStatus("sending");
     try {
       await storeApi.appointments.create(
-        toEnquiryInput(values, honeypot.current?.value ?? ""),
+        toEnquiryInput(values, honeypot.current?.value ?? "", tag),
       );
       engagement.appointmentRequested({
         via: "website",
