@@ -33,13 +33,13 @@ import {
   Moon,
   Move,
   PersonStanding,
-  Phone,
   Ruler,
   Scale,
   ShieldCheck,
   ShieldPlus,
   Smile,
   Sparkles,
+  Stethoscope,
   Sprout,
   Star,
   Sun,
@@ -51,7 +51,7 @@ import {
 } from "lucide-react";
 import { Container } from "@/components/ui/container";
 import { CtaLink } from "@/components/ui/cta-link";
-import { bookingHref, site, tel } from "@/content/site";
+import { bookingHref } from "@/content/site";
 
 /* Pieces of a treatment's own page (/treatment/<id>). Server-rendered. */
 
@@ -59,7 +59,7 @@ import { bookingHref, site, tel } from "@/content/site";
 export function rich(text: string) {
   return text.split("**").map((part, i) =>
     i % 2 === 1 ? (
-      <strong key={i} className="font-semibold text-forest-900">
+      <strong key={i} className="font-medium text-forest-900">
         {part}
       </strong>
     ) : (
@@ -165,21 +165,22 @@ export function TreatmentCta({
   text?: string;
 }) {
   return (
-    <section id="book" aria-labelledby="treatments-cta-title" className="bg-sage/25 py-10 sm:py-20">
-      <Container className="max-w-3xl text-center">
-        <p className="text-xs font-medium uppercase tracking-[0.22em] text-forest-900/70">{eyebrow}</p>
-        <h2 id="treatments-cta-title" className="mt-4 text-balance font-display text-3xl font-semibold text-forest-900 sm:text-4xl">
-          {title}
-        </h2>
-        <p className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-forest-900/85 sm:text-lg">
-          {text}
-        </p>
-        <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-          <CtaLink href={`${bookingHref}?from=treatment`}>
+    <section id="book" aria-labelledby="treatments-cta-title" className="py-10 sm:py-14">
+      <Container>
+        {/* one row: the wording on the left, the button on the right; stacked on phones. The phone number is in the footer. */}
+        <div className="flex flex-col gap-6 rounded-3xl bg-sage/30 p-6 sm:p-8 md:flex-row md:items-center md:gap-8 lg:px-12">
+          <span aria-hidden className="grid size-14 shrink-0 place-items-center rounded-full bg-white/70 text-forest-900 sm:size-16">
+            <Stethoscope className="size-7 sm:size-8" strokeWidth={1.5} />
+          </span>
+          <div className="min-w-0 md:flex-1">
+            <p className="text-xs font-medium uppercase tracking-[0.22em] text-forest-900/70">{eyebrow}</p>
+            <h2 id="treatments-cta-title" className="mt-2 text-balance font-display text-2xl font-semibold leading-tight text-forest-900 sm:text-3xl">
+              {title}
+            </h2>
+            <p className="mt-2 text-base leading-relaxed text-forest-900/85">{text}</p>
+          </div>
+          <CtaLink href={`${bookingHref}?from=treatment`} className="shrink-0">
             Book your consultation
-          </CtaLink>
-          <CtaLink href={tel(site.phone.consult)} variant="outline" arrow={false}>
-            <Phone aria-hidden className="size-4" /> Call {site.phone.consult}
           </CtaLink>
         </div>
         {children}
