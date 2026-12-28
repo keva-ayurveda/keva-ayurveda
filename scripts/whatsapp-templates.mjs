@@ -4,9 +4,10 @@
 //   node --env-file=.env scripts/whatsapp-templates.mjs <file.json>                  # submit to Meta
 //   node --env-file=.env scripts/whatsapp-templates.mjs <file.json> --only login_code
 // Submitting needs WHATSAPP_WABA_ID and WHATSAPP_ACCESS_TOKEN; `<APP_BASE_URL>` in a button URL is
-// replaced with APP_BASE_URL. Safe to re-run: a name + language that already exists is skipped.
+// replaced with APP_BASE_URL. An IMAGE header also needs WHATSAPP_APP_ID (sample upload). Safe to re-run: a name + language that already exists is skipped.
 // Covers every template the engine sends, the sign-in code (login_code) included.
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { basename, dirname, extname, resolve } from 'node:path';
 
 /**
  * What the engine sends for each template it knows (apps/api/src/lib/notifications.ts buildParams,
@@ -55,6 +56,9 @@ try {
   process.exit(1);
 }
 
+const docDir = dirname(resolve(file));
+const MAX_HEADER_BYTES = 5 * 1024 * 1024;
+const IMAGE_TYPES = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png' };
 const baseUrl = (process.env.APP_BASE_URL ?? '').replace(/\/+$/, '');
 const defaultLanguage = doc.defaultLanguage ?? 'en_US';
 const entries = (doc.templates ?? []).filter((t) => !only || only.has(t.name));
@@ -79,6 +83,7 @@ function validate(t, warn) {
   }
 
   if (t.category === 'authentication') {
+    if (t.header) errors.push('authentication templates cannot have a "header"');
     // Meta's body is preset ("<code> is your verification code."); only the code is a variable.
     if (t.body) errors.push('authentication templates use Meta\'s fixed body: remove "body"');
     if (t.buttons) errors.push('authentication templates get one copy-code button: use "buttonText", not "buttons"');
@@ -122,6 +127,19 @@ function validate(t, warn) {
     if (!String(v).trim() || /[\r\n\t]/.test(String(v))) errors.push(`bodyExamples value "${v}" must be one non-empty line`);
   }
   if (PROMO_WORDS.test(body)) warn(`${where}: body reads as promotional; Meta may re-categorise it as marketing`);
+
+  if (t.header) {
+    const h = t.header;
+    if (h.format !== 'IMAGE') errors.push('header.format must be "IMAGE"');
+    const ex = h.exampleFile;
+    if (!ex || typeof ex !== 'string') errors.push('header needs "exampleFile" (a sample image, relative to the JSON file)');
+    else {
+      const abs = resolve(docDir, ex);
+      if (!IMAGE_TYPES[extname(ex).toLowerCase()]) errors.push(`header.exampleFile "${ex}" must be a .jpg, .jpeg or .png file`);
+      if (!existsSync(abs) || !statSync(abs).isFile()) errors.push(`header.exampleFile "${ex}" not found (looked for ${abs})`);
+      else if (statSync(abs).size > MAX_HEADER_BYTES) errors.push(`header.exampleFile "${ex}" is over 5 MB`);
+    }
+  }
 
   const buttons = t.buttons ?? [];
   if (buttons.length > 10) errors.push('at most 10 buttons');
@@ -169,7 +187,7 @@ function validate(t, warn) {
 const withBase = (s) => String(s).replaceAll('<APP_BASE_URL>', baseUrl || '<APP_BASE_URL>');
 
 /** The exact body for POST /<WABA_ID>/message_templates. */
-function toPayload(t) {
+function toPayload(t, handle) {
   const language = t.language ?? defaultLanguage;
   if (t.category === 'authentication') {
     return {
@@ -187,6 +205,9 @@ function toPayload(t) {
   const body = { type: 'body', text: t.body };
   if ((t.bodyExamples ?? []).length) body.example = { body_text: [t.bodyExamples.map(String)] };
   const components = [body];
+  if (t.header) {
+    components.unshift({ type: 'header', format: 'IMAGE', example: { header_handle: [handle ?? `<uploaded on submit: ${basename(t.header.exampleFile)}>`] } });
+  }
   if (t.footer) components.push({ type: 'footer', text: t.footer });
   if (t.buttons?.length) {
     components.push({
@@ -223,7 +244,7 @@ if (errors.length) {
   process.exit(1);
 }
 
-const payloads = entries.map(toPayload);
+const payloads = entries.map((t) => toPayload(t));
 
 if (dryRun) {
   for (const p of payloads) console.log(JSON.stringify(p, null, 2));
@@ -241,8 +262,32 @@ if (!waba || !token) {
 const graph = `https://graph.facebook.com/${version}/${waba}/message_templates`;
 const headers = { authorization: `Bearer ${token}`, 'content-type': 'application/json' };
 
+const appId = process.env.WHATSAPP_APP_ID;
+
+/** Meta Resumable Upload: returns the header_handle for a sample image. */
+async function uploadSample(absPath) {
+  const bytes = readFileSync(absPath);
+  const type = IMAGE_TYPES[extname(absPath).toLowerCase()];
+  const q = new URLSearchParams({ file_name: basename(absPath), file_length: String(bytes.length), file_type: type });
+  const start = await fetch(`https://graph.facebook.com/${version}/${appId}/uploads?${q}`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}` },
+  });
+  const session = await start.json().catch(() => ({}));
+  if (!start.ok || !session.id) throw new Error(`sample upload failed: ${session?.error?.message ?? `HTTP ${start.status}`}`);
+  const send = await fetch(`https://graph.facebook.com/${version}/${session.id}`, {
+    method: 'POST',
+    headers: { authorization: `OAuth ${token}`, file_offset: '0' },
+    body: bytes,
+  });
+  const done = await send.json().catch(() => ({}));
+  if (!send.ok || !done.h) throw new Error(`sample upload failed: ${done?.error?.message ?? `HTTP ${send.status}`}`);
+  return done.h;
+}
+
 let failed = 0;
-for (const p of payloads) {
+for (const [i, p0] of payloads.entries()) {
+  let p = p0;
   const label = `${p.name} (${p.language})`;
   try {
     // Meta's name filter can match more than one template; compare name and language exactly.
@@ -253,6 +298,11 @@ for (const p of payloads) {
     if (existing) {
       console.log(`${label}: exists, id ${existing.id}, status ${existing.status}. Skipped.`);
       continue;
+    }
+    const t = entries[i];
+    if (t.header) {
+      if (!appId) throw new Error('set WHATSAPP_APP_ID (the Meta app id) to upload the header sample image');
+      p = toPayload(t, await uploadSample(resolve(docDir, t.header.exampleFile)));
     }
     const res = await fetch(graph, { method: 'POST', headers, body: JSON.stringify(p) });
     const body = await res.json().catch(() => ({}));
