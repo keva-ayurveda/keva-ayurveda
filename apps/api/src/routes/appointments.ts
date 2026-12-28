@@ -6,6 +6,7 @@ import { isFeatureEnabled } from '../lib/feature-flags';
 import { captureAppointmentCreated } from '../lib/posthog';
 import { alertStaff } from '../lib/staff-alert'; // appointments (Keva-owned module, see APPOINTMENTS.md)
 import { notifyEnquiryReceived } from '../lib/enquiry-notify'; // appointments (Keva-owned module, see APPOINTMENTS.md)
+import { notifySwarnabinduDates } from '../lib/swarnabindu-notify'; // swarnabindu (Keva-owned; see SWARNABINDU.md)
 
 /**
  * Public website booking form (docs/plans/whatsapp-cloud-api.md, Phase 4 item 3).
@@ -46,7 +47,8 @@ export async function appointmentRoutes(app: FastifyInstance) {
         topic: d.topic ?? null,
         location: d.location ?? null,
         preferredDate: d.preferredDate ?? null,
-        answers: {},
+        // appointments (Keva-owned module, see APPOINTMENTS.md): the enquiry's hidden tag
+        answers: d.tag ? { _tag: d.tag } : {},
         consentCode,
       })
       .returning({ id: schema.appointments.id });
@@ -61,7 +63,10 @@ export async function appointmentRoutes(app: FastifyInstance) {
       // appointments (Keva-owned module, see APPOINTMENTS.md): tell the person on WhatsApp that their enquiry
       // arrived. Enquiries only: a booking has its own messages.
       if (d.kind === 'enquiry') {
-        void notifyEnquiryReceived(row.id, { name: d.name, phone: d.phone, whatsappUpdates: d.whatsappUpdates }, req.log);
+        const to = { name: d.name, phone: d.phone, whatsappUpdates: d.whatsappUpdates };
+        // swarnabindu (Keva-owned; see SWARNABINDU.md): "Enquire about dates" sends the poster instead
+        if (d.tag === 'swarnabindu_dates') void notifySwarnabinduDates(row.id, to, req.log);
+        else void notifyEnquiryReceived(row.id, to, req.log);
       }
     }
     return { ok: true };

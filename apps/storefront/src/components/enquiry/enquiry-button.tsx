@@ -2,7 +2,7 @@
 
 import type { ComponentProps } from "react";
 import { CtaLink } from "@/components/ui/cta-link";
-import { openEnquiry } from "@/lib/enquiry-popup";
+import { openEnquiry, type EnquiryTag } from "@/lib/enquiry-popup";
 import { BOOKINGS_ENABLED } from "@/lib/store";
 
 /**
@@ -11,10 +11,11 @@ import { BOOKINGS_ENABLED } from "@/lib/store";
  */
 export function EnquiryButton({
   about,
+  tag,
   href,
   children,
   ...rest
-}: { about: string; href: string } & Omit<ComponentProps<typeof CtaLink>, "href" | "external" | "onClick">) {
+}: { about: string; tag?: EnquiryTag; href: string } & Omit<ComponentProps<typeof CtaLink>, "href" | "external" | "onClick">) {
   return (
     <CtaLink
       href={href}
@@ -22,7 +23,7 @@ export function EnquiryButton({
       onClick={(e) => {
         if (!BOOKINGS_ENABLED) return;
         e.preventDefault();
-        openEnquiry(about);
+        openEnquiry(about, tag);
       }}
       {...rest}
     >

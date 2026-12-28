@@ -55,6 +55,20 @@ test('the phone is normalised; an unreadable one is refused', () => {
   assert.deepEqual(parseWebsiteAppointment({ ...valid, phone: '12345' }, NOW), { kind: 'invalid', fields: ['phone'] });
 });
 
+test('an enquiry tag is accepted when known, refused when forged, and optional', () => {
+  // appointments (Keva-owned module, see APPOINTMENTS.md)
+  const tagged = parseWebsiteAppointment({ ...valid, kind: 'enquiry', tag: 'swarnabindu_dates' }, NOW);
+  assert.ok(tagged.kind === 'ok');
+  assert.equal(tagged.data.tag, 'swarnabindu_dates');
+  assert.deepEqual(parseWebsiteAppointment({ ...valid, kind: 'enquiry', tag: 'free_poster' }, NOW), {
+    kind: 'invalid',
+    fields: ['tag'],
+  });
+  const plain = parseWebsiteAppointment({ ...valid, kind: 'enquiry' }, NOW);
+  assert.ok(plain.kind === 'ok');
+  assert.equal(plain.data.tag, undefined);
+});
+
 test('name is 1-80 characters after trimming', () => {
   assert.deepEqual(parseWebsiteAppointment({ ...valid, name: '   ' }, NOW), { kind: 'invalid', fields: ['name'] });
   assert.deepEqual(parseWebsiteAppointment({ ...valid, name: 'x'.repeat(81) }, NOW), { kind: 'invalid', fields: ['name'] });

@@ -6,7 +6,7 @@ import { auditAfter } from '../lib/audit';
 import { requireRoutePermission, requireStaff } from '../lib/auth';
 import { FOREIGN_MEDIA_ERROR, foreignMediaUrls } from '../lib/media-url';
 import { isPermission } from '../lib/permissions';
-import { SWARNABINDU_KEY, readSwarnabindu, swarnabinduInput, swarnabinduYear } from '../lib/swarnabindu';
+import { SWARNABINDU_KEY, posterMediaUrls, readSwarnabindu, swarnabinduInput, swarnabinduYear } from '../lib/swarnabindu';
 
 /**
  * Swarnabindu Prashana dates (Keva-owned; see SWARNABINDU.md).
@@ -65,9 +65,9 @@ async function swarnabinduAdminRoutes(app: FastifyInstance) {
       .from(schema.contentBlocks)
       .where(eq(schema.contentBlocks.key, SWARNABINDU_KEY))
       .limit(1);
-    // The poster must come from the admin's upload (checked and compressed), or be the one already saved.
+    // The poster must come from the admin's upload (checked and compressed), or be the one already saved. Both the page image and the JPEG copy (sent to enquirers) are checked.
     const before = existing ? readSwarnabindu(existing.data) : null;
-    if (data.poster && foreignMediaUrls([data.poster.url], before?.poster ? [before.poster.url] : []).length) {
+    if (data.poster && foreignMediaUrls(posterMediaUrls(data.poster), posterMediaUrls(before?.poster)).length) {
       return reply.code(400).send(FOREIGN_MEDIA_ERROR);
     }
 

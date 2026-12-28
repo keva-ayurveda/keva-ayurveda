@@ -79,6 +79,18 @@ test("toEnquiryInput: saved as an enquiry, +91 phone, empty optional fields left
   assert.equal(toEnquiryInput({ ...v, updates: false }).whatsappUpdates, false);
 });
 
+test("toEnquiryInput: a swarnabindu dates tag goes in the body only when given, even with the message cleared", () => {
+  const v = { name: "Asha", country: "91", phone: "9876543210", clinic: "", message: "Hello", consent: true, updates: true };
+  assert.equal(toEnquiryInput(v, "", "swarnabindu_dates").tag, "swarnabindu_dates");
+  // the visitor deleted the pre-filled text: the tag still goes, and there is no topic
+  const cleared = toEnquiryInput({ ...v, message: "" }, "", "swarnabindu_dates");
+  assert.equal(cleared.tag, "swarnabindu_dates");
+  assert.equal("topic" in cleared, false);
+  // no tag given: no tag key at all
+  assert.equal("tag" in toEnquiryInput(v), false);
+  assert.equal("tag" in toEnquiryInput(v, "bot"), false);
+});
+
 test("enquiryWhatsappHref: carries the details to the clinic's number", () => {
   const href = enquiryWhatsappHref({ name: "Asha", country: "91", phone: "9876543210", clinic: "Indiranagar", message: "Fees", consent: true, updates: true }, "918050080058");
   assert.ok(href.startsWith("https://api.whatsapp.com/send?phone=918050080058&text="));

@@ -95,6 +95,11 @@ const optionalText = (max: number) =>
     .optional()
     .transform((v) => (v ? v : undefined));
 
+// appointments (Keva-owned module, see APPOINTMENTS.md): a hidden tag a page can put on an enquiry.
+// Only listed values are accepted, so a general enquiry can never ask for a tag-only reply.
+export const ENQUIRY_TAGS = ['swarnabindu_dates'] as const;
+export type EnquiryTag = (typeof ENQUIRY_TAGS)[number];
+
 /**
  * The website booking form. `website` is a honeypot: a field people never see, so only a bot fills
  * it (parseWebsiteAppointment answers those with a silent success). `preferredDate` must fall
@@ -128,6 +133,8 @@ export function websiteAppointmentSchema(now: Date = new Date()) {
       // The form's two tick boxes, saved as a consent record (lib/consent.ts; consent, Keva-owned, see CONSENT.md)
       contactConsent: z.boolean().optional(),
       whatsappUpdates: z.boolean().optional(),
+      // appointments (Keva-owned module, see APPOINTMENTS.md): saved as answers._tag
+      tag: z.enum(ENQUIRY_TAGS).optional(),
     })
     .strict();
 }

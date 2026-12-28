@@ -95,6 +95,13 @@
       "bodyExamples": ["Asha"]
     },
     {
+      "name": "swarnabindu_dates",
+      "category": "utility",
+      "header": { "format": "IMAGE", "exampleFile": "samples/swarnabindu-dates.jpg" },
+      "body": "Hello {{1}}, thank you for your interest in Swarnabindu Prashana at Keva Ayurveda. The upcoming dates are in the image above. Reply here or call us to book a slot.",
+      "bodyExamples": ["Asha"]
+    },
+    {
       "name": "login_code",
       "language": "en",
       "category": "authentication",

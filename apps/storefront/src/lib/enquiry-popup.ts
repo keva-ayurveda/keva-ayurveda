@@ -72,8 +72,11 @@ export function validateEnquiry(v: EnquiryValues): Partial<Record<EnquiryErrorFi
 /** The two tick boxes, as the API saves them (answers._consent). Not in the kit's request type yet. */
 type ConsentFields = { contactConsent: boolean; whatsappUpdates: boolean };
 
+/** A hidden label on an enquiry, never shown to the visitor. The API accepts only these values. */
+export type EnquiryTag = "swarnabindu_dates"; // swarnabindu dates enquiry (Keva-owned; see SWARNABINDU.md)
+
 /** The body for POST /v1/appointments: saved as an enquiry, so the admin lists it under Enquiries. */
-export function toEnquiryInput(v: EnquiryValues, website = ""): AppointmentRequest & ConsentFields {
+export function toEnquiryInput(v: EnquiryValues, website = "", tag?: EnquiryTag): AppointmentRequest & ConsentFields & { tag?: EnquiryTag } {
   const message = v.message.trim();
   return {
     kind: "enquiry",
@@ -84,6 +87,7 @@ export function toEnquiryInput(v: EnquiryValues, website = ""): AppointmentReque
     contactConsent: v.consent,
     whatsappUpdates: v.updates,
     website,
+    ...(tag ? { tag } : {}),
   };
 }
 
@@ -99,10 +103,10 @@ export function enquiryWhatsappHref(v: EnquiryValues, phoneDigits: string): stri
   return `https://api.whatsapp.com/send?phone=${phoneDigits}&text=${encodeURIComponent(lines.join("\n"))}`;
 }
 
-/** The window event a page button fires to open the enquiry popup; `detail` is what the enquiry is about. */
+/** The window event a page button fires to open the enquiry popup; `detail` is what the enquiry is about, and its tag. */
 export const ENQUIRY_OPEN_EVENT = "keva:open-enquiry";
 
 /** Open the enquiry popup from a button, with its "what would you like to ask about" box filled in. */
-export function openEnquiry(message = ""): void {
-  window.dispatchEvent(new CustomEvent<string>(ENQUIRY_OPEN_EVENT, { detail: message }));
+export function openEnquiry(message = "", tag?: EnquiryTag): void {
+  window.dispatchEvent(new CustomEvent<{ message: string; tag?: EnquiryTag }>(ENQUIRY_OPEN_EVENT, { detail: { message, tag } }));
 }

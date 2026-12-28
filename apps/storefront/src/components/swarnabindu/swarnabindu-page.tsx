@@ -12,7 +12,7 @@ import type { SwarnabinduDates } from "@/lib/swarnabindu";
 /*
  * The Swarnabindu Prashana page: the live page's opening beside its picture, what the drops do, their general
  * features, and the year's dates as a table beside the poster (from the admin, or built in: lib/swarnabindu.ts). "Check dates" jumps to the table (`#swarnabindu`,
- * the live page's anchor); "Enquire now" opens the enquiry popup. Server-rendered.
+ * the live page's anchor); "Enquire about dates" opens the enquiry popup. Server-rendered.
  */
 
 const icons: Record<SwarnabinduIcon, LucideIcon> = {
@@ -35,7 +35,7 @@ export function SwarnabinduPage({ year }: { year: SwarnabinduDates }) {
         <CtaLink href="#swarnabindu" arrow={false}>
           {swarnabindu.checkDates}
         </CtaLink>
-        <EnquiryButton href={whatsappHref(swarnabindu.enquiryMessage)} about={swarnabindu.enquiryAbout} variant="outline">
+        <EnquiryButton href={whatsappHref(swarnabindu.enquiryMessage)} about={swarnabindu.enquiryMessage} tag={swarnabindu.enquiryTag} variant="outline">
           {swarnabindu.enquire}
         </EnquiryButton>
       </PageHero>
